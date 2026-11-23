@@ -1161,44 +1161,8 @@ export const MainLayout = () => {
   );
 
   const workspaceRef = useRef<HTMLDivElement>(null);
-  const [hasRoomForPeerPanel, setHasRoomForPeerPanel] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
-    return window.innerWidth >= 1040;
-  });
 
-  useEffect(() => {
-    const el = workspaceRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    let rafId = 0;
-    const updateRoom = (width: number) => {
-      const next = width >= 660;
-      setHasRoomForPeerPanel((prev) => (prev === next ? prev : next));
-    };
-    updateRoom(el.getBoundingClientRect().width);
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (!entry) return;
-      const width = entry.contentRect.width;
-      if (rafId) cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => {
-        rafId = 0;
-        updateRoom(width);
-      });
-    });
-    observer.observe(el);
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      observer.disconnect();
-    };
-  }, []);
-
-  const showPeerProfilePanel = Boolean(
-    !isMobileView &&
-    activeChatObj &&
-    activeChatObj.type === 'private' &&
-    activeChatObj.id !== 'notes' &&
-    hasRoomForPeerPanel
-  );
+  const showPeerProfilePanel = false;
 
   return (
     <div

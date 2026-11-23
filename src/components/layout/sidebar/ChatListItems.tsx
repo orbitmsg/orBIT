@@ -275,6 +275,7 @@ export const ChatListItem = React.memo(({
                   <MessageStatus
                     status={status}
                     isOwn={true}
+                    color="var(--text-dim, #808080)"
                   />
                 </div>
               )}

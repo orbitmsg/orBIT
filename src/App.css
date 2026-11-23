@@ -1238,31 +1238,36 @@ video::-webkit-media-controls-cast-button {
   pointer-events: none !important;
 }
 
-.status-checks path {
-  stroke: var(--status-check-color, #8e8e93);
-  stroke-width: 1.3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: stroke 0.3s ease;
+.status-checks {
+  overflow: visible;
 }
 
-.status-checks .check-2 {
-  stroke-dasharray: 10;
-  stroke-dashoffset: 10;
+.status-checks path {
+  stroke: var(--status-check-color, #8e8e93);
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.25s ease;
+}
+
+.status-checks .check-left {
   opacity: 0;
-  transition:
-    stroke-dashoffset 0.35s cubic-bezier(0.22, 1, 0.36, 1) 0.08s,
-    opacity 0.15s ease 0.08s,
-    stroke 0.3s ease;
+  transform: translateX(4px);
+  will-change: transform, opacity;
 }
 
 .status-checks.is-read path {
-  stroke: var(--status-read-color, #5C54E5);
+  stroke: var(--status-read-color, var(--status-check-color, #8e8e93));
 }
 
-.status-checks.is-read .check-2 {
-  stroke-dashoffset: 0;
+.status-checks.is-read .check-left {
   opacity: 1;
+  transform: translateX(0);
+  transition: opacity 0.2s ease-out, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.status-checks .check-right {
+  transform: none;
 }
 
 .tg-ripple-container {

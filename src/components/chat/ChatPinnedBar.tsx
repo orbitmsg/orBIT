@@ -32,10 +32,13 @@ export const ChatPinnedBar: React.FC<ChatPinnedBarProps> = ({
       style={{
         backgroundColor: 'var(--surface-container, var(--settings-bg, var(--bg-secondary)))',
         padding: '8px 14px',
-        margin: '6px 14px 2px',
+        maxWidth: '720px',
+        width: '100%',
+        margin: '6px auto 2px auto',
         border: 'none',
         boxShadow: '0 2px 12px rgba(0, 0, 0, 0.14)',
         gap: '12px',
+        boxSizing: 'border-box',
       }}
     >
       <div className="flex items-center gap-3 min-w-0 flex-1">

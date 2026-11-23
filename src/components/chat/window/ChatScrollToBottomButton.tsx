@@ -24,7 +24,7 @@ export const ChatScrollToBottomButton: React.FC<ChatScrollToBottomButtonProps> =
       aria-label={t('chatWindow.scroll_down', 'Прокрутить вниз')}
       style={{
         position: 'absolute',
-        right: isMobileView ? '12px' : '20px',
+        right: isMobileView ? '12px' : 'calc(max(20px, (100% - 720px) / 2 + 16px))',
         bottom: '16px',
         width: '48px',
         height: '48px',

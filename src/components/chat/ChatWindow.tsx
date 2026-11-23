@@ -1303,8 +1303,12 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
               display: 'flex',
               flexDirection: 'column',
               width: '100%',
+              maxWidth: isMobileView ? '100%' : '720px',
+              margin: '0 auto',
               minHeight: '100%',
               flex: '1 0 auto',
+              padding: isMobileView ? '0 8px' : '0 16px',
+              boxSizing: 'border-box',
             }}
           >
             {messages.length === 0 ? (

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Hash, Volume2 } from 'lucide-react';
+import { ArrowLeft, Hash, Volume2, MoreVertical } from 'lucide-react';
 import { useChatStore, type Chat, type ChatAction, type ChatTypingUser } from '../../store/useChatStore';
 import { Avatar } from '../common/Avatar';
 import { NotesAvatar } from '../common/NotesAvatar';
@@ -85,16 +85,17 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
       ref={headerRef as any}
       className="sticky top-0 z-20 w-full select-none"
       style={{
-        backgroundColor: 'var(--bg-primary)',
+        backgroundColor: 'transparent',
         overflow: 'visible',
         userSelect: 'none',
         WebkitUserSelect: 'none',
+        padding: isMobileView ? 0 : '6px 16px 0 16px',
       }}
     >
       <header
         className="flex justify-center w-full select-none relative z-10"
         style={{
-          padding: '10px 16px',
+          padding: 0,
           userSelect: 'none',
           WebkitUserSelect: 'none',
         }}
@@ -102,9 +103,12 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
         <div
           className="flex items-center justify-between w-full select-none"
           style={{
-            maxWidth: '100%',
-            backgroundColor: 'transparent',
-            padding: '0',
+            maxWidth: isMobileView ? '100%' : '720px',
+            backgroundColor: 'var(--surface-color, #1e1e24)',
+            borderRadius: isMobileView ? '0' : '16px',
+            padding: isMobileView ? '10px 16px' : '8px 16px',
+            margin: '0 auto',
+            boxSizing: 'border-box',
           }}
         >
           <div
@@ -125,27 +129,25 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                 <ArrowLeft size={20} />
               </button>
             )}
-            {isMobileView && (
-              <div className="relative flex-shrink-0">
-                {activeChatId === 'notes' ? (
-                  <NotesAvatar className="w-10 h-10 rounded-full" style={{ borderRadius: '9999px' }} />
-                ) : activeChat?.avatarUrl ? (
-                  <Avatar src={activeChat?.avatarUrl} alt={activeChat?.name} className="w-10 h-10 rounded-full flex-shrink-0" style={{ borderRadius: '9999px' }} />
-                ) : activeChat?.type === 'bot' ? (
-                  <BotAvatar className="w-10 h-10 rounded-full" style={{ borderRadius: '9999px' }} />
-                ) : (
-                  <Avatar src={activeChat?.avatarUrl} alt={activeChat?.name} className="w-10 h-10 rounded-full flex-shrink-0" style={{ borderRadius: '9999px' }} />
-                )}
-                {(!activeChat?.type || activeChat.type === 'private') && activeChatId !== 'notes' && (
-                  <OnlineIndicator
-                    online={isOnline}
-                    size="xs"
-                    ringColor="var(--bg-primary, #313338)"
-                    ariaLabel={t('chatWindow.online')}
-                  />
-                )}
-              </div>
-            )}
+            <div className="relative flex-shrink-0">
+              {activeChatId === 'notes' ? (
+                <NotesAvatar className="w-10 h-10 rounded-full" style={{ borderRadius: '9999px' }} />
+              ) : activeChat?.avatarUrl ? (
+                <Avatar src={activeChat?.avatarUrl} alt={activeChat?.name} className="w-10 h-10 rounded-full flex-shrink-0" style={{ borderRadius: '9999px' }} />
+              ) : activeChat?.type === 'bot' ? (
+                <BotAvatar className="w-10 h-10 rounded-full" style={{ borderRadius: '9999px' }} />
+              ) : (
+                <Avatar src={activeChat?.avatarUrl} alt={activeChat?.name} className="w-10 h-10 rounded-full flex-shrink-0" style={{ borderRadius: '9999px' }} />
+              )}
+              {(!activeChat?.type || activeChat.type === 'private') && activeChatId !== 'notes' && (
+                <OnlineIndicator
+                  online={isOnline}
+                  size="xs"
+                  ringColor="var(--bg-primary, #313338)"
+                  ariaLabel={t('chatWindow.online')}
+                />
+              )}
+            </div>
             <div className="flex flex-col min-w-0 flex-1 select-none" style={{ gap: 0, userSelect: 'none', WebkitUserSelect: 'none' }}>
               <div className="flex items-center gap-1.5 min-w-0 select-none">
                 {activeChat?.type === 'channel' && (
@@ -275,7 +277,6 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-1">
-            
             <button
               type="button"
               className="p-2 rounded-xl transition-colors duration-200 text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[var(--surface-hover,rgba(128,128,128,0.12))] cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
@@ -304,14 +305,26 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                 </svg>
               </button>
             )}
+            <button
+              type="button"
+              className="p-2 rounded-xl transition-colors duration-200 text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[var(--surface-hover,rgba(128,128,128,0.12))] cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (onProfileClick) onProfileClick();
+              }}
+              aria-label={t('common.more', 'Ещё')}
+            >
+              <MoreVertical size={20} />
+            </button>
           </div>
         </div>
       </header>
       {activeChat?.type !== 'group' && !activeChat?.id?.startsWith('lobby_') && (
         <ActiveCallBar
           style={{
-            margin: '4px 14px 8px 14px',
-            width: 'calc(100% - 28px)',
+            maxWidth: isMobileView ? '100%' : '720px',
+            width: '100%',
+            margin: '4px auto 8px auto',
           }}
         />
       )}

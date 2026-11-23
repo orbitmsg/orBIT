@@ -968,6 +968,10 @@ export const MessageInput = memo<MessageInputProps>(({
         flexDirection: 'column',
         alignItems: 'stretch',
         overflow: 'visible',
+        maxWidth: '720px',
+        width: '100%',
+        margin: '0 auto',
+        boxSizing: 'border-box',
       }}
     >
       {showCommandsMenu && filteredCommands.length > 0 && !isRecordingActive && (

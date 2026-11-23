@@ -7,6 +7,8 @@ import {
   getEmojiByChar,
 } from '../../lib/emoji-data';
 import { AnimatedEmoji } from './AnimatedEmoji';
+import { tgsMasterTicker } from './TgsPlayer';
+import { useChatStore } from '../../store/useChatStore';
 import {
   getAnimatedEmojis,
   searchAnimatedEmojis,
@@ -204,11 +206,29 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
   isOwn = false,
 }) => {
   const { t } = useTranslation();
+  const chatElementAnimations = useChatStore((s) => s.chatElementAnimations);
+  const emojiAutoplayChat = useChatStore((s) => s.emojiAutoplayChat);
+  const isAnimationsEnabled = Boolean(chatElementAnimations !== false && emojiAutoplayChat !== false);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [displayLimit, setDisplayLimit] = useState(98);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const scrollStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const [hoveredQuickReaction, setHoveredQuickReaction] = useState<string | null>(null);
+  const [hoveredGridEmoji, setHoveredGridEmoji] = useState<string | null>(null);
 
   const [recentEmojis, setRecentEmojis] = useState<string[]>([...DEFAULT_QUICK_REACTIONS]);
+
+  useEffect(() => {
+    return () => {
+      if (scrollStopTimerRef.current !== null) {
+        clearTimeout(scrollStopTimerRef.current);
+        scrollStopTimerRef.current = null;
+      }
+      tgsMasterTicker.resume();
+    };
+  }, []);
 
   useEffect(() => {
     Promise.all([
@@ -291,6 +311,15 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
   }, [allEmojisList, searchQuery, displayLimit]);
 
   const handleGridScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    tgsMasterTicker.pause();
+    if (scrollStopTimerRef.current !== null) {
+      clearTimeout(scrollStopTimerRef.current);
+    }
+    scrollStopTimerRef.current = setTimeout(() => {
+      scrollStopTimerRef.current = null;
+      tgsMasterTicker.resume();
+    }, 80);
+
     const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
     if (scrollHeight - scrollTop - clientHeight < 120) {
       const targetLimit = Math.ceil((scrollTop + clientHeight + 180) / 40) * 7;
@@ -330,36 +359,42 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                 transition={{ duration: 0.2 }}
                 className="flex items-center gap-[2px] h-full"
               >
-                {recentEmojis.slice(0, 7).map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    onClick={() => handleSelect(emoji)}
-                    aria-label={emoji}
-                    className="flex items-center justify-center flex-shrink-0 cursor-pointer transition-transform duration-150 ease-out hover:scale-125"
-                    style={{
-                      lineHeight: 1,
-                      width: '34px',
-                      height: '34px',
-                      border: 'none',
-                      background: 'transparent',
-                      padding: 0,
-                      userSelect: 'none',
-                      borderRadius: '50%',
-                    }}
-                  >
-                    <AnimatedEmoji
-                      emoji={emoji}
-                      size={28}
-                      autoplay={false}
-                      loop={false}
-                      playOnHover={false}
-                      staticOnly={true}
-                      style={{ pointerEvents: 'none' }}
-                      fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{emoji}</span>}
-                    />
-                  </button>
-                ))}
+                {recentEmojis.slice(0, 7).map((emoji) => {
+                  const isHovered = isAnimationsEnabled && hoveredQuickReaction === emoji;
+                  return (
+                    <button
+                      key={emoji}
+                      type="button"
+                      onClick={() => handleSelect(emoji)}
+                      onMouseEnter={() => setHoveredQuickReaction(emoji)}
+                      onMouseLeave={() => setHoveredQuickReaction(null)}
+                      aria-label={emoji}
+                      className="flex items-center justify-center flex-shrink-0 cursor-pointer transition-transform duration-150 ease-out hover:scale-125"
+                      style={{
+                        lineHeight: 1,
+                        width: '34px',
+                        height: '34px',
+                        border: 'none',
+                        background: 'transparent',
+                        padding: 0,
+                        userSelect: 'none',
+                        borderRadius: '50%',
+                      }}
+                    >
+                      <AnimatedEmoji
+                        emoji={emoji}
+                        size={28}
+                        autoplay={isAnimationsEnabled}
+                        loop={false}
+                        isPlaying={isHovered}
+                        playOnHover={isAnimationsEnabled}
+                        staticOnly={!isAnimationsEnabled}
+                        onClick={() => handleSelect(emoji)}
+                        fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{emoji}</span>}
+                      />
+                    </button>
+                  );
+                })}
               </motion.div>
             ) : (
               <motion.div
@@ -435,40 +470,45 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
             onScroll={handleGridScroll}
           >
             <div className="grid grid-cols-7 gap-1 justify-items-center pt-1">
-              {displayedEmojis.map((emoji) => (
-                <button
-                  key={emoji.id}
-                  type="button"
-                  onClick={() => handleSelect(emoji.char)}
-                  aria-label={emoji.char}
-                  className="flex items-center justify-center cursor-pointer rounded-xl transition-all hover:scale-115"
-                  style={{
-                    width: 36,
-                    height: 36,
-                    border: 'none',
-                    background: 'transparent',
-                    padding: 0,
-                    borderRadius: '10px',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'transparent';
-                  }}
-                >
-                  <AnimatedEmoji
-                    emoji={emoji.char}
-                    size={28}
-                    autoplay={false}
-                    loop={false}
-                    playOnHover={false}
-                    staticOnly={true}
-                    style={{ pointerEvents: 'none' }}
-                    fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{emoji.char}</span>}
-                  />
-                </button>
-              ))}
+              {displayedEmojis.map((emoji) => {
+                const isHovered = isAnimationsEnabled && hoveredGridEmoji === emoji.id;
+                return (
+                  <button
+                    key={emoji.id}
+                    type="button"
+                    onClick={() => handleSelect(emoji.char)}
+                    aria-label={emoji.char}
+                    className="flex items-center justify-center cursor-pointer rounded-xl transition-all hover:scale-115"
+                    style={{
+                      width: 36,
+                      height: 36,
+                      border: 'none',
+                      background: 'transparent',
+                      padding: 0,
+                      borderRadius: '10px',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)';
+                      setHoveredGridEmoji(emoji.id);
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = 'transparent';
+                      setHoveredGridEmoji((prev) => (prev === emoji.id ? null : prev));
+                    }}
+                  >
+                    <AnimatedEmoji
+                      emoji={emoji.char}
+                      size={28}
+                      autoplay={isHovered}
+                      loop={true}
+                      isPlaying={isHovered}
+                      staticOnly={!isAnimationsEnabled ? true : !isHovered}
+                      onClick={() => handleSelect(emoji.char)}
+                      fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{emoji.char}</span>}
+                    />
+                  </button>
+                );
+              })}
             </div>
           </motion.div>
         )}
@@ -505,7 +545,7 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                 borderRadius: '50%',
                 backgroundColor: '#212121',
                 bottom: '-18px',
-                ...(isOwn ? { right: '18px' } : { left: '18px' }),
+                ...(isOwn ? { right: '14px' } : { left: '14px' }),
                 boxShadow: '0 2px 4px rgba(0, 0, 0, 0.3)',
                 zIndex: 1,
               }}
@@ -669,7 +709,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ duration: 0.12 }}
-      className="fixed z-[300] select-none flex flex-col items-center"
+      className="fixed z-[300] select-none flex flex-col"
       style={{
         left: menu.x,
         top: menu.y,
@@ -689,17 +729,18 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
       </div>
 
       <motion.div
-        initial={{ x: '-50%' }}
+        initial={{ opacity: 0, scale: 0.95 }}
         animate={{
-          x: '-50%',
           opacity: isExpanded ? 0 : 1,
           scale: isExpanded ? 0.95 : 1,
           y: isExpanded ? -6 : 0,
           pointerEvents: isExpanded ? 'none' : 'auto',
         }}
         transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="select-none overflow-hidden absolute top-[56px] left-1/2 z-[1]"
+        className="select-none overflow-hidden absolute top-[56px] z-[1]"
         style={{
+          left: menu.isOwn ? 0 : 'auto',
+          right: menu.isOwn ? 'auto' : 0,
           minWidth: '180px',
           width: 'max-content',
           backgroundColor: '#212121',

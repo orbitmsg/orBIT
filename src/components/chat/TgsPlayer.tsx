@@ -561,7 +561,7 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
             hasFinishedNonLoopRef.current = true;
             playbackCoordinator.releasePlayback(playerIdRef.current);
             isPlaybackGrantedRef.current = false;
-            anim.goToAndStop(0, true);
+            anim.pause();
           }
         });
 

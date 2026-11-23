@@ -92,15 +92,20 @@ export const ChatListItem = React.memo(({
 
   if (chat.id === 'system_support') return null;
 
-  const baseBg = isLightTheme
-    ? 'var(--chat-list-bg, #f5f5f5)'
-    : 'var(--chat-list-bg, #2b2d31)';
-  const rowBg = isActive
-    ? 'color-mix(in srgb, var(--accent-color, #5865F2) 15%, var(--chat-list-bg, #2b2d31))'
+  const rowBg = isLightTheme
+    ? isActive
+      ? '#dcdcdc'
+      : isHovered
+      ? '#e8e8e8'
+      : 'transparent'
+    : isActive
+    ? isHovered
+      ? 'rgba(255, 255, 255, 0.12)'
+      : 'rgba(255, 255, 255, 0.07)'
     : isHovered
-    ? `color-mix(in srgb, ${isLightTheme ? '#000000' : '#ffffff'} 5%, ${baseBg})`
+    ? 'rgba(255, 255, 255, 0.10)'
     : 'transparent';
-  const ringColor = isActive || isHovered ? rowBg : baseBg;
+  const ringColor = isActive || isHovered ? (isLightTheme ? '#dcdcdc' : '#2d2d2d') : (isLightTheme ? '#f5f5f5' : '#212121');
 
   return (
     <div
@@ -108,11 +113,11 @@ export const ChatListItem = React.memo(({
       onContextMenu={(e) => onContextMenu(e, chat.id)}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="group relative cursor-pointer"
+      className="group relative cursor-pointer select-none active:scale-[0.98] transition-all duration-100 ease-out"
       style={{
-        borderRadius: '10px',
-        margin: '2.5px 2px 2.5px 6px',
-        width: 'calc(100% - 8px)',
+        borderRadius: '12px',
+        margin: '5px 4px 5px 6px',
+        width: 'calc(100% - 10px)',
         backgroundColor: rowBg,
         border: 'none',
         outline: 'none',
@@ -122,19 +127,19 @@ export const ChatListItem = React.memo(({
         contentVisibility: 'auto',
         containIntrinsicSize: '72px',
         willChange: 'transform',
-        transition: 'background-color 0.12s ease',
+        transition: 'transform 0.08s ease-out, background-color 0.12s ease',
       }}
     >
       <div className="flex justify-between items-center min-w-0">
         <div style={{ width: 49, height: 49, marginRight: 12, flexShrink: 0, position: 'relative' }}>
           {chat.id === 'notes' ? (
-            <NotesAvatar className="w-[49px] h-[49px]" style={{ borderRadius: '14px' }} />
+            <NotesAvatar className="w-[49px] h-[49px] rounded-full" style={{ borderRadius: '9999px' }} />
           ) : chat.avatarUrl ? (
-            <Avatar src={chat.avatarUrl} alt={chat.name} className="w-[49px] h-[49px]" style={{ borderRadius: '14px' }} />
+            <Avatar src={chat.avatarUrl} alt={chat.name} className="w-[49px] h-[49px] rounded-full" style={{ borderRadius: '9999px' }} />
           ) : chat.type === 'bot' ? (
-            <BotAvatar className="w-[49px] h-[49px]" style={{ borderRadius: '14px' }} />
+            <BotAvatar className="w-[49px] h-[49px] rounded-full" style={{ borderRadius: '9999px' }} />
           ) : (
-            <Avatar src={chat.avatarUrl} alt={chat.name} className="w-[49px] h-[49px]" style={{ borderRadius: '14px' }} />
+            <Avatar src={chat.avatarUrl} alt={chat.name} className="w-[49px] h-[49px] rounded-full" style={{ borderRadius: '9999px' }} />
           )}
           {chat.type === 'private' && chat.id !== 'notes' && (
             <OnlineIndicator
@@ -228,9 +233,9 @@ export const ChatListItem = React.memo(({
                 </span>
               )}
             </div>
-            <div className="ml-auto flex items-center flex-shrink-0" style={{ gap: 4 }}>
+            <div className="ml-auto flex items-center flex-shrink-0">
               {status && (
-                <div style={{ display: 'flex', alignItems: 'center', transform: 'translateY(-1.5px)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', transform: 'translateY(-1.5px)', marginLeft: '10px', marginRight: '5px' }}>
                   <MessageStatus
                     status={status}
                     isOwn={true}
@@ -372,29 +377,30 @@ export const ArchiveListItem = React.memo(({
       onClick={onOpenArchive}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="group relative cursor-pointer"
+      className="group relative cursor-pointer select-none active:scale-[0.98] transition-all duration-100 ease-out"
       style={{
-        borderRadius: '10px',
-        margin: '2.5px 2px 2.5px 6px',
-        width: 'calc(100% - 8px)',
+        borderRadius: '12px',
+        margin: '5px 4px 5px 6px',
+        width: 'calc(100% - 10px)',
         backgroundColor: isHovered
-          ? 'var(--surface-hover, rgba(128, 128, 128, 0.08))'
+          ? 'rgba(255, 255, 255, 0.10)'
           : 'transparent',
         border: 'none',
         outline: 'none',
         padding: '8px 8px 8px 6px',
         minHeight: 60,
         boxSizing: 'border-box',
-        transition: 'background-color 0.12s ease',
+        transition: 'transform 0.08s ease-out, background-color 0.12s ease',
       }}
     >
       <div className="flex justify-between items-center min-w-0">
         <div style={{ width: 49, height: 49, marginRight: 12, flexShrink: 0, position: 'relative' }}>
           <div
+            className="rounded-full"
             style={{
               width: 49,
               height: 49,
-              borderRadius: '14px',
+              borderRadius: '9999px',
               backgroundColor: 'var(--surface-container-strong, rgba(128, 128, 128, 0.16))',
               display: 'flex',
               alignItems: 'center',

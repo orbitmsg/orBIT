@@ -336,8 +336,8 @@ export const AddGroupMemberModal: React.FC<AddGroupMemberModalProps> = ({
                           <Avatar
                             src={contact.avatarUrl}
                             alt={contact.name}
-                            className="w-9 h-9 rounded-[14px] flex-shrink-0 object-cover"
-                            style={{ borderRadius: '14px' }}
+                            className="w-9 h-9 rounded-full flex-shrink-0 object-cover"
+                            style={{ borderRadius: '9999px' }}
                           />
                           <OnlineIndicator
                             online={contact.online}

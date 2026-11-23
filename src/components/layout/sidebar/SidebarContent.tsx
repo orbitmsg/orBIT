@@ -636,7 +636,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                     <Avatar
                       src={searchChannelResult.avatarUrl}
                       alt={searchChannelResult.name}
-                      className="w-12 h-12 rounded-[14px] flex-shrink-0"
+                      className="w-12 h-12 rounded-full flex-shrink-0"
                     />
                     <div className="flex-1 min-w-0" style={{ transform: 'translateY(-6px)' }}>
                       <div className="flex items-center gap-1.5">
@@ -718,7 +718,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                         <Avatar
                           src={user.avatar_url}
                           alt={user.nickname}
-                          className="w-12 h-12 rounded-[14px] flex-shrink-0"
+                          className="w-12 h-12 rounded-full flex-shrink-0"
                         />
                         <div className="flex-1 min-w-0" style={{ transform: 'translateY(-6px)' }}>
                           <div className="flex items-center gap-1.5">

@@ -325,11 +325,12 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
             }}
           >
             <div
+              className="rounded-full"
               style={{
                 position: 'relative',
                 width: '80px',
                 height: '80px',
-                borderRadius: '20px',
+                borderRadius: '9999px',
                 flexShrink: 0,
                 backgroundColor: 'transparent',
               }}
@@ -339,10 +340,11 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                   type="button"
                   onClick={handleOpenAvatar}
                   aria-label={effectiveChat.name}
+                  className="rounded-full"
                   style={{
                     width: '100%',
                     height: '100%',
-                    borderRadius: '20px',
+                    borderRadius: '9999px',
                     overflow: 'hidden',
                     padding: 0,
                     border: 'none',
@@ -364,24 +366,25 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                   <Avatar
                     src={displayAvatarUrl}
                     alt={effectiveChat.name}
-                    className="w-20 h-20 rounded-[20px]"
-                    style={{ width: '80px', height: '80px', fontSize: '32px', borderRadius: '20px' }}
+                    className="w-20 h-20 rounded-full"
+                    style={{ width: '80px', height: '80px', fontSize: '32px', borderRadius: '9999px' }}
                   />
                 </button>
               ) : (
                 <div
+                  className="rounded-full"
                   style={{
                     width: '100%',
                     height: '100%',
-                    borderRadius: '20px',
+                    borderRadius: '9999px',
                     overflow: 'hidden',
                   }}
                 >
                   <Avatar
                     src={displayAvatarUrl}
                     alt={effectiveChat.name}
-                    className="w-20 h-20 rounded-[20px]"
-                    style={{ width: '80px', height: '80px', fontSize: '32px', borderRadius: '20px' }}
+                    className="w-20 h-20 rounded-full"
+                    style={{ width: '80px', height: '80px', fontSize: '32px', borderRadius: '9999px' }}
                   />
                 </div>
               )}

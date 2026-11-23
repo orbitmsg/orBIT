@@ -128,13 +128,13 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             {isMobileView && (
               <div className="relative flex-shrink-0">
                 {activeChatId === 'notes' ? (
-                  <NotesAvatar className="w-10 h-10" style={{ borderRadius: '12px' }} />
+                  <NotesAvatar className="w-10 h-10 rounded-full" style={{ borderRadius: '9999px' }} />
                 ) : activeChat?.avatarUrl ? (
-                  <Avatar src={activeChat?.avatarUrl} alt={activeChat?.name} className="w-10 h-10 rounded-[12px] flex-shrink-0" style={{ borderRadius: '12px' }} />
+                  <Avatar src={activeChat?.avatarUrl} alt={activeChat?.name} className="w-10 h-10 rounded-full flex-shrink-0" style={{ borderRadius: '9999px' }} />
                 ) : activeChat?.type === 'bot' ? (
-                  <BotAvatar className="w-10 h-10" style={{ borderRadius: '12px' }} />
+                  <BotAvatar className="w-10 h-10 rounded-full" style={{ borderRadius: '9999px' }} />
                 ) : (
-                  <Avatar src={activeChat?.avatarUrl} alt={activeChat?.name} className="w-10 h-10 rounded-[12px] flex-shrink-0" style={{ borderRadius: '12px' }} />
+                  <Avatar src={activeChat?.avatarUrl} alt={activeChat?.name} className="w-10 h-10 rounded-full flex-shrink-0" style={{ borderRadius: '9999px' }} />
                 )}
                 {(!activeChat?.type || activeChat.type === 'private') && activeChatId !== 'notes' && (
                   <OnlineIndicator

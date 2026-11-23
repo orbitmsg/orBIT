@@ -112,8 +112,8 @@ export const FriendRequestsModal: React.FC<FriendRequestsModalProps> = ({
                       <Avatar
                         src={req.avatarUrl}
                         alt={req.senderNickname}
-                        className="w-10 h-10 rounded-[14px]"
-                        style={{ borderRadius: '14px' }}
+                        className="w-10 h-10 rounded-full"
+                        style={{ borderRadius: '9999px' }}
                       />
                       <div className="min-w-0 flex flex-col">
                         <span className="text-sm font-semibold text-[var(--text-main)] truncate leading-tight">

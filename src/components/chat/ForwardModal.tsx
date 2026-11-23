@@ -215,10 +215,11 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                       <div style={{ flexShrink: 0, position: 'relative' }}>
                         {isNotes ? (
                           <div
+                            className="rounded-full"
                             style={{
                               width: '40px',
                               height: '40px',
-                              borderRadius: '14px',
+                              borderRadius: '9999px',
                               backgroundColor: 'var(--accent-color, #9b7dd4)',
                               display: 'flex',
                               alignItems: 'center',
@@ -232,8 +233,8 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                           <Avatar
                             src={(chat as Chat).avatarUrl}
                             alt={chat.name}
-                            className="w-10 h-10 rounded-[14px]"
-                            style={{ borderRadius: '14px' }}
+                            className="w-10 h-10 rounded-full"
+                            style={{ borderRadius: '9999px' }}
                           />
                         )}
                       </div>

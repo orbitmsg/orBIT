@@ -425,9 +425,9 @@ export const GroupInviteModal: React.FC<GroupInviteModalProps> = ({
           onClick={(e) => e.stopPropagation()}
         >
           <div
-            className="w-[92px] h-[92px] rounded-[14px] overflow-hidden flex items-center justify-center flex-shrink-0"
+            className="w-[92px] h-[92px] rounded-full overflow-hidden flex items-center justify-center flex-shrink-0"
             style={{
-              borderRadius: '14px',
+              borderRadius: '9999px',
               backgroundColor: 'var(--surface-container, rgba(255, 255, 255, 0.08))',
             }}
           >

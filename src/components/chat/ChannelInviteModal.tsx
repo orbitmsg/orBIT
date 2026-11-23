@@ -217,8 +217,8 @@ export const ChannelInviteModal: React.FC<ChannelInviteModalProps> = ({
               <Avatar
                 src={channelAvatarUrl}
                 alt={displayName}
-                className="w-[84px] h-[84px] rounded-[14px] shadow-xl"
-                style={{ width: '84px', height: '84px', borderRadius: '14px' }}
+                className="w-[84px] h-[84px] rounded-full shadow-xl"
+                style={{ width: '84px', height: '84px', borderRadius: '9999px' }}
               />
               <div
                 className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full flex items-center justify-center shadow-md"

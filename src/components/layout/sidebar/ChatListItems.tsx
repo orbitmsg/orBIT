@@ -133,12 +133,12 @@ export const ChatListItem = React.memo(({
       className="group relative cursor-pointer select-none transition-colors duration-120 ease-out"
       style={{
         borderRadius: '12px',
-        margin: '1px 4px 1px 6px',
-        width: 'calc(100% - 10px)',
+        margin: '1px 8px',
+        width: 'calc(100% - 16px)',
         backgroundColor: rowBg,
         border: 'none',
         outline: 'none',
-        padding: '4px 8px 4px 6px',
+        padding: '4px 8px 4px 8px',
         minHeight: 57,
         boxSizing: 'border-box',
         contentVisibility: 'auto',
@@ -269,9 +269,9 @@ export const ChatListItem = React.memo(({
                 </span>
               )}
             </div>
-            <div className="ml-auto flex items-center flex-shrink-0" style={{ marginRight: '15px' }}>
+            <div className="ml-auto flex items-center flex-shrink-0" style={{ marginRight: '5px' }}>
               {status && (
-                <div style={{ display: 'flex', alignItems: 'center', marginRight: '5px', transform: 'translateY(1px)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', marginRight: '5px', transform: 'translateY(-1.5px)' }}>
                   <MessageStatus
                     status={status}
                     isOwn={true}
@@ -433,14 +433,14 @@ export const ArchiveListItem = React.memo(({
       className="group relative cursor-pointer select-none transition-colors duration-120 ease-out"
       style={{
         borderRadius: '12px',
-        margin: '1px 4px 1px 6px',
-        width: 'calc(100% - 10px)',
+        margin: '1px 8px',
+        width: 'calc(100% - 16px)',
         backgroundColor: isHovered
           ? 'rgba(255, 255, 255, 0.10)'
           : 'transparent',
         border: 'none',
         outline: 'none',
-        padding: '4px 8px 4px 6px',
+        padding: '4px 8px 4px 8px',
         minHeight: 57,
         boxSizing: 'border-box',
         position: 'relative',

@@ -778,8 +778,8 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
           className="overlay-scroll-track"
           onMouseDown={(e) => handleScrollbarTrackMouseDown(e, chatListScrollRef.current)}
           style={{
-            top: '4px',
-            bottom: '4px',
+            top: '6px',
+            bottom: '6px',
             opacity: 0,
             transition: 'opacity 0.2s ease',
             pointerEvents: 'auto',
@@ -791,7 +791,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
           className="overlay-scroll-thumb"
           onMouseDown={(e) => handleScrollbarThumbMouseDown(e, chatListScrollRef.current)}
           style={{
-            top: '4px',
+            top: '6px',
             opacity: 0,
             transition: 'opacity 0.2s ease',
             willChange: 'transform',

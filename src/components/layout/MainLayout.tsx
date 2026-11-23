@@ -1238,11 +1238,11 @@ export const MainLayout = () => {
             <div
               className="flex-1 min-w-0 h-full flex flex-col"
               style={{
-                borderRadius: isMobileView ? 0 : '16px',
+                borderRadius: isMobileView ? 0 : '22px',
                 overflow: 'hidden',
                 backgroundColor: '#212121',
                 boxShadow: isMobileView ? 'none' : '0 4px 24px rgba(0, 0, 0, 0.25)',
-                border: isMobileView ? 'none' : '1px solid rgba(255, 255, 255, 0.05)',
+                border: 'none',
               }}
             >
               {activeChatObj && activeChatObj.type === 'group' && (currentView === 'chats' || currentView === 'settings') ? (

@@ -242,12 +242,13 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
               </button>
 
               <div
-                className="flex-1 flex items-center gap-2 px-3 py-1.5 transition-colors focus-within:ring-1 focus-within:ring-[var(--accent-color,#917bbd)]"
+                className="flex-1 flex items-center gap-2 px-3 py-1.5 transition-colors"
                 style={{
                   height: '38px',
                   borderRadius: '9999px',
                   backgroundColor: 'rgba(0, 0, 0, 0.28)',
-                  border: '1px solid rgba(255, 255, 255, 0.06)',
+                  border: 'none',
+                  outline: 'none',
                   boxSizing: 'border-box',
                 }}
               >

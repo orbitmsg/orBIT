@@ -399,7 +399,8 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
         )}
 
         <div
-          className="relative flex-1 min-h-0 flex flex-col"
+          className="relative flex-1 min-h-0 flex flex-col overflow-hidden"
+          style={{ isolation: 'isolate', transform: 'translateZ(0)' }}
           onMouseEnter={showChatScrollbar}
           onMouseLeave={handleChatListMouseLeave}
         >
@@ -782,7 +783,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
           onMouseDown={(e) => handleScrollbarTrackMouseDown(e, chatListScrollRef.current)}
           style={{
             top: '6px',
-            bottom: '6px',
+            bottom: '18px',
             opacity: 0,
             transition: 'opacity 0.2s ease',
             pointerEvents: 'auto',

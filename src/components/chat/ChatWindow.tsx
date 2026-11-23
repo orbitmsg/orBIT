@@ -839,6 +839,8 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     setShowFloatingDate,
     setFloatingDate,
     setFloatingDateOffsetY,
+    headerHeight,
+    inputHeight,
   });
 
   const isChannelOwner = useMemo(() => {

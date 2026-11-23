@@ -969,8 +969,8 @@ export const MainLayout = () => {
     thumb.style.display = 'block';
     track.style.display = 'block';
 
-    const trackHeight = track.clientHeight || Math.max(0, clientHeight - 128);
-    const thumbHeight = Math.max(24, (trackHeight / scrollHeight) * trackHeight);
+    const trackHeight = Math.max(20, track.getBoundingClientRect().height || track.clientHeight || (clientHeight - 24));
+    const thumbHeight = Math.max(24, Math.min(trackHeight, (trackHeight / scrollHeight) * trackHeight));
     const maxTop = Math.max(0, trackHeight - thumbHeight);
     const scrollableDistance = scrollHeight - clientHeight;
     const ratio = scrollableDistance > 0 ? scrollTop / scrollableDistance : 0;
@@ -1207,6 +1207,8 @@ export const MainLayout = () => {
                 backgroundColor: '#212121',
                 boxShadow: isMobileView ? 'none' : '0 4px 24px rgba(0, 0, 0, 0.25)',
                 border: 'none',
+                isolation: 'isolate',
+                transform: 'translateZ(0)',
               }}
             >
               {activeChatObj && activeChatObj.type === 'group' && (currentView === 'chats' || currentView === 'settings') ? (

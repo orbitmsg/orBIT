@@ -10,7 +10,7 @@ export function handleScrollbarThumbMouseDown(
   const startScrollTop = container.scrollTop;
   const scrollableHeight = container.scrollHeight - container.clientHeight;
   const thumbEl = e.currentTarget;
-  const trackEl = thumbEl.parentElement?.querySelector('.overlay-scroll-track') as HTMLElement | null;
+  const trackEl = (thumbEl.parentElement?.querySelector('.overlay-scroll-track') || thumbEl.parentElement?.querySelector('.chat-overlay-scroll-track')) as HTMLElement | null;
   const measuredTrackHeight = trackEl ? trackEl.getBoundingClientRect().height : 0;
   const trackHeight = measuredTrackHeight > 0 ? measuredTrackHeight : Math.max(1, container.clientHeight - 36);
   const measuredThumbHeight = thumbEl.getBoundingClientRect().height;

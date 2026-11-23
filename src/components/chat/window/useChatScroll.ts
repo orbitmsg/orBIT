@@ -38,6 +38,8 @@ export interface UseChatScrollProps {
   setShowFloatingDate: (v: boolean) => void;
   setFloatingDate: (v: string) => void;
   setFloatingDateOffsetY: (v: number) => void;
+  headerHeight?: number;
+  inputHeight?: number;
 }
 
 export interface UseChatScrollReturn {
@@ -82,6 +84,8 @@ export const useChatScroll = ({
   setShowFloatingDate,
   setFloatingDate,
   setFloatingDateOffsetY,
+  headerHeight,
+  inputHeight,
 }: UseChatScrollProps): UseChatScrollReturn => {
   const floatingDateRef = useRef<string | null>(null);
   const scrollRafRef = useRef<number | null>(null);
@@ -98,13 +102,15 @@ export const useChatScroll = ({
       setChatThumb(null);
       return;
     }
-    const trackHeight = clientHeight - 12;
-    const thumbHeight = Math.max(24, (clientHeight / scrollHeight) * trackHeight);
-    const maxTop = trackHeight - thumbHeight;
+    const topOffset = (headerHeight || 52) + 6;
+    const bottomOffset = (inputHeight || 64) + 6;
+    const trackHeight = Math.max(20, clientHeight - topOffset - bottomOffset);
+    const thumbHeight = Math.max(24, (trackHeight / scrollHeight) * trackHeight);
+    const maxTop = Math.max(0, trackHeight - thumbHeight);
     const scrollableDistance = scrollHeight - clientHeight;
     const ratio = scrollableDistance > 0 ? scrollTop / scrollableDistance : 0;
     setChatThumb({ top: maxTop * ratio, height: thumbHeight });
-  }, [messagesContainerRef]);
+  }, [messagesContainerRef, headerHeight, inputHeight]);
 
   const triggerChatActive = useCallback(() => {
     updateChatThumb();

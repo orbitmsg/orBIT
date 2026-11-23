@@ -7,7 +7,7 @@ import {
   getEmojiByChar,
 } from '../../lib/emoji-data';
 import { AnimatedEmoji, resolveEmojiSource } from './AnimatedEmoji';
-import { ReactionGridCanvas, type ReactionCanvasItem } from './ReactionGridCanvas';
+import { ReactionGridCanvas, toAbsoluteUrl, type ReactionCanvasItem } from './ReactionGridCanvas';
 import { tgsMasterTicker } from './TgsPlayer';
 import { useChatStore } from '../../store/useChatStore';
 import {
@@ -220,6 +220,16 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
   const [hoveredGridEmoji, setHoveredGridEmoji] = useState<string | null>(null);
 
   const [recentEmojis, setRecentEmojis] = useState<string[]>([...DEFAULT_QUICK_REACTIONS]);
+  const [readyCanvasIds, setReadyCanvasIds] = useState<Set<string>>(() => new Set());
+
+  const handleItemReady = useCallback((id: string) => {
+    setReadyCanvasIds((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -318,13 +328,14 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
 
     if (!isExpanded) {
       return recentEmojis.slice(0, 7).map((emoji, idx) => {
-        const tgsUrl = resolveEmojiSource(undefined, undefined, undefined, emoji) || '';
+        const raw = resolveEmojiSource(undefined, undefined, undefined, emoji) || '';
+        const tgsUrl = toAbsoluteUrl(raw);
         return {
           id: `quick_${emoji}`,
           tgsUrl,
-          x: 8 + idx * 36,
-          y: 5,
-          size: 34,
+          x: 11 + idx * 36,
+          y: 8,
+          size: 28,
         };
       }).filter((item) => Boolean(item.tgsUrl));
     }
@@ -332,13 +343,14 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
     return displayedEmojis.map((emoji, idx) => {
       const col = idx % 7;
       const row = Math.floor(idx / 7);
-      const tgsUrl = resolveEmojiSource(undefined, undefined, emoji.id, emoji.char) || '';
+      const raw = resolveEmojiSource(undefined, undefined, emoji.id, emoji.char) || '';
+      const tgsUrl = toAbsoluteUrl(raw);
       return {
         id: `grid_${emoji.id}`,
         tgsUrl,
-        x: 10 + col * 40,
-        y: 48 + row * 40,
-        size: 36,
+        x: 14 + col * 40,
+        y: 52 + row * 40,
+        size: 28,
       };
     }).filter((item) => Boolean(item.tgsUrl));
   }, [isAnimationsEnabled, isExpanded, recentEmojis, displayedEmojis]);
@@ -385,7 +397,9 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
           scrollTop={isExpanded ? gridScrollTop : 0}
           items={canvasItems}
           hoveredId={isExpanded ? (hoveredGridEmoji ? `grid_${hoveredGridEmoji}` : null) : (hoveredQuickReaction ? `quick_${hoveredQuickReaction}` : null)}
+          isExpanded={isExpanded}
           isAnimationsEnabled={isAnimationsEnabled}
+          onItemReady={handleItemReady}
         />
         <div className="flex items-center justify-between px-2 w-full h-[44px] flex-shrink-0 relative z-[2]">
         <div
@@ -403,6 +417,7 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                 className="flex items-center gap-[2px] h-full"
               >
                 {recentEmojis.slice(0, 7).map((emoji) => {
+                  const isReady = isAnimationsEnabled && readyCanvasIds.has(`quick_${emoji}`);
                   return (
                     <button
                       key={emoji}
@@ -429,8 +444,8 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                         autoplay={false}
                         loop={false}
                         staticOnly={true}
-                        style={{ opacity: isAnimationsEnabled ? 0 : 1 }}
-                        fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1, opacity: isAnimationsEnabled ? 0 : 1 }}>{emoji}</span>}
+                        style={{ opacity: isReady ? 0 : 1 }}
+                        fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1, opacity: isReady ? 0 : 1 }}>{emoji}</span>}
                       />
                     </button>
                   );
@@ -511,6 +526,7 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
           >
             <div className="grid grid-cols-7 gap-1 justify-items-center pt-1">
               {displayedEmojis.map((emoji) => {
+                const isReady = isAnimationsEnabled && readyCanvasIds.has(`grid_${emoji.id}`);
                 return (
                   <button
                     key={emoji.id}
@@ -541,8 +557,8 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                       autoplay={false}
                       loop={false}
                       staticOnly={true}
-                      style={{ opacity: isAnimationsEnabled ? 0 : 1 }}
-                      fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1, opacity: isAnimationsEnabled ? 0 : 1 }}>{emoji.char}</span>}
+                      style={{ opacity: isReady ? 0 : 1 }}
+                      fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1, opacity: isReady ? 0 : 1 }}>{emoji.char}</span>}
                     />
                   </button>
                 );

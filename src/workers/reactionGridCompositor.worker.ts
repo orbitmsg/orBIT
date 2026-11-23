@@ -7,6 +7,7 @@ let currentScrollTop = 0;
 let hoveredId: string | null = null;
 let running = false;
 let animFrameId: number | null = null;
+let isExpanded = false;
 
 interface WorkerItem {
   id: string;
@@ -25,17 +26,63 @@ const frameCache = new Map<string, ImageBitmap>();
 const pendingBitmaps = new Set<string>();
 const MAX_CACHED_BITMAPS = 1800;
 
+function fetchBinary(url: string): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => {
+    try {
+      fetch(url)
+        .then((res) => {
+          if (res.ok || res.status === 0) {
+            return res.arrayBuffer();
+          }
+          throw new Error(String(res.status));
+        })
+        .then((buf) => {
+          if (buf && buf.byteLength > 0) {
+            resolve(buf);
+          } else {
+            throw new Error('Empty buffer');
+          }
+        })
+        .catch(() => {
+          const xhr = new XMLHttpRequest();
+          xhr.open('GET', url, true);
+          xhr.responseType = 'arraybuffer';
+          xhr.onload = () => {
+            if ((xhr.status === 200 || xhr.status === 0) && xhr.response && (xhr.response as ArrayBuffer).byteLength > 0) {
+              resolve(xhr.response as ArrayBuffer);
+            } else {
+              reject(new Error(String(xhr.status)));
+            }
+          };
+          xhr.onerror = () => reject(new Error('XHR error'));
+          xhr.send();
+        });
+    } catch {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', url, true);
+      xhr.responseType = 'arraybuffer';
+      xhr.onload = () => {
+        if ((xhr.status === 200 || xhr.status === 0) && xhr.response && (xhr.response as ArrayBuffer).byteLength > 0) {
+          resolve(xhr.response as ArrayBuffer);
+        } else {
+          reject(new Error(String(xhr.status)));
+        }
+      };
+      xhr.onerror = () => reject(new Error('XHR error'));
+      xhr.send();
+    }
+  });
+}
+
 async function initWasm(wasmUrl: string) {
   if (wasmExports) return;
-  const res = await fetch(wasmUrl);
-  const buffer = await res.arrayBuffer();
+  const buffer = await fetchBinary(wasmUrl);
   const { instance } = await WebAssembly.instantiate(buffer, {});
   wasmExports = instance.exports;
 }
 
 async function loadTgs(url: string): Promise<string> {
-  const res = await fetch(url);
-  const buffer = await res.arrayBuffer();
+  const buffer = await fetchBinary(url);
   if (typeof DecompressionStream !== 'undefined') {
     try {
       const ds = new DecompressionStream('gzip');
@@ -43,7 +90,15 @@ async function loadTgs(url: string): Promise<string> {
       const stream = blob.stream().pipeThrough(ds);
       const decompressed = await new Response(stream).arrayBuffer();
       return new TextDecoder().decode(decompressed);
-    } catch {}
+    } catch {
+      try {
+        const ds = new DecompressionStream('deflate');
+        const blob = new Blob([buffer]);
+        const stream = blob.stream().pipeThrough(ds);
+        const decompressed = await new Response(stream).arrayBuffer();
+        return new TextDecoder().decode(decompressed);
+      } catch {}
+    }
   }
   return new TextDecoder().decode(buffer);
 }
@@ -81,6 +136,13 @@ function tick(now: number) {
   if (canvas && context && wasmExports) {
     context.clearRect(0, 0, canvas.width, canvas.height);
 
+    if (isExpanded) {
+      context.save();
+      context.beginPath();
+      context.rect(0, 44 * dpr, canvas.width, (viewportHeight - 44) * dpr);
+      context.clip();
+    }
+
     for (const item of itemsMap.values()) {
       const screenY = item.y - currentScrollTop;
       const screenX = item.x;
@@ -100,6 +162,7 @@ function tick(now: number) {
                 item.handle = res.handle;
                 item.frameCount = res.frameCount;
                 item.frameRate = res.frameRate;
+                self.postMessage({ type: 'itemReady', payload: { id: item.id } });
               }
             })
             .catch(() => {})
@@ -155,6 +218,10 @@ function tick(now: number) {
         }
       }
     }
+
+    if (isExpanded) {
+      context.restore();
+    }
   }
 
   animFrameId = requestAnimationFrame(tick);
@@ -167,12 +234,22 @@ self.onmessage = async (e: MessageEvent) => {
     canvas = payload.canvas;
     dpr = payload.dpr || 1;
     viewportHeight = payload.height || 320;
+    isExpanded = Boolean(payload.isExpanded);
     if (canvas) {
       canvas.width = Math.round((payload.width || 296) * dpr);
       canvas.height = Math.round((payload.height || 320) * dpr);
       context = canvas.getContext('2d');
     }
-    await initWasm(payload.wasmUrl || '/tlottie.wasm');
+    if (payload.wasmBuffer) {
+      try {
+        const { instance } = await WebAssembly.instantiate(payload.wasmBuffer, {});
+        wasmExports = instance.exports;
+      } catch {
+        await initWasm(payload.wasmUrl || '/tlottie.wasm');
+      }
+    } else {
+      await initWasm(payload.wasmUrl || '/tlottie.wasm');
+    }
     if (!running) {
       running = true;
       animFrameId = requestAnimationFrame(tick);
@@ -198,6 +275,10 @@ self.onmessage = async (e: MessageEvent) => {
         existing.x = item.x;
         existing.y = item.y;
         existing.size = item.size;
+        existing.tgsUrl = item.tgsUrl;
+        if (existing.handle) {
+          self.postMessage({ type: 'itemReady', payload: { id: existing.id } });
+        }
       } else {
         itemsMap.set(item.id, { ...item });
       }
@@ -206,8 +287,13 @@ self.onmessage = async (e: MessageEvent) => {
     currentScrollTop = payload.scrollTop || 0;
   } else if (type === 'setHovered') {
     hoveredId = payload.hoveredId || null;
+  } else if (type === 'setExpanded') {
+    isExpanded = Boolean(payload.isExpanded);
   } else if (type === 'resize') {
     viewportHeight = payload.height;
+    if (payload.isExpanded !== undefined) {
+      isExpanded = Boolean(payload.isExpanded);
+    }
     if (canvas) {
       canvas.width = Math.round(payload.width * dpr);
       canvas.height = Math.round(payload.height * dpr);

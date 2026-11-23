@@ -91,7 +91,7 @@ export const MessageStatus: React.FC<MessageStatusProps> = ({ status, className 
         width="18"
         height="12"
         className={`status-checks ${isRead ? 'is-read' : ''} ${className}`}
-        style={{ ...statusStyle, ...customVars }}
+        style={{ flexShrink: 0, transform: 'translateY(1.2px)', ...customVars }}
         aria-hidden="true"
       >
         <path className="check-1" d="M3 8.5L7 12.5L15.5 4" />

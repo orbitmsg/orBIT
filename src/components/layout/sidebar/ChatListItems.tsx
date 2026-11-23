@@ -269,9 +269,9 @@ export const ChatListItem = React.memo(({
                 </span>
               )}
             </div>
-            <div className="ml-auto flex items-center flex-shrink-0" style={{ marginRight: '10px' }}>
+            <div className="ml-auto flex items-center flex-shrink-0" style={{ marginRight: '15px' }}>
               {status && (
-                <div style={{ display: 'flex', alignItems: 'center', transform: 'translateY(-1.5px)', marginRight: '10px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', marginRight: '5px' }}>
                   <MessageStatus
                     status={status}
                     isOwn={true}

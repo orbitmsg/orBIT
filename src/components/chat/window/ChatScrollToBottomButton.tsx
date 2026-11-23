@@ -1,6 +1,5 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown } from 'lucide-react';
 
 interface ChatScrollToBottomButtonProps {
   show: boolean;
@@ -31,7 +30,7 @@ export const ChatScrollToBottomButton: React.FC<ChatScrollToBottomButtonProps> =
         width: '48px',
         height: '48px',
         borderRadius: '50%',
-        backgroundColor: 'var(--surface-container, #33363f)',
+        backgroundColor: '#212121',
         color: 'var(--text-main)',
         boxShadow: '0 4px 14px rgba(0, 0, 0, 0.28)',
         border: 'none',
@@ -69,7 +68,16 @@ export const ChatScrollToBottomButton: React.FC<ChatScrollToBottomButtonProps> =
           {unreadCount > 99 ? '99+' : unreadCount}
         </div>
       )}
-      <ChevronDown size={24} strokeWidth={2.4} style={{ color: 'var(--text-main)' }} />
+      <svg
+        viewBox="0 0 24 24"
+        width="24"
+        height="24"
+        fill="currentColor"
+        style={{ color: 'var(--text-main)', flexShrink: 0 }}
+        aria-hidden="true"
+      >
+        <path d="M12 4a1 1 0 0 1 1 1v11.586l4.293-4.293a1 1 0 0 1 1.414 1.414l-6 6a1 1 0 0 1-1.414 0l-6-6a1 1 0 1 1 1.414-1.414L11 16.586V5a1 1 0 0 1 1-1" />
+      </svg>
     </button>
   );
 };

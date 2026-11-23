@@ -12,7 +12,6 @@ interface ResizableSidebarProps {
   style?: React.CSSProperties;
 }
 
-const RESIZE_HANDLE_WIDTH = 6;
 const MOBILE_BREAKPOINT = 680;
 const MIN_CHAT_WIDTH = 300;
 const MAX_WIDTH_PERCENT = 0.75;
@@ -151,15 +150,13 @@ export const ResizableSidebar: React.FC<ResizableSidebarProps> = ({
       {children}
       {!isMobile && resizable && (
         <div
-          className="absolute top-0 right-0 h-full z-10 rounded-full"
+          className="absolute top-0 right-0 h-full z-20 cursor-col-resize select-none"
           style={{
-            width: RESIZE_HANDLE_WIDTH,
+            width: '12px',
             transform: 'translateX(50%)',
-            cursor: 'col-resize',
             background: isResizing ? 'rgba(255, 255, 255, 0.14)' : 'transparent',
             border: 'none',
             outline: 'none',
-            borderRadius: '9999px',
           }}
           onMouseDown={handleMouseDown}
         />

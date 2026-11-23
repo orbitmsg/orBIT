@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo, Suspense, lazy } from 'react';
-import { useChatStore, type Chat, type ChatFolder } from '../../store/useChatStore';
+import { useChatStore, type Chat } from '../../store/useChatStore';
 import { useAuthStore, getInitialNumericId } from '../../store/useAuthStore';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getPusher, getGroupPusher } from '../../utils/pusher';
@@ -46,7 +46,6 @@ const ProfileScreen = lazy(() => lazyRetry(() => import('../chat/ProfileScreen')
 import { MainLayoutModals } from './MainLayoutModals';
 import { useAccountStore } from '../../services/accountManager';
 import { ChatListItem } from './sidebar/ChatListItems';
-import { SidebarFolderRail } from './sidebar/SidebarFolderRail';
 import { ChatContextMenuOverlay } from './sidebar/ChatContextMenuOverlay';
 import { SidebarContent } from './sidebar/SidebarContent';
 import { LobbyChannelsSidebar } from '../chat/lobby/LobbyChannelsSidebar';
@@ -93,13 +92,11 @@ export const MainLayout = () => {
     deletedChatSessions,
     folders,
     activeFolderId,
-    setActiveFolderId,
     _hasHydrated,
   } = useChatStore(useShallow(state => ({
     chats: state.chats,
     folders: state.folders,
     activeFolderId: state.activeFolderId,
-    setActiveFolderId: state.setActiveFolderId,
     activeChatId: state.activeChatId,
     setActiveChat: state.setActiveChat,
     currentView: state.currentView,
@@ -774,17 +771,6 @@ export const MainLayout = () => {
     return nonArchived.filter(chat => setIds.has(chat.id));
   }, [filteredChats, archivedChats, isViewingArchive, activeFolderId, folders]);
 
-  const getFolderUnreadCount = useCallback((folder: ChatFolder) => {
-    const idSet = new Set(folder.chatIds || []);
-    let count = 0;
-    for (const chat of chats) {
-      if (idSet.has(chat.id) && (chat.unreadCount || 0) > 0) {
-        count += chat.unreadCount!;
-      }
-    }
-    return count;
-  }, [chats]);
-
   useEffect(() => {
     if (isViewingArchive && archivedChats.length === 0) {
       setIsViewingArchive(false);
@@ -1024,16 +1010,11 @@ export const MainLayout = () => {
   }, [searchedChats.length, showChatScrollbar]);
 
   const CHAT_MIN_WIDTH = 300;
-  const SIDEBAR_MIN_WIDTH = 320;
 
   const isCallMinimized = useCallStore((state) => state.isMinimized && !!state.activeCall);
   const isVoiceActive = useCallStore((state) => Boolean(state.activeCall && state.callState !== 'idle'));
   const activeChannelId = useChatStore((state) => state.activeChannelId);
   const showCallModalsInWindow = !((window as any).orbita?.openCallWindow);
-
-  const maxSidebarWidth = useMemo(() => {
-    return undefined;
-  }, []);
 
   const handleBannerReconnect = useCallback(() => {
     setIsNetworkOnline(true);
@@ -1176,33 +1157,17 @@ export const MainLayout = () => {
     >
       {(!isMobileView || !activeChatId) && (
         <ResizableSidebar
-          defaultWidth={392}
-          minWidth={SIDEBAR_MIN_WIDTH + 72}
-          maxWidth={maxSidebarWidth ? maxSidebarWidth + 72 : undefined}
+          defaultWidth={320}
+          minWidth={320}
+          maxWidth={400}
           className="flex-none"
-          resizable={false}
+          resizable={!isMobileView}
           style={{
-            padding: isMobileView ? 0 : '4px 8px 8px 8px',
+            padding: isMobileView ? 0 : '4px 8px 8px 20px',
             boxSizing: 'border-box',
           }}
         >
-          <div className="flex h-full w-full select-none" style={{ gap: isMobileView ? 0 : '8px' }}>
-            {!isMobileView && (
-              <SidebarFolderRail
-                activeFolderId={activeFolderId}
-                setActiveFolderId={setActiveFolderId}
-                currentView={currentView}
-                setCurrentView={setCurrentView}
-                folders={folders}
-                getFolderUnreadCount={getFolderUnreadCount}
-                isLightTheme={isLightTheme}
-                onOpenCreateLobby={() => setIsCreateLobbyOpen(true)}
-                onOpenExplore={() => {
-                  setCurrentView('explore');
-                  setActiveChat(null);
-                }}
-              />
-            )}
+          <div className="flex h-full w-full select-none">
             <div
               className="flex-1 min-w-0 h-full flex flex-col"
               style={{

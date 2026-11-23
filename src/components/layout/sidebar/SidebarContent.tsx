@@ -13,6 +13,7 @@ import {
   UserPlus,
   Users,
   Bookmark,
+  Radio,
 } from 'lucide-react';
 import { Avatar } from '../../common/Avatar';
 import { ArchiveListItem } from './ChatListItems';
@@ -311,15 +312,16 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.95, y: -4 }}
                   transition={{ duration: 0.12 }}
-                  className="absolute top-[48px] left-[10px] z-[300] select-none overflow-hidden p-1.5 flex flex-col gap-0.5"
+                  className="absolute top-[48px] left-[10px] z-[300] select-none overflow-hidden flex flex-col"
                   style={{
-                    minWidth: '210px',
-                    backgroundColor: 'rgba(33, 33, 33, 0.78)',
-                    backdropFilter: 'blur(50px)',
-                    WebkitBackdropFilter: 'blur(50px)',
-                    borderRadius: '16px',
+                    minWidth: '240px',
+                    backgroundColor: '#212121',
+                    backdropFilter: 'blur(20px)',
+                    WebkitBackdropFilter: 'blur(20px)',
+                    borderRadius: '12px',
                     border: '1px solid rgba(255, 255, 255, 0.08)',
-                    boxShadow: '0 8px 32px rgba(0, 0, 0, 0.4), 0 0 1px rgba(255, 255, 255, 0.1)',
+                    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.5), 0 0 1px rgba(255, 255, 255, 0.1)',
+                    padding: '6px 4px',
                   }}
                   onClick={(e) => e.stopPropagation()}
                 >
@@ -327,14 +329,14 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                     type="button"
                     onClick={() => {
                       setIsBurgerMenuOpen(false);
-                      onOpenSettings?.();
+                      handleOpenSavedMessages();
                     }}
-                    aria-label={t('mainMenu.settings', 'Настройки')}
-                    className="w-full flex items-center gap-3 px-3 py-2 text-[13.5px] font-normal transition-all hover:bg-[rgba(255,255,255,0.08)] active:scale-[0.98] rounded-xl text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
+                    aria-label={t('mainMenu.saved_messages', 'Избранное')}
+                    className="w-full flex items-center gap-4 px-3.5 h-[42px] text-[14px] font-normal transition-all hover:bg-[rgba(255,255,255,0.08)] active:scale-[0.98] rounded-lg text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
                     style={{ background: 'transparent' }}
                   >
-                    <Settings size={18} className="text-[#aaaaaa] shrink-0" />
-                    <span className="truncate">{t('mainMenu.settings', 'Настройки')}</span>
+                    <Bookmark size={20} className="text-[#aaaaaa] shrink-0" />
+                    <span className="truncate">{t('mainMenu.saved_messages', 'Избранное')}</span>
                   </button>
 
                   <button
@@ -344,10 +346,10 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                       onOpenProfile?.();
                     }}
                     aria-label={t('mainMenu.my_profile', 'Мой профиль')}
-                    className="w-full flex items-center gap-3 px-3 py-2 text-[13.5px] font-normal transition-all hover:bg-[rgba(255,255,255,0.08)] active:scale-[0.98] rounded-xl text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
+                    className="w-full flex items-center gap-4 px-3.5 h-[42px] text-[14px] font-normal transition-all hover:bg-[rgba(255,255,255,0.08)] active:scale-[0.98] rounded-lg text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
                     style={{ background: 'transparent' }}
                   >
-                    <User size={18} className="text-[#aaaaaa] shrink-0" />
+                    <User size={20} className="text-[#aaaaaa] shrink-0" />
                     <span className="truncate">{t('mainMenu.my_profile', 'Мой профиль')}</span>
                   </button>
 
@@ -358,12 +360,14 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                       onOpenAddFriend?.();
                     }}
                     aria-label={t('mainMenu.add_friend', 'Добавить друга')}
-                    className="w-full flex items-center gap-3 px-3 py-2 text-[13.5px] font-normal transition-all hover:bg-[rgba(255,255,255,0.08)] active:scale-[0.98] rounded-xl text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
+                    className="w-full flex items-center gap-4 px-3.5 h-[42px] text-[14px] font-normal transition-all hover:bg-[rgba(255,255,255,0.08)] active:scale-[0.98] rounded-lg text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
                     style={{ background: 'transparent' }}
                   >
-                    <UserPlus size={18} className="text-[#aaaaaa] shrink-0" />
+                    <UserPlus size={20} className="text-[#aaaaaa] shrink-0" />
                     <span className="truncate">{t('mainMenu.add_friend', 'Добавить друга')}</span>
                   </button>
+
+                  <div className="w-full my-1" style={{ height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.08)' }} />
 
                   <button
                     type="button"
@@ -372,26 +376,49 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                       _onOpenCreateGroup?.();
                     }}
                     aria-label={t('mainMenu.create_group', 'Создать группу')}
-                    className="w-full flex items-center gap-3 px-3 py-2 text-[13.5px] font-normal transition-all hover:bg-[rgba(255,255,255,0.08)] active:scale-[0.98] rounded-xl text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
+                    className="w-full flex items-center gap-4 px-3.5 h-[42px] text-[14px] font-normal transition-all hover:bg-[rgba(255,255,255,0.08)] active:scale-[0.98] rounded-lg text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
                     style={{ background: 'transparent' }}
                   >
-                    <Users size={18} className="text-[#aaaaaa] shrink-0" />
+                    <Users size={20} className="text-[#aaaaaa] shrink-0" />
                     <span className="truncate">{t('mainMenu.create_group', 'Создать группу')}</span>
                   </button>
+
+                  {_onOpenCreateChannel && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsBurgerMenuOpen(false);
+                        _onOpenCreateChannel();
+                      }}
+                      aria-label={t('mainMenu.create_channel', 'Создать канал')}
+                      className="w-full flex items-center gap-4 px-3.5 h-[42px] text-[14px] font-normal transition-all hover:bg-[rgba(255,255,255,0.08)] active:scale-[0.98] rounded-lg text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
+                      style={{ background: 'transparent' }}
+                    >
+                      <Radio size={20} className="text-[#aaaaaa] shrink-0" />
+                      <span className="truncate">{t('mainMenu.create_channel', 'Создать канал')}</span>
+                    </button>
+                  )}
+
+                  <div className="w-full my-1" style={{ height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.08)' }} />
 
                   <button
                     type="button"
                     onClick={() => {
                       setIsBurgerMenuOpen(false);
-                      handleOpenSavedMessages();
+                      onOpenSettings?.();
                     }}
-                    aria-label={t('mainMenu.saved_messages', 'Избранное')}
-                    className="w-full flex items-center gap-3 px-3 py-2 text-[13.5px] font-normal transition-all hover:bg-[rgba(255,255,255,0.08)] active:scale-[0.98] rounded-xl text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
+                    aria-label={t('mainMenu.settings', 'Настройки')}
+                    className="w-full flex items-center gap-4 px-3.5 h-[42px] text-[14px] font-normal transition-all hover:bg-[rgba(255,255,255,0.08)] active:scale-[0.98] rounded-lg text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
                     style={{ background: 'transparent' }}
                   >
-                    <Bookmark size={18} className="text-[#aaaaaa] shrink-0" />
-                    <span className="truncate">{t('mainMenu.saved_messages', 'Избранное')}</span>
+                    <Settings size={20} className="text-[#aaaaaa] shrink-0" />
+                    <span className="truncate">{t('mainMenu.settings', 'Настройки')}</span>
                   </button>
+
+                  <div className="w-full my-1" style={{ height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.08)' }} />
+                  <div className="w-full py-1 text-center text-[11px] text-[#707579] select-none pointer-events-none">
+                    orBIT Desktop
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>

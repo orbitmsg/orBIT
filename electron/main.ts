@@ -3721,6 +3721,7 @@ const FONT_MAP: Record<string, string> = {
 
 ipcMain.on('orbita:set-current-font', (_event, font: string) => {
   currentFontFamily = font;
+  saveWindowSettings();
   setKvValue('selected-font-family', font).catch(() => {});
   try {
     const p = path.join(app.getPath('userData'), 'orbita_open_font.json');
@@ -4107,6 +4108,28 @@ function updateWindowsShortcutsAndTaskbar(iconName: string): void {
 
 function showTrayContextMenu() {
   if (!trayInstance) return;
+  loadWindowSettings();
+  try {
+    const openFontPath = path.join(app.getPath('userData'), 'orbita_open_font.json');
+    if (fs.existsSync(openFontPath)) {
+      const parsed = JSON.parse(fs.readFileSync(openFontPath, 'utf8'));
+      if (parsed?.fontFamily && parsed.fontFamily !== 'system') {
+        currentFontFamily = parsed.fontFamily;
+      }
+    }
+  } catch {}
+  if (currentFontFamily === 'system' || !currentFontFamily) {
+    try {
+      const masterKey = getMasterKey();
+      if (masterKey && nativeModule && nativeModule.rustStorageKvGet) {
+        const saved = nativeModule.rustStorageKvGet(getAppDbPath(), 'selected-font-family', masterKey.toString('hex'), getVaultDir())
+          || nativeModule.rustStorageKvGet(getAppDbPath(), 'orbita_font_family', masterKey.toString('hex'), getVaultDir());
+        if (saved && saved !== 'system') {
+          currentFontFamily = saved;
+        }
+      }
+    } catch {}
+  }
   const bounds = trayInstance.getBounds();
   const t = (currentLanguage && currentLanguage.startsWith('en')) ? TRAY_LOCALES.en : TRAY_LOCALES.ru;
   const items = [
@@ -4316,6 +4339,7 @@ function loadWindowSettings() {
         if (typeof data.ghostMode === 'boolean') ghostModeSetting = data.ghostMode;
         if (typeof data.hideMenuBar === 'boolean') hideMenuBarSetting = data.hideMenuBar;
         if (typeof data.showInTray === 'boolean') showInTraySetting = data.showInTray;
+        if (typeof data.fontFamily === 'string' && data.fontFamily) currentFontFamily = data.fontFamily;
         if (data.themeVars && typeof data.themeVars === 'object') currentThemeVars = data.themeVars;
         if (typeof data.themeId === 'string') currentThemeId = data.themeId;
         if (typeof data.language === 'string') currentLanguage = data.language;
@@ -4335,6 +4359,7 @@ function saveWindowSettings() {
       ghostMode: ghostModeSetting,
       hideMenuBar: hideMenuBarSetting,
       showInTray: showInTraySetting,
+      fontFamily: currentFontFamily,
       themeVars: currentThemeVars,
       themeId: currentThemeId,
       language: currentLanguage,

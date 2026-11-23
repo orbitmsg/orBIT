@@ -568,11 +568,11 @@ function App() {
       }
     }).catch(() => {});
 
-    if (storeFont) {
-      sqliteStorage.set('orbita_font_family', storeFont).catch(() => {});
+    if (fontFamily) {
+      sqliteStorage.set('orbita_font_family', fontFamily).catch(() => {});
       try {
         if (typeof window !== 'undefined' && (window as any).orbita?.setFontForElectron) {
-          (window as any).orbita.setFontForElectron(storeFont);
+          (window as any).orbita.setFontForElectron(fontFamily);
         }
       } catch {}
     }

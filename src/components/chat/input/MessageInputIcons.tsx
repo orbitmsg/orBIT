@@ -54,11 +54,11 @@ export const MicIcon: React.FC = () => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
     viewBox="0 0 48 48"
-    width="23"
-    height="23"
+    width="20"
+    height="20"
   >
-    <g fill="none" stroke="currentColor" strokeLinejoin="round" strokeWidth="3.5">
-      <rect width="14" height="27" x="17" y="4" rx="7" />
+    <g fill="none" stroke="currentColor" strokeLinejoin="round" strokeWidth="4">
+      <rect width="14" height="27" x="17" y="4" fill="currentColor" rx="7" />
       <path strokeLinecap="round" d="M9 23c0 8.284 6.716 15 15 15s15-6.716 15-15M24 38v6" />
     </g>
   </svg>

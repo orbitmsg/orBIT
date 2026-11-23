@@ -103,7 +103,7 @@ export const useChatScroll = ({
       return;
     }
     const topOffset = (headerHeight || 56) + 6;
-    const bottomOffset = (inputHeight || 64) + 6;
+    const bottomOffset = (inputHeight || 60) + 6;
     const trackHeight = Math.max(20, clientHeight - topOffset - bottomOffset);
     const thumbHeight = Math.max(24, (trackHeight / scrollHeight) * trackHeight);
     const maxTop = Math.max(0, trackHeight - thumbHeight);

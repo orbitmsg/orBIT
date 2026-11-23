@@ -367,7 +367,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     triggerMessage: (...args) => triggerMessageRef.current?.(...args),
   });
   const [replyingTo, setReplyingTo] = useState<{ id?: string; senderId?: string; index: number; sender: string; text: string; time: number } | null>(null);
-  const [inputHeight, setInputHeight] = useState(64);
+  const [inputHeight, setInputHeight] = useState(60);
   const inputWrapperRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -1307,14 +1307,14 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
               width: '100%',
               height: '100%',
               paddingTop: `${(headerHeight || 56) + 8}px`,
-              paddingBottom: `${(inputHeight || 64) + 8}px`,
+              paddingBottom: `${(inputHeight || 60) + 8}px`,
               boxSizing: 'border-box',
               transform: 'translateZ(0)',
               willChange: 'scroll-position',
               overscrollBehaviorY: 'contain',
               overflowAnchor: 'none',
-              maskImage: `linear-gradient(to bottom, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) ${headerHeight ? headerHeight - 4 : 52}px, #000 ${headerHeight || 56}px, #000 calc(100% - ${(inputHeight || 64)}px), rgba(0,0,0,0.2) calc(100% - ${(inputHeight || 64) - 8}px), rgba(0,0,0,0.2) 100%)`,
-              WebkitMaskImage: `linear-gradient(to bottom, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) ${headerHeight ? headerHeight - 4 : 52}px, #000 ${headerHeight || 56}px, #000 calc(100% - ${(inputHeight || 64)}px), rgba(0,0,0,0.2) calc(100% - ${(inputHeight || 64) - 8}px), rgba(0,0,0,0.2) 100%)`,
+              maskImage: `linear-gradient(to bottom, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) ${headerHeight ? headerHeight - 4 : 52}px, #000 ${headerHeight || 56}px, #000 calc(100% - ${(inputHeight || 60)}px), rgba(0,0,0,0.2) calc(100% - ${(inputHeight || 60) - 8}px), rgba(0,0,0,0.2) 100%)`,
+              WebkitMaskImage: `linear-gradient(to bottom, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) ${headerHeight ? headerHeight - 4 : 52}px, #000 ${headerHeight || 56}px, #000 calc(100% - ${(inputHeight || 60)}px), rgba(0,0,0,0.2) calc(100% - ${(inputHeight || 60) - 8}px), rgba(0,0,0,0.2) 100%)`,
             }}
           >
           <div
@@ -1369,8 +1369,8 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
               className="chat-overlay-scroll-track"
               onMouseDown={(e) => handleScrollbarTrackMouseDown(e, messagesContainerRef.current)}
               style={{
-                top: `${(headerHeight || 52) + 6}px`,
-                bottom: `${(inputHeight || 64) + 6}px`,
+                top: `${(headerHeight || 56) + 6}px`,
+                bottom: `${(inputHeight || 60) + 6}px`,
                 opacity: isChatActive ? 1 : 0,
               }}
             />
@@ -1379,7 +1379,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
               className="chat-overlay-scroll-thumb"
               onMouseDown={(e) => handleScrollbarThumbMouseDown(e, messagesContainerRef.current)}
               style={{
-                top: chatThumb.top + (headerHeight || 52) + 6,
+                top: chatThumb.top + (headerHeight || 56) + 6,
                 height: chatThumb.height,
                 opacity: isChatActive ? 1 : 0,
               }}
@@ -1391,7 +1391,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
           show={showScrollDown}
           unreadCount={unreadCount}
           isMobileView={isMobileView}
-          bottomOffset={(inputHeight || 64) + 16}
+          bottomOffset={(inputHeight || 60) + 16}
           onClick={() => scrollToBottom(false)}
         />
       </div>

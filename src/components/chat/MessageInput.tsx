@@ -1037,7 +1037,20 @@ export const MessageInput = memo<MessageInputProps>(({
           }}
         />
       ) : (
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', width: '100%', position: 'relative' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            width: '100%',
+            minHeight: '48px',
+            backgroundColor: '#212121',
+            borderRadius: '9999px',
+            padding: '5px',
+            boxSizing: 'border-box',
+            position: 'relative',
+            boxShadow: '0 2px 10px rgba(0, 0, 0, 0.2)',
+          }}
+        >
           {currentText.length > 256 && onOpenTxtModal && (
             <button
               type="button"
@@ -1071,145 +1084,129 @@ export const MessageInput = memo<MessageInputProps>(({
             </button>
           )}
 
+          <button
+            type="button"
+            tabIndex={-1}
+            disabled={!isRatchetReady}
+            onClick={isRatchetReady ? onFilePick : undefined}
+            onFocus={(e) => e.currentTarget.blur()}
+            aria-label={t('chatWindow.attach_file', 'Прикрепить файл')}
+            onMouseEnter={() => isRatchetReady && setHoverAttach(true)}
+            onMouseLeave={() => setHoverAttach(false)}
+            style={{
+              background: 'transparent',
+              backgroundColor: hoverAttach ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
+              border: 'none',
+              outline: 'none',
+              boxShadow: 'none',
+              color: attachColor,
+              cursor: isRatchetReady ? 'pointer' : 'not-allowed',
+              opacity: isRatchetReady ? 1 : 0.35,
+              width: '38px',
+              height: '38px',
+              borderRadius: '9999px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              transition: 'color 0.2s, background-color 0.2s, opacity 0.2s',
+              userSelect: 'none',
+              WebkitUserSelect: 'none',
+              flexShrink: 0,
+            }}
+          >
+            <AttachIcon />
+          </button>
+
           <div
             style={{
               flex: 1,
               minWidth: 0,
-              backgroundColor: '#212121',
-              borderRadius: '26px',
-              minHeight: '52px',
               display: 'flex',
-              alignItems: 'flex-end',
-              padding: '6px 8px',
-              boxSizing: 'border-box',
-              position: 'relative',
-              boxShadow: '0 2px 10px rgba(0, 0, 0, 0.2)',
+              alignItems: 'center',
+              minHeight: '38px',
+              padding: '0 8px',
             }}
           >
-            <button
-              type="button"
-              tabIndex={-1}
-              disabled={!isRatchetReady}
-              onClick={isRatchetReady ? onFilePick : undefined}
-              onFocus={(e) => e.currentTarget.blur()}
-              aria-label={t('chatWindow.attach_file', 'Прикрепить файл')}
-              onMouseEnter={() => isRatchetReady && setHoverAttach(true)}
-              onMouseLeave={() => setHoverAttach(false)}
-              style={{
-                background: 'transparent',
-                backgroundColor: hoverAttach ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
-                border: 'none',
-                outline: 'none',
-                boxShadow: 'none',
-                color: attachColor,
-                cursor: isRatchetReady ? 'pointer' : 'not-allowed',
-                opacity: isRatchetReady ? 1 : 0.35,
-                width: '40px',
-                height: '40px',
-                borderRadius: '9999px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transition: 'color 0.2s, background-color 0.2s, opacity 0.2s',
-                userSelect: 'none',
-                WebkitUserSelect: 'none',
-                flexShrink: 0,
-              }}
-            >
-              <AttachIcon />
-            </button>
-
             <div
+              ref={editorRef}
+              contentEditable={true}
+              suppressContentEditableWarning
+              spellCheck={false}
+              data-empty={isEditorEmpty && !flyingAnim}
+              data-placeholder={
+                editingIndex !== null
+                  ? t('chatWindow.edit_message_placeholder')
+                  : t('chatWindow.placeholder')
+              }
+              onInput={handleEditorInput}
+              onKeyDown={handleKeyDown}
+              onBlur={handleEditorBlur}
+              onContextMenu={handleEditorContextMenu}
+              className="rich-editor"
               style={{
                 flex: 1,
-                minWidth: 0,
-                display: 'flex',
-                alignItems: 'center',
-                minHeight: '40px',
-                padding: '0 4px',
-              }}
-            >
-              <div
-                ref={editorRef}
-                contentEditable={true}
-                suppressContentEditableWarning
-                spellCheck={false}
-                data-empty={isEditorEmpty && !flyingAnim}
-                data-placeholder={
-                  editingIndex !== null
-                    ? t('chatWindow.edit_message_placeholder')
-                    : t('chatWindow.placeholder')
-                }
-                onInput={handleEditorInput}
-                onKeyDown={handleKeyDown}
-                onBlur={handleEditorBlur}
-                onContextMenu={handleEditorContextMenu}
-                className="rich-editor"
-                style={{
-                  flex: 1,
-                  position: 'relative',
-                  background: 'transparent',
-                  border: 'none',
-                  outline: 'none',
-                  color: 'var(--text-main, #ffffff)',
-                  fontSize: '15px',
-                  lineHeight: '22px',
-                  fontFamily: 'inherit',
-                  minHeight: '22px',
-                  maxHeight: '140px',
-                  overflowY: 'auto',
-                  padding: '9px 0',
-                  width: '100%',
-                  caretColor: 'var(--accent-color, #7C3AED)',
-                  wordBreak: 'break-word',
-                  whiteSpace: 'pre-wrap',
-                  userSelect: 'text',
-                  WebkitUserSelect: 'text',
-                  cursor: 'text',
-                  opacity: 1,
-                }}
-              />
-            </div>
-
-            <button
-              type="button"
-              tabIndex={-1}
-              ref={emojiButtonRef}
-              disabled={!isRatchetReady}
-              onClick={onToggleEmoji}
-              aria-label={t('chatWindow.emoji', 'Эмодзи')}
-              onMouseEnter={() => {
-                if (isRatchetReady) {
-                  setHoverEmoji(true);
-                  if (onEmojiMouseEnter) onEmojiMouseEnter();
-                }
-              }}
-              onMouseLeave={() => {
-                setHoverEmoji(false);
-                if (onEmojiMouseLeave) onEmojiMouseLeave();
-              }}
-              style={{
+                position: 'relative',
                 background: 'transparent',
-                backgroundColor: (hoverEmoji || isEmojiOpen) ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
                 border: 'none',
                 outline: 'none',
-                boxShadow: 'none',
-                color: emojiColor,
-                cursor: isRatchetReady ? 'pointer' : 'not-allowed',
-                opacity: isRatchetReady ? 1 : 0.35,
-                width: '40px',
-                height: '40px',
-                borderRadius: '9999px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transition: 'color 0.2s, background-color 0.2s, opacity 0.2s',
-                flexShrink: 0,
+                color: 'var(--text-main, #ffffff)',
+                fontSize: '14.5px',
+                lineHeight: '20px',
+                fontFamily: 'inherit',
+                minHeight: '20px',
+                maxHeight: '120px',
+                overflowY: 'auto',
+                padding: '2px 0',
+                width: '100%',
+                caretColor: 'var(--accent-color, #7C3AED)',
+                wordBreak: 'break-word',
+                whiteSpace: 'pre-wrap',
+                userSelect: 'text',
+                WebkitUserSelect: 'text',
+                cursor: 'text',
+                opacity: 1,
               }}
-            >
-              <EmojiIcon />
-            </button>
+            />
           </div>
+
+          <button
+            type="button"
+            tabIndex={-1}
+            ref={emojiButtonRef}
+            disabled={!isRatchetReady}
+            onClick={onToggleEmoji}
+            aria-label={t('chatWindow.emoji', 'Эмодзи')}
+            onMouseEnter={() => {
+              if (isRatchetReady) {
+                setHoverEmoji(true);
+                if (onEmojiMouseEnter) onEmojiMouseEnter();
+              }
+            }}
+            onMouseLeave={() => {
+              setHoverEmoji(false);
+              if (onEmojiMouseLeave) onEmojiMouseLeave();
+            }}
+            style={{
+              background: 'transparent',
+              backgroundColor: (hoverEmoji || isEmojiOpen) ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
+              border: 'none',
+              outline: 'none',
+              boxShadow: 'none',
+              color: emojiColor,
+              cursor: isRatchetReady ? 'pointer' : 'not-allowed',
+              opacity: isRatchetReady ? 1 : 0.35,
+              width: '38px',
+              height: '38px',
+              borderRadius: '9999px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              transition: 'color 0.2s, background-color 0.2s, opacity 0.2s',
+              flexShrink: 0,
+            }}
+          >
+            <EmojiIcon />
+          </button>
 
           <button
             type="button"
@@ -1235,19 +1232,19 @@ export const MessageInput = memo<MessageInputProps>(({
               backgroundColor: hoverMic ? 'color-mix(in srgb, var(--accent-color, #7C3AED) 88%, #ffffff)' : 'var(--accent-color, #7C3AED)',
               border: 'none',
               outline: 'none',
-              boxShadow: '0 2px 10px rgba(0, 0, 0, 0.25)',
+              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
               color: '#ffffff',
               cursor: !isRatchetReady ? 'not-allowed' : 'pointer',
               opacity: !isRatchetReady ? 0.35 : 1,
-              width: '52px',
-              height: '52px',
-              minWidth: '52px',
+              width: '38px',
+              height: '38px',
+              minWidth: '38px',
               borderRadius: '9999px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               transition: 'transform 0.15s ease, background-color 0.15s ease, opacity 0.2s',
-              transform: hoverMic ? 'scale(1.03)' : 'scale(1)',
+              transform: hoverMic ? 'scale(1.04)' : 'scale(1)',
               flexShrink: 0,
             }}
             onMouseDownCapture={(e: React.MouseEvent<HTMLButtonElement>) => {
@@ -1451,8 +1448,8 @@ export const MessageInput = memo<MessageInputProps>(({
           position: absolute;
           top: 0;
           bottom: 0;
-          height: 22px;
-          line-height: 22px;
+          height: 20px;
+          line-height: 20px;
           margin: auto 0;
           left: 0;
           cursor: text;

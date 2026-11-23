@@ -57,6 +57,7 @@ interface MessageInputProps {
   onOpenTxtModal?: () => void;
   onEmojiMouseEnter?: () => void;
   onEmojiMouseLeave?: () => void;
+  isMobileView?: boolean;
 }
 
 export const MessageInput = memo<MessageInputProps>(({
@@ -92,6 +93,7 @@ export const MessageInput = memo<MessageInputProps>(({
   onOpenTxtModal,
   onEmojiMouseEnter,
   onEmojiMouseLeave,
+  isMobileView = false,
 }) => {
   const { t, i18n } = useTranslation();
   const editorRef = useRef<HTMLDivElement>(null);
@@ -961,13 +963,12 @@ export const MessageInput = memo<MessageInputProps>(({
         flexShrink: 0,
         zIndex: 10,
         backgroundColor: 'transparent',
-        padding: '0 16px 12px 16px',
+        padding: isMobileView ? '0 0 12px 0' : '0 16px 12px 16px',
         borderTop: 'none',
         display: 'flex',
         flexDirection: 'column',
-        alignItems: 'stretch',
+        alignItems: 'center',
         overflow: 'visible',
-        maxWidth: '720px',
         width: '100%',
         margin: '0 auto',
         boxSizing: 'border-box',
@@ -975,77 +976,89 @@ export const MessageInput = memo<MessageInputProps>(({
       }}
     >
       {showCommandsMenu && filteredCommands.length > 0 && !isRecordingActive && (
-        <MessageInputCommandsMenu
-          commands={filteredCommands}
-          selectedIndex={selectedCommandIndex}
-          onSelectIndex={setSelectedCommandIndex}
-          onExecute={executeCommand}
-        />
+        <div style={{ width: '100%', maxWidth: isMobileView ? '100%' : '720px', margin: '0 auto', position: 'relative' }}>
+          <MessageInputCommandsMenu
+            commands={filteredCommands}
+            selectedIndex={selectedCommandIndex}
+            onSelectIndex={setSelectedCommandIndex}
+            onExecute={executeCommand}
+          />
+        </div>
       )}
 
       {showEmojiAutocomplete && filteredEmojis.length > 0 && !isRecordingActive && (
-        <MessageInputEmojiAutocomplete
-          items={filteredEmojis}
-          selectedIndex={selectedEmojiIndex}
-          onSelectIndex={setSelectedEmojiIndex}
-          onExecute={executeEmojiAutocomplete}
-        />
+        <div style={{ width: '100%', maxWidth: isMobileView ? '100%' : '720px', margin: '0 auto', position: 'relative' }}>
+          <MessageInputEmojiAutocomplete
+            items={filteredEmojis}
+            selectedIndex={selectedEmojiIndex}
+            onSelectIndex={setSelectedEmojiIndex}
+            onExecute={executeEmojiAutocomplete}
+          />
+        </div>
       )}
 
       {liveLinkPreview && !isRecordingActive && (
-        <MessageInputLinkPreview
-          preview={liveLinkPreview}
-          onDismiss={(url) => {
-            setDismissedUrl(url);
-            setLiveLinkPreview(null);
-          }}
-        />
+        <div style={{ width: '100%', maxWidth: isMobileView ? '100%' : '720px', margin: '0 auto' }}>
+          <MessageInputLinkPreview
+            preview={liveLinkPreview}
+            onDismiss={(url) => {
+              setDismissedUrl(url);
+              setLiveLinkPreview(null);
+            }}
+          />
+        </div>
       )}
 
       {showActionBanner && !isRecordingActive && (
-        <MessageInputActionBanner
-          editingIndex={editingIndex}
-          editingOriginalText={editingOriginalText}
-          editText={editText}
-          replyingTo={replyingTo}
-          forwardingMessages={pendingForwardMessages}
-          anonymousForwardingEnabled={anonymousForwardingEnabled}
-          isChannel={isChannel}
-          onCancel={cancelCurrentAction}
-        />
+        <div style={{ width: '100%', maxWidth: isMobileView ? '100%' : '720px', margin: '0 auto' }}>
+          <MessageInputActionBanner
+            editingIndex={editingIndex}
+            editingOriginalText={editingOriginalText}
+            editText={editText}
+            replyingTo={replyingTo}
+            forwardingMessages={pendingForwardMessages}
+            anonymousForwardingEnabled={anonymousForwardingEnabled}
+            isChannel={isChannel}
+            onCancel={cancelCurrentAction}
+          />
+        </div>
       )}
 
       {isRecordingActive ? (
-        <MessageInputVoiceRecorder
-          recordingTime={recordingTime}
-          recordingAmplitude={recordingAmplitude}
-          isLocked={isLockedRecording}
-          lockProgress={lockProgress}
-          onCancel={() => {
-            setHoverMic(false);
-            setHoverAttach(false);
-            setHoverEmoji(false);
-            window.getSelection()?.removeAllRanges();
-            if (onCancelRecording) onCancelRecording();
-          }}
-          onStop={() => {
-            setHoverMic(false);
-            setHoverAttach(false);
-            setHoverEmoji(false);
-            window.getSelection()?.removeAllRanges();
-            onStopRecording();
-          }}
-        />
+        <div style={{ width: '100%', maxWidth: isMobileView ? '100%' : '720px', margin: '0 auto' }}>
+          <MessageInputVoiceRecorder
+            recordingTime={recordingTime}
+            recordingAmplitude={recordingAmplitude}
+            isLocked={isLockedRecording}
+            lockProgress={lockProgress}
+            onCancel={() => {
+              setHoverMic(false);
+              setHoverAttach(false);
+              setHoverEmoji(false);
+              window.getSelection()?.removeAllRanges();
+              if (onCancelRecording) onCancelRecording();
+            }}
+            onStop={() => {
+              setHoverMic(false);
+              setHoverAttach(false);
+              setHoverEmoji(false);
+              window.getSelection()?.removeAllRanges();
+              onStopRecording();
+            }}
+          />
+        </div>
       ) : (
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             width: '100%',
+            maxWidth: isMobileView ? '100%' : '720px',
             minHeight: '48px',
             backgroundColor: '#212121',
-            borderRadius: '9999px',
+            borderRadius: isMobileView ? '0' : '9999px',
             padding: '5px',
+            margin: '0 auto',
             boxSizing: 'border-box',
             position: 'relative',
             boxShadow: '0 2px 10px rgba(0, 0, 0, 0.2)',

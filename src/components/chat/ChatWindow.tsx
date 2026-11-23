@@ -1308,6 +1308,8 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
               height: '100%',
               paddingTop: `${(headerHeight || 56) + 8}px`,
               paddingBottom: `${(inputHeight || 60) + 8}px`,
+              paddingLeft: isMobileView ? 0 : '16px',
+              paddingRight: isMobileView ? 0 : '16px',
               boxSizing: 'border-box',
               transform: 'translateZ(0)',
               willChange: 'scroll-position',
@@ -1327,7 +1329,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
               margin: '0 auto',
               minHeight: '100%',
               flex: '1 0 auto',
-              padding: isMobileView ? '0 8px' : '0 16px',
+              padding: isMobileView ? '0 8px' : '0px',
               boxSizing: 'border-box',
             }}
           >
@@ -1455,6 +1457,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
         <div style={{ pointerEvents: 'auto' }}>
           <MessageInput
             key={activeChatId || 'empty'}
+            isMobileView={isMobileView}
             inputText={inputText}
             setInputText={handleSetInputText}
             editingIndex={editingIndex}

@@ -1169,8 +1169,8 @@ export const MainLayout = () => {
       className="flex flex-1 h-full overflow-hidden"
       style={{
         backgroundColor: 'var(--bg-primary, #070708)',
-        padding: isMobileView ? 0 : '4px 8px 8px 8px',
-        gap: isMobileView ? 0 : '8px',
+        padding: 0,
+        gap: 0,
         boxSizing: 'border-box',
       }}
     >
@@ -1181,6 +1181,10 @@ export const MainLayout = () => {
           maxWidth={maxSidebarWidth ? maxSidebarWidth + 72 : undefined}
           className="flex-none"
           resizable={false}
+          style={{
+            padding: isMobileView ? 0 : '4px 8px 8px 8px',
+            boxSizing: 'border-box',
+          }}
         >
           <div className="flex h-full w-full select-none" style={{ gap: isMobileView ? 0 : '8px' }}>
             {!isMobileView && (
@@ -1268,7 +1272,7 @@ export const MainLayout = () => {
       <div
         ref={workspaceRef}
         className="flex flex-1 min-w-0 relative flex-col"
-        style={{ backgroundColor: 'transparent', gap: isMobileView ? 0 : '8px' }}
+        style={{ backgroundColor: 'transparent', gap: 0, padding: 0, margin: 0 }}
       >
         {!(isMobileView && !activeChatId) && (isCallMinimized ? <CallMiniPlayer /> : <GlobalAudioPlayer />)}
 
@@ -1278,7 +1282,7 @@ export const MainLayout = () => {
             style={{
               gap: 0,
               backgroundColor: 'transparent',
-              borderRadius: isMobileView ? 0 : '16px',
+              borderRadius: 0,
             }}
           >
             <main

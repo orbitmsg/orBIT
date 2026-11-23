@@ -179,94 +179,111 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
         alignItems: 'center',
         justifyContent: 'space-between',
         width: '100%',
-        height: '34px',
-        minHeight: '34px',
+        height: '52px',
+        minHeight: '52px',
+        gap: '8px',
         position: 'relative',
         overflow: 'visible',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, height: '34px' }}>
-        <span
-          style={{
-            width: '8px',
-            height: '8px',
-            borderRadius: '50%',
-            backgroundColor: '#ef4444',
-            display: 'inline-block',
-            animation: 'pulse 1s infinite',
-          }}
-        />
-        <span
-          style={{
-            color: 'var(--text-main)',
-            fontSize: '15px',
-            fontWeight: 600,
-            fontVariantNumeric: 'tabular-nums',
-          }}
-        >
-          {formatDurationWithTenths(recordingTime)}
-        </span>
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          backgroundColor: '#212121',
+          borderRadius: '26px',
+          height: '52px',
+          padding: '0 20px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          position: 'relative',
+          boxShadow: '0 2px 10px rgba(0, 0, 0, 0.2)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+          <span
+            style={{
+              width: '8px',
+              height: '8px',
+              borderRadius: '50%',
+              backgroundColor: '#ef4444',
+              display: 'inline-block',
+              animation: 'pulse 1s infinite',
+            }}
+          />
+          <span
+            style={{
+              color: 'var(--text-main)',
+              fontSize: '15px',
+              fontWeight: 600,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {formatDurationWithTenths(recordingTime)}
+          </span>
+        </div>
+
+        {!isLocked ? (
+          <div
+            style={{
+              position: 'absolute',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              color: 'var(--text-dim, #8e9aa8)',
+              fontSize: '13.5px',
+              whiteSpace: 'nowrap',
+              pointerEvents: 'none',
+              userSelect: 'none',
+              lineHeight: '52px',
+            }}
+          >
+            {t('chatWindow.release_outside_to_cancel', 'Для отмены отпустите курсор вне поля')}
+          </div>
+        ) : (
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={onCancel}
+            aria-label={t('chatWindow.cancel_recording', 'Отмена')}
+            style={{
+              position: 'absolute',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              background: 'none',
+              border: 'none',
+              outline: 'none',
+              boxShadow: 'none',
+              color: 'var(--accent-color, #7C3AED)',
+              fontSize: '14px',
+              fontWeight: 600,
+              cursor: 'pointer',
+              padding: '4px 12px',
+              borderRadius: '6px',
+              transition: 'background-color 0.15s ease',
+              height: '28px',
+              display: 'flex',
+              alignItems: 'center',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--accent-color, #7C3AED) 12%, transparent)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = 'transparent';
+            }}
+          >
+            {t('chatWindow.cancel_recording', 'Отмена')}
+          </button>
+        )}
       </div>
 
-      {!isLocked ? (
-        <div
-          style={{
-            position: 'absolute',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            color: 'var(--text-dim, #8e9aa8)',
-            fontSize: '13.5px',
-            whiteSpace: 'nowrap',
-            pointerEvents: 'none',
-            userSelect: 'none',
-            lineHeight: '34px',
-          }}
-        >
-          {t('chatWindow.release_outside_to_cancel', 'Для отмены отпустите курсор вне поля')}
-        </div>
-      ) : (
-        <button
-          type="button"
-          tabIndex={-1}
-          onClick={onCancel}
-          aria-label={t('chatWindow.cancel_recording', 'Отмена')}
-          style={{
-            position: 'absolute',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            background: 'none',
-            border: 'none',
-            outline: 'none',
-            boxShadow: 'none',
-            color: 'var(--accent-color, #7C3AED)',
-            fontSize: '14px',
-            fontWeight: 600,
-            cursor: 'pointer',
-            padding: '4px 12px',
-            borderRadius: '6px',
-            transition: 'background-color 0.15s ease',
-            height: '28px',
-            display: 'flex',
-            alignItems: 'center',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--accent-color, #7C3AED) 12%, transparent)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'transparent';
-          }}
-        >
-          {t('chatWindow.cancel_recording', 'Отмена')}
-        </button>
-      )}
-
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'visible', width: '34px', height: '34px' }}>
+      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'visible', width: '52px', height: '52px', flexShrink: 0 }}>
         {!isLocked && (
           <div
             style={{
               position: 'absolute',
-              bottom: '60px',
-              right: '-4px',
+              bottom: '68px',
+              right: '5px',
               width: '42px',
               height: '88px',
               borderRadius: '9999px',
@@ -329,16 +346,16 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
             transform: `translateY(${!isLocked ? -Math.min(lockProgress * 14, 10) : 0}px)`,
             transition: 'transform 0.05s ease-out',
             overflow: 'visible',
-            width: '34px',
-            height: '34px',
+            width: '52px',
+            height: '52px',
           }}
         >
           <canvas
             ref={waveCanvasRef}
             style={{
               position: 'absolute',
-              top: '-43px',
-              left: '-43px',
+              top: '-34px',
+              left: '-34px',
               width: '120px',
               height: '120px',
               pointerEvents: 'none',
@@ -358,14 +375,14 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
             style={{
               position: 'relative',
               zIndex: 2,
-              width: '34px',
-              height: '34px',
+              width: '52px',
+              height: '52px',
               borderRadius: '50%',
               backgroundColor: 'var(--accent-color, #7C3AED)',
               color: '#ffffff',
               border: 'none',
               outline: 'none',
-              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.28)',
+              boxShadow: '0 2px 10px rgba(0, 0, 0, 0.25)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -375,11 +392,11 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
             }}
           >
             {isLocked ? (
-              <span style={{ display: 'inline-flex', transform: 'translate(1px, 1px) scale(0.85)' }}>
+              <span style={{ display: 'inline-flex', transform: 'translate(1px, 1px) scale(0.95)' }}>
                 <SendIcon />
               </span>
             ) : (
-              <span style={{ display: 'inline-flex', transform: 'scale(0.85)' }}>
+              <span style={{ display: 'inline-flex', transform: 'scale(0.95)' }}>
                 <MicIcon />
               </span>
             )}

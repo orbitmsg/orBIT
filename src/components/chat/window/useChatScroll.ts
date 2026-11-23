@@ -102,7 +102,7 @@ export const useChatScroll = ({
       setChatThumb(null);
       return;
     }
-    const topOffset = (headerHeight || 52) + 6;
+    const topOffset = (headerHeight || 56) + 6;
     const bottomOffset = (inputHeight || 64) + 6;
     const trackHeight = Math.max(20, clientHeight - topOffset - bottomOffset);
     const thumbHeight = Math.max(24, (trackHeight / scrollHeight) * trackHeight);

@@ -9,6 +9,7 @@ interface ResizableSidebarProps {
   className?: string;
   onWidthChange?: (width: number) => void;
   resizable?: boolean;
+  style?: React.CSSProperties;
 }
 
 const RESIZE_HANDLE_WIDTH = 6;
@@ -25,6 +26,7 @@ export const ResizableSidebar: React.FC<ResizableSidebarProps> = ({
   className = '',
   onWidthChange,
   resizable = false,
+  style,
 }) => {
   const [width, setWidth] = useState(defaultWidth);
   const [isResizing, setIsResizing] = useState(false);
@@ -144,7 +146,7 @@ export const ResizableSidebar: React.FC<ResizableSidebarProps> = ({
     <div
       ref={sidebarRef}
       className={`flex flex-col h-full ${className}`}
-      style={sidebarStyle}
+      style={{ ...sidebarStyle, ...style }}
     >
       {children}
       {!isMobile && resizable && (

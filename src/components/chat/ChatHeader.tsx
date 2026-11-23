@@ -106,9 +106,9 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             maxWidth: isMobileView ? '100%' : '720px',
             backgroundColor: '#212121',
             borderRadius: isMobileView ? '0' : '9999px',
-            padding: isMobileView ? '6px 12px' : '4px 12px 4px 4px',
-            minHeight: '44px',
-            height: isMobileView ? undefined : '44px',
+            padding: isMobileView ? '6px 12px' : '4px 14px 4px 5px',
+            minHeight: '48px',
+            height: isMobileView ? undefined : '48px',
             margin: '0 auto',
             boxSizing: 'border-box',
           }}
@@ -133,13 +133,13 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             )}
             <div className="relative flex-shrink-0">
               {activeChatId === 'notes' ? (
-                <NotesAvatar className="w-9 h-9 rounded-full" style={{ borderRadius: '9999px' }} />
+                <NotesAvatar className="w-[38px] h-[38px] rounded-full" style={{ borderRadius: '9999px' }} />
               ) : activeChat?.avatarUrl ? (
-                <Avatar src={activeChat?.avatarUrl} alt={activeChat?.name} className="w-9 h-9 rounded-full flex-shrink-0" style={{ borderRadius: '9999px' }} />
+                <Avatar src={activeChat?.avatarUrl} alt={activeChat?.name} className="w-[38px] h-[38px] rounded-full flex-shrink-0" style={{ borderRadius: '9999px' }} />
               ) : activeChat?.type === 'bot' ? (
-                <BotAvatar className="w-9 h-9 rounded-full" style={{ borderRadius: '9999px' }} />
+                <BotAvatar className="w-[38px] h-[38px] rounded-full" style={{ borderRadius: '9999px' }} />
               ) : (
-                <Avatar src={activeChat?.avatarUrl} alt={activeChat?.name} className="w-9 h-9 rounded-full flex-shrink-0" style={{ borderRadius: '9999px' }} />
+                <Avatar src={activeChat?.avatarUrl} alt={activeChat?.name} className="w-[38px] h-[38px] rounded-full flex-shrink-0" style={{ borderRadius: '9999px' }} />
               )}
               {(!activeChat?.type || activeChat.type === 'private') && activeChatId !== 'notes' && (
                 <OnlineIndicator
@@ -150,7 +150,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                 />
               )}
             </div>
-            <div className="flex flex-col min-w-0 flex-1 select-none" style={{ gap: 0, userSelect: 'none', WebkitUserSelect: 'none' }}>
+            <div className="flex flex-col min-w-0 flex-1 justify-center select-none" style={{ gap: '1px', userSelect: 'none', WebkitUserSelect: 'none' }}>
               <div className="flex items-center gap-1.5 min-w-0 select-none">
                 {activeChat?.type === 'channel' && (
                   <ChannelMegaphoneIcon size={16} className="flex-shrink-0 text-[var(--accent-text,var(--accent-color))]" style={{ marginRight: 2 }} />
@@ -166,7 +166,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                     <GroupUsersIcon size={16} className="flex-shrink-0 text-[var(--accent-text,var(--accent-color))]" style={{ marginRight: 2 }} />
                   )
                 )}
-                <h2 className="font-bold text-[14px] truncate select-none m-0" style={{ color: 'var(--text-heading, var(--text-main))', userSelect: 'none', WebkitUserSelect: 'none' }}>
+                <h2 className="font-semibold text-[14.5px] truncate select-none m-0" style={{ color: 'var(--text-heading, var(--text-main))', lineHeight: '18px', userSelect: 'none', WebkitUserSelect: 'none' }}>
                   {activeChatId === 'notes' ? t('connectModal.notes') : cleanChannel}
                 </h2>
                 {(activeChat?.isOfficial || activeChatId === 'system_support') && (
@@ -191,16 +191,16 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                   </span>
                 )}
               </div>
-              <div className="select-none" style={{ userSelect: 'none', WebkitUserSelect: 'none' }}>
+              <div className="select-none leading-[16px]" style={{ userSelect: 'none', WebkitUserSelect: 'none' }}>
                 {activeChatId === 'notes' ? null : activeChat?.type === 'channel' ? (
-                  <span className="text-[11px] font-medium text-[var(--text-dim)]">
+                  <span className="text-[12.5px] font-normal text-[var(--text-dim,#aaaaaa)]">
                     {activeChat.subscribersCount
                       ? `${activeChat.subscribersCount.toLocaleString('ru-RU')} ${(() => { const n = activeChat.subscribersCount || 0; const m10 = n % 10; const m100 = n % 100; if (m10 === 1 && m100 !== 11) return 'подписчик'; if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return 'подписчика'; return 'подписчиков'; })()}`
                       : t('channel.subscribers_none', 'подписчиков пока нет')}
                   </span>
                 ) : activeChat?.type === 'group' ? (
                   groupTypingUsers && groupTypingUsers.length > 0 ? (
-                    <span className="text-[11px] font-semibold text-[var(--accent-text,var(--accent-color))] inline-flex items-center gap-1.5">
+                    <span className="text-[12.5px] font-medium text-[var(--accent-text,var(--accent-color))] inline-flex items-center gap-1.5">
                       <span>
                         {(() => {
                           const count = groupTypingUsers.length;
@@ -231,7 +231,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                       <ActionIcon action={groupTypingUsers[0].action} />
                     </span>
                   ) : isLobby ? null : (
-                    <span className="text-[11px] font-medium text-[var(--text-dim)]">
+                    <span className="text-[12.5px] font-normal text-[var(--text-dim,#aaaaaa)]">
                       {activeChat.onlineCount && activeChat.onlineCount > 0
                         ? t('groupSettings.members_and_online', {
                             count: activeChat.membersCount || activeChat.members?.length || 1,
@@ -244,23 +244,23 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                   )
                 ) : activeChat?.type === 'bot' ? (
                   activeChat.username ? (
-                    <span className="text-[11.5px] font-normal text-[var(--text-dim)] font-mono">
+                    <span className="text-[12.5px] font-normal text-[var(--text-dim,#aaaaaa)] font-mono">
                       @{activeChat.username}
                     </span>
                   ) : null
                 ) : !isServerConnected ? (
-                  <span className="text-[11px] font-semibold text-[var(--accent-text,var(--accent-color))] animate-pulse">
+                  <span className="text-[12.5px] font-medium text-[var(--accent-text,var(--accent-color))] animate-pulse">
                     {t('common.connecting') || 'соединение...'}
                   </span>
                 ) : (
                   <span
-                    className="text-[11.5px] font-normal"
+                    className="text-[12.5px] font-normal"
                     style={{
-                      color: isOnline ? '#917bbd' : 'var(--text-dim)',
+                      color: isOnline ? '#917bbd' : 'var(--text-dim, #aaaaaa)',
                     }}
                   >
                     {otherUserTyping && activeChatId !== 'notes' ? (
-                      <span className="text-[11.5px] font-semibold inline-flex items-center gap-1.5" style={{ color: 'var(--accent-text, var(--accent-color))' }}>
+                      <span className="text-[12.5px] font-medium inline-flex items-center gap-1.5" style={{ color: 'var(--accent-text, var(--accent-color))' }}>
                         <span>
                           {otherUserAction === 'sticker'
                             ? t('chatWindow.choosing_sticker')

@@ -1306,15 +1306,15 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
               flexDirection: 'column',
               width: '100%',
               height: '100%',
-              paddingTop: `${(headerHeight || 52) + 6}px`,
-              paddingBottom: `${(inputHeight || 64) + 6}px`,
+              paddingTop: `${(headerHeight || 56) + 8}px`,
+              paddingBottom: `${(inputHeight || 64) + 8}px`,
               boxSizing: 'border-box',
               transform: 'translateZ(0)',
               willChange: 'scroll-position',
               overscrollBehaviorY: 'contain',
               overflowAnchor: 'none',
-              maskImage: `linear-gradient(to bottom, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) ${headerHeight || 52}px, #000 ${(headerHeight || 52) + 20}px, #000 calc(100% - ${(inputHeight || 64) + 20}px), rgba(0,0,0,0.2) calc(100% - ${inputHeight || 64}px), rgba(0,0,0,0.2) 100%)`,
-              WebkitMaskImage: `linear-gradient(to bottom, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) ${headerHeight || 52}px, #000 ${(headerHeight || 52) + 20}px, #000 calc(100% - ${(inputHeight || 64) + 20}px), rgba(0,0,0,0.2) calc(100% - ${inputHeight || 64}px), rgba(0,0,0,0.2) 100%)`,
+              maskImage: `linear-gradient(to bottom, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) ${headerHeight ? headerHeight - 4 : 52}px, #000 ${headerHeight || 56}px, #000 calc(100% - ${(inputHeight || 64)}px), rgba(0,0,0,0.2) calc(100% - ${(inputHeight || 64) - 8}px), rgba(0,0,0,0.2) 100%)`,
+              WebkitMaskImage: `linear-gradient(to bottom, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) ${headerHeight ? headerHeight - 4 : 52}px, #000 ${headerHeight || 56}px, #000 calc(100% - ${(inputHeight || 64)}px), rgba(0,0,0,0.2) calc(100% - ${(inputHeight || 64) - 8}px), rgba(0,0,0,0.2) 100%)`,
             }}
           >
           <div

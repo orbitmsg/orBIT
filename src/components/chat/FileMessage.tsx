@@ -213,7 +213,7 @@ export const FileMessage = memo(({
       style={{
         borderRadius: customRadius || bubbleRadius,
         background: isOwn
-          ? 'var(--chat-bubble-own-bg, #2c6bed)'
+          ? 'var(--chat-bubble-own-bg, var(--accent-color, #7C3AED))'
           : 'var(--chat-bubble-incoming-bg, var(--surface-container))',
         border: 'none',
         padding: '10px 14px 10px 10px',

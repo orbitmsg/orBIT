@@ -653,7 +653,7 @@ export const VoiceMessagePlayer = memo(({
       className="flex flex-col select-none flex-shrink-0"
       style={{
         background: isOwn
-          ? 'var(--chat-bubble-own-bg, #2c6bed)'
+          ? 'var(--chat-bubble-own-bg, var(--accent-color, #7C3AED))'
           : 'var(--chat-bubble-incoming-bg, var(--surface-container))',
         padding: '8px 12px 8px 8px',
         border: 'none',
@@ -688,7 +688,7 @@ export const VoiceMessagePlayer = memo(({
               height: '48px',
               borderRadius: '50%',
               background: isOwn
-                ? 'var(--chat-bubble-own-bg, #2c6bed)'
+                ? 'var(--chat-bubble-own-bg, var(--accent-color, #7C3AED))'
                 : 'var(--chat-bubble-incoming-bg, var(--surface-container))',
               zIndex: 1,
               pointerEvents: 'none',

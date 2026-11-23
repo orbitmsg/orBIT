@@ -167,10 +167,10 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                 ? 'transparent'
                 : isSelected
                 ? (isOwn
-                    ? 'color-mix(in srgb, var(--accent-color, #2c6bed) 76%, #000)'
+                    ? 'color-mix(in srgb, var(--accent-color, #7C3AED) 76%, #000)'
                     : 'color-mix(in srgb, var(--chat-bubble-incoming-bg, var(--surface-container)) 78%, var(--accent-color, #7C3AED))')
                 : (isOwn
-                    ? 'var(--chat-bubble-own-bg, #2c6bed)'
+                    ? 'var(--chat-bubble-own-bg, var(--accent-color, #7C3AED))'
                     : 'var(--chat-bubble-incoming-bg, var(--surface-container))'),
               filter: isSelected && !isStickerEmoji ? 'brightness(0.9) contrast(1.05)' : 'none',
               transition: 'background 0.15s ease, filter 0.15s ease',

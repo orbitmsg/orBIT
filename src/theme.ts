@@ -229,7 +229,7 @@ export const resolveThemeVars = (_themeId: ThemeId, _chatColor?: string, _themeT
     '--settings-outline-med': mdOutlineMed,
     '--settings-on-surface': '#dbdee1',
     '--settings-on-surface-var': '#949ba4',
-    '--chat-bubble-own-bg': '#222226',
+    '--chat-bubble-own-bg': 'var(--accent-color, #7C3AED)',
     '--bubble-own-text': bubbleOwnText,
     '--chat-bubble-incoming-bg': '#141416',
     '--chat-bubble-incoming-text': '#FFFFFF',

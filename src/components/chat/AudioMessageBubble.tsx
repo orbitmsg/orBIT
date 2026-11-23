@@ -219,7 +219,7 @@ export const AudioMessageBubble = memo(({
       style={{
         borderRadius: bubbleRadius,
         background: isOwn
-          ? 'var(--chat-bubble-own-bg, #2c6bed)'
+          ? 'var(--chat-bubble-own-bg, var(--accent-color, #7C3AED))'
           : 'var(--chat-bubble-incoming-bg, var(--surface-container))',
         border: 'none',
         padding: '8px 12px 8px 8px',

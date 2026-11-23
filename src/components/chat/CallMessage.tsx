@@ -70,7 +70,7 @@ export const CallMessage = memo(
         className="flex items-center justify-between p-3 rounded-xl cursor-pointer select-none"
         style={{
           background: isOwn
-            ? 'var(--chat-bubble-own-bg, #2c6bed)'
+            ? 'var(--chat-bubble-own-bg, var(--accent-color, #7C3AED))'
             : 'var(--chat-bubble-incoming-bg, var(--surface-container, var(--surface-container-soft)))',
           borderRadius: customRadius || bubbleRadius,
           border: 'none',

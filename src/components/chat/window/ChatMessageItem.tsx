@@ -293,9 +293,9 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
   }, [myCode, myNickname, activeChat, myUserId, handleRetryMessage, index]);
 
   const bubbleStyle = useCallback((bIsOwn: boolean, extra?: React.CSSProperties): React.CSSProperties => {
-    const baseBg = bIsOwn ? 'var(--chat-bubble-own-bg, #2c6bed)' : 'var(--chat-bubble-incoming-bg, var(--surface-container))';
+    const baseBg = bIsOwn ? 'var(--chat-bubble-own-bg, var(--accent-color, #7C3AED))' : 'var(--chat-bubble-incoming-bg, var(--surface-container))';
     const selectedBg = bIsOwn
-      ? 'color-mix(in srgb, var(--accent-color, #2c6bed) 76%, #000)'
+      ? 'color-mix(in srgb, var(--accent-color, #7C3AED) 76%, #000)'
       : 'color-mix(in srgb, var(--chat-bubble-incoming-bg, var(--surface-container)) 78%, var(--accent-color, #7C3AED))';
     const cleanExtra = extra
       ? Object.fromEntries(Object.entries(extra).filter(([_, v]) => v !== undefined))

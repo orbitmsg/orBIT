@@ -37,7 +37,7 @@
   --surface-container: #1e1f22;
   --surface-container-strong: #232428;
   --surface-container-soft: rgba(255, 255, 255, 0.05);
-  --chat-bubble-own-bg: #222226;
+  --chat-bubble-own-bg: var(--accent-color, #7C3AED);
   --chat-bubble-incoming-bg: var(--surface-container, #282828);
   --chat-bubble-incoming-text: #f6f6f6;
   --border-color: #1f2023;

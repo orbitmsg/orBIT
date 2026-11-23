@@ -85,17 +85,17 @@ export const MessageStatus: React.FC<MessageStatusProps> = ({ status, className 
 
     return (
       <svg
-        viewBox="0 0 24 16"
+        viewBox="0 -2 12 12"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         width="18"
-        height="12"
+        height="16"
         className={`status-checks ${isRead ? 'is-read' : ''} ${className}`}
-        style={{ flexShrink: 0, transform: 'translateY(1.2px)', ...customVars }}
+        style={{ ...statusStyle, ...customVars }}
         aria-hidden="true"
       >
-        <path className="check-1" d="M3 8.5L7 12.5L15.5 4" />
-        <path className="check-2" d="M9.5 8.5L13.5 12.5L22 4" />
+        <path className="check-1" d="M1 6L3.5 8.5L8.5 3.5" />
+        <path className="check-2" d="M6.5 8.5L11.5 3.5" />
       </svg>
     );
   }

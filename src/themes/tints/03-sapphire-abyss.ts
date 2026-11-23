@@ -1,0 +1,36 @@
+import type { ThemeTintPreset } from '../tintTypes';
+
+export const themeTint: ThemeTintPreset = {
+  id: 'sapphire-abyss',
+  nameRu: 'Сапфир',
+  nameEn: 'Sapphire Abyss',
+  swatch: 'linear-gradient(135deg, #2563eb 0%, #3b82f6 55%, #0ea5e9 100%)',
+  dark: {
+    bgPrimary: '#111827',
+    bgSecondary: '#0d1320',
+    surfaceContainer: '#090e18',
+    surfaceContainerStrong: '#192338',
+    borderColor: '#222f4a',
+    titleBarBg: '#0b101b',
+    chatListBg: '#0e1422',
+    accent: '#3b82f6',
+    accentLight: '#60a5fa',
+    accentDark: '#1d4ed8',
+    bubbleOwnBg: 'linear-gradient(135deg, #2563eb 0%, #1e40af 100%)',
+    bubbleIncomingBg: '#1c2842',
+  },
+  light: {
+    bgPrimary: '#f4f8fd',
+    bgSecondary: '#eaf1fb',
+    surfaceContainer: '#e1ebfa',
+    surfaceContainerStrong: '#d5e3f7',
+    borderColor: '#c9daf3',
+    titleBarBg: '#e4edfa',
+    chatListBg: '#edf3fc',
+    accent: '#2563eb',
+    accentLight: '#3b82f6',
+    accentDark: '#1d4ed8',
+    bubbleOwnBg: 'linear-gradient(135deg, #2563eb 0%, #1e40af 100%)',
+    bubbleIncomingBg: '#ffffff',
+  },
+};

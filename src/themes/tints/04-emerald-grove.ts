@@ -1,0 +1,36 @@
+import type { ThemeTintPreset } from '../tintTypes';
+
+export const themeTint: ThemeTintPreset = {
+  id: 'emerald-grove',
+  nameRu: 'Изумруд',
+  nameEn: 'Emerald Grove',
+  swatch: 'linear-gradient(135deg, #059669 0%, #10b981 55%, #34d399 100%)',
+  dark: {
+    bgPrimary: '#111c18',
+    bgSecondary: '#0d1613',
+    surfaceContainer: '#09100e',
+    surfaceContainerStrong: '#182822',
+    borderColor: '#20352d',
+    titleBarBg: '#0b1310',
+    chatListBg: '#0e1714',
+    accent: '#10b981',
+    accentLight: '#34d399',
+    accentDark: '#047857',
+    bubbleOwnBg: 'linear-gradient(135deg, #059669 0%, #065f46 100%)',
+    bubbleIncomingBg: '#1b2c25',
+  },
+  light: {
+    bgPrimary: '#f3faf6',
+    bgSecondary: '#e9f4ee',
+    surfaceContainer: '#dfeee5',
+    surfaceContainerStrong: '#d2e7da',
+    borderColor: '#c5ded0',
+    titleBarBg: '#e3f0e8',
+    chatListBg: '#ecf6f0',
+    accent: '#059669',
+    accentLight: '#10b981',
+    accentDark: '#047857',
+    bubbleOwnBg: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+    bubbleIncomingBg: '#ffffff',
+  },
+};

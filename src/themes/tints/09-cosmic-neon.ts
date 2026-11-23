@@ -1,0 +1,36 @@
+import type { ThemeTintPreset } from '../tintTypes';
+
+export const themeTint: ThemeTintPreset = {
+  id: 'cosmic-neon',
+  nameRu: 'Неон',
+  nameEn: 'Cosmic Neon',
+  swatch: 'linear-gradient(135deg, #a855f7 0%, #ec4899 100%)',
+  dark: {
+    bgPrimary: '#130f22',
+    bgSecondary: '#0e0b1b',
+    surfaceContainer: '#090712',
+    surfaceContainerStrong: '#1e1736',
+    borderColor: '#2c224d',
+    titleBarBg: '#0c0916',
+    chatListBg: '#0f0c1d',
+    accent: '#a855f7',
+    accentLight: '#c084fc',
+    accentDark: '#7e22ce',
+    bubbleOwnBg: 'linear-gradient(135deg, #9333ea 0%, #db2777 100%)',
+    bubbleIncomingBg: '#221a3d',
+  },
+  light: {
+    bgPrimary: '#f9f6fe',
+    bgSecondary: '#f1ebfc',
+    surfaceContainer: '#e8dff9',
+    surfaceContainerStrong: '#ddd0f5',
+    borderColor: '#d0c0ee',
+    titleBarBg: '#ede5fa',
+    chatListBg: '#f4effd',
+    accent: '#7e22ce',
+    accentLight: '#9333ea',
+    accentDark: '#6b21a8',
+    bubbleOwnBg: 'linear-gradient(135deg, #7e22ce 0%, #db2777 100%)',
+    bubbleIncomingBg: '#ffffff',
+  },
+};

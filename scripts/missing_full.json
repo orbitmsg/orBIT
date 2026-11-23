@@ -1,0 +1,1014 @@
+[
+  {
+    "num": "008",
+    "nm": "Comp 1",
+    "prev": "007:😅",
+    "next": "009:🤣",
+    "layers": "NULL NULL SCALE ALL, NULL SCALE ALL, NULL FACE, Drop R, Drop L"
+  },
+  {
+    "num": "017",
+    "nm": "Relieved_Face",
+    "prev": "016:😉",
+    "next": "018:😍",
+    "layers": "size, face, br2, br1, eye2"
+  },
+  {
+    "num": "025",
+    "nm": "Comp 1",
+    "prev": "024:😋",
+    "next": "026:😝",
+    "layers": "Resize, NULL FACE, Eyes Open, Tongue, Mouth"
+  },
+  {
+    "num": "032",
+    "nm": "Comp 1",
+    "prev": "031:🤓",
+    "next": "033:🥸",
+    "layers": "Resize, NULL FACE, Star Shine, Glasses, Mouth Open"
+  },
+  {
+    "num": "043",
+    "nm": "Confused_Face",
+    "prev": "042:😟",
+    "next": "044:🙁",
+    "layers": "Resize, morda, eyes, mouth, body"
+  },
+  {
+    "num": "063",
+    "nm": "Comp 1",
+    "prev": "062:😱",
+    "next": "064:😰",
+    "layers": "Resize, NULL FACE, Brows MAIN, Mouth, Eyes"
+  },
+  {
+    "num": "076",
+    "nm": "Comp 1",
+    "prev": "075:🤥",
+    "next": "077:🫥",
+    "layers": "Resize, Eyes, BODY"
+  },
+  {
+    "num": "079",
+    "nm": "Relieved_Face",
+    "prev": "078:😐",
+    "next": "080:😑",
+    "layers": "size, fac2, face, mouth 4, mouth"
+  },
+  {
+    "num": "084",
+    "nm": "Hushed_Face",
+    "prev": "083:🙄",
+    "next": "085:😦",
+    "layers": "Resize, Null 10, FACE, eye2, eye1"
+  },
+  {
+    "num": "112",
+    "nm": "Ghost-v10",
+    "prev": "111:💩",
+    "next": "113:💀",
+    "layers": "Resize, remaster, face, Eye R, Eye L"
+  },
+  {
+    "num": "119",
+    "nm": "cat-smiley",
+    "prev": "118:🎃",
+    "next": "120:😸",
+    "layers": "Resize, basemaster, ears, face, whiskers l"
+  },
+  {
+    "num": "129",
+    "nm": "Palms Up Together",
+    "prev": "128:🫶",
+    "next": "130:👐",
+    "layers": "spark light, spark light, spark light, Null 99, spark light"
+  },
+  {
+    "num": "135",
+    "nm": "Thumbs Down",
+    "prev": "134:👍",
+    "next": "136:👊",
+    "layers": "remsater, armma, finger4, finger3, finger2"
+  },
+  {
+    "num": "140",
+    "nm": "Leftwards Pushing Hand",
+    "prev": "139:🤜",
+    "next": "141:🫸",
+    "layers": "Null ULTRA, Null 1683, Null 1682, Thumb 3, Thumb 2"
+  },
+  {
+    "num": "144",
+    "nm": "Hand with Index Finger and Thumb Crossed",
+    "prev": "143:✌️",
+    "next": "145:🤟",
+    "layers": "Null 2, Null 1, Light, Little, Ring"
+  },
+  {
+    "num": "146",
+    "nm": "Sign of the Horns",
+    "prev": "145:🤟",
+    "next": "147:👌",
+    "layers": "ULTRA, Hand Null, Thumb, Middle, Ring"
+  },
+  {
+    "num": "152",
+    "nm": "Backhand Index Pointing Left",
+    "prev": "151:🫴",
+    "next": "153:👉",
+    "layers": "Overall, Palm Null, Wrist stroke, Palm stroke, Index stroke 2"
+  },
+  {
+    "num": "169",
+    "nm": "Folded Hands",
+    "prev": "168:✍️",
+    "next": "170:🫵",
+    "layers": "Null 5, Hand, Hand"
+  },
+  {
+    "num": "173",
+    "nm": "Mechanical Leg ",
+    "prev": "172:🦵",
+    "next": "174:💄",
+    "layers": "ULTRA, Null 7, Null 8, Null 9, Null 10"
+  },
+  {
+    "num": "197",
+    "nm": "TEACHER",
+    "prev": "196:👨‍⚕️",
+    "next": "198:👩‍💻",
+    "layers": "face, book, glassses, hair, brow r"
+  },
+  {
+    "num": "199",
+    "nm": "Boy",
+    "prev": "198:👩‍💻",
+    "next": "200:👨‍💻",
+    "layers": "NULL SCALE, NULL FACE, Wrist Front 4, Laptop, Wrist Front 3"
+  },
+  {
+    "num": "222",
+    "nm": "Top Hat (@syrreel)",
+    "prev": "221:👨‍👩‍👧‍👦",
+    "next": "223:🎓",
+    "layers": "Shape Layer 1, Shape Layer 10, Layer 32, NULL CONTROL 1, Shape Layer 7"
+  },
+  {
+    "num": "229",
+    "nm": "BRIEFCASE MAIN",
+    "prev": "228:👜",
+    "next": "230:🧳",
+    "layers": "Wave, Clasp TOP, Reed, Belt, Clasp BOTTOM"
+  },
+  {
+    "num": "232",
+    "nm": "Comp 1",
+    "prev": "231:🐶",
+    "next": "233:🐭",
+    "layers": "лапа 2, лапа 1, тень лапа, лапа дефолт, усы"
+  },
+  {
+    "num": "242",
+    "nm": "🦁",
+    "prev": "241:🐯",
+    "next": "243:🐮",
+    "layers": "open mouth, open mouth 2, hair front stroke, hair front, hair front shadow"
+  },
+  {
+    "num": "264",
+    "nm": "Unicorn",
+    "prev": "263:🐴",
+    "next": "265:🐝",
+    "layers": "Shape Layer 1, Sparcle 2, Sparcle 3, Sparcle 4, Sparcle 1"
+  },
+  {
+    "num": "271",
+    "nm": "appemo_ant_4",
+    "prev": "270:🐞",
+    "next": "272:🪲",
+    "layers": "appemo_ant_3, appemo_ant_3, appemo_ant_3, appemo_ant_3, appemo_ant_3"
+  },
+  {
+    "num": "279",
+    "nm": "Comp 1",
+    "prev": "278:🦂",
+    "next": "280:🐍",
+    "layers": "Scorpion 49, Scorpion 48, Scorpion 47, Scorpion 46, Scorpion 45"
+  },
+  {
+    "num": "287",
+    "nm": "Comp 1",
+    "prev": "286:🦐",
+    "next": "288:🦀",
+    "layers": "Shape Layer 32, Shape Layer 31, Shape Layer 30, Shape Layer 2, Shape Layer 3"
+  },
+  {
+    "num": "295",
+    "nm": "shark_emoji",
+    "prev": "294:🦈",
+    "next": "296:🐅",
+    "layers": "hvvv Outlines 2, dop_ruka_Pr 2, ruka_L , gl_L, gl_Pr"
+  },
+  {
+    "num": "317",
+    "nm": "Llama",
+    "prev": "316:🦌",
+    "next": "318:🐩",
+    "layers": "LEG_fluffy, LEG_1, neck_top, shoulder, ARM_1"
+  },
+  {
+    "num": "336",
+    "nm": "Comp",
+    "prev": "335:🦦",
+    "next": "337:🐁",
+    "layers": "33, 3, 11, 1, 22"
+  },
+  {
+    "num": "353",
+    "nm": "512",
+    "prev": "352:☘️",
+    "next": "354:💐",
+    "layers": "Leaf, drop, >CONT, >lines, >leaf"
+  },
+  {
+    "num": "356",
+    "nm": "Four Leaf Clover 🍀",
+    "prev": "355:🌷",
+    "next": "357:🥀",
+    "layers": "Sparcle 6, Sparcle 8, Sparcle 7, Sparcle 5, Sparcle 9"
+  },
+  {
+    "num": "364",
+    "nm": "Wilted Flower 🥀",
+    "prev": "363:🌻",
+    "next": "365:🌝",
+    "layers": "Head CONT, >leaf 1.2, <leaf 1.2, 1 petal, drop 2"
+  },
+  {
+    "num": "391",
+    "nm": "light precomp",
+    "prev": "390:⛅️",
+    "next": "392:☁️",
+    "layers": "Null 14, !!!light clouds, !!!light clouds"
+  },
+  {
+    "num": "410",
+    "nm": "🍉 Watermelon",
+    "prev": "409:🥨",
+    "next": "411:🥞",
+    "layers": "WATERMELON, Null 1, GREEN_SKIN, STROKE, Seed_1"
+  },
+  {
+    "num": "433",
+    "nm": "Bento Box",
+    "prev": "432:🥧",
+    "next": "434:🍰",
+    "layers": "Frame Top 2, Frame Shadow, Cuc down 1, Avo 2, Avo 4"
+  },
+  {
+    "num": "436",
+    "nm": "Fish Cake with Swirl 3",
+    "prev": "435:🎂",
+    "next": "437:🍭",
+    "layers": "Spark 1, Null ALL, 2 BACK Mask, 2 Red Wrap Back, 2 BACK"
+  },
+  {
+    "num": "441",
+    "nm": "Comp 1",
+    "prev": "440:🍩",
+    "next": "442:🍯",
+    "layers": "!!!, drops, cream, packaging, spots"
+  },
+  {
+    "num": "443",
+    "nm": "cake 3",
+    "prev": "442:🍯",
+    "next": "444:🫗",
+    "layers": "sq, mastercake, move5, move6, move4"
+  },
+  {
+    "num": "456",
+    "nm": "sok",
+    "prev": "455:🍷",
+    "next": "457:🍸",
+    "layers": "Null 11, NULL CONTROL, NULL sok_alle, sok_alle, trba_frnt"
+  },
+  {
+    "num": "475",
+    "nm": "badmntn_b",
+    "prev": "474:🛼",
+    "next": "476:⛸",
+    "layers": "vln, rocket, Слой 118, Слой 117, 3"
+  },
+  {
+    "num": "483",
+    "nm": "MAIN",
+    "prev": "482:🎖",
+    "next": "484:🎗",
+    "layers": "NULL SCALE ALL, Null 13, VETER 14, VETER 13, VETER 6"
+  },
+  {
+    "num": "485",
+    "nm": "Comp 1",
+    "prev": "484:🎗",
+    "next": "486:🎟",
+    "layers": "ALL, Layer 12, Layer 11, Layer 10, Layer 13"
+  },
+  {
+    "num": "487",
+    "nm": "Comp 1",
+    "prev": "486:🎟",
+    "next": "488:🎨",
+    "layers": "Null 6, Shine 2, Shine big, shine big 2, Shine 4"
+  },
+  {
+    "num": "497",
+    "nm": "Clapper Board",
+    "prev": "496:🚓",
+    "next": "498:?",
+    "layers": "do, !, N 2, N, O"
+  },
+  {
+    "num": "498",
+    "nm": "mic_animation",
+    "prev": "497:?",
+    "next": "499:✈️",
+    "layers": "Shape Layer 3, Shape Layer 4, Shape Layer 5, Shape Layer 6, Shape Layer 7"
+  },
+  {
+    "num": "515",
+    "nm": "police 7",
+    "prev": "514:🏰",
+    "next": "516:?",
+    "layers": "car 2, Shape Layer 14, CAR_POS, zerkalo, stekla_top"
+  },
+  {
+    "num": "516",
+    "nm": "Ambulance",
+    "prev": "515:?",
+    "next": "517:🎠",
+    "layers": "Shape Layer 18, Shape Layer 16, Shape Layer 15, Shape Layer 17, Shape Layer 14"
+  },
+  {
+    "num": "531",
+    "nm": "512",
+    "prev": "530:📹",
+    "next": "532:☎️",
+    "layers": "dots up lip, >dots cheek, dots nose, >dots low, dots low lip"
+  },
+  {
+    "num": "537",
+    "nm": "512",
+    "prev": "536:⏰",
+    "next": "538:⏳",
+    "layers": "Null 1, hat CONT, hat COLOR, stem, hole"
+  },
+  {
+    "num": "541",
+    "nm": "factory_clean",
+    "prev": "540:🛢",
+    "next": "542:🪙",
+    "layers": "roof_3_3, roof_3_1, roof_2_1, roof_1_1, door_roof_1"
+  },
+  {
+    "num": "553",
+    "nm": "bengal_precomp 4",
+    "prev": "552:⚔️",
+    "next": "554:🔮",
+    "layers": "Null 7, frame 2, bengal 10, back"
+  },
+  {
+    "num": "560",
+    "nm": "Phone",
+    "prev": "559:🔬",
+    "next": "561:💊",
+    "layers": "NULL SCALE ALL, NULL SHAKING, Waves NEW, Outline, Bottom Phone"
+  },
+  {
+    "num": "569",
+    "nm": "oil drum",
+    "prev": "568:🪥",
+    "next": "570:🧽",
+    "layers": "line_white 2, Group 12, Group 11, Group 10, Group 9"
+  },
+  {
+    "num": "581",
+    "nm": "FireCracker",
+    "prev": "580:🎏",
+    "next": "582:🪄",
+    "layers": "Shape Layer 4, Precomp, Precomp, Precomp, Precomp"
+  },
+  {
+    "num": "588",
+    "nm": "💈 Barber Pole osnovn anim _14",
+    "prev": "587:🎐",
+    "next": "589:?",
+    "layers": "1 1, 1 2, 1 3, 1 4, 1 5"
+  },
+  {
+    "num": "589",
+    "nm": "telescope",
+    "prev": "588:?",
+    "next": "590:?",
+    "layers": "Layer 5, Layer 10, блики на линзе 2, блики на линзе, труба 5"
+  },
+  {
+    "num": "590",
+    "nm": "микроскоп",
+    "prev": "589:?",
+    "next": "591:📥",
+    "layers": "сверкашка, маска блик, блик, крутилка 1, крутилка 2"
+  },
+  {
+    "num": "613",
+    "nm": "Magic_wand",
+    "prev": "612:📝",
+    "next": "614:🔍",
+    "layers": "Particle, dust6, dust5, dust4, dust2"
+  },
+  {
+    "num": "648",
+    "nm": "HEART RENDER",
+    "prev": "647:♍️",
+    "next": "649:♏️",
+    "layers": "master, posrotsqush, beatsquash, beatbbse, heart 4-stretch"
+  },
+  {
+    "num": "654",
+    "nm": "HEART BLUE",
+    "prev": "653:♓️",
+    "next": "655:💯",
+    "layers": "master, posrotsqush, beatsquash, beatbbse, heart 4-stretch-right"
+  },
+  {
+    "num": "664",
+    "nm": "512 two hearts",
+    "prev": "663:‼️",
+    "next": "665:✅",
+    "layers": ">4, >3, >2, <2, >1"
+  },
+  {
+    "num": "667",
+    "nm": "512",
+    "prev": "666:💤",
+    "next": "668:?",
+    "layers": "Null 902, Null 1, small L white, small R white, small L ledder"
+  },
+  {
+    "num": "668",
+    "nm": "heart 6",
+    "prev": "667:?",
+    "next": "669:?",
+    "layers": "Null 14, Null 14, star 2 outl 2, star2 core 2, star3"
+  },
+  {
+    "num": "669",
+    "nm": "9_ARROW_OUT",
+    "prev": "668:?",
+    "next": "670:🛅",
+    "layers": "9_ARROW, 9_ARROW"
+  },
+  {
+    "num": "677",
+    "nm": "LEO",
+    "prev": "676:🆒",
+    "next": "678:?",
+    "layers": "Blik, Null 1, Symbol, Stars, Off"
+  },
+  {
+    "num": "678",
+    "nm": "VIRGO",
+    "prev": "677:?",
+    "next": "679:🎵",
+    "layers": "Blik, Null 1, Symbol, Stars, Off"
+  },
+  {
+    "num": "680",
+    "nm": "SCORPIO",
+    "prev": "679:🎵",
+    "next": "681:➕",
+    "layers": "Blik, Null 1, Symbol, Stars, Off"
+  },
+  {
+    "num": "694",
+    "nm": "Double Exclamation Mark (@syrreel)",
+    "prev": "693:🔕",
+    "next": "695:?",
+    "layers": "NULL CONTROL 2, exclamation-mark 4, exclamation-mark 3, NULL CONTROL, exclamation-mark 2"
+  },
+  {
+    "num": "695",
+    "nm": "Exclamation Question Mark (@syrreel)",
+    "prev": "694:?",
+    "next": "696:💭",
+    "layers": "question-mark, exclamation-mark 2, exclamation-mark"
+  },
+  {
+    "num": "698",
+    "nm": "Passport Control",
+    "prev": "697:🗯",
+    "next": "699:🏴",
+    "layers": "hand-R, hand-R+, hand-R-, passport2, passport1"
+  },
+  {
+    "num": "708",
+    "nm": "NEW_emoji_🆕",
+    "prev": "707:🇦🇹",
+    "next": "709:🇦🇽",
+    "layers": "NEW 2, Shape Layer 1, Shape Layer 3, Shape Layer 2, box"
+  },
+  {
+    "num": "736",
+    "nm": "159 Транс",
+    "prev": "735:🇧🇦",
+    "next": "737:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "737",
+    "nm": "105 ООН",
+    "prev": "736:?",
+    "next": "738:?",
+    "layers": "загибок 2, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "738",
+    "nm": "232 Австралия",
+    "prev": "737:?",
+    "next": "739:🇧🇫",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "741",
+    "nm": "115 Аландские острова",
+    "prev": "740:🇧🇮",
+    "next": "742:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "742",
+    "nm": "089 Албания",
+    "prev": "741:?",
+    "next": "743:🇻🇦",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "750",
+    "nm": "015 Аргентина",
+    "prev": "749:🇻🇪",
+    "next": "751:🇻🇮",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "767",
+    "nm": "198 Босния и Герцеговина.mp4",
+    "prev": "766:🇭🇳",
+    "next": "768:🇬🇩",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "769",
+    "nm": "005 Бразилия",
+    "prev": "768:🇬🇩",
+    "next": "770:🇬🇷",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "796",
+    "nm": "193 Гернси",
+    "prev": "795:🇰🇿",
+    "next": "797:🇨🇲",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "803",
+    "nm": "192 Грузия",
+    "prev": "802:🇨🇾",
+    "next": "804:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "804",
+    "nm": "209 Гуам",
+    "prev": "803:?",
+    "next": "805:🇨🇳",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "811",
+    "nm": "097 Египет",
+    "prev": "810:🇨🇬",
+    "next": "812:🇽🇰",
+    "layers": "загибок 2, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "814",
+    "nm": "174 Зимбабве",
+    "prev": "813:🇨🇷",
+    "next": "815:🇨🇺",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "817",
+    "nm": "002 Индонезия",
+    "prev": "816:🇰🇼",
+    "next": "818:🇱🇦",
+    "layers": "загибок, обводка, градиент, грань низ, грань верх"
+  },
+  {
+    "num": "819",
+    "nm": "098 Ирак",
+    "prev": "818:🇱🇦",
+    "next": "820:?",
+    "layers": "загибок 2, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "820",
+    "prev": "819:?",
+    "next": "821:?",
+    "layers": ", , , , "
+  },
+  {
+    "num": "821",
+    "nm": "037 Ирландия",
+    "prev": "820:?",
+    "next": "822:🇱🇧",
+    "layers": "загибок, обводка , грань низ, грань верх, градиент"
+  },
+  {
+    "num": "832",
+    "nm": "120 Катар",
+    "prev": "831:🇲🇴",
+    "next": "833:🇲🇾",
+    "layers": "загибок, обводка 4, обводка 3, грань низ, грань верх"
+  },
+  {
+    "num": "835",
+    "nm": "101 Кыргызстан",
+    "prev": "834:🇲🇱",
+    "next": "836:🇲🇹",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "840",
+    "nm": "156 Колумбия",
+    "prev": "839:🇲🇭",
+    "next": "841:🇫🇲",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "849",
+    "nm": "133 Кюрасао",
+    "prev": "848:🇳🇦",
+    "next": "850:🇳🇵",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "866",
+    "nm": "036 Мали",
+    "prev": "865:🇦🇪",
+    "next": "867:🇰🇾",
+    "layers": "загибок, обводка , грань низ, грань верх, градиент"
+  },
+  {
+    "num": "869",
+    "nm": "014 Морокко",
+    "prev": "868:🇨🇰",
+    "next": "870:🇵🇼",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "871",
+    "nm": "126 Маршаловы острова",
+    "prev": "870:🇵🇼",
+    "next": "872:🇵🇦",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "877",
+    "nm": "142 Монголия",
+    "prev": "876:🇵🇱",
+    "next": "878:🇵🇷",
+    "layers": "загибок, обводка , грань низ, грань верх, градиент"
+  },
+  {
+    "num": "885",
+    "nm": "028 Нидерланды",
+    "prev": "884:🇸🇻",
+    "next": "886:🇸🇲",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "900",
+    "nm": "242 Острова Кука",
+    "prev": "899:🇸🇬",
+    "next": "901:🇸🇾",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "916",
+    "nm": "107 Сальвадор",
+    "prev": "915:🇹🇰",
+    "next": "917:🇹🇹",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "943",
+    "nm": "167 Тайланд",
+    "prev": "942:🇨🇭",
+    "next": "944:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "944",
+    "nm": "082 Тайвань",
+    "prev": "943:?",
+    "next": "945:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "945",
+    "nm": "221 Танзания",
+    "prev": "944:?",
+    "next": "946:🇬🇶",
+    "layers": "загибок, обводка 2, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "958",
+    "nm": "171 Уругвай",
+    "prev": "957:⛓️‍💥",
+    "next": "959:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "959",
+    "nm": "111 Фарерские острова",
+    "prev": "958:?",
+    "next": "960:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "960",
+    "nm": "246 Фиджи",
+    "prev": "959:?",
+    "next": "961:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "961",
+    "nm": "056 Филипины",
+    "prev": "960:?",
+    "next": "962:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "962",
+    "nm": "113 Финляндия",
+    "prev": "961:?",
+    "next": "963:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "963",
+    "nm": "247 Фалкленские острова",
+    "prev": "962:?",
+    "next": "964:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "964",
+    "nm": "012 Франция",
+    "prev": "963:?",
+    "next": "965:?",
+    "layers": "загибок, обводка , грань низ, грань верх, блик 1"
+  },
+  {
+    "num": "965",
+    "nm": "153 Гвинея Французская",
+    "prev": "964:?",
+    "next": "966:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "966",
+    "nm": "253 Французская Полинезия",
+    "prev": "965:?",
+    "next": "967:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "967",
+    "nm": "180 Французские южные территории",
+    "prev": "966:?",
+    "next": "968:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "968",
+    "nm": "016 Хорватия",
+    "prev": "967:?",
+    "next": "969:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "969",
+    "nm": "155 ЦАР",
+    "prev": "968:?",
+    "next": "970:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "970",
+    "nm": "040 Чад",
+    "prev": "969:?",
+    "next": "971:?",
+    "layers": "загибок, обводка , грань низ, грань верх, градиент"
+  },
+  {
+    "num": "971",
+    "nm": "214 Монтенегро",
+    "prev": "970:?",
+    "next": "972:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "972",
+    "nm": "053 Чехия",
+    "prev": "971:?",
+    "next": "973:?",
+    "layers": "загибок, обводка, грань низ, грань верх, блик 1"
+  },
+  {
+    "num": "973",
+    "nm": "073 Чили",
+    "prev": "972:?",
+    "next": "974:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "974",
+    "nm": "249 Швецария",
+    "prev": "973:?",
+    "next": "975:?",
+    "layers": "загибок, обводка швейцария, градиент 2, грань верх 2, грань низ 2"
+  },
+  {
+    "num": "975",
+    "nm": "114 Швеция",
+    "prev": "974:?",
+    "next": "976:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "976",
+    "nm": "227 Шри Ланка",
+    "prev": "975:?",
+    "next": "977:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "977",
+    "nm": "172 Эквадор",
+    "prev": "976:?",
+    "next": "978:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "978",
+    "nm": "046 Экваториальная Гвинея",
+    "prev": "977:?",
+    "next": "979:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "979",
+    "nm": "202 Эритрея",
+    "prev": "978:?",
+    "next": "980:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "980",
+    "nm": "225 Эсватини",
+    "prev": "979:?",
+    "next": "981:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "981",
+    "nm": "030 Эстония",
+    "prev": "980:?",
+    "next": "982:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "982",
+    "nm": "108 Эфиопия",
+    "prev": "981:?",
+    "next": "983:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "983",
+    "nm": "248 Южная Георгия",
+    "prev": "982:?",
+    "next": "984:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "984",
+    "nm": "189 ЮАР",
+    "prev": "983:?",
+    "next": "985:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "985",
+    "nm": "058 Южный Судан",
+    "prev": "984:?",
+    "next": "986:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "986",
+    "nm": "123 Ямайка",
+    "prev": "985:?",
+    "next": "987:?",
+    "layers": "загибок, обводка 2, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "987",
+    "nm": "059 Япония",
+    "prev": "986:?",
+    "next": "988:?",
+    "layers": "загибок, обводка, грань низ, грань верх, градиент"
+  },
+  {
+    "num": "988",
+    "nm": "252 Скрещенные Японские",
+    "prev": "987:?",
+    "next": "989:?",
+    "layers": "Shape Layer 17, Shape Layer 16, флаг 3, Shape Layer 3, Shape Layer 5"
+  },
+  {
+    "num": "989",
+    "nm": "fishing_🎣",
+    "prev": "988:?",
+    "next": "990:?",
+    "layers": "Shape Layer 6, Shape Layer 5, Shape Layer 4, Shape Layer 3, Shape Layer 7"
+  },
+  {
+    "num": "990",
+    "nm": "Grass_Hockey🏑",
+    "prev": "989:?",
+    "next": "991:?",
+    "layers": "Shape Layer 6, Shape Layer 2, Shape Layer 5, Shape Layer 3, Shape Layer 4"
+  },
+  {
+    "num": "991",
+    "nm": "Hockey_🏒",
+    "prev": "990:?",
+    "next": "992:?",
+    "layers": "Shape Layer 44, Shape Layer 43, Shape Layer 42, Shape Layer 41, Shape Layer 40"
+  },
+  {
+    "num": "992",
+    "nm": "lacross_🥍",
+    "prev": "991:?",
+    "next": "993:?",
+    "layers": "ball 3, ball 7, ball 5, ball, basket 2"
+  },
+  {
+    "num": "993",
+    "nm": "Boom_🪃",
+    "prev": "992:?",
+    "next": "994:?",
+    "layers": "Shape Layer 32, Shape Layer 31, Shape Layer 34, Shape Layer 33, line 5"
+  },
+  {
+    "num": "994",
+    "nm": "CRICKET_🏏",
+    "prev": "993:?",
+    "next": "995:?",
+    "layers": "ball, Shape Layer 1, lapata, size, Null 2"
+  },
+  {
+    "num": "995",
+    "prev": "994:?",
+    "next": "996:?",
+    "layers": ", , , , "
+  },
+  {
+    "num": "996",
+    "prev": "995:?",
+    "next": "997:?",
+    "layers": ", , , , "
+  },
+  {
+    "num": "997",
+    "nm": "512x512 60fps",
+    "prev": "996:?",
+    "next": "998:?",
+    "layers": "AXE_wood1, Shape Layer 10, Shape Layer 6, Shape Layer 8, Shape Layer 5"
+  }
+]

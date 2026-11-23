@@ -1,0 +1,36 @@
+import type { ThemeTintPreset } from '../tintTypes';
+
+export const themeTint: ThemeTintPreset = {
+  id: 'amethyst-dusk',
+  nameRu: 'Аметист',
+  nameEn: 'Amethyst Dusk',
+  swatch: 'linear-gradient(135deg, #8b5cf6 0%, #5b21b6 100%)',
+  dark: {
+    bgPrimary: '#0d0b14',
+    bgSecondary: '#14111d',
+    surfaceContainer: '#1c1829',
+    surfaceContainerStrong: '#241e35',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    titleBarBg: '#14111d',
+    chatListBg: '#14111d',
+    accent: '#8b5cf6',
+    accentLight: '#a78bfa',
+    accentDark: '#6d28d9',
+    bubbleOwnBg: 'linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%)',
+    bubbleIncomingBg: '#1c1829',
+  },
+  light: {
+    bgPrimary: '#f6f4fb',
+    bgSecondary: '#eeebf8',
+    surfaceContainer: '#e6e1f5',
+    surfaceContainerStrong: '#ddd6f2',
+    borderColor: '#d4cbe9',
+    titleBarBg: '#e9e4f6',
+    chatListBg: '#f0edf9',
+    accent: '#6d28d9',
+    accentLight: '#8b5cf6',
+    accentDark: '#5b21b6',
+    bubbleOwnBg: 'linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%)',
+    bubbleIncomingBg: '#ffffff',
+  },
+};

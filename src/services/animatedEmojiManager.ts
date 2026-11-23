@@ -1,0 +1,296 @@
+const MAX_CACHE_SIZE = 1500;
+const MAX_CONCURRENT_EXTRACTIONS = 10;
+const IDLE_PRUNE_TARGET = 800;
+const HIDDEN_CLEAR_DELAY_MS = 60000;
+
+const emojiCache = new Map<string, any>();
+const pendingRequests = new Map<string, Promise<any>>();
+const extractionQueue: Array<() => void> = [];
+let activeExtractions = 0;
+let hiddenClearTimer: ReturnType<typeof setTimeout> | null = null;
+let idlePruneTimer: ReturnType<typeof setTimeout> | null = null;
+
+function acquireExtractionSlot(): Promise<void> {
+  if (activeExtractions < MAX_CONCURRENT_EXTRACTIONS) {
+    activeExtractions++;
+    return Promise.resolve();
+  }
+  return new Promise<void>((resolve) => {
+    extractionQueue.push(() => {
+      activeExtractions++;
+      resolve();
+    });
+  });
+}
+
+function releaseExtractionSlot(): void {
+  activeExtractions--;
+  const next = extractionQueue.shift();
+  if (next) {
+    next();
+  }
+}
+
+function getCandidateUrls(path: string): string[] {
+  const urls: string[] = [path];
+  if (path.startsWith('./')) {
+    urls.push(path.slice(2));
+    urls.push('/' + path.slice(2));
+  } else if (path.startsWith('/')) {
+    urls.push('.' + path);
+    urls.push(path.slice(1));
+  } else if (
+    !path.startsWith('http://') &&
+    !path.startsWith('https://') &&
+    !path.startsWith('data:') &&
+    !path.startsWith('blob:')
+  ) {
+    urls.push('./' + path);
+    urls.push('/' + path);
+  }
+  if (typeof window !== 'undefined' && window.location?.href) {
+    try {
+      urls.push(new URL(path, window.location.href).href);
+    } catch {}
+  }
+  return Array.from(new Set(urls));
+}
+
+async function fetchBinary(path: string): Promise<ArrayBuffer> {
+  const candidateUrls = getCandidateUrls(path);
+  for (const url of candidateUrls) {
+    try {
+      const res = await fetch(url);
+      if (res && (res.ok || res.status === 0)) {
+        const buffer = await res.arrayBuffer();
+        if (buffer && buffer.byteLength > 0) {
+          return buffer;
+        }
+      }
+    } catch {}
+
+    try {
+      const buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', url, true);
+        xhr.responseType = 'arraybuffer';
+        xhr.onload = () => {
+          if (
+            (xhr.status === 200 || xhr.status === 0) &&
+            xhr.response &&
+            (xhr.response as ArrayBuffer).byteLength > 0
+          ) {
+            resolve(xhr.response as ArrayBuffer);
+          } else {
+            reject(new Error(String(xhr.status)));
+          }
+        };
+        xhr.onerror = () => reject(new Error('XHR error'));
+        xhr.send();
+      });
+      if (buffer && buffer.byteLength > 0) {
+        return buffer;
+      }
+    } catch {}
+  }
+
+  if (typeof window !== 'undefined' && (window as any).require) {
+    try {
+      const fs = (window as any).require('fs');
+      const resolvedPath = path.replace(/^\.\//, '').replace(/^\//, '');
+      if (fs.existsSync(resolvedPath)) {
+        const fileBuffer = fs.readFileSync(resolvedPath);
+        return fileBuffer.buffer.slice(
+          fileBuffer.byteOffset,
+          fileBuffer.byteOffset + fileBuffer.byteLength
+        );
+      }
+    } catch {}
+  }
+
+  throw new Error(`Failed to load sticker binary: ${path}`);
+}
+
+async function decompressTgs(buffer: ArrayBuffer): Promise<any> {
+  if (typeof DecompressionStream !== 'undefined') {
+    try {
+      const ds = new DecompressionStream('gzip');
+      const blob = new Blob([buffer]);
+      const stream = blob.stream().pipeThrough(ds);
+      const decompressedBuffer = await new Response(stream).arrayBuffer();
+      const text = new TextDecoder().decode(decompressedBuffer);
+      return JSON.parse(text);
+    } catch {
+      try {
+        const dsDeflate = new DecompressionStream('deflate');
+        const blobDeflate = new Blob([buffer]);
+        const streamDeflate = blobDeflate.stream().pipeThrough(dsDeflate);
+        const decompressedBufferDeflate = await new Response(streamDeflate).arrayBuffer();
+        const textDeflate = new TextDecoder().decode(decompressedBufferDeflate);
+        return JSON.parse(textDeflate);
+      } catch {
+        const textFallback = new TextDecoder().decode(buffer);
+        return JSON.parse(textFallback);
+      }
+    }
+  }
+
+  if (typeof window !== 'undefined' && (window as any).require) {
+    try {
+      const zlib = (window as any).require('zlib');
+      const decompressed = zlib.gunzipSync(Buffer.from(buffer));
+      return JSON.parse(decompressed.toString('utf-8'));
+    } catch {}
+  }
+
+  const rawText = new TextDecoder().decode(buffer);
+  return JSON.parse(rawText);
+}
+
+function addToCache(path: string, data: any): void {
+  if (emojiCache.has(path)) {
+    emojiCache.delete(path);
+  } else if (emojiCache.size >= MAX_CACHE_SIZE) {
+    const oldestKey = emojiCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      emojiCache.delete(oldestKey);
+    }
+  }
+  emojiCache.set(path, data);
+}
+
+export function getPreloadedEmoji(path: string): any {
+  if (!emojiCache.has(path)) {
+    return null;
+  }
+  const data = emojiCache.get(path);
+  emojiCache.delete(path);
+  emojiCache.set(path, data);
+  return data;
+}
+
+export function pruneAnimatedEmojiCache(targetSize: number = IDLE_PRUNE_TARGET): void {
+  while (emojiCache.size > targetSize) {
+    const oldestKey = emojiCache.keys().next().value;
+    if (oldestKey === undefined) {
+      break;
+    }
+    emojiCache.delete(oldestKey);
+  }
+}
+
+export function clearAnimatedEmojiCache(): void {
+  emojiCache.clear();
+  pendingRequests.clear();
+}
+
+function scheduleIdlePrune(): void {
+  if (idlePruneTimer) {
+    clearTimeout(idlePruneTimer);
+  }
+  idlePruneTimer = setTimeout(() => {
+    idlePruneTimer = null;
+    if (emojiCache.size > IDLE_PRUNE_TARGET) {
+      if (typeof requestIdleCallback !== 'undefined') {
+        requestIdleCallback(() => pruneAnimatedEmojiCache(IDLE_PRUNE_TARGET));
+      } else {
+        pruneAnimatedEmojiCache(IDLE_PRUNE_TARGET);
+      }
+    }
+  }, 30000);
+}
+
+export async function loadAnimatedEmoji(path: string): Promise<any> {
+  const cached = getPreloadedEmoji(path);
+  if (cached) {
+    return cached;
+  }
+
+  const pending = pendingRequests.get(path);
+  if (pending) {
+    return pending;
+  }
+
+  const promise = (async () => {
+    try {
+      if (typeof window !== 'undefined' && (window as any).orbita?.loadTgs) {
+        try {
+          const jsonStr = await (window as any).orbita.loadTgs(path);
+          if (jsonStr) {
+            const parsed = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
+            addToCache(path, parsed);
+            scheduleIdlePrune();
+            return parsed;
+          }
+        } catch {}
+      }
+
+      await acquireExtractionSlot();
+      try {
+        const existing = getPreloadedEmoji(path);
+        if (existing) {
+          return existing;
+        }
+        const buffer = await fetchBinary(path);
+        const json = await decompressTgs(buffer);
+        addToCache(path, json);
+        scheduleIdlePrune();
+        return json;
+      } finally {
+        releaseExtractionSlot();
+      }
+    } finally {
+      pendingRequests.delete(path);
+    }
+  })();
+
+  pendingRequests.set(path, promise);
+  return promise;
+}
+
+export function preloadAnimatedEmoji(path: string): void {
+  if (!emojiCache.has(path) && !pendingRequests.has(path)) {
+    loadAnimatedEmoji(path).catch(() => {});
+  }
+}
+
+export function batchPreloadAnimatedEmojis(paths: string[]): void {
+  const missing = paths.filter((p) => p && !emojiCache.has(p) && !pendingRequests.has(p));
+  if (missing.length === 0) return;
+
+  if (typeof window !== 'undefined' && (window as any).orbita?.batchLoadTgs) {
+    (window as any).orbita.batchLoadTgs(missing).catch(() => {});
+  }
+  for (let i = 0; i < missing.length; i++) {
+    preloadAnimatedEmoji(missing[i]);
+  }
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (!hiddenClearTimer) {
+        hiddenClearTimer = setTimeout(() => {
+          hiddenClearTimer = null;
+          if (document.hidden) {
+            clearAnimatedEmojiCache();
+          }
+        }, HIDDEN_CLEAR_DELAY_MS);
+      }
+    } else {
+      if (hiddenClearTimer) {
+        clearTimeout(hiddenClearTimer);
+        hiddenClearTimer = null;
+      }
+    }
+  });
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('orbita:app-visibility', (event: Event) => {
+    const customEvent = event as CustomEvent<{ visible: boolean }>;
+    if (customEvent.detail && !customEvent.detail.visible) {
+      pruneAnimatedEmojiCache(IDLE_PRUNE_TARGET);
+    }
+  });
+}

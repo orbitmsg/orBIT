@@ -1,0 +1,36 @@
+import type { ThemeTintPreset } from '../tintTypes';
+
+export const themeTint: ThemeTintPreset = {
+  id: 'sakura-bloom',
+  nameRu: 'Сакура',
+  nameEn: 'Sakura Bloom',
+  swatch: 'linear-gradient(135deg, #f472b6 0%, #ec4899 55%, #be185d 100%)',
+  dark: {
+    bgPrimary: '#1f151e',
+    bgSecondary: '#191018',
+    surfaceContainer: '#130b12',
+    surfaceContainerStrong: '#2c1e2a',
+    borderColor: '#3b2838',
+    titleBarBg: '#160e15',
+    chatListBg: '#1a1119',
+    accent: '#ec4899',
+    accentLight: '#f472b6',
+    accentDark: '#be185d',
+    bubbleOwnBg: 'linear-gradient(135deg, #db2777 0%, #9d174d 100%)',
+    bubbleIncomingBg: '#30202e',
+  },
+  light: {
+    bgPrimary: '#fdf7fa',
+    bgSecondary: '#f9ecf3',
+    surfaceContainer: '#f4e2ec',
+    surfaceContainerStrong: '#ecd5e2',
+    borderColor: '#e4c7d8',
+    titleBarBg: '#f6e7ef',
+    chatListBg: '#fbf0f6',
+    accent: '#db2777',
+    accentLight: '#ec4899',
+    accentDark: '#9d174d',
+    bubbleOwnBg: 'linear-gradient(135deg, #db2777 0%, #be185d 100%)',
+    bubbleIncomingBg: '#ffffff',
+  },
+};

@@ -1,0 +1,36 @@
+import type { ThemeTintPreset } from '../tintTypes';
+
+export const themeTint: ThemeTintPreset = {
+  id: 'monochrome-graphite',
+  nameRu: 'Графит',
+  nameEn: 'Graphite',
+  swatch: 'linear-gradient(135deg, #64748b 0%, #334155 100%)',
+  dark: {
+    bgPrimary: '#0d0b14',
+    bgSecondary: '#14111d',
+    surfaceContainer: '#1c1829',
+    surfaceContainerStrong: '#241e35',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    titleBarBg: '#14111d',
+    chatListBg: '#14111d',
+    accent: '#64748b',
+    accentLight: '#94a3b8',
+    accentDark: '#475569',
+    bubbleOwnBg: 'linear-gradient(135deg, #475569 0%, #334155 100%)',
+    bubbleIncomingBg: '#1c1829',
+  },
+  light: {
+    bgPrimary: '#f6f7f9',
+    bgSecondary: '#eceef2',
+    surfaceContainer: '#e3e6ec',
+    surfaceContainerStrong: '#d7dbe4',
+    borderColor: '#cbd0db',
+    titleBarBg: '#e7e9ef',
+    chatListBg: '#eef0f4',
+    accent: '#334155',
+    accentLight: '#475569',
+    accentDark: '#1e293b',
+    bubbleOwnBg: 'linear-gradient(135deg, #475569 0%, #334155 100%)',
+    bubbleIncomingBg: '#ffffff',
+  },
+};

@@ -1,0 +1,36 @@
+import type { ThemeTintPreset } from '../tintTypes';
+
+export const themeTint: ThemeTintPreset = {
+  id: 'discord-indigo',
+  nameRu: 'Стандартная',
+  nameEn: 'Default Dark',
+  swatch: 'linear-gradient(135deg, #2a2a2e 0%, #1c1c1f 100%)',
+  dark: {
+    bgPrimary: '#070708',
+    bgSecondary: '#121212',
+    surfaceContainer: '#18181a',
+    surfaceContainerStrong: '#1e1e21',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    titleBarBg: '#121212',
+    chatListBg: '#121212',
+    accent: '#917bbd',
+    accentLight: '#a894d1',
+    accentDark: '#7a65a3',
+    bubbleOwnBg: '#222226',
+    bubbleIncomingBg: '#141416',
+  },
+  light: {
+    bgPrimary: '#070708',
+    bgSecondary: '#121212',
+    surfaceContainer: '#18181a',
+    surfaceContainerStrong: '#1e1e21',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    titleBarBg: '#121212',
+    chatListBg: '#121212',
+    accent: '#917bbd',
+    accentLight: '#a894d1',
+    accentDark: '#7a65a3',
+    bubbleOwnBg: '#222226',
+    bubbleIncomingBg: '#141416',
+  },
+};

@@ -1,0 +1,36 @@
+import type { ThemeTintPreset } from '../tintTypes';
+
+export const themeTint: ThemeTintPreset = {
+  id: 'crimson-velvet',
+  nameRu: 'Рубин',
+  nameEn: 'Crimson Velvet',
+  swatch: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)',
+  dark: {
+    bgPrimary: '#1e1317',
+    bgSecondary: '#180f12',
+    surfaceContainer: '#120a0d',
+    surfaceContainerStrong: '#2a1a21',
+    borderColor: '#38222b',
+    titleBarBg: '#150c10',
+    chatListBg: '#191013',
+    accent: '#f43f5e',
+    accentLight: '#fb7185',
+    accentDark: '#be123c',
+    bubbleOwnBg: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)',
+    bubbleIncomingBg: '#2e1d25',
+  },
+  light: {
+    bgPrimary: '#fdf6f8',
+    bgSecondary: '#f8ebf0',
+    surfaceContainer: '#f3e1e8',
+    surfaceContainerStrong: '#ebd3dc',
+    borderColor: '#e3c7d3',
+    titleBarBg: '#f5e6ec',
+    chatListBg: '#faf0f4',
+    accent: '#e11d48',
+    accentLight: '#f43f5e',
+    accentDark: '#9f1239',
+    bubbleOwnBg: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)',
+    bubbleIncomingBg: '#ffffff',
+  },
+};

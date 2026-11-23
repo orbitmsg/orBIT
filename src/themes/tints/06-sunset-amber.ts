@@ -1,0 +1,36 @@
+import type { ThemeTintPreset } from '../tintTypes';
+
+export const themeTint: ThemeTintPreset = {
+  id: 'sunset-amber',
+  nameRu: 'Янтарь',
+  nameEn: 'Sunset Amber',
+  swatch: 'linear-gradient(135deg, #f59e0b 0%, #ea580c 100%)',
+  dark: {
+    bgPrimary: '#1d1612',
+    bgSecondary: '#17110e',
+    surfaceContainer: '#110c0a',
+    surfaceContainerStrong: '#291f19',
+    borderColor: '#382a22',
+    titleBarBg: '#140f0c',
+    chatListBg: '#18120f',
+    accent: '#ea580c',
+    accentLight: '#fb923c',
+    accentDark: '#c2410c',
+    bubbleOwnBg: 'linear-gradient(135deg, #ea580c 0%, #b45309 100%)',
+    bubbleIncomingBg: '#2d221b',
+  },
+  light: {
+    bgPrimary: '#fcf9f4',
+    bgSecondary: '#f6efe4',
+    surfaceContainer: '#efe4d4',
+    surfaceContainerStrong: '#e6d7c2',
+    borderColor: '#dccab1',
+    titleBarBg: '#f3eadc',
+    chatListBg: '#f8f2e9',
+    accent: '#c2410c',
+    accentLight: '#ea580c',
+    accentDark: '#9a3412',
+    bubbleOwnBg: 'linear-gradient(135deg, #d97706 0%, #c2410c 100%)',
+    bubbleIncomingBg: '#ffffff',
+  },
+};

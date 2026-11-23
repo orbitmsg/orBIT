@@ -1,0 +1,36 @@
+import type { ThemeTintPreset } from '../tintTypes';
+
+export const themeTint: ThemeTintPreset = {
+  id: 'arctic-teal',
+  nameRu: 'Бирюза',
+  nameEn: 'Arctic Teal',
+  swatch: 'linear-gradient(135deg, #06b6d4 0%, #0e7490 100%)',
+  dark: {
+    bgPrimary: '#0f1c21',
+    bgSecondary: '#0b161a',
+    surfaceContainer: '#071014',
+    surfaceContainerStrong: '#16282f',
+    borderColor: '#1f363f',
+    titleBarBg: '#091317',
+    chatListBg: '#0c171b',
+    accent: '#06b6d4',
+    accentLight: '#22d3ee',
+    accentDark: '#0e7490',
+    bubbleOwnBg: 'linear-gradient(135deg, #0891b2 0%, #0e7490 100%)',
+    bubbleIncomingBg: '#192d35',
+  },
+  light: {
+    bgPrimary: '#f3fbfc',
+    bgSecondary: '#e8f5f8',
+    surfaceContainer: '#dceef2',
+    surfaceContainerStrong: '#cfe6ec',
+    borderColor: '#c0dce3',
+    titleBarBg: '#e2f2f6',
+    chatListBg: '#ebf7f9',
+    accent: '#0e7490',
+    accentLight: '#0891b2',
+    accentDark: '#155e75',
+    bubbleOwnBg: 'linear-gradient(135deg, #0891b2 0%, #0e7490 100%)',
+    bubbleIncomingBg: '#ffffff',
+  },
+};

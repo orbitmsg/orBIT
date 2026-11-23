@@ -271,11 +271,11 @@ export const ChatListItem = React.memo(({
             </div>
             <div className="ml-auto flex items-center flex-shrink-0" style={{ marginRight: '15px' }}>
               {status && (
-                <div style={{ display: 'flex', alignItems: 'center', marginRight: '5px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', marginRight: '5px', transform: 'translateY(1px)' }}>
                   <MessageStatus
                     status={status}
                     isOwn={true}
-                    color="var(--text-dim, #808080)"
+                    color={status === 'read' ? 'var(--accent-text, var(--accent-color, #7C3AED))' : 'var(--text-dim, #757575)'}
                   />
                 </div>
               )}

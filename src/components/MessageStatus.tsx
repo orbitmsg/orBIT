@@ -14,11 +14,12 @@ interface MessageStatusProps {
 export const MessageStatus: React.FC<MessageStatusProps> = ({ status, className = '', isOwn = false, color, onRetry }) => {
   const { t } = useTranslation();
   const statusStyle: React.CSSProperties = {
-    transform: 'translateY(-0.5px)',
+    transform: 'translateY(-2.5px)',
     flexShrink: 0,
   };
 
   const checkColor = color || (isOwn ? 'rgba(255, 255, 255, 0.95)' : 'var(--text-dim, #808080)');
+  const readColor = color || (isOwn ? '#ffffff' : 'var(--text-dim, #808080)');
 
   if (status === 'failed' || status === 'error') {
     return (
@@ -35,7 +36,7 @@ export const MessageStatus: React.FC<MessageStatusProps> = ({ status, className 
           justifyContent: 'center',
           cursor: onRetry ? 'pointer' : 'default',
           flexShrink: 0,
-          transform: 'translateY(-0.5px)',
+          transform: 'translateY(-2.5px)',
         }}
         aria-label={t('common.not_delivered', 'Не доставлено')}
       >
@@ -59,46 +60,62 @@ export const MessageStatus: React.FC<MessageStatusProps> = ({ status, className 
   if (status === 'sending' || status === 'pending') {
     return (
       <svg
-        viewBox="0 0 16 12"
+        viewBox="0 -2 12 12"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         width="16"
-        height="12"
+        height="16"
         aria-label={t('common.sending', 'Отправка...')}
         className={className}
         style={statusStyle}
       >
-        <circle cx="10" cy="6" r="4.25" fill="none" stroke={checkColor} strokeWidth="1.2" />
-        <path d="M10 3.75V6H11.8" fill="none" stroke={checkColor} strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="4.75" cy="6" r="3.75" fill="none" stroke={checkColor} strokeWidth="1.2" />
+        <path d="M4.75 3.8V6H6.3" fill="none" stroke={checkColor} strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     );
   }
 
-  if (status === 'read' || status === 'delivered' || status === 'sent') {
-    const isRead = status === 'read';
-    const customVars = color
-      ? ({
-          '--status-check-color': color,
-          '--status-read-color': color,
-        } as React.CSSProperties)
-      : undefined;
-
+  if (status === 'read') {
     return (
       <svg
-        viewBox="0 0 16 12"
+        viewBox="0 -2 12 12"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        width="16"
-        height="12"
-        className={`status-checks ${isRead ? 'is-read' : ''} ${className}`}
-        style={{ ...statusStyle, ...customVars }}
+        width="20"
+        height="16"
+        className={className}
+        style={statusStyle}
         aria-hidden="true"
       >
-        <path className="check-left" d="M1.5 6L4.2 8.7L9.5 3.4" opacity={isRead ? 1 : 0} />
-        <path className="check-right" d="M7 6L9.7 8.7L15 3.4" />
+        <path
+          d="m1 6l2.5 2.5l5-5m-2 5l5-5"
+          stroke={readColor}
+          strokeWidth="1.3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </svg>
     );
   }
 
-  return null;
+  return (
+    <svg
+      viewBox="0 -2 12 12"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      width="16"
+      height="16"
+      className={className}
+      style={statusStyle}
+      aria-hidden="true"
+    >
+      <path
+        d="m1 6l2.5 2.5l5-5"
+        stroke={checkColor}
+        strokeWidth="1.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 };

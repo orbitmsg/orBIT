@@ -192,6 +192,7 @@ interface QuickReactionHeaderProps {
   isExpanded: boolean;
   setIsExpanded: (val: boolean) => void;
   expandedHeight?: number;
+  isOwn?: boolean;
 }
 
 export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
@@ -200,6 +201,7 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
   isExpanded,
   setIsExpanded,
   expandedHeight = 320,
+  isOwn = false,
 }) => {
   const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
@@ -297,22 +299,22 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
   }, [allEmojisList.length]);
 
   return (
-    <motion.div
-      initial={false}
-      animate={{
-        height: isExpanded ? expandedHeight : 44,
-        borderRadius: isExpanded ? '16px' : '9999px',
-      }}
-      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-      className="relative select-none overflow-hidden flex flex-col"
-      style={{
-        width: '296px',
-        backgroundColor: '#212121',
-        border: 'none',
-        boxShadow: isExpanded ? '0 8px 32px rgba(0, 0, 0, 0.5)' : '0 4px 16px rgba(0, 0, 0, 0.4)',
-        willChange: 'height, border-radius',
-      }}
-    >
+    <div className="relative select-none" style={{ width: '296px' }}>
+      <motion.div
+        initial={false}
+        animate={{
+          height: isExpanded ? expandedHeight : 44,
+          borderRadius: isExpanded ? 16 : 22,
+        }}
+        transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+        className="overflow-hidden flex flex-col w-full relative z-[2]"
+        style={{
+          backgroundColor: '#212121',
+          border: 'none',
+          boxShadow: isExpanded ? '0 8px 32px rgba(0, 0, 0, 0.5)' : '0 4px 16px rgba(0, 0, 0, 0.4)',
+          willChange: 'height, border-radius',
+        }}
+      >
       <div className="flex items-center justify-between px-2 w-full h-[44px] flex-shrink-0 relative">
         <div
           className="flex-1 min-w-0 h-full flex items-center mr-1"
@@ -471,7 +473,47 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.div>
+      </motion.div>
+
+      <AnimatePresence>
+        {!isExpanded && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.5 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.5 }}
+            transition={{ duration: 0.15 }}
+            style={{ pointerEvents: 'none' }}
+          >
+            <div
+              style={{
+                position: 'absolute',
+                width: '14px',
+                height: '14px',
+                borderRadius: '50%',
+                backgroundColor: '#212121',
+                bottom: '-7px',
+                ...(isOwn ? { right: '22px' } : { left: '22px' }),
+                boxShadow: '0 2px 6px rgba(0, 0, 0, 0.35)',
+                zIndex: 1,
+              }}
+            />
+            <div
+              style={{
+                position: 'absolute',
+                width: '7px',
+                height: '7px',
+                borderRadius: '50%',
+                backgroundColor: '#212121',
+                bottom: '-18px',
+                ...(isOwn ? { right: '18px' } : { left: '18px' }),
+                boxShadow: '0 2px 4px rgba(0, 0, 0, 0.3)',
+                zIndex: 1,
+              }}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 };
 
@@ -627,33 +669,36 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ duration: 0.12 }}
-      className="fixed z-[300] select-none"
+      className="fixed z-[300] select-none flex flex-col items-center"
       style={{
         left: menu.x,
         top: menu.y,
-        transformOrigin: 'top left',
-        width: 'max-content',
+        transformOrigin: menu.isOwn ? 'top right' : 'top left',
+        width: '296px',
       }}
     >
-      <div className="relative z-[2]">
+      <div className="relative z-[2] w-full">
         <QuickReactionHeader
           onSelectReaction={onSelectReaction}
           onCloseMenu={close}
           isExpanded={isExpanded}
           setIsExpanded={setIsExpanded}
           expandedHeight={320}
+          isOwn={menu.isOwn}
         />
       </div>
 
       <motion.div
+        initial={{ x: '-50%' }}
         animate={{
+          x: '-50%',
           opacity: isExpanded ? 0 : 1,
           scale: isExpanded ? 0.95 : 1,
           y: isExpanded ? -6 : 0,
           pointerEvents: isExpanded ? 'none' : 'auto',
         }}
         transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="select-none overflow-hidden absolute top-[50px] left-0 z-[1]"
+        className="select-none overflow-hidden absolute top-[56px] left-1/2 z-[1]"
         style={{
           minWidth: '180px',
           width: 'max-content',

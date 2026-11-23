@@ -972,6 +972,7 @@ export const MessageInput = memo<MessageInputProps>(({
         width: '100%',
         margin: '0 auto',
         boxSizing: 'border-box',
+        pointerEvents: 'auto',
       }}
     >
       {showCommandsMenu && filteredCommands.length > 0 && !isRecordingActive && (

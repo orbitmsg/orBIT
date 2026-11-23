@@ -1,9 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useChatStore, flushStorageSet } from '../../store/useChatStore';
-import { DiscordSettingsIcon } from './sidebar/ProfileDockIcons';
-import { OrbitIcon } from '../common/OrbitBrand';
-import { Hash } from 'lucide-react';
 
 export const isElectronApp = (): boolean => {
   if (typeof window === 'undefined') return false;
@@ -22,48 +19,12 @@ export interface TitleBarProps {
   className?: string;
 }
 
-export const TitleBar: React.FC<TitleBarProps> = ({ title, hideTitle, onClose, style, className }) => {
+export const TitleBar: React.FC<TitleBarProps> = ({ onClose, style, className }) => {
   const { t } = useTranslation();
   const isElectron = isElectronApp();
   const [isMaximized, setIsMaximized] = useState(false);
   const [isHoverSuppressed, setIsHoverSuppressed] = useState(false);
   const [isHelpHovered, setIsHelpHovered] = useState(false);
-  const activeChatId = useChatStore((s) => s.activeChatId);
-  const activeChannelName = useChatStore((s) => s.activeChannelName);
-  const chats = useChatStore((s) => s.chats);
-  const currentView = useChatStore((s) => s.currentView);
-
-  const baseActiveChatId = activeChatId?.includes(':') ? activeChatId.split(':')[0] : activeChatId;
-  const activeChat = baseActiveChatId ? chats.find((c) => c.id === baseActiveChatId || c.id === activeChatId) : null;
-  const isLobby = Boolean(activeChat?.id?.startsWith('lobby_') || (activeChat as any)?.isLobby);
-  const cleanChannelName = activeChannelName
-    ? (activeChannelName.replace(/^#+/, '').trim() === 'основной' ? 'Основной чат' : activeChannelName.replace(/^#+/, '').trim())
-    : 'Основной чат';
-
-  const isDirect = Boolean(activeChat && (activeChat.type === 'private' || (!activeChat.type && !isLobby)));
-  const isNotes = activeChat?.id === 'notes';
-
-  const resolvedTitle = title
-    ? title
-    : currentView === 'settings'
-      ? t('mainMenu.settings', 'Настройки')
-      : currentView === 'explore'
-        ? t('sidebar.explore_treasures', 'Лобби')
-        : activeChat
-          ? isLobby
-            ? t('titleBar.lobby_in', 'Лобби (в {{name}})', { name: activeChat.name || t('titleBar.lobby', 'Лобби') })
-            : isDirect
-              ? isNotes
-                ? activeChat.name || t('connectModal.notes', 'Избранное')
-                : activeChat.name
-                  ? t('titleBar.direct_messages_with', 'Личные сообщения (с {{name}})', { name: activeChat.name })
-                  : t('titleBar.direct_messages', 'Личные сообщения')
-              : activeChat.type === 'group'
-                ? activeChannelName
-                  ? `${cleanChannelName} (${activeChat.name})`
-                  : activeChat.name || 'Группа'
-                : activeChat.name || (activeChat.type === 'channel' ? t('titleBar.community', 'Сообщество') : t('titleBar.direct_messages', 'Личные сообщения'))
-          : t('discord.friends', 'Друзья');
 
   useEffect(() => {
     if (!isElectron) return;
@@ -192,34 +153,6 @@ export const TitleBar: React.FC<TitleBarProps> = ({ title, hideTitle, onClose, s
         className="flex items-center gap-1.5 pl-3 select-none pointer-events-none"
         style={{ ['WebkitAppRegion' as any]: 'drag' }}
       />
-
-      {!hideTitle && (
-        <div
-          className="absolute left-1/2 -translate-x-1/2 flex items-center justify-center gap-1.5 text-xs text-[var(--text-dim,#949ba4)] font-medium pointer-events-none select-none max-w-[45%]"
-          style={{
-            top: 0,
-            bottom: 0,
-            ['WebkitAppRegion' as any]: 'no-drag',
-          }}
-        >
-        {!title && currentView === 'settings' ? (
-          <DiscordSettingsIcon size={14} className="shrink-0" />
-        ) : !title && activeChat ? (
-          activeChat.type === 'channel' ? (
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14" className="shrink-0" aria-hidden="true">
-              <path fill="currentColor" d="M5 13a1 1 0 0 1-2 0v-2a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2zm6.276-10.638a.5.5 0 0 1 .724.447v10.382a.5.5 0 0 1-.724.447L6 11V5zm3.171 4.362a1 1 0 0 1 .553.894v.764a1 1 0 0 1-.553.895L13 10V6z" />
-            </svg>
-          ) : activeChat.type === 'group' ? (
-            <Hash size={14} className="shrink-0 text-[#949ba4]" />
-          ) : (
-            <OrbitIcon size={14} monochrome />
-          )
-        ) : (
-          <OrbitIcon size={14} monochrome />
-        )}
-          <span className="truncate">{resolvedTitle}</span>
-        </div>
-      )}
       <div className="flex-1" />
       <style>{`
         .orbita-titlebar-btn {

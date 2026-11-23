@@ -6,6 +6,7 @@ interface ChatScrollToBottomButtonProps {
   show: boolean;
   unreadCount: number;
   isMobileView?: boolean;
+  bottomOffset?: number;
   onClick: () => void;
 }
 
@@ -13,6 +14,7 @@ export const ChatScrollToBottomButton: React.FC<ChatScrollToBottomButtonProps> =
   show,
   unreadCount,
   isMobileView = false,
+  bottomOffset,
   onClick,
 }) => {
   const { t } = useTranslation();
@@ -25,7 +27,7 @@ export const ChatScrollToBottomButton: React.FC<ChatScrollToBottomButtonProps> =
       style={{
         position: 'absolute',
         right: isMobileView ? '12px' : 'calc(max(20px, (100% - 720px) / 2 + 16px))',
-        bottom: '16px',
+        bottom: bottomOffset ? `${bottomOffset}px` : (isMobileView ? '70px' : '80px'),
         width: '48px',
         height: '48px',
         borderRadius: '50%',

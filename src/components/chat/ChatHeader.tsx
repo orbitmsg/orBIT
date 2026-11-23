@@ -83,17 +83,17 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   return (
     <div
       ref={headerRef as any}
-      className="sticky top-0 z-20 w-full select-none"
+      className="sticky top-0 z-20 w-full select-none pointer-events-none"
       style={{
         backgroundColor: 'transparent',
         overflow: 'visible',
         userSelect: 'none',
         WebkitUserSelect: 'none',
-        padding: isMobileView ? 0 : '6px 16px 0 16px',
+        padding: isMobileView ? 0 : '8px 16px 0 16px',
       }}
     >
       <header
-        className="flex justify-center w-full select-none relative z-10"
+        className="flex justify-center w-full select-none relative z-10 pointer-events-auto"
         style={{
           padding: 0,
           userSelect: 'none',
@@ -104,15 +104,17 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           className="flex items-center justify-between w-full select-none"
           style={{
             maxWidth: isMobileView ? '100%' : '720px',
-            backgroundColor: 'var(--surface-color, #1e1e24)',
-            borderRadius: isMobileView ? '0' : '16px',
-            padding: isMobileView ? '10px 16px' : '8px 16px',
+            backgroundColor: '#212121',
+            borderRadius: isMobileView ? '0' : '9999px',
+            padding: isMobileView ? '6px 12px' : '4px 12px 4px 4px',
+            minHeight: '44px',
+            height: isMobileView ? undefined : '44px',
             margin: '0 auto',
             boxSizing: 'border-box',
           }}
         >
           <div
-            className="flex items-center gap-3 flex-1 min-w-0 select-none"
+            className="flex items-center gap-2.5 flex-1 min-w-0 select-none"
             onClick={onProfileClick}
             style={{ cursor: 'pointer', userSelect: 'none', WebkitUserSelect: 'none' }}
           >
@@ -124,26 +126,26 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                   onBack();
                 }}
                 aria-label={t('chatWindow.back')}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-main)] transition-colors hover:bg-[var(--surface-hover,rgba(128,128,128,0.12))] border-none outline-none bg-transparent cursor-pointer"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-main)] transition-colors hover:bg-[rgba(255,255,255,0.08)] border-none outline-none bg-transparent cursor-pointer"
               >
-                <ArrowLeft size={20} />
+                <ArrowLeft size={18} />
               </button>
             )}
             <div className="relative flex-shrink-0">
               {activeChatId === 'notes' ? (
-                <NotesAvatar className="w-10 h-10 rounded-full" style={{ borderRadius: '9999px' }} />
+                <NotesAvatar className="w-9 h-9 rounded-full" style={{ borderRadius: '9999px' }} />
               ) : activeChat?.avatarUrl ? (
-                <Avatar src={activeChat?.avatarUrl} alt={activeChat?.name} className="w-10 h-10 rounded-full flex-shrink-0" style={{ borderRadius: '9999px' }} />
+                <Avatar src={activeChat?.avatarUrl} alt={activeChat?.name} className="w-9 h-9 rounded-full flex-shrink-0" style={{ borderRadius: '9999px' }} />
               ) : activeChat?.type === 'bot' ? (
-                <BotAvatar className="w-10 h-10 rounded-full" style={{ borderRadius: '9999px' }} />
+                <BotAvatar className="w-9 h-9 rounded-full" style={{ borderRadius: '9999px' }} />
               ) : (
-                <Avatar src={activeChat?.avatarUrl} alt={activeChat?.name} className="w-10 h-10 rounded-full flex-shrink-0" style={{ borderRadius: '9999px' }} />
+                <Avatar src={activeChat?.avatarUrl} alt={activeChat?.name} className="w-9 h-9 rounded-full flex-shrink-0" style={{ borderRadius: '9999px' }} />
               )}
               {(!activeChat?.type || activeChat.type === 'private') && activeChatId !== 'notes' && (
                 <OnlineIndicator
                   online={isOnline}
                   size="xs"
-                  ringColor="var(--bg-primary, #313338)"
+                  ringColor="#212121"
                   ariaLabel={t('chatWindow.online')}
                 />
               )}
@@ -276,45 +278,45 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-0.5">
             <button
               type="button"
-              className="p-2 rounded-xl transition-colors duration-200 text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[var(--surface-hover,rgba(128,128,128,0.12))] cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
+              className="p-1.5 rounded-full transition-colors duration-200 text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[rgba(255,255,255,0.08)] cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
               onClick={(e) => {
                 e.stopPropagation();
                 useChatStore.getState().openInChatSearch('this_chat');
               }}
               aria-label={t('common.search', 'Поиск')}
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24">
+              <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24">
                 <path fill="currentColor" d="M21.71 20.29L18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a1 1 0 0 0 1.42 0a1 1 0 0 0 0-1.39M11 18a7 7 0 1 1 7-7a7 7 0 0 1-7 7" />
               </svg>
             </button>
             {activeChatId !== 'notes' && activeChat?.type !== 'channel' && voiceCallsEnabled && (
               <button
                 type="button"
-                className="p-2 rounded-xl transition-colors duration-200 text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[var(--surface-hover,rgba(128,128,128,0.12))] cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
+                className="p-1.5 rounded-full transition-colors duration-200 text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[rgba(255,255,255,0.08)] cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
                 onClick={(e) => {
                   e.stopPropagation();
                   onAudioCallPress();
                 }}
                 aria-label={t('call.call', 'Позвонить')}
               >
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="19" height="19">
                   <path fill="currentColor" d="m19.23 15.26l-2.54-.29a1.99 1.99 0 0 0-1.64.57l-1.84 1.84a15.05 15.05 0 0 1-6.59-6.59l1.85-1.85c.43-.43.64-1.03.57-1.64l-.29-2.52a2 2 0 0 0-1.99-1.77H5.03c-1.13 0-2.07.94-2 2.07c.53 8.54 7.36 15.36 15.89 15.89c1.13.07 2.07-.87 2.07-2v-1.73c.01-1.01-.75-1.86-1.76-1.98" />
                 </svg>
               </button>
             )}
             <button
               type="button"
-              className="p-2 rounded-xl transition-colors duration-200 text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[var(--surface-hover,rgba(128,128,128,0.12))] cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
+              className="p-1.5 rounded-full transition-colors duration-200 text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[rgba(255,255,255,0.08)] cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
               onClick={(e) => {
                 e.stopPropagation();
                 if (onProfileClick) onProfileClick();
               }}
               aria-label={t('common.more', 'Ещё')}
             >
-              <MoreVertical size={20} />
+              <MoreVertical size={19} />
             </button>
           </div>
         </div>

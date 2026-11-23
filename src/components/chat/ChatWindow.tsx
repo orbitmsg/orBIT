@@ -367,6 +367,20 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     triggerMessage: (...args) => triggerMessageRef.current?.(...args),
   });
   const [replyingTo, setReplyingTo] = useState<{ id?: string; senderId?: string; index: number; sender: string; text: string; time: number } | null>(null);
+  const [inputHeight, setInputHeight] = useState(64);
+  const inputWrapperRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!inputWrapperRef.current) return;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const h = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
+        if (h > 0) setInputHeight(h);
+      }
+    });
+    ro.observe(inputWrapperRef.current);
+    return () => ro.disconnect();
+  }, []);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({ visible: false, x: 0, y: 0, messageIndex: -1, isOwn: false, type: 'text', hasMultipleImages: false });
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
@@ -1189,23 +1203,44 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
       onClick={handleChatWindowClick}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <ChatHeader
-        headerRef={headerRef}
-        activeChatId={activeChatId}
-        activeChat={activeChat}
-        activeChannelName={activeChannelName || undefined}
-        isMobileView={isMobileView}
-        onBack={onBack}
-        isOnline={isOnline}
-        otherUserTyping={otherUserTyping}
-        otherUserAction={otherUserAction}
-        groupTypingUsers={groupTypingUsers}
-        isServerConnected={isServerConnected}
-        voiceCallsEnabled={voiceCallsEnabled}
-        onAudioCallPress={handleLobbyVoiceConnect}
-        onAddMember={() => setIsAddMemberModalOpen(true)}
-        onProfileClick={() => setActiveProfileChatId(activeChatId)}
-      />
+      <div className="absolute top-0 left-0 right-0 z-20 pointer-events-none w-full" style={{ backgroundColor: 'transparent' }}>
+        <ChatHeader
+          headerRef={headerRef}
+          activeChatId={activeChatId}
+          activeChat={activeChat}
+          activeChannelName={activeChannelName || undefined}
+          isMobileView={isMobileView}
+          onBack={onBack}
+          isOnline={isOnline}
+          otherUserTyping={otherUserTyping}
+          otherUserAction={otherUserAction}
+          groupTypingUsers={groupTypingUsers}
+          isServerConnected={isServerConnected}
+          voiceCallsEnabled={voiceCallsEnabled}
+          onAudioCallPress={handleLobbyVoiceConnect}
+          onAddMember={() => setIsAddMemberModalOpen(true)}
+          onProfileClick={() => setActiveProfileChatId(activeChatId)}
+        />
+
+        {selection.isSelectionMode && (
+          <SelectionPanel
+            selectedCount={selection.selectedIds.size}
+            onDelete={activeChat?.type === 'channel' && !isChannelOwner ? undefined : requestDeleteSelected}
+            onForward={handleOpenForwardForSelected}
+            onCancel={selection.exitSelectionMode}
+            height={headerHeight}
+          />
+        )}
+
+        <ChatPinnedBar
+          pinnedMessage={pinnedMessage}
+          activeChat={activeChat}
+          isChannelOwner={isChannelOwner}
+          onScrollToPinned={scrollToPinnedMessage}
+          onUnpin={requestUnpinMessage}
+          onLinkClick={handleLinkClick}
+        />
+      </div>
 
       {isLobbyVoice ? (
         <LobbyVoiceStage
@@ -1215,88 +1250,71 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
         />
       ) : (
         <>
-
-      {selection.isSelectionMode && (
-        <SelectionPanel
-          selectedCount={selection.selectedIds.size}
-          onDelete={activeChat?.type === 'channel' && !isChannelOwner ? undefined : requestDeleteSelected}
-          onForward={handleOpenForwardForSelected}
-          onCancel={selection.exitSelectionMode}
-          height={headerHeight}
-        />
-      )}
-
-      <ChatPinnedBar
-        pinnedMessage={pinnedMessage}
-        activeChat={activeChat}
-        isChannelOwner={isChannelOwner}
-        onScrollToPinned={scrollToPinnedMessage}
-        onUnpin={requestUnpinMessage}
-        onLinkClick={handleLinkClick}
-      />
-
-      <div
-        className="flex-1 min-h-0 flex flex-col relative"
-        onMouseMove={triggerChatActive}
-        onMouseEnter={triggerChatActive}
-        onMouseLeave={handleChatMouseLeave}
-      >
-        <AnimatePresence>
-          {showFloatingDate && floatingDate && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1, y: floatingDateOffsetY }}
-              exit={{ opacity: 0 }}
-              transition={{ opacity: { duration: 0.1 }, y: { duration: 0 } }}
-              className="absolute left-1/2 -translate-x-1/2 z-20 pointer-events-none select-none date-badge"
-              style={{ top: '12px', userSelect: 'none', WebkitUserSelect: 'none' }}
-            >
-              <div
-                className="date-badge-pill select-none"
-                style={{
-                  backgroundColor: 'color-mix(in srgb, var(--surface-container, rgba(255,255,255,0.06)) 92%, #000)',
-                  color: 'var(--text-main, #ffffff)',
-                  fontSize: '12px',
-                  fontWeight: 500,
-                  padding: '3px 12px',
-                  borderRadius: '9999px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: 'none',
-                  border: 'none',
-                  outline: 'none',
-                  filter: 'none',
-                  backdropFilter: 'none',
-                  WebkitBackdropFilter: 'none',
-                  userSelect: 'none',
-                  WebkitUserSelect: 'none',
-                }}
-              >
-                {floatingDate}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
         <div
-          ref={messagesContainerRef}
-          onScroll={handleScroll}
-          onWheel={handleMessagesWheel}
-          className="chat-list-scrollbar flex-1 min-h-0 overflow-y-scroll overflow-x-hidden flex flex-col"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            width: '100%',
-            height: '100%',
-            padding: '6px 0 0 0',
-            boxSizing: 'border-box',
-            transform: 'translateZ(0)',
-            willChange: 'scroll-position',
-            overscrollBehaviorY: 'contain',
-            overflowAnchor: 'none',
-          }}
+          className="absolute inset-0 flex flex-col overflow-hidden z-10"
+          onMouseMove={triggerChatActive}
+          onMouseEnter={triggerChatActive}
+          onMouseLeave={handleChatMouseLeave}
         >
+          <AnimatePresence>
+            {showFloatingDate && floatingDate && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1, y: floatingDateOffsetY }}
+                exit={{ opacity: 0 }}
+                transition={{ opacity: { duration: 0.1 }, y: { duration: 0 } }}
+                className="absolute left-1/2 -translate-x-1/2 z-20 pointer-events-none select-none date-badge"
+                style={{ top: `${(headerHeight || 52) + 12}px`, userSelect: 'none', WebkitUserSelect: 'none' }}
+              >
+                <div
+                  className="date-badge-pill select-none"
+                  style={{
+                    backgroundColor: 'color-mix(in srgb, var(--surface-container, rgba(255,255,255,0.06)) 92%, #000)',
+                    color: 'var(--text-main, #ffffff)',
+                    fontSize: '12px',
+                    fontWeight: 500,
+                    padding: '3px 12px',
+                    borderRadius: '9999px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: 'none',
+                    border: 'none',
+                    outline: 'none',
+                    filter: 'none',
+                    backdropFilter: 'none',
+                    WebkitBackdropFilter: 'none',
+                    userSelect: 'none',
+                    WebkitUserSelect: 'none',
+                  }}
+                >
+                  {floatingDate}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <div
+            ref={messagesContainerRef}
+            onScroll={handleScroll}
+            onWheel={handleMessagesWheel}
+            className="chat-list-scrollbar flex-1 min-h-0 overflow-y-scroll overflow-x-hidden flex flex-col"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              width: '100%',
+              height: '100%',
+              paddingTop: `${(headerHeight || 52) + 6}px`,
+              paddingBottom: `${(inputHeight || 64) + 6}px`,
+              boxSizing: 'border-box',
+              transform: 'translateZ(0)',
+              willChange: 'scroll-position',
+              overscrollBehaviorY: 'contain',
+              overflowAnchor: 'none',
+              maskImage: `linear-gradient(to bottom, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) ${headerHeight || 52}px, #000 ${(headerHeight || 52) + 20}px, #000 calc(100% - ${(inputHeight || 64) + 20}px), rgba(0,0,0,0.2) calc(100% - ${inputHeight || 64}px), rgba(0,0,0,0.2) 100%)`,
+              WebkitMaskImage: `linear-gradient(to bottom, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) ${headerHeight || 52}px, #000 ${(headerHeight || 52) + 20}px, #000 calc(100% - ${(inputHeight || 64) + 20}px), rgba(0,0,0,0.2) calc(100% - ${inputHeight || 64}px), rgba(0,0,0,0.2) 100%)`,
+            }}
+          >
           <div
             ref={messagesContentRef}
             style={{
@@ -1349,8 +1367,8 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
               className="chat-overlay-scroll-track"
               onMouseDown={(e) => handleScrollbarTrackMouseDown(e, messagesContainerRef.current)}
               style={{
-                top: '6px',
-                bottom: '6px',
+                top: `${(headerHeight || 52) + 6}px`,
+                bottom: `${(inputHeight || 64) + 6}px`,
                 opacity: isChatActive ? 1 : 0,
               }}
             />
@@ -1359,7 +1377,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
               className="chat-overlay-scroll-thumb"
               onMouseDown={(e) => handleScrollbarThumbMouseDown(e, messagesContainerRef.current)}
               style={{
-                top: chatThumb.top + 6,
+                top: chatThumb.top + (headerHeight || 52) + 6,
                 height: chatThumb.height,
                 opacity: isChatActive ? 1 : 0,
               }}
@@ -1371,10 +1389,16 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
           show={showScrollDown}
           unreadCount={unreadCount}
           isMobileView={isMobileView}
+          bottomOffset={(inputHeight || 64) + 16}
           onClick={() => scrollToBottom(false)}
         />
       </div>
 
+      <div
+        ref={inputWrapperRef}
+        className="mt-auto relative z-20 w-full pointer-events-none"
+        style={{ backgroundColor: 'transparent' }}
+      >
       {activeChat?.type === 'channel' && !isChannelOwner ? (
         !isSubscribed ? (
           <div
@@ -1385,6 +1409,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
               justifyContent: 'center',
               width: '100%',
               margin: '0 auto',
+              pointerEvents: 'auto',
             }}
           >
             <button
@@ -1425,42 +1450,45 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
           </div>
         ) : null
       ) : (
-        <MessageInput
-          key={activeChatId || 'empty'}
-          inputText={inputText}
-          setInputText={handleSetInputText}
-          editingIndex={editingIndex}
-          editingOriginalText={editingIndex !== null && messages[editingIndex] ? messages[editingIndex].text : ''}
-          onCancelEdit={handleCancelEdit}
-          editText={editText}
-          setEditText={setEditText}
-          replyingTo={replyingTo}
-          setReplyingTo={setReplyingTo}
-          isRecording={isRecording}
-          isRecordingPaused={isRecordingPaused}
-          recordingTime={recordingTime}
-          recordingAmplitude={recordingAmplitude}
-          onSendMessage={handleSendMessage}
-          onEditMessage={handleEditMessage}
-          onStartRecording={handleStartRecording}
-          onStopRecording={handleStopRecordingAndSend}
-          onPauseRecording={pauseAudioRecording}
-          onResumeRecording={resumeAudioRecording}
-          onCancelRecording={cancelAudioRecording}
-          onFilePick={handleFilePick}
-          onToggleEmoji={toggleEmoji}
-          isEmojiOpen={isEmojiPanelOpen}
-          canSend={canSend}
-          isRatchetReady={isRatchetReady}
-          isPrivateChat={isPrivateChat}
-          isChannel={activeChat?.type === 'channel'}
-          emojiButtonRef={emojiButtonRef}
-          inputRef={inputRef}
-          onOpenTxtModal={handleOpenTxtModal}
-          onEmojiMouseEnter={handleEmojiMouseEnter}
-          onEmojiMouseLeave={handleEmojiMouseLeave}
-        />
+        <div style={{ pointerEvents: 'auto' }}>
+          <MessageInput
+            key={activeChatId || 'empty'}
+            inputText={inputText}
+            setInputText={handleSetInputText}
+            editingIndex={editingIndex}
+            editingOriginalText={editingIndex !== null && messages[editingIndex] ? messages[editingIndex].text : ''}
+            onCancelEdit={handleCancelEdit}
+            editText={editText}
+            setEditText={setEditText}
+            replyingTo={replyingTo}
+            setReplyingTo={setReplyingTo}
+            isRecording={isRecording}
+            isRecordingPaused={isRecordingPaused}
+            recordingTime={recordingTime}
+            recordingAmplitude={recordingAmplitude}
+            onSendMessage={handleSendMessage}
+            onEditMessage={handleEditMessage}
+            onStartRecording={handleStartRecording}
+            onStopRecording={handleStopRecordingAndSend}
+            onPauseRecording={pauseAudioRecording}
+            onResumeRecording={resumeAudioRecording}
+            onCancelRecording={cancelAudioRecording}
+            onFilePick={handleFilePick}
+            onToggleEmoji={toggleEmoji}
+            isEmojiOpen={isEmojiPanelOpen}
+            canSend={canSend}
+            isRatchetReady={isRatchetReady}
+            isPrivateChat={isPrivateChat}
+            isChannel={activeChat?.type === 'channel'}
+            emojiButtonRef={emojiButtonRef}
+            inputRef={inputRef}
+            onOpenTxtModal={handleOpenTxtModal}
+            onEmojiMouseEnter={handleEmojiMouseEnter}
+            onEmojiMouseLeave={handleEmojiMouseLeave}
+          />
+        </div>
       )}
+      </div>
         </>
       )}
 

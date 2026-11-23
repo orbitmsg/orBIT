@@ -217,8 +217,6 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
       <div
         className="relative flex-1 min-h-0 flex flex-col"
         style={{ backgroundColor: 'transparent' }}
-        onMouseEnter={showChatScrollbar}
-        onMouseLeave={handleChatListMouseLeave}
       >
         {!isViewingArchive && (
           <div className="shrink-0 p-2 flex flex-col gap-1.5 select-none relative z-20">
@@ -401,17 +399,22 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
         )}
 
         <div
-          ref={chatListScrollRef}
-          onScroll={handleChatListScroll}
-          className="flex-1 chat-list-scrollbar select-none"
-          style={{
-            marginTop: 0,
-            paddingTop: '2px',
-            paddingBottom: '8px',
-            overflowY: 'scroll',
-            overflowX: 'hidden',
-          }}
+          className="relative flex-1 min-h-0 flex flex-col"
+          onMouseEnter={showChatScrollbar}
+          onMouseLeave={handleChatListMouseLeave}
         >
+          <div
+            ref={chatListScrollRef}
+            onScroll={handleChatListScroll}
+            className="flex-1 chat-list-scrollbar select-none"
+            style={{
+              marginTop: 0,
+              paddingTop: '2px',
+              paddingBottom: '8px',
+              overflowY: 'scroll',
+              overflowX: 'hidden',
+            }}
+          >
           {isMobileView && chats.length === 0 && (isServerConnected && isNetworkOnline) ? (
             <div className="h-full flex items-center justify-center">
               <ChatPlaceholder />
@@ -798,6 +801,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
             pointerEvents: 'auto',
           }}
         />
+        </div>
       </div>
     </div>
   );

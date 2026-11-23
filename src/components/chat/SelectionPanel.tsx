@@ -34,6 +34,7 @@ export const SelectionPanel: React.FC<SelectionPanelProps> = ({
         padding: '0 16px',
         backgroundColor: 'var(--settings-bg, var(--bg-secondary))',
         borderBottom: 'none',
+        pointerEvents: 'auto',
       }}
     >
       <div

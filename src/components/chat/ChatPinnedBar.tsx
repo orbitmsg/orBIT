@@ -39,6 +39,7 @@ export const ChatPinnedBar: React.FC<ChatPinnedBarProps> = ({
         boxShadow: '0 2px 12px rgba(0, 0, 0, 0.14)',
         gap: '12px',
         boxSizing: 'border-box',
+        pointerEvents: 'auto',
       }}
     >
       <div className="flex items-center gap-3 min-w-0 flex-1">

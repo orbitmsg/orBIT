@@ -82,7 +82,7 @@ export function resolveStaticEmojiSource(
   return undefined;
 }
 
-function resolveEmojiSource(
+export function resolveEmojiSource(
   src?: string,
   file?: string,
   id?: string | number,

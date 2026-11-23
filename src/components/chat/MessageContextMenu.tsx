@@ -6,7 +6,8 @@ import {
   searchEmojis,
   getEmojiByChar,
 } from '../../lib/emoji-data';
-import { AnimatedEmoji } from './AnimatedEmoji';
+import { AnimatedEmoji, resolveEmojiSource } from './AnimatedEmoji';
+import { ReactionGridCanvas, type ReactionCanvasItem } from './ReactionGridCanvas';
 import { tgsMasterTicker } from './TgsPlayer';
 import { useChatStore } from '../../store/useChatStore';
 import {
@@ -310,7 +311,42 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
     return allEmojisList.slice(0, displayLimit);
   }, [allEmojisList, searchQuery, displayLimit]);
 
+  const [gridScrollTop, setGridScrollTop] = useState(0);
+
+  const canvasItems: ReactionCanvasItem[] = useMemo(() => {
+    if (!isAnimationsEnabled) return [];
+
+    if (!isExpanded) {
+      return recentEmojis.slice(0, 7).map((emoji, idx) => {
+        const tgsUrl = resolveEmojiSource(undefined, undefined, undefined, emoji) || '';
+        return {
+          id: `quick_${emoji}`,
+          tgsUrl,
+          x: 8 + idx * 36,
+          y: 5,
+          size: 34,
+        };
+      }).filter((item) => Boolean(item.tgsUrl));
+    }
+
+    return displayedEmojis.map((emoji, idx) => {
+      const col = idx % 7;
+      const row = Math.floor(idx / 7);
+      const tgsUrl = resolveEmojiSource(undefined, undefined, emoji.id, emoji.char) || '';
+      return {
+        id: `grid_${emoji.id}`,
+        tgsUrl,
+        x: 10 + col * 40,
+        y: 48 + row * 40,
+        size: 36,
+      };
+    }).filter((item) => Boolean(item.tgsUrl));
+  }, [isAnimationsEnabled, isExpanded, recentEmojis, displayedEmojis]);
+
   const handleGridScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+    setGridScrollTop(scrollTop);
+
     tgsMasterTicker.pause();
     if (scrollStopTimerRef.current !== null) {
       clearTimeout(scrollStopTimerRef.current);
@@ -320,7 +356,6 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
       tgsMasterTicker.resume();
     }, 80);
 
-    const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
     if (scrollHeight - scrollTop - clientHeight < 120) {
       const targetLimit = Math.ceil((scrollTop + clientHeight + 180) / 40) * 7;
       setDisplayLimit((prev) => Math.min(allEmojisList.length, Math.max(prev + 70, targetLimit)));
@@ -344,7 +379,15 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
           willChange: 'height, border-radius',
         }}
       >
-      <div className="flex items-center justify-between px-2 w-full h-[44px] flex-shrink-0 relative">
+        <ReactionGridCanvas
+          width={296}
+          height={isExpanded ? expandedHeight : 44}
+          scrollTop={isExpanded ? gridScrollTop : 0}
+          items={canvasItems}
+          hoveredId={isExpanded ? (hoveredGridEmoji ? `grid_${hoveredGridEmoji}` : null) : (hoveredQuickReaction ? `quick_${hoveredQuickReaction}` : null)}
+          isAnimationsEnabled={isAnimationsEnabled}
+        />
+        <div className="flex items-center justify-between px-2 w-full h-[44px] flex-shrink-0 relative z-[2]">
         <div
           className="flex-1 min-w-0 h-full flex items-center mr-1"
           style={{ overflow: isExpanded ? 'hidden' : 'visible' }}
@@ -360,7 +403,6 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                 className="flex items-center gap-[2px] h-full"
               >
                 {recentEmojis.slice(0, 7).map((emoji) => {
-                  const isHovered = isAnimationsEnabled && hoveredQuickReaction === emoji;
                   return (
                     <button
                       key={emoji}
@@ -384,13 +426,11 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                       <AnimatedEmoji
                         emoji={emoji}
                         size={28}
-                        autoplay={isAnimationsEnabled}
+                        autoplay={false}
                         loop={false}
-                        isPlaying={isHovered}
-                        playOnHover={isAnimationsEnabled}
-                        staticOnly={!isAnimationsEnabled}
-                        onClick={() => handleSelect(emoji)}
-                        fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{emoji}</span>}
+                        staticOnly={true}
+                        style={{ opacity: isAnimationsEnabled ? 0 : 1 }}
+                        fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1, opacity: isAnimationsEnabled ? 0 : 1 }}>{emoji}</span>}
                       />
                     </button>
                   );
@@ -471,7 +511,6 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
           >
             <div className="grid grid-cols-7 gap-1 justify-items-center pt-1">
               {displayedEmojis.map((emoji) => {
-                const isHovered = isAnimationsEnabled && hoveredGridEmoji === emoji.id;
                 return (
                   <button
                     key={emoji.id}
@@ -499,12 +538,11 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                     <AnimatedEmoji
                       emoji={emoji.char}
                       size={28}
-                      autoplay={isHovered}
-                      loop={true}
-                      isPlaying={isHovered}
-                      staticOnly={!isAnimationsEnabled ? true : !isHovered}
-                      onClick={() => handleSelect(emoji.char)}
-                      fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{emoji.char}</span>}
+                      autoplay={false}
+                      loop={false}
+                      staticOnly={true}
+                      style={{ opacity: isAnimationsEnabled ? 0 : 1 }}
+                      fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1, opacity: isAnimationsEnabled ? 0 : 1 }}>{emoji.char}</span>}
                     />
                   </button>
                 );

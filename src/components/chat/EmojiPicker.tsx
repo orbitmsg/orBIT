@@ -372,45 +372,31 @@ export const EmojiPicker = ({
     }
 
     const anchorRect = anchorEl.getBoundingClientRect();
+    const inputContainer = anchorEl.closest('div[style*="border-radius"]') || anchorEl.parentElement;
+    const containerRect = inputContainer ? inputContainer.getBoundingClientRect() : anchorRect;
 
-    let headerBottom = 86;
-    let headerRight = windowDimensions.width;
-    if (headerEl) {
-      const headerRect = headerEl.getBoundingClientRect();
-      headerBottom = headerRect.bottom;
-      headerRight = headerRect.right;
-    } else {
-      const headerDom = document.querySelector('header');
-      if (headerDom) {
-        headerBottom = headerDom.getBoundingClientRect().bottom;
-      }
-    }
-
-    const topMargin = 10;
-    const bottomMargin = 16;
-    const minTop = headerBottom + topMargin;
-    const pickerBottom = anchorRect.top - bottomMargin;
-
-    const availableHeight = Math.max(160, pickerBottom - minTop);
+    const width = Math.min(PICKER_WIDTH_DESKTOP, windowDimensions.width - 32);
+    const bottom = (containerRect ? containerRect.top : anchorRect.top) - 10;
+    const availableHeight = Math.max(160, bottom - 60);
     const height = Math.min(PICKER_HEIGHT_DESKTOP, availableHeight);
-    const top = pickerBottom - height;
+    const top = Math.max(16, bottom - height);
 
-    const width = Math.min(PICKER_WIDTH_DESKTOP, windowDimensions.width - 20);
-    const rightBound = headerEl ? Math.min(windowDimensions.width - 10, headerRight - 8) : windowDimensions.width - 10;
-    const left = Math.max(10, rightBound - width);
-    const rightMargin = Math.max(0, (headerEl ? headerRight : windowDimensions.width) - (left + width));
+    const rightEdge = containerRect ? containerRect.right : anchorRect.right;
+    let left = rightEdge - width;
+    if (left < 16) left = 16;
+    if (left + width > windowDimensions.width - 16) {
+      left = windowDimensions.width - width - 16;
+    }
 
     return {
       position: 'fixed' as const,
       top,
       left,
-      width: width + rightMargin,
-      height: height + bottomMargin,
-      paddingRight: rightMargin,
-      paddingBottom: bottomMargin,
+      width,
+      height,
       boxSizing: 'border-box' as const,
     };
-  }, [anchorEl, headerEl, isMobile, windowDimensions, headerRectTick]);
+  }, [anchorEl, isMobile, windowDimensions, headerRectTick]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {

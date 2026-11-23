@@ -19,7 +19,6 @@ export const MessageStatus: React.FC<MessageStatusProps> = ({ status, className 
   };
 
   const checkColor = color || (isOwn ? 'rgba(255, 255, 255, 0.95)' : 'var(--text-dim, #808080)');
-  const readColor = color || (isOwn ? '#ffffff' : 'var(--text-dim, #808080)');
 
   if (status === 'failed' || status === 'error') {
     return (
@@ -75,47 +74,31 @@ export const MessageStatus: React.FC<MessageStatusProps> = ({ status, className 
     );
   }
 
-  if (status === 'read') {
+  if (status === 'read' || status === 'delivered' || status === 'sent') {
+    const isRead = status === 'read';
+    const customVars = color
+      ? ({
+          '--status-check-color': isRead ? undefined : color,
+          '--status-read-color': isRead ? color : undefined,
+        } as React.CSSProperties)
+      : undefined;
+
     return (
       <svg
-        viewBox="0 -2 12 12"
+        viewBox="0 0 24 16"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        width="20"
-        height="16"
-        className={className}
-        style={statusStyle}
+        width="18"
+        height="12"
+        className={`status-checks ${isRead ? 'is-read' : ''} ${className}`}
+        style={{ ...statusStyle, ...customVars }}
         aria-hidden="true"
       >
-        <path
-          d="m1 6l2.5 2.5l5-5m-2 5l5-5"
-          stroke={readColor}
-          strokeWidth="1.3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+        <path className="check-1" d="M3 8.5L7 12.5L15.5 4" />
+        <path className="check-2" d="M9.5 8.5L13.5 12.5L22 4" />
       </svg>
     );
   }
 
-  return (
-    <svg
-      viewBox="0 -2 12 12"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      width="16"
-      height="16"
-      className={className}
-      style={statusStyle}
-      aria-hidden="true"
-    >
-      <path
-        d="m1 6l2.5 2.5l5-5"
-        stroke={checkColor}
-        strokeWidth="1.3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  return null;
 };

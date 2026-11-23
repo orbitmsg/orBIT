@@ -89,6 +89,22 @@ export const ChatListItem = React.memo(({
   const isChatTyping = Array.isArray(chatTypingUsers) && chatTypingUsers.length > 0;
 
   const [isHovered, setIsHovered] = useState(false);
+  const [ripples, setRipples] = useState<Array<{ id: number; x: number; y: number; size: number }>>([]);
+
+  const handleMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top;
+    const size = Math.max(rect.width, rect.height) * 2.2;
+    const newRipple = {
+      id: Date.now() + Math.random(),
+      x: clickX - size / 2,
+      y: clickY - size / 2,
+      size,
+    };
+    setRipples((prev) => [...prev.slice(-2), newRipple]);
+  }, []);
 
   if (chat.id === 'system_support') return null;
 
@@ -110,26 +126,46 @@ export const ChatListItem = React.memo(({
   return (
     <div
       onClick={() => onSelect(chat.id)}
+      onMouseDown={handleMouseDown}
       onContextMenu={(e) => onContextMenu(e, chat.id)}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="group relative cursor-pointer select-none active:scale-[0.98] transition-all duration-100 ease-out"
+      className="group relative cursor-pointer select-none transition-colors duration-120 ease-out"
       style={{
         borderRadius: '12px',
-        margin: '5px 4px 5px 6px',
+        margin: '1px 4px 1px 6px',
         width: 'calc(100% - 10px)',
         backgroundColor: rowBg,
         border: 'none',
         outline: 'none',
-        padding: '7px 8px 7px 6px',
-        minHeight: 60,
+        padding: '4px 8px 4px 6px',
+        minHeight: 57,
         boxSizing: 'border-box',
         contentVisibility: 'auto',
-        containIntrinsicSize: '72px',
-        willChange: 'transform',
-        transition: 'transform 0.08s ease-out, background-color 0.12s ease',
+        containIntrinsicSize: '57px',
+        position: 'relative',
+        overflow: 'hidden',
+        transition: 'background-color 0.12s ease',
       }}
     >
+      <div className="tg-ripple-container">
+        {ripples.map((r) => (
+          <span
+            key={r.id}
+            className="tg-ripple"
+            style={{
+              left: r.x,
+              top: r.y,
+              width: r.size,
+              height: r.size,
+              backgroundColor: isLightTheme ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.16)',
+            }}
+            onAnimationEnd={() => {
+              setRipples((prev) => prev.filter((item) => item.id !== r.id));
+            }}
+          />
+        ))}
+      </div>
       <div className="flex justify-between items-center min-w-0">
         <div style={{ width: 49, height: 49, marginRight: 12, flexShrink: 0, position: 'relative' }}>
           {chat.id === 'notes' ? (
@@ -233,13 +269,12 @@ export const ChatListItem = React.memo(({
                 </span>
               )}
             </div>
-            <div className="ml-auto flex items-center flex-shrink-0">
+            <div className="ml-auto flex items-center flex-shrink-0" style={{ marginRight: '10px' }}>
               {status && (
-                <div style={{ display: 'flex', alignItems: 'center', transform: 'translateY(-1.5px)', marginLeft: '10px', marginRight: '5px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', transform: 'translateY(-1.5px)', marginRight: '10px' }}>
                   <MessageStatus
                     status={status}
                     isOwn={true}
-                    color={status === 'read' ? 'var(--accent-text, var(--accent-color, #7C3AED))' : 'var(--text-dim, #757575)'}
                   />
                 </div>
               )}
@@ -360,7 +395,7 @@ export const ArchiveListItem = React.memo(({
   archivedChats,
   onOpenArchive,
   t,
-  isLightTheme: _isLightTheme,
+  isLightTheme,
 }: {
   archivedChats: Chat[];
   onOpenArchive: () => void;
@@ -371,28 +406,65 @@ export const ArchiveListItem = React.memo(({
     return archivedChats.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
   }, [archivedChats]);
   const [isHovered, setIsHovered] = useState(false);
+  const [ripples, setRipples] = useState<Array<{ id: number; x: number; y: number; size: number }>>([]);
+
+  const handleMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top;
+    const size = Math.max(rect.width, rect.height) * 2.2;
+    const newRipple = {
+      id: Date.now() + Math.random(),
+      x: clickX - size / 2,
+      y: clickY - size / 2,
+      size,
+    };
+    setRipples((prev) => [...prev.slice(-2), newRipple]);
+  }, []);
 
   return (
     <div
       onClick={onOpenArchive}
+      onMouseDown={handleMouseDown}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="group relative cursor-pointer select-none active:scale-[0.98] transition-all duration-100 ease-out"
+      className="group relative cursor-pointer select-none transition-colors duration-120 ease-out"
       style={{
         borderRadius: '12px',
-        margin: '5px 4px 5px 6px',
+        margin: '1px 4px 1px 6px',
         width: 'calc(100% - 10px)',
         backgroundColor: isHovered
           ? 'rgba(255, 255, 255, 0.10)'
           : 'transparent',
         border: 'none',
         outline: 'none',
-        padding: '8px 8px 8px 6px',
-        minHeight: 60,
+        padding: '4px 8px 4px 6px',
+        minHeight: 57,
         boxSizing: 'border-box',
-        transition: 'transform 0.08s ease-out, background-color 0.12s ease',
+        position: 'relative',
+        overflow: 'hidden',
+        transition: 'background-color 0.12s ease',
       }}
     >
+      <div className="tg-ripple-container">
+        {ripples.map((r) => (
+          <span
+            key={r.id}
+            className="tg-ripple"
+            style={{
+              left: r.x,
+              top: r.y,
+              width: r.size,
+              height: r.size,
+              backgroundColor: isLightTheme ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.16)',
+            }}
+            onAnimationEnd={() => {
+              setRipples((prev) => prev.filter((item) => item.id !== r.id));
+            }}
+          />
+        ))}
+      </div>
       <div className="flex justify-between items-center min-w-0">
         <div style={{ width: 49, height: 49, marginRight: 12, flexShrink: 0, position: 'relative' }}>
           <div

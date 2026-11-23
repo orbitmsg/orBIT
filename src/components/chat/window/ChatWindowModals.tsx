@@ -78,6 +78,7 @@ export interface ChatWindowModalsProps {
   emojiButtonRef: React.RefObject<HTMLButtonElement | null>;
   headerRef: React.RefObject<HTMLDivElement | null>;
   handleEmojiSelect: (emoji: string) => void;
+  handleEmojiBackspace?: () => void;
   handleSendGif: (gif: any) => void;
   handleSendSticker: (sticker: any) => void;
   handleEmojiPanelClose: () => void;
@@ -150,6 +151,7 @@ export const ChatWindowModals: React.FC<ChatWindowModalsProps> = ({
   emojiButtonRef,
   headerRef,
   handleEmojiSelect,
+  handleEmojiBackspace,
   handleSendGif,
   handleSendSticker,
   handleEmojiPanelClose,
@@ -468,6 +470,7 @@ export const ChatWindowModals: React.FC<ChatWindowModalsProps> = ({
                 anchorEl={emojiButtonRef.current}
                 headerEl={headerRef.current}
                 onSelect={handleEmojiSelect}
+                onBackspace={handleEmojiBackspace}
                 onSelectGif={handleSendGif}
                 onSelectSticker={handleSendSticker}
                 onClose={handleEmojiPanelClose}

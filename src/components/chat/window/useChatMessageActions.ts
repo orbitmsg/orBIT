@@ -717,7 +717,7 @@ export const useChatMessageActions = ({
   const handleContextMenu = (e: React.MouseEvent, target: Message | number, isOwn: boolean) => {
     e.preventDefault();
     e.stopPropagation();
-    const { x, y } = clampMenuPosition(e.clientX, e.clientY, 256, 320);
+    const { x, y } = clampMenuPosition(e.clientX, e.clientY, 296, 380);
     const msg = typeof target === 'number' ? messages[target] : target;
     if (!msg) return;
     const realIndex = messages.findIndex((m) => m.id === msg.id);

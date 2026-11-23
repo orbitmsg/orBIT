@@ -2,8 +2,6 @@ import { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react';
 import { motion } from 'framer-motion';
 import {
   Search,
-  Settings,
-  Clock,
   Smile,
   PawPrint,
   Utensils,
@@ -12,6 +10,9 @@ import {
   Lightbulb,
   Heart,
   Flag,
+  ThumbsUp,
+  ThumbsDown,
+  PartyPopper,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { sqliteStorage } from '../../services/sqliteStorage';
@@ -41,6 +42,7 @@ interface EmojiPickerProps {
   onSelectGif?: (gifUrl: string) => void;
   onSelectSticker?: (sticker: StickerItem) => void;
   onClose: () => void;
+  onBackspace?: () => void;
   anchorEl: HTMLElement | null;
   headerEl?: HTMLElement | null;
   recentEmojis: string[];
@@ -54,20 +56,20 @@ interface EmojiPickerProps {
 type TabType = 'emoji' | 'stickers' | 'gif';
 
 const EMOJI_COLUMNS = 8;
-const EMOJI_ROW_HEIGHT = 40;
-const EMOJI_HEADER_HEIGHT = 28;
-const EMOJI_SPACER_HEIGHT = 8;
-const PICKER_WIDTH_DESKTOP = 350;
-const PICKER_HEIGHT_DESKTOP = 650;
+const EMOJI_ROW_HEIGHT = 42;
+const EMOJI_HEADER_HEIGHT = 32;
+const EMOJI_SPACER_HEIGHT = 6;
+const PICKER_WIDTH_DESKTOP = 380;
+const PICKER_HEIGHT_DESKTOP = 460;
 const MOBILE_BREAKPOINT = 650;
 const MOBILE_HEIGHT = 420;
 
 const EMOJI_CATEGORY_CONFIG = [
-  { id: 'people', icon: Smile, labelKey: 'cat_smileys', fallback: 'Смайлы' },
-  { id: 'nature', icon: PawPrint, labelKey: 'cat_animals', fallback: 'Животные' },
-  { id: 'foods', icon: Utensils, labelKey: 'cat_food', fallback: 'Еда' },
+  { id: 'people', icon: Smile, labelKey: 'cat_smileys', fallback: 'Смайлы и люди' },
+  { id: 'nature', icon: PawPrint, labelKey: 'cat_animals', fallback: 'Животные и природа' },
+  { id: 'foods', icon: Utensils, labelKey: 'cat_food', fallback: 'Еда и напитки' },
   { id: 'activity', icon: Trophy, labelKey: 'cat_activities', fallback: 'Активности' },
-  { id: 'places', icon: Compass, labelKey: 'cat_places', fallback: 'Места' },
+  { id: 'places', icon: Compass, labelKey: 'cat_places', fallback: 'Путешествия и местности' },
   { id: 'objects', icon: Lightbulb, labelKey: 'cat_objects', fallback: 'Предметы' },
   { id: 'symbols', icon: Heart, labelKey: 'cat_symbols', fallback: 'Символы' },
   { id: 'flags', icon: Flag, labelKey: 'cat_flags', fallback: 'Флаги' },
@@ -93,7 +95,7 @@ const EmojiGridButton = memo<{
       type="button"
       onClick={() => onSelect(item)}
       onMouseDown={(e) => e.preventDefault()}
-      className="w-full h-full flex items-center justify-center p-0.5 rounded-lg hover:bg-[var(--surface-hover)] cursor-pointer bg-transparent border-0 select-none"
+      className="w-full h-full flex items-center justify-center p-0.5 rounded-lg hover:bg-[rgba(255,255,255,0.08)] active:scale-90 transition-transform cursor-pointer bg-transparent border-0 select-none"
       aria-label={item.name}
     >
       <div className="w-full h-full flex items-center justify-center pointer-events-none select-none">
@@ -102,7 +104,7 @@ const EmojiGridButton = memo<{
           file={item.file}
           char={item.char}
           id={item.id}
-          size={30}
+          size={32}
           autoplay={false}
           loop={false}
           playOnHover={false}
@@ -157,6 +159,7 @@ export const EmojiPicker = ({
   onSelectGif,
   onSelectSticker,
   onClose,
+  onBackspace,
   anchorEl,
   headerEl,
   recentEmojis,
@@ -169,6 +172,20 @@ export const EmojiPicker = ({
   const [activeTab, setActiveTab] = useState<TabType>('emoji');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeGifReaction, setActiveGifReaction] = useState('trending');
+
+  const handleBackspace = useCallback(() => {
+    if (onBackspace) {
+      onBackspace();
+    } else {
+      try {
+        document.execCommand('delete');
+      } catch {}
+    }
+  }, [onBackspace]);
+
+  const handleEmotionFilter = useCallback((keyword: string) => {
+    setSearchQuery((prev) => (prev === keyword ? '' : keyword));
+  }, []);
 
   useEffect(() => {
     onTabChange?.(activeTab);
@@ -343,8 +360,8 @@ export const EmojiPicker = ({
         right: 0,
         width: '100%',
         height: Math.min(MOBILE_HEIGHT, windowDimensions.height * 0.7),
-        borderTopLeftRadius: 10,
-        borderTopRightRadius: 10,
+        borderTopLeftRadius: 16,
+        borderTopRightRadius: 16,
         borderBottomLeftRadius: 0,
         borderBottomRightRadius: 0,
       };
@@ -462,13 +479,11 @@ export const EmojiPicker = ({
     }
   }, [activeTab, searchQuery]);
 
-  const { emojiCategoryScrollOffsets, totalEmojiHeight, emojiItemsWithOffset } = useMemo(() => {
+  const { totalEmojiHeight, emojiItemsWithOffset } = useMemo(() => {
     const items: EmojiVirtualItem[] = [];
-    const cOffsets: Record<string, number> = {};
     let currentOffset = 0;
 
     if (recentAnimatedList.length > 0) {
-      cOffsets['recent'] = currentOffset;
       items.push({
         type: 'header',
         id: 'recent',
@@ -496,7 +511,6 @@ export const EmojiPicker = ({
       const catEmojis = getAnimatedEmojisByCategory(cat.id);
       if (catEmojis.length === 0) continue;
 
-      cOffsets[cat.id] = currentOffset;
       items.push({
         type: 'header',
         id: cat.id,
@@ -534,7 +548,6 @@ export const EmojiPicker = ({
 
     return {
       emojiVirtualItems: items,
-      emojiCategoryScrollOffsets: cOffsets,
       totalEmojiHeight: running,
       emojiItemsWithOffset: itemsWithOffset,
     };
@@ -596,38 +609,6 @@ export const EmojiPicker = ({
     }
     return rows;
   }, [searchedAnimatedEmojis]);
-
-  const activeEmojiCategory = useMemo(() => {
-    if (emojiScrollTop <= 15) {
-      return recentAnimatedList.length > 0 ? 'recent' : 'people';
-    }
-    let current = recentAnimatedList.length > 0 ? 'recent' : 'people';
-    if (recentAnimatedList.length > 0 && emojiScrollTop < (emojiCategoryScrollOffsets['people'] || 0) - 20) {
-      return 'recent';
-    }
-    for (const cat of EMOJI_CATEGORY_CONFIG) {
-      const off = emojiCategoryScrollOffsets[cat.id];
-      if (typeof off === 'number' && emojiScrollTop >= off - 24) {
-        current = cat.id;
-      }
-    }
-    return current;
-  }, [emojiScrollTop, emojiCategoryScrollOffsets, recentAnimatedList.length]);
-
-  const handleJumpToCategory = useCallback((catId: string) => {
-    const el = document.getElementById(`emoji-cat-header-${catId}`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      return;
-    }
-    const targetOffset = emojiCategoryScrollOffsets[catId];
-    if (typeof targetOffset === 'number' && emojiScrollRef.current) {
-      emojiScrollRef.current.scrollTo({
-        top: Math.max(0, targetOffset - 4),
-        behavior: 'smooth',
-      });
-    }
-  }, [emojiCategoryScrollOffsets]);
 
   const [gifs, setGifs] = useState<GifItem[]>([]);
   const [isGifLoading, setIsGifLoading] = useState(false);
@@ -696,20 +677,16 @@ export const EmojiPicker = ({
     }
   }, [activeTab, searchQuery]);
 
-  const { stickerVirtualItems, packScrollOffsets } = useMemo(() => {
+  const stickerVirtualItems = useMemo(() => {
     type VirtualItem =
       | { type: 'header'; packId: string; title: string; height: number }
       | { type: 'row'; id: string; packId: string; stickers: StickerItem[]; height: number }
       | { type: 'spacer'; id: string; height: number };
 
     const items: VirtualItem[] = [];
-    const pOffsets: Record<string, number> = {};
-    let currentOffset = 0;
 
     if (recentStickers.length > 0) {
-      pOffsets['recent'] = currentOffset;
       items.push({ type: 'header', packId: 'recent', title: t('emojiPicker.recent', 'Недавние'), height: 28 });
-      currentOffset += 28;
 
       for (let i = 0; i < recentStickers.length; i += 4) {
         items.push({
@@ -719,17 +696,13 @@ export const EmojiPicker = ({
           stickers: recentStickers.slice(i, i + 4),
           height: 82,
         });
-        currentOffset += 82;
       }
 
       items.push({ type: 'spacer', id: 'recent-spacer', height: 12 });
-      currentOffset += 12;
     }
 
     for (const pack of STICKER_PACKS) {
-      pOffsets[pack.id] = currentOffset;
       items.push({ type: 'header', packId: pack.id, title: pack.title, height: 28 });
-      currentOffset += 28;
 
       for (let i = 0; i < pack.stickers.length; i += 4) {
         items.push({
@@ -739,17 +712,12 @@ export const EmojiPicker = ({
           stickers: pack.stickers.slice(i, i + 4),
           height: 82,
         });
-        currentOffset += 82;
       }
 
       items.push({ type: 'spacer', id: `${pack.id}-spacer`, height: 12 });
-      currentOffset += 12;
     }
 
-    return {
-      stickerVirtualItems: items,
-      packScrollOffsets: pOffsets,
-    };
+    return items;
   }, [recentStickers, t]);
 
   const filteredStickers = useMemo(() => {
@@ -767,19 +735,13 @@ export const EmojiPicker = ({
     return rows;
   }, [filteredStickers]);
 
-  const tabs: Array<{ id: TabType; label: string }> = [
-    { id: 'emoji', label: t('emojiPicker.emojis', 'Эмодзи') },
-    { id: 'stickers', label: t('emojiPicker.stickers', 'Стикеры') },
-    { id: 'gif', label: t('emojiPicker.gif', 'GIF') },
-  ];
-
   return (
     <motion.div
       ref={pickerRef}
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 8 }}
-      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       className="fixed z-[350] select-none"
       style={{
         ...positionStyle,
@@ -802,162 +764,247 @@ export const EmojiPicker = ({
       <div
         className="w-full h-full border-none overflow-hidden flex flex-col"
         style={{
-          borderRadius: 10,
-          backgroundColor: 'var(--settings-bg, var(--bg-secondary, #211d2f))',
-          boxShadow: 'none',
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-          filter: 'none',
+          borderRadius: isMobile ? 12 : 20,
+          backgroundColor: '#212121',
+          boxShadow: '0 8px 32px rgba(0, 0, 0, 0.45)',
+          border: 'none',
         }}
       >
-          <div className="pt-2.5 px-3 pb-1 flex-shrink-0 flex flex-col gap-2">
-            <div className="flex items-center justify-around relative pb-1">
-              {tabs.map((tab) => {
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(tab.id);
-                      setSearchQuery('');
-                      onTabChange?.(tab.id);
-                    }}
-                    className={`relative py-1 px-4 text-sm font-semibold transition-colors duration-150 ${isActive ? 'text-[var(--text-main)]' : 'text-[var(--text-dim)] hover:text-[var(--text-main)]'
-                      }`}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer' }}
-                  >
-                    {tab.label}
-                    {isActive && (
-                      <div
-                        className="absolute bottom-[-5px] left-0 right-0 h-[2.5px] rounded-full"
-                        style={{ backgroundColor: 'var(--accent-color, #7C3AED)' }}
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="relative flex items-center rounded-full px-3 py-1.5 mx-[10px]" style={{ backgroundColor: 'var(--surface-container)' }}>
-              <Search size={16} className="text-[var(--text-dim)] mr-2 flex-shrink-0" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={searchQuery}
-                onChange={handleSearchChange}
-                placeholder={t('emojiPicker.search', 'Поиск')}
-                className="w-full bg-transparent border-none outline-none text-sm text-[var(--text-main)] placeholder:text-[var(--text-dim)]"
-                style={{ userSelect: 'text', WebkitUserSelect: 'text' }}
-              />
-              {searchQuery && (
+        <div className="pt-3 px-3.5 pb-2 flex-shrink-0" style={{ backgroundColor: '#212121' }}>
+          <div
+            className="relative flex items-center rounded-full px-3"
+            style={{
+              backgroundColor: 'rgba(0, 0, 0, 0.28)',
+              height: '38px',
+              boxSizing: 'border-box',
+            }}
+          >
+            <Search size={16} className="text-[#808080] mr-2 flex-shrink-0" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchQuery}
+              onChange={handleSearchChange}
+              placeholder={
+                activeTab === 'emoji'
+                  ? t('emojiPicker.search_emojis', 'Поиск эмодзи')
+                  : activeTab === 'stickers'
+                  ? t('emojiPicker.search_stickers', 'Поиск стикеров')
+                  : t('emojiPicker.search_gifs', 'Поиск GIF')
+              }
+              className="w-full bg-transparent border-none outline-none text-[13.5px] text-[#ffffff] placeholder:text-[#808080]"
+              style={{ userSelect: 'text', WebkitUserSelect: 'text' }}
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="text-[#808080] hover:text-[#ffffff] text-xs px-1.5 py-1 bg-transparent border-none cursor-pointer flex-shrink-0"
+                aria-label={t('common.cancel', 'Отмена')}
+              >
+                ✕
+              </button>
+            ) : (
+              <div className="flex items-center gap-1 text-[#707070] flex-shrink-0 ml-1">
                 <button
                   type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="text-[var(--text-dim)] hover:text-[var(--text-main)] text-xs px-1"
-                  aria-label={t('common.cancel', 'Отмена')}
+                  onClick={() => handleEmotionFilter('любовь')}
+                  className="p-1 hover:text-[#ffffff] transition-colors bg-transparent border-none cursor-pointer flex items-center justify-center"
+                  aria-label={t('emojiPicker.cat_symbols', 'Символы')}
                 >
-                  ✕
+                  <Heart size={15} />
                 </button>
-              )}
-            </div>
+                <button
+                  type="button"
+                  onClick={() => handleEmotionFilter('👍')}
+                  className="p-1 hover:text-[#ffffff] transition-colors bg-transparent border-none cursor-pointer flex items-center justify-center"
+                  aria-label="Like"
+                >
+                  <ThumbsUp size={15} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleEmotionFilter('👎')}
+                  className="p-1 hover:text-[#ffffff] transition-colors bg-transparent border-none cursor-pointer flex items-center justify-center"
+                  aria-label="Dislike"
+                >
+                  <ThumbsDown size={15} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleEmotionFilter('праздник')}
+                  className="p-1 hover:text-[#ffffff] transition-colors bg-transparent border-none cursor-pointer flex items-center justify-center"
+                  aria-label="Party"
+                >
+                  <PartyPopper size={15} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleEmotionFilter('улыбка')}
+                  className="p-1 hover:text-[#ffffff] transition-colors bg-transparent border-none cursor-pointer flex items-center justify-center"
+                  aria-label={t('emojiPicker.cat_smileys', 'Смайлы и люди')}
+                >
+                  <Smile size={15} />
+                </button>
+              </div>
+            )}
           </div>
+        </div>
 
-          <div className="flex-1 overflow-hidden">
-            {activeTab === 'emoji' && (
-              <div
-                ref={emojiScrollRef}
-                onScroll={handleEmojiScroll}
-                className="custom-chat-scrollbar h-full overflow-y-auto overflow-x-hidden"
-                style={{
-                  padding: '0 8px 10px 8px',
-                  overscrollBehaviorY: 'contain',
-                }}
-              >
-                {searchQuery.trim() ? (
-                  searchedAnimatedEmojis.length === 0 ? (
-                    <div className="flex flex-col flex-1 h-full items-center justify-center gap-2 pt-16">
-                      <div className="text-[var(--text-dim)] text-sm">{t('emojiPicker.no_emojis_found', 'Эмодзи не найдены')}</div>
-                    </div>
-                  ) : (
-                    <div className="pt-1">
-                      {searchedEmojiRows.map((row, rIdx) => (
+        {activeTab === 'gif' && (
+          <div className="flex items-center gap-1.5 px-3.5 pb-2 overflow-x-auto scrollbar-none flex-shrink-0">
+            {GIF_REACTIONS.map((r) => {
+              const isSelected = activeGifReaction === r.key;
+              return (
+                <button
+                  key={r.key}
+                  type="button"
+                  onClick={() => {
+                    setActiveGifReaction(r.key);
+                    setSearchQuery('');
+                  }}
+                  className={`text-xs px-2.5 py-1 rounded-full transition-all flex items-center gap-1 flex-shrink-0 cursor-pointer border-none ${
+                    isSelected
+                      ? 'bg-[var(--accent-color, #7C3AED)] text-[#ffffff]'
+                      : 'bg-[rgba(255,255,255,0.08)] text-[#dbdee1] hover:bg-[rgba(255,255,255,0.14)]'
+                  }`}
+                  aria-label={r.label}
+                >
+                  <span>{r.emoji}</span>
+                  <span>{r.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="flex-1 overflow-hidden relative">
+          {activeTab === 'emoji' && (
+            <div
+              ref={emojiScrollRef}
+              onScroll={handleEmojiScroll}
+              className="custom-chat-scrollbar h-full overflow-y-auto overflow-x-hidden"
+              style={{
+                padding: '0 10px 10px 10px',
+                overscrollBehaviorY: 'contain',
+              }}
+            >
+              {searchQuery.trim() ? (
+                searchedAnimatedEmojis.length === 0 ? (
+                  <div className="flex flex-col flex-1 h-full items-center justify-center gap-2 pt-16">
+                    <div className="text-[var(--text-dim)] text-sm">{t('emojiPicker.no_emojis_found', 'Эмодзи не найдены')}</div>
+                  </div>
+                ) : (
+                  <div className="pt-1">
+                    {searchedEmojiRows.map((row, rIdx) => (
+                      <div
+                        key={`searched-emoji-row-${rIdx}`}
+                        className="grid grid-cols-8 gap-1 items-center justify-items-center mb-1"
+                        style={{ height: `${EMOJI_ROW_HEIGHT}px`, boxSizing: 'border-box' }}
+                      >
+                        {row.map((item) => (
+                          <EmojiGridButton
+                            key={item.id}
+                            item={item}
+                            onSelect={handleSelectEmoji}
+                          />
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : (
+                <div>
+                  {emojiTopSpacer > 0 && <div style={{ height: `${emojiTopSpacer}px`, width: '100%' }} />}
+                  {visibleEmojiItems.map(({ item }) => {
+                    if (item.type === 'header') {
+                      return (
                         <div
-                          key={`searched-emoji-row-${rIdx}`}
-                          className="grid grid-cols-8 gap-1 items-center justify-items-center mb-1"
-                          style={{ height: `${EMOJI_ROW_HEIGHT}px`, boxSizing: 'border-box' }}
+                          key={`emoji-header-${item.id}`}
+                          id={`emoji-cat-header-${item.id}`}
+                          className="px-1 text-[13.5px] font-medium text-[#8a8a8a] select-none flex items-center"
+                          style={{ height: `${item.height}px`, boxSizing: 'border-box' }}
                         >
-                          {row.map((item) => (
+                          {item.labelKey ? t(`emojiPicker.${item.labelKey}`, item.title) : item.title}
+                        </div>
+                      );
+                    }
+                    if (item.type === 'row') {
+                      return (
+                        <div
+                          key={item.id}
+                          className="grid grid-cols-8 gap-1 items-center justify-items-center"
+                          style={{ height: `${item.height}px`, boxSizing: 'border-box' }}
+                        >
+                          {item.items.map((emojiItem) => (
                             <EmojiGridButton
-                              key={item.id}
-                              item={item}
+                              key={emojiItem.id}
+                              item={emojiItem}
                               onSelect={handleSelectEmoji}
                             />
                           ))}
                         </div>
-                      ))}
-                    </div>
-                  )
-                ) : (
-                  <div>
-                    {emojiTopSpacer > 0 && <div style={{ height: `${emojiTopSpacer}px`, width: '100%' }} />}
-                    {visibleEmojiItems.map(({ item }) => {
-                      if (item.type === 'header') {
-                        return (
-                          <div
-                            key={`emoji-header-${item.id}`}
-                            id={`emoji-cat-header-${item.id}`}
-                            className="px-1 text-xs font-semibold text-[var(--text-dim)] select-none flex items-center"
-                            style={{ height: `${item.height}px`, boxSizing: 'border-box' }}
-                          >
-                            {item.labelKey ? t(`emojiPicker.${item.labelKey}`, item.title) : item.title}
-                          </div>
-                        );
-                      }
-                      if (item.type === 'row') {
-                        return (
-                          <div
-                            key={item.id}
-                            className="grid grid-cols-8 gap-1 items-center justify-items-center"
-                            style={{ height: `${item.height}px`, boxSizing: 'border-box' }}
-                          >
-                            {item.items.map((emojiItem) => (
-                              <EmojiGridButton
-                                key={emojiItem.id}
-                                item={emojiItem}
-                                onSelect={handleSelectEmoji}
-                              />
-                            ))}
-                          </div>
-                        );
-                      }
-                      return <div key={item.id} style={{ height: `${item.height}px`, boxSizing: 'border-box' }} />;
-                    })}
-                    {emojiBottomSpacer > 0 && <div style={{ height: `${emojiBottomSpacer}px`, width: '100%' }} />}
-                  </div>
-                )}
-              </div>
-            )}
+                      );
+                    }
+                    return <div key={item.id} style={{ height: `${item.height}px`, boxSizing: 'border-box' }} />;
+                  })}
+                  {emojiBottomSpacer > 0 && <div style={{ height: `${emojiBottomSpacer}px`, width: '100%' }} />}
+                </div>
+              )}
+            </div>
+          )}
 
-            {activeTab === 'stickers' && (
-              <div
-                ref={stickersScrollRef}
-                className="custom-chat-scrollbar h-full overflow-y-auto overflow-x-hidden"
-                style={{
-                  padding: '0 8px 24px 8px',
-                  overscrollBehaviorY: 'contain',
-                }}
-              >
-                {searchQuery.trim() ? (
-                  filteredStickers.length === 0 ? (
-                    <div className="flex flex-col flex-1 h-full items-center justify-center gap-2 pt-16">
-                      <div className="text-[var(--text-dim)] text-sm">{t('emojiPicker.no_stickers_found', 'Стикеры не найдены')}</div>
-                    </div>
-                  ) : (
-                    <div className="pt-1">
-                      {filteredStickerRows.map((row, rIdx) => (
-                        <div key={`filtered-row-${rIdx}`} className="grid grid-cols-4 gap-2 mb-2">
-                          {row.map((sticker) => (
+          {activeTab === 'stickers' && (
+            <div
+              ref={stickersScrollRef}
+              className="custom-chat-scrollbar h-full overflow-y-auto overflow-x-hidden"
+              style={{
+                padding: '0 10px 16px 10px',
+                overscrollBehaviorY: 'contain',
+              }}
+            >
+              {searchQuery.trim() ? (
+                filteredStickers.length === 0 ? (
+                  <div className="flex flex-col flex-1 h-full items-center justify-center gap-2 pt-16">
+                    <div className="text-[var(--text-dim)] text-sm">{t('emojiPicker.no_stickers_found', 'Стикеры не найдены')}</div>
+                  </div>
+                ) : (
+                  <div className="pt-1">
+                    {filteredStickerRows.map((row, rIdx) => (
+                      <div key={`filtered-row-${rIdx}`} className="grid grid-cols-4 gap-2 mb-2">
+                        {row.map((sticker) => (
+                          <StickerGridButton
+                            key={sticker.id}
+                            sticker={sticker}
+                            onSelect={handleSelectSticker}
+                          />
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : (
+                <div>
+                  {stickerVirtualItems.map((item) => {
+                    if (item.type === 'header') {
+                      return (
+                        <div
+                          key={`header-${item.packId}`}
+                          id={`sticker-pack-${item.packId}`}
+                          className="px-1 pt-2 pb-1 text-[13.5px] font-medium text-[#8a8a8a] select-none flex items-center"
+                          style={{ height: `${item.height}px` }}
+                        >
+                          {item.title}
+                        </div>
+                      );
+                    }
+                    if (item.type === 'row') {
+                      return (
+                        <div
+                          key={item.id}
+                          className="grid grid-cols-4 gap-2 mb-2"
+                        >
+                          {item.stickers.map((sticker) => (
                             <StickerGridButton
                               key={sticker.id}
                               sticker={sticker}
@@ -965,206 +1012,163 @@ export const EmojiPicker = ({
                             />
                           ))}
                         </div>
-                      ))}
-                    </div>
-                  )
+                      );
+                    }
+                    return <div key={item.id} style={{ height: `${item.height}px` }} />;
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'gif' && (
+            gifRows.length === 0 ? (
+              <div className="flex flex-col flex-1 h-full items-center justify-center gap-2">
+                {isGifLoading ? (
+                  <div className="text-[var(--text-dim)] text-sm animate-pulse">{t('emojiPicker.loading_gif', 'Загрузка GIF...')}</div>
                 ) : (
-                  <div>
-                    {stickerVirtualItems.map((item) => {
-                      if (item.type === 'header') {
-                        return (
-                          <div
-                            key={`header-${item.packId}`}
-                            id={`sticker-pack-${item.packId}`}
-                            className="px-1 pt-2 pb-1 text-xs font-semibold text-[var(--text-dim)] select-none flex items-center"
-                            style={{ height: `${item.height}px` }}
-                          >
-                            {item.title}
-                          </div>
-                        );
-                      }
-                      if (item.type === 'row') {
-                        return (
-                          <div
-                            key={item.id}
-                            className="grid grid-cols-4 gap-2 mb-2"
-                          >
-                            {item.stickers.map((sticker) => (
-                              <StickerGridButton
-                                key={sticker.id}
-                                sticker={sticker}
-                                onSelect={handleSelectSticker}
-                              />
-                            ))}
-                          </div>
-                        );
-                      }
-                      return <div key={item.id} style={{ height: `${item.height}px` }} />;
-                    })}
+                  <div className="text-[var(--text-dim)] text-sm">{t('emojiPicker.no_gifs_found', 'Гифки не найдены')}</div>
+                )}
+              </div>
+            ) : (
+              <div
+                onScroll={handleGifScroll}
+                className="custom-chat-scrollbar h-full overflow-y-auto overflow-x-hidden"
+                style={{
+                  padding: `0 10px 10px 10px`,
+                  overscrollBehaviorY: 'contain',
+                  transform: 'translateZ(0)',
+                  willChange: 'scroll-position',
+                }}
+              >
+                {visibleGifRows.map((row, idx) => (
+                  <div key={`gif-row-${idx}`} className="flex gap-2 mb-2">
+                    {row.items.map((gif: GifItem) => (
+                      <button
+                        key={gif.id}
+                        type="button"
+                        onClick={() => handleSelectGifItem(gif)}
+                        className="relative flex-1 rounded-lg overflow-hidden bg-[var(--surface-container)] active:opacity-70 cursor-pointer"
+                        style={{ minHeight: '100px', maxHeight: '140px' }}
+                      >
+                        <img
+                          src={gif.previewUrl}
+                          alt=""
+                          className="w-full h-full object-cover"
+                          loading="lazy"
+                        />
+                      </button>
+                    ))}
                   </div>
-                )}
-              </div>
-            )}
-
-            {activeTab === 'gif' && (
-              gifRows.length === 0 ? (
-                <div className="flex flex-col flex-1 h-full items-center justify-center gap-2">
-                  {isGifLoading ? (
-                    <div className="text-[var(--text-dim)] text-sm animate-pulse">{t('emojiPicker.loading_gif', 'Загрузка GIF...')}</div>
-                  ) : (
-                    <div className="text-[var(--text-dim)] text-sm">{t('emojiPicker.no_gifs_found', 'Гифки не найдены')}</div>
-                  )}
-                </div>
-              ) : (
-                <div
-                  onScroll={handleGifScroll}
-                  className="custom-chat-scrollbar h-full overflow-y-auto overflow-x-hidden"
-                  style={{
-                    padding: `0 10px 10px 10px`,
-                    overscrollBehaviorY: 'contain',
-                    transform: 'translateZ(0)',
-                    willChange: 'scroll-position',
-                  }}
-                >
-                  {visibleGifRows.map((row, idx) => (
-                    <div key={`gif-row-${idx}`} className="flex gap-2 mb-2">
-                      {row.items.map((gif: GifItem) => (
-                        <button
-                          key={gif.id}
-                          type="button"
-                          onClick={() => handleSelectGifItem(gif)}
-                          className="relative flex-1 rounded-lg overflow-hidden bg-[var(--surface-container)] active:opacity-70 cursor-pointer"
-                          style={{ minHeight: '100px', maxHeight: '140px' }}
-                        >
-                          <img
-                            src={gif.previewUrl}
-                            alt=""
-                            className="w-full h-full object-cover"
-                            loading="lazy"
-                          />
-                        </button>
-                      ))}
-                    </div>
-                  ))}
-                  {virtualGifBottomHeight > 0 && (
-                    <div style={{ height: `${virtualGifBottomHeight}px`, flexShrink: 0 }} />
-                  )}
-                </div>
-              )
-            )}
-          </div>
-
-          <div className="h-10 px-2 flex-shrink-0 flex items-center justify-between bg-transparent">
-            {activeTab === 'emoji' && (
-              <div className="flex items-center justify-between w-full px-1 overflow-x-auto scrollbar-none gap-0.5">
-                {recentAnimatedList.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => handleJumpToCategory('recent')}
-                    className={`w-7 h-7 rounded-md p-1 hover:bg-[var(--surface-hover)] active:scale-95 transition-all flex items-center justify-center flex-shrink-0 bg-transparent border-0 cursor-pointer ${
-                      activeEmojiCategory === 'recent'
-                        ? 'text-[var(--accent-color, #7C3AED)] bg-[var(--surface-active)]'
-                        : 'text-[var(--text-dim)] hover:text-[var(--text-main)]'
-                    }`}
-                    aria-label={t('emojiPicker.recent', 'Недавние')}
-                  >
-                    <Clock size={16} />
-                  </button>
-                )}
-                {EMOJI_CATEGORY_CONFIG.map((cat) => {
-                  const Icon = cat.icon;
-                  const isActive = activeEmojiCategory === cat.id;
-                  const label = t(`emojiPicker.${cat.labelKey}`, cat.fallback);
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => handleJumpToCategory(cat.id)}
-                      className={`w-7 h-7 rounded-md p-1 hover:bg-[var(--surface-hover)] active:scale-95 transition-all flex items-center justify-center flex-shrink-0 bg-transparent border-0 cursor-pointer ${
-                        isActive
-                          ? 'text-[var(--accent-color, #7C3AED)] bg-[var(--surface-active)]'
-                          : 'text-[var(--text-dim)] hover:text-[var(--text-main)]'
-                      }`}
-                      aria-label={label}
-                    >
-                      <Icon size={16} />
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {activeTab === 'stickers' && (
-              <div className="flex items-center gap-1.5 overflow-x-auto w-full px-1 scrollbar-none">
-                {recentStickers.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const targetOffset = packScrollOffsets['recent'];
-                      if (typeof targetOffset === 'number' && stickersScrollRef.current) {
-                        stickersScrollRef.current.scrollTo({ top: targetOffset, behavior: 'smooth' });
-                      }
-                    }}
-                    className="w-7 h-7 rounded-md overflow-hidden p-0.5 hover:bg-[var(--surface-hover)] active:scale-95 transition-all flex items-center justify-center flex-shrink-0 bg-transparent border-0 cursor-pointer text-[var(--text-dim)] hover:text-[var(--text-main)]"
-                    aria-label={t('emojiPicker.recent', 'Недавние')}
-                  >
-                    <Clock size={16} />
-                  </button>
-                )}
-                {STICKER_PACKS.map((pack) => (
-                  <button
-                    key={pack.id}
-                    type="button"
-                    onClick={() => {
-                      const targetOffset = packScrollOffsets[pack.id];
-                      if (typeof targetOffset === 'number' && stickersScrollRef.current) {
-                        stickersScrollRef.current.scrollTo({ top: targetOffset, behavior: 'smooth' });
-                      }
-                    }}
-                    className="w-7 h-7 rounded-md overflow-hidden p-0.5 hover:bg-[var(--surface-hover)] active:scale-95 transition-all flex items-center justify-center flex-shrink-0 bg-transparent border-0 cursor-pointer"
-                    aria-label={pack.title}
-                  >
-                    {pack.avatarUrl.endsWith('.tgs') ? (
-                      <TgsPlayer src={pack.avatarUrl} loop={false} autoplay={false} className="w-full h-full pointer-events-none" />
-                    ) : (
-                      <img src={pack.avatarUrl} alt="" className="w-full h-full object-contain pointer-events-none" />
-                    )}
-                  </button>
                 ))}
-                <button
-                  type="button"
-                  className="p-1 text-[var(--text-dim)] hover:text-[var(--text-main)] transition-colors flex-shrink-0 ml-auto bg-transparent border-0 cursor-pointer"
-                  aria-label={t('emojiPicker.sticker_settings', 'Настройки стикеров')}
-                >
-                  <Settings size={16} />
-                </button>
+                {virtualGifBottomHeight > 0 && (
+                  <div style={{ height: `${virtualGifBottomHeight}px`, flexShrink: 0 }} />
+                )}
               </div>
-            )}
-
-            {activeTab === 'gif' && (
-              <div className="flex items-center justify-between w-full px-1 overflow-x-auto scrollbar-none gap-1">
-                {GIF_REACTIONS.map((r) => {
-                  const isSelected = activeGifReaction === r.key;
-                  return (
-                    <button
-                      key={r.key}
-                      type="button"
-                      onClick={() => {
-                        setActiveGifReaction(r.key);
-                        setSearchQuery('');
-                      }}
-                      className={`text-sm px-1.5 py-0.5 rounded transition-all flex-shrink-0 ${isSelected ? 'bg-[var(--surface-active)] scale-110' : 'opacity-60 hover:opacity-100'
-                        }`}
-                      aria-label={r.label}
-                    >
-                      {r.emoji}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+            )
+          )}
         </div>
-      </motion.div>
+
+        <div
+          className="h-12 px-4 flex-shrink-0 flex items-center justify-between"
+          style={{
+            backgroundColor: '#212121',
+            userSelect: 'none',
+          }}
+        >
+          <div style={{ width: 36, height: 36 }} />
+
+          <div className="flex items-center gap-7">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('emoji');
+                setSearchQuery('');
+                onTabChange?.('emoji');
+              }}
+              className="p-1 rounded-full transition-colors flex items-center justify-center cursor-pointer border-none bg-transparent hover:text-[#ffffff]"
+              style={{
+                color: activeTab === 'emoji' ? '#ffffff' : '#7a7a7a',
+              }}
+              aria-label={t('emojiPicker.emojis', 'Эмодзи')}
+            >
+              <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+                <line x1="9" y1="9" x2="9.01" y2="9" strokeWidth="2.5" />
+                <line x1="15" y1="9" x2="15.01" y2="9" strokeWidth="2.5" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('stickers');
+                setSearchQuery('');
+                onTabChange?.('stickers');
+              }}
+              className="p-1 rounded-full transition-colors flex items-center justify-center cursor-pointer border-none bg-transparent hover:text-[#ffffff]"
+              style={{
+                color: activeTab === 'stickers' ? '#ffffff' : '#7a7a7a',
+              }}
+              aria-label={t('emojiPicker.stickers', 'Стикеры')}
+            >
+              <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 16V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8l-6 6H6a2 2 0 0 1-2-2Z" />
+                <path d="M14 20v-4a2 2 0 0 1 2-2h4" />
+                <line x1="8.5" y1="10" x2="8.51" y2="10" strokeWidth="2.5" />
+                <line x1="15.5" y1="10" x2="15.51" y2="10" strokeWidth="2.5" />
+                <path d="M9 13.5c.8 1 2.2 1 3 0" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('gif');
+                setSearchQuery('');
+                onTabChange?.('gif');
+              }}
+              className="p-1 rounded-full transition-colors flex items-center justify-center cursor-pointer border-none bg-transparent hover:text-[#ffffff]"
+              style={{
+                color: activeTab === 'gif' ? '#ffffff' : '#7a7a7a',
+              }}
+              aria-label={t('emojiPicker.gifs', 'GIF')}
+            >
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  border: '2px solid currentColor',
+                  borderRadius: '6px',
+                  padding: '0 4px',
+                  height: '19px',
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  lineHeight: 1,
+                  letterSpacing: '0.02em',
+                }}
+              >
+                GIF
+              </div>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleBackspace}
+            className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer border-none bg-transparent hover:bg-[rgba(255,255,255,0.08)] active:scale-95 transition-all text-[#7a7a7a] hover:text-[#ffffff]"
+            aria-label={t('common.delete', 'Удалить')}
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="4" />
+              <line x1="9" y1="9" x2="15" y2="15" />
+              <line x1="15" y1="9" x2="9" y2="15" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </motion.div>
   );
 };

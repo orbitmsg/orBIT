@@ -32,6 +32,7 @@ export interface UseChatInputAndTypingReturn {
   addRecentEmoji: (emoji: string) => void;
   emojiButtonRef: React.RefObject<HTMLButtonElement | null>;
   handleEmojiSelect: (emoji: string) => void;
+  handleEmojiBackspace: () => void;
   handleSendGif: (gifOrUrl: any) => void;
   handleSendSticker: (stickerOrUrl: any) => void;
   handleEmojiPanelClose: () => void;
@@ -253,6 +254,44 @@ export const useChatInputAndTyping = ({
     }
   };
 
+  const handleEmojiBackspace = useCallback(() => {
+    if (inputRef.current) {
+      const el = inputRef.current;
+      el.focus();
+      let deleted = false;
+      try {
+        deleted = document.execCommand('delete');
+      } catch {
+        deleted = false;
+      }
+      if (!deleted) {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0) {
+          const range = sel.getRangeAt(0);
+          if (range.collapsed) {
+            range.setStart(el, Math.max(0, range.startOffset - 1));
+            range.deleteContents();
+          } else {
+            range.deleteContents();
+          }
+        }
+      }
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      const currentMd = htmlToMarkdown(el);
+      if (editingIndex !== null) {
+        setEditText(currentMd);
+      } else {
+        setInputText(currentMd);
+      }
+    } else {
+      if (editingIndex !== null) {
+        setEditText((prev) => prev.slice(0, -1));
+      } else {
+        setInputText((prev) => prev.slice(0, -1));
+      }
+    }
+  }, [editingIndex, inputRef, setEditText, setInputText]);
+
   const handleSendGif = (gifOrUrl: any) => {
     const url = typeof gifOrUrl === 'string' ? gifOrUrl : gifOrUrl?.url;
     const rawTitle = typeof gifOrUrl === 'object' && gifOrUrl?.title ? gifOrUrl.title : 'animation';
@@ -368,6 +407,7 @@ export const useChatInputAndTyping = ({
     addRecentEmoji,
     emojiButtonRef,
     handleEmojiSelect,
+    handleEmojiBackspace,
     handleSendGif,
     handleSendSticker,
     handleEmojiPanelClose,

@@ -3,9 +3,19 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { sqliteStorage } from '../../services/sqliteStorage';
 import {
-  Copy, Image as ImageIcon, Download as DownloadIcon,
-  CheckCircle, Trash, Search, Forward
-} from 'lucide-react';
+  searchEmojis,
+  getEmojiByChar,
+} from '../../lib/emoji-data';
+import { AnimatedEmoji } from './AnimatedEmoji';
+import {
+  getAnimatedEmojis,
+  searchAnimatedEmojis,
+  getAnimatedEmojiByChar,
+} from '../../lib/animated-emojis';
+import {
+  addRecentAnimatedEmoji,
+  getRecentAnimatedEmojis,
+} from '../../services/sqliteStorage';
 
 const ChevronIcon: React.FC<{ size?: number; className?: string; style?: React.CSSProperties }> = ({
   size = 16,
@@ -25,31 +35,221 @@ const ChevronIcon: React.FC<{ size?: number; className?: string; style?: React.C
       stroke="currentColor"
       strokeLinecap="round"
       strokeLinejoin="round"
-      strokeWidth="1.5"
+      strokeWidth="2"
       d="m6 9l6 6l6-6"
     />
   </svg>
 );
-import {
-  searchEmojis,
-  getEmojiByChar,
-} from '../../lib/emoji-data';
-import { AnimatedEmoji } from './AnimatedEmoji';
-import {
-  getAnimatedEmojis,
-  searchAnimatedEmojis,
-  getAnimatedEmojiByChar,
-} from '../../lib/animated-emojis';
-import {
-  addRecentAnimatedEmoji,
-  getRecentAnimatedEmojis,
-} from '../../services/sqliteStorage';
-import {
-  CustomPinIcon,
-  CustomUnpinIcon,
-  CustomEditIcon,
-  CustomReplyIcon
-} from './ChatIcons';
+
+const SearchIcon: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ size = 16, style }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={style}
+  >
+    <circle cx="11" cy="11" r="8" />
+    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+  </svg>
+);
+
+const ReplyIcon: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ size = 20, style }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={style}
+  >
+    <polyline points="9 14 4 9 9 4" />
+    <path d="M20 20v-7a4 4 0 0 0-4-4H4" />
+  </svg>
+);
+
+const EditIcon: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ size = 20, style }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={style}
+  >
+    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+    <path d="m15 5 4 4" />
+  </svg>
+);
+
+const CopyImageIcon: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ size = 20, style }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={style}
+  >
+    <rect width="18" height="18" x="3" y="3" rx="4" />
+    <circle cx="9" cy="9" r="2" />
+    <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+  </svg>
+);
+
+const CopyTextIcon: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ size = 20, style }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={style}
+  >
+    <rect width="13" height="13" x="8" y="8" rx="2" />
+    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+  </svg>
+);
+
+const PinIcon: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ size = 20, style }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={style}
+  >
+    <line x1="12" y1="17" x2="12" y2="22" />
+    <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.89A2 2 0 0 1 15 10.77V7h1a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v1a1 1 0 0 0 1 1h1v3.77a2 2 0 0 1-1.11 1.79l-1.78.89A2 2 0 0 0 5 15.24Z" />
+  </svg>
+);
+
+const UnpinIcon: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ size = 20, style }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={style}
+  >
+    <line x1="2" y1="2" x2="22" y2="22" />
+    <line x1="12" y1="17" x2="12" y2="22" />
+    <path d="M9 9v1.77a2 2 0 0 1-1.11 1.79l-1.78.89A2 2 0 0 0 5 15.24V17h12" />
+    <path d="M15 9.34V7h1a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1H8" />
+  </svg>
+);
+
+const DownloadIcon: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ size = 20, style }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={style}
+  >
+    <path d="M12 4v12m0 0-4-4m4 4 4-4" />
+    <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+  </svg>
+);
+
+const ForwardIcon: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ size = 20, style }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={style}
+  >
+    <polyline points="15 14 20 9 15 4" />
+    <path d="M4 20v-7a4 4 0 0 1 4-4h12" />
+  </svg>
+);
+
+const SelectIcon: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ size = 20, style }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={style}
+  >
+    <circle cx="12" cy="12" r="9" />
+    <polyline points="9 12 11 14 15 10" />
+  </svg>
+);
+
+const DeleteIcon: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ size = 20, style }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={style}
+  >
+    <path d="M3 6h18" />
+    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+    <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+  </svg>
+);
+
+const RetryIcon: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ size = 20, style }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={style}
+  >
+    <path d="M21 2v6h-6" />
+    <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
+    <path d="M3 22v-6h6" />
+    <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
+  </svg>
+);
 
 export interface ContextMenuState {
   visible: boolean;
@@ -65,25 +265,25 @@ export interface ContextMenuState {
 
 const FREQUENT_REACTIONS_KEY = 'orbita-frequent-reactions';
 const RECENT_REACTIONS_KEY = 'orbita-recent-reactions';
-export const DEFAULT_QUICK_REACTIONS = ['❤️‍🔥', '👍', '❤️', '👎', '🔥', '😂'];
+export const DEFAULT_QUICK_REACTIONS = ['❤️', '👍', '🔥', '🥰', '👏', '😁', '🎉'];
 export const QUICK_REACTIONS = DEFAULT_QUICK_REACTIONS;
 
 export const clampMenuPosition = (
   x: number,
   y: number,
-  menuWidth = 256,
-  menuHeight = 320
+  menuWidth = 296,
+  menuHeight = 380
 ) => {
   const { innerWidth, innerHeight } = window;
   let adjustedX = x;
   let adjustedY = y;
 
-  const OFFSET_FROM_SIDE = 24;
+  const OFFSET_FROM_SIDE = 16;
 
   if (x + menuWidth > innerWidth - OFFSET_FROM_SIDE) adjustedX = innerWidth - menuWidth - OFFSET_FROM_SIDE;
-  if (y + menuHeight > innerHeight - 16) adjustedY = innerHeight - menuHeight - 16;
+  if (y + menuHeight > innerHeight - OFFSET_FROM_SIDE) adjustedY = innerHeight - menuHeight - OFFSET_FROM_SIDE;
   if (adjustedX < OFFSET_FROM_SIDE) adjustedX = OFFSET_FROM_SIDE;
-  if (adjustedY < 16) adjustedY = 16;
+  if (adjustedY < OFFSET_FROM_SIDE) adjustedY = OFFSET_FROM_SIDE;
 
   return { x: adjustedX, y: adjustedY };
 };
@@ -101,11 +301,11 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
   onCloseMenu,
   isExpanded,
   setIsExpanded,
-  expandedHeight = 280,
+  expandedHeight = 320,
 }) => {
   const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
-  const [displayLimit, setDisplayLimit] = useState(96);
+  const [displayLimit, setDisplayLimit] = useState(98);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [recentEmojis, setRecentEmojis] = useState<string[]>([...DEFAULT_QUICK_REACTIONS]);
@@ -144,7 +344,7 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
 
   useEffect(() => {
     if (!isExpanded) {
-      setDisplayLimit(96);
+      setDisplayLimit(98);
       setSearchQuery('');
     } else if (searchInputRef.current) {
       searchInputRef.current.focus();
@@ -193,8 +393,8 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
   const handleGridScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
     const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
     if (scrollHeight - scrollTop - clientHeight < 120) {
-      const targetLimit = Math.ceil((scrollTop + clientHeight + 180) / 40) * 6;
-      setDisplayLimit((prev) => Math.min(allEmojisList.length, Math.max(prev + 60, targetLimit)));
+      const targetLimit = Math.ceil((scrollTop + clientHeight + 180) / 40) * 7;
+      setDisplayLimit((prev) => Math.min(allEmojisList.length, Math.max(prev + 70, targetLimit)));
     }
   }, [allEmojisList.length]);
 
@@ -202,23 +402,20 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
     <motion.div
       initial={false}
       animate={{
-        height: isExpanded ? expandedHeight : 40,
-        borderRadius: '16px',
+        height: isExpanded ? expandedHeight : 44,
+        borderRadius: isExpanded ? '18px' : '9999px',
       }}
-      transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
       className="relative select-none overflow-hidden flex flex-col"
       style={{
-        width: '256px',
-        backgroundColor: 'rgba(33, 33, 33, 0.78)',
-        backdropFilter: 'blur(50px)',
-        WebkitBackdropFilter: 'blur(50px)',
-        border: '1px solid rgba(255, 255, 255, 0.08)',
-        boxShadow: '0 4px 24px rgba(0, 0, 0, 0.32), 0 0 1px rgba(255, 255, 255, 0.08)',
-        marginBottom: isExpanded ? '0px' : '8px',
-        willChange: 'height',
+        width: '296px',
+        backgroundColor: '#212121',
+        border: 'none',
+        boxShadow: isExpanded ? '0 8px 32px rgba(0, 0, 0, 0.5)' : '0 4px 20px rgba(0, 0, 0, 0.45)',
+        willChange: 'height, border-radius',
       }}
     >
-      <div className="flex items-center justify-between px-2 w-full h-[40px] flex-shrink-0 relative">
+      <div className="flex items-center justify-between px-2 w-full h-[44px] flex-shrink-0 relative">
         <div
           className="flex-1 min-w-0 h-full flex items-center mr-1"
           style={{ overflow: isExpanded ? 'hidden' : 'visible' }}
@@ -230,43 +427,36 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                 initial={{ opacity: 0, x: -6 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -6 }}
-                transition={{ duration: 0.24 }}
-                className="flex items-center gap-[3px] h-full"
-                style={{ marginLeft: '-4px' }}
+                transition={{ duration: 0.2 }}
+                className="flex items-center gap-[2px] h-full"
               >
-                {recentEmojis.slice(0, 6).map((emoji) => (
+                {recentEmojis.slice(0, 7).map((emoji) => (
                   <button
                     key={emoji}
                     type="button"
                     onClick={() => handleSelect(emoji)}
                     aria-label={emoji}
-                    className="flex items-center justify-center flex-shrink-0 cursor-pointer transition-colors"
+                    className="flex items-center justify-center flex-shrink-0 cursor-pointer transition-transform duration-150 ease-out hover:scale-125"
                     style={{
                       lineHeight: 1,
-                      width: '32px',
-                      height: '32px',
+                      width: '34px',
+                      height: '34px',
                       border: 'none',
                       background: 'transparent',
                       padding: 0,
                       userSelect: 'none',
-                      borderRadius: '10px',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = 'var(--surface-container-strong, rgba(255, 255, 255, 0.1))';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = 'transparent';
+                      borderRadius: '50%',
                     }}
                   >
                     <AnimatedEmoji
                       emoji={emoji}
-                      size={24}
+                      size={26}
                       autoplay={false}
                       loop={false}
                       playOnHover={false}
                       staticOnly={true}
                       style={{ pointerEvents: 'none' }}
-                      fallback={<span className="emoji-font" style={{ fontSize: '21px', lineHeight: 1 }}>{emoji}</span>}
+                      fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{emoji}</span>}
                     />
                   </button>
                 ))}
@@ -277,24 +467,24 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                 initial={{ opacity: 0, x: 6 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 6 }}
-                transition={{ duration: 0.24 }}
-                className="relative flex-1 flex items-center rounded-full px-2.5 py-1"
+                transition={{ duration: 0.2 }}
+                className="relative flex-1 flex items-center rounded-full px-2.5"
                 style={{
-                  backgroundColor: 'var(--surface-container, rgba(128,128,128,0.15))',
+                  backgroundColor: 'rgba(0, 0, 0, 0.28)',
                   border: 'none',
-                  height: '28px',
+                  height: '32px',
                 }}
               >
-                <Search size={14} style={{ color: 'var(--text-dim, #8e8e93)' }} className="mr-1.5 flex-shrink-0" />
+                <SearchIcon size={14} style={{ color: '#8e8e93', marginRight: '6px', flexShrink: 0 }} />
                 <input
                   ref={searchInputRef}
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t('common.search')}
-                  className="w-full bg-transparent border-none outline-none text-xs"
+                  placeholder={t('common.search', 'Поиск')}
+                  className="w-full bg-transparent border-none outline-none text-[13px]"
                   style={{
-                    color: 'var(--text-main)',
+                    color: '#ffffff',
                     userSelect: 'text',
                     WebkitUserSelect: 'text',
                   }}
@@ -311,17 +501,17 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
             setIsExpanded(!isExpanded);
           }}
           aria-label={isExpanded ? t('common.collapse', 'Свернуть') : t('common.expand', 'Развернуть')}
-          className="w-7 h-7 rounded-full active:scale-95 transition-all flex items-center justify-center flex-shrink-0 cursor-pointer ml-auto"
+          className="w-7 h-7 rounded-full transition-colors flex items-center justify-center flex-shrink-0 cursor-pointer ml-1"
           style={{
-            backgroundColor: 'var(--surface-container, rgba(128,128,128,0.15))',
-            color: 'var(--text-main, #ffffff)',
+            backgroundColor: 'rgba(255, 255, 255, 0.08)',
+            color: '#ffffff',
             border: 'none',
           }}
           onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = 'var(--surface-container-strong, rgba(255, 255, 255, 0.18))';
+            e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.16)';
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'var(--surface-container, rgba(128, 128, 128, 0.15))';
+            e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)';
           }}
         >
           <motion.div
@@ -340,18 +530,18 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
-            transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
             className="flex-1 overflow-y-auto overflow-x-hidden px-2 pb-2 custom-chat-scrollbar"
             onScroll={handleGridScroll}
           >
-            <div className="grid grid-cols-6 gap-1 justify-items-center pt-1">
+            <div className="grid grid-cols-7 gap-1 justify-items-center pt-1">
               {displayedEmojis.map((emoji) => (
                 <button
                   key={emoji.id}
                   type="button"
                   onClick={() => handleSelect(emoji.char)}
                   aria-label={emoji.char}
-                  className="flex items-center justify-center cursor-pointer rounded-xl transition-colors"
+                  className="flex items-center justify-center cursor-pointer rounded-xl transition-all hover:scale-115"
                   style={{
                     width: 36,
                     height: 36,
@@ -361,7 +551,7 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                     borderRadius: '10px',
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--surface-container-strong, rgba(255, 255, 255, 0.1))';
+                    e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)';
                   }}
                   onMouseLeave={(e) => {
                     e.currentTarget.style.backgroundColor = 'transparent';
@@ -375,7 +565,7 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                     playOnHover={false}
                     staticOnly={true}
                     style={{ pointerEvents: 'none' }}
-                    fallback={<span className="emoji-font" style={{ fontSize: '23px', lineHeight: 1 }}>{emoji.char}</span>}
+                    fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{emoji.char}</span>}
                   />
                 </button>
               ))}
@@ -424,18 +614,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
 }) => {
   const { t } = useTranslation();
   const menuRef = useRef<HTMLDivElement>(null);
-  const menuCardRef = useRef<HTMLDivElement>(null);
   const [isExpanded, setIsExpanded] = useState(false);
-  const [menuCardHeight, setMenuCardHeight] = useState(240);
-
-  useEffect(() => {
-    if (menuCardRef.current) {
-      const h = menuCardRef.current.offsetHeight;
-      if (h > 0) {
-        setMenuCardHeight(h);
-      }
-    }
-  }, [menu.visible, menu.type, menu.isOwn, isPinned, canManageMessages]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -453,120 +632,95 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
 
   const close = () => setMenu((prev) => ({ ...prev, visible: false }));
 
-  const iconColor = 'var(--text-main)';
-  const baseBtnClass =
-    'w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-normal normal-case transition-colors cursor-pointer select-none rounded-xl';
-  const baseBtnStyle: React.CSSProperties = {
-    color: 'var(--text-main)',
-    borderRadius: '12px',
-    border: 'none',
-    backgroundColor: 'transparent',
-  };
-
-  const items: { label: string; onClick: () => void; icon: React.ReactNode }[] = [];
+  const items: { label: string; onClick: () => void; icon: React.ReactNode; isDanger?: boolean }[] = [];
 
   if (menu.isFailed && onRetry) {
     items.push({
       label: t('common.retry', 'Повторить'),
       onClick: onRetry,
-      icon: (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          width={16}
-          height={16}
-          fill="none"
-          stroke="#ff4d4f"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M21 2v6h-6" />
-          <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
-          <path d="M3 22v-6h6" />
-          <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
-        </svg>
-      ),
+      icon: <RetryIcon size={20} />,
+      isDanger: false,
     });
   }
 
   if (canManageMessages !== false) {
     items.push({
-      label: t('common.reply'),
+      label: t('common.reply', 'Ответить'),
       onClick: onReply,
-      icon: <CustomReplyIcon size={16} style={{ color: iconColor }} />,
+      icon: <ReplyIcon size={20} />,
+      isDanger: false,
     });
   }
 
-  if (canManageMessages !== false && menu.isOwn && menu.type === 'text') {
+  if (canManageMessages !== false && menu.isOwn && (menu.type === 'text' || menu.type === 'singleImage')) {
     items.push({
-      label: t('common.edit'),
+      label: t('common.edit', 'Изменить'),
       onClick: onEdit,
-      icon: <CustomEditIcon size={16} style={{ color: iconColor }} />,
+      icon: <EditIcon size={20} />,
+      isDanger: false,
+    });
+  }
+
+  if (menu.type === 'singleImage' && onCopyImage) {
+    items.push({
+      label: t('chatWindow.copy_image', 'Копировать изображение'),
+      onClick: onCopyImage,
+      icon: <CopyImageIcon size={20} />,
+      isDanger: false,
+    });
+  }
+
+  if (menu.type === 'text' && onCopy) {
+    items.push({
+      label: t('chatWindow.copy_text', 'Копировать текст'),
+      onClick: onCopy,
+      icon: <CopyTextIcon size={20} />,
+      isDanger: false,
     });
   }
 
   if (canManageMessages !== false) {
     items.push({
-      label: isPinned ? t('common.unpin') : t('common.pin'),
+      label: isPinned ? t('common.unpin', 'Открепить') : t('common.pin', 'Закрепить'),
       onClick: onPin,
-      icon: isPinned ? (
-        <CustomUnpinIcon size={16} style={{ color: iconColor }} />
-      ) : (
-        <CustomPinIcon size={16} style={{ color: iconColor }} />
-      ),
+      icon: isPinned ? <UnpinIcon size={20} /> : <PinIcon size={20} />,
+      isDanger: false,
     });
   }
 
-  if (menu.type === 'text') {
+  if ((menu.type === 'singleImage' || menu.type === 'multipleImages' || menu.type === 'file') && onSaveAs) {
     items.push({
-      label: t('common.copy'),
-      onClick: onCopy || close,
-      icon: <Copy size={16} style={{ color: iconColor }} />,
-    });
-  } else if (menu.type === 'singleImage') {
-    items.push({
-      label: t('chatWindow.save_image_as'),
-      onClick: onSaveAs || close,
-      icon: <DownloadIcon size={16} style={{ color: iconColor }} />,
-    });
-    items.push({
-      label: t('chatWindow.copy_image'),
-      onClick: onCopyImage || close,
-      icon: <ImageIcon size={16} style={{ color: iconColor }} />,
-    });
-  } else if (menu.type === 'multipleImages' || menu.type === 'file') {
-    items.push({
-      label: t('chatWindow.save_image_as'),
-      onClick: onSaveAs || close,
-      icon: <DownloadIcon size={16} style={{ color: iconColor }} />,
-    });
-  }
-
-  if (canManageMessages !== false) {
-    items.push({
-      label: t('common.delete'),
-      onClick: onDelete,
-      icon: <Trash size={16} style={{ color: iconColor }} />,
+      label: t('chatWindow.download', 'Загрузка'),
+      onClick: onSaveAs,
+      icon: <DownloadIcon size={20} />,
+      isDanger: false,
     });
   }
 
   if (onForward) {
     items.push({
-      label: t('common.forward'),
+      label: t('common.forward', 'Переслать'),
       onClick: onForward,
-      icon: <Forward size={16} style={{ color: iconColor }} />,
+      icon: <ForwardIcon size={20} />,
+      isDanger: false,
     });
   }
 
   items.push({
-    label: t('common.select'),
+    label: t('chatWindow.select', 'Выбрать'),
     onClick: onSelect,
-    icon: <CheckCircle size={16} style={{ color: iconColor }} />,
+    icon: <SelectIcon size={20} />,
+    isDanger: false,
   });
 
-  const expandedHeight = Math.max(280, menuCardHeight + 48);
+  if (canManageMessages !== false) {
+    items.push({
+      label: t('common.delete', 'Удалить'),
+      onClick: onDelete,
+      icon: <DeleteIcon size={20} />,
+      isDanger: true,
+    });
+  }
 
   return (
     <motion.div
@@ -574,34 +728,41 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.95 }}
-      transition={{ duration: 0.1 }}
+      transition={{ duration: 0.12 }}
       className="fixed z-[300] select-none"
       style={{
         left: menu.x,
         top: menu.y,
         transformOrigin: 'top left',
-        width: '256px',
+        width: '296px',
       }}
     >
+      <div className="relative z-[2]">
+        <QuickReactionHeader
+          onSelectReaction={onSelectReaction}
+          onCloseMenu={close}
+          isExpanded={isExpanded}
+          setIsExpanded={setIsExpanded}
+          expandedHeight={320}
+        />
+      </div>
+
       <motion.div
-        ref={menuCardRef}
         animate={{
           opacity: isExpanded ? 0 : 1,
           scale: isExpanded ? 0.95 : 1,
           y: isExpanded ? -6 : 0,
           pointerEvents: isExpanded ? 'none' : 'auto',
         }}
-        transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-        className="select-none overflow-hidden absolute top-[48px] left-0 z-[1] rounded-2xl"
+        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+        className="select-none overflow-hidden absolute top-[50px] left-0 z-[1]"
         style={{
-          width: '256px',
-          backgroundColor: 'rgba(33, 33, 33, 0.78)',
-          backdropFilter: 'blur(50px)',
-          WebkitBackdropFilter: 'blur(50px)',
+          width: '216px',
+          backgroundColor: '#212121',
           borderRadius: '16px',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-          boxShadow: '0 4px 24px rgba(0, 0, 0, 0.32), 0 0 1px rgba(255, 255, 255, 0.08)',
-          padding: '6px',
+          border: 'none',
+          boxShadow: '0 8px 28px rgba(0, 0, 0, 0.45)',
+          padding: '5px',
           display: 'flex',
           flexDirection: 'column',
           gap: '2px',
@@ -615,32 +776,42 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
               item.onClick();
               close();
             }}
-            className={baseBtnClass}
-            style={baseBtnStyle}
+            className="w-full flex items-center text-[14px] font-normal normal-case transition-colors cursor-pointer select-none"
+            style={{
+              height: '38px',
+              padding: '0 12px',
+              gap: '14px',
+              color: item.isDanger ? '#ff595a' : '#ffffff',
+              borderRadius: '10px',
+              border: 'none',
+              backgroundColor: 'transparent',
+            }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'var(--surface-container-strong, rgba(255, 255, 255, 0.08))';
+              e.currentTarget.style.backgroundColor = item.isDanger
+                ? 'rgba(255, 89, 90, 0.12)'
+                : 'rgba(255, 255, 255, 0.08)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.backgroundColor = 'transparent';
             }}
           >
-            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 16, height: 16, flexShrink: 0 }}>
+            <span
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 20,
+                height: 20,
+                flexShrink: 0,
+                color: item.isDanger ? '#ff595a' : '#ffffff',
+              }}
+            >
               {item.icon}
             </span>
             <span className="whitespace-nowrap">{item.label}</span>
           </button>
         ))}
       </motion.div>
-
-      <div className="relative z-[2]">
-        <QuickReactionHeader
-          onSelectReaction={onSelectReaction}
-          onCloseMenu={close}
-          isExpanded={isExpanded}
-          setIsExpanded={setIsExpanded}
-          expandedHeight={expandedHeight}
-        />
-      </div>
     </motion.div>
   );
 };

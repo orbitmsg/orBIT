@@ -346,6 +346,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     addRecentEmoji,
     emojiButtonRef,
     handleEmojiSelect,
+    handleEmojiBackspace,
     handleSendGif,
     handleSendSticker,
     handleEmojiPanelClose,
@@ -1550,6 +1551,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
           emojiButtonRef={emojiButtonRef}
           headerRef={headerRef}
           handleEmojiSelect={handleEmojiSelect}
+          handleEmojiBackspace={handleEmojiBackspace}
           handleSendGif={handleSendGif}
           handleSendSticker={handleSendSticker}
           handleEmojiPanelClose={handleEmojiPanelClose}

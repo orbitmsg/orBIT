@@ -1,3 +1,5 @@
+import { resolveStaticEmojiSource } from '../components/chat/AnimatedEmoji';
+
 interface BurstPoint {
   x: number;
   y: number;
@@ -26,11 +28,11 @@ function ensureBurstStyles(): void {
     }
     @keyframes tgReactionShockwave {
       0% {
-        transform: translate(-50%, -50%) scale(0.3);
-        opacity: 0.85;
+        transform: translate(-50%, -50%) scale(0.25);
+        opacity: 0.9;
       }
       100% {
-        transform: translate(-50%, -50%) scale(2.2);
+        transform: translate(-50%, -50%) scale(2.3);
         opacity: 0;
       }
     }
@@ -63,7 +65,7 @@ function ensureBurstStyles(): void {
       user-select: none;
       will-change: transform, opacity;
       line-height: 1;
-      animation: tgReactionParticle 620ms cubic-bezier(0.18, 0.89, 0.32, 1) forwards;
+      animation: tgReactionParticle 580ms cubic-bezier(0.18, 0.89, 0.32, 1) forwards;
     }
     .orbita-reaction-shockwave {
       position: absolute;
@@ -71,14 +73,14 @@ function ensureBurstStyles(): void {
       border: 2px solid rgba(255, 215, 0, 0.75);
       box-shadow: 0 0 16px rgba(255, 215, 0, 0.45);
       pointer-events: none;
-      animation: tgReactionShockwave 420ms cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+      animation: tgReactionShockwave 380ms cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
       will-change: transform, opacity;
     }
     .orbita-reaction-sparkle {
       position: absolute;
       border-radius: 50%;
       pointer-events: none;
-      animation: tgReactionSparkle 500ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: tgReactionSparkle 450ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
       will-change: transform, opacity;
     }
   `;
@@ -112,64 +114,150 @@ export function playTelegramReactionFlight(
     }
   }
 
+  const endX = toRect.left + toRect.width / 2;
+  const endY = toRect.top + toRect.height / 2;
+
   if (!fromRect) {
-    playReactionBurst(emoji, targetEl, { x: toRect.left + toRect.width / 2, y: toRect.top + toRect.height / 2 });
+    playReactionBurst(emoji, targetEl, { x: endX, y: endY });
     return;
   }
 
   const DURATION = 300;
-  const ELEVATION = 35;
-  const startX = fromRect.left + fromRect.width / 2;
-  const startY = fromRect.top + fromRect.height / 2;
-  const endX = toRect.left + toRect.width / 2;
-  const endY = toRect.top + toRect.height / 2;
+  const ELEVATION = 30;
+  const NEAR = 5;
+  const STEPS = 16;
+  const HIT_AT = 0.75;
+
+  const fromSize = Math.max(22, Math.min(48, fromRect.width || fromRect.height || 32));
+  const toWidth = toRect.width > 0 ? toRect.width : fromSize;
+  const toHeight = toRect.height > 0 ? toRect.height : fromSize;
 
   const flight = document.createElement('div');
   flight.style.position = 'fixed';
-  flight.style.left = '0';
-  flight.style.top = '0';
+  flight.style.left = `${fromRect.left}px`;
+  flight.style.top = `${fromRect.top}px`;
+  flight.style.width = `${fromSize}px`;
+  flight.style.height = `${fromSize}px`;
   flight.style.zIndex = '999999';
   flight.style.pointerEvents = 'none';
   flight.style.userSelect = 'none';
 
-  const emojiEl = document.createElement('div');
-  emojiEl.textContent = emoji;
-  const initSize = Math.max(24, Math.min(36, fromRect.width));
-  emojiEl.style.fontSize = `${initSize}px`;
-  emojiEl.style.lineHeight = '1';
-  emojiEl.style.transformOrigin = 'center center';
-  emojiEl.className = 'emoji-font';
-  flight.appendChild(emojiEl);
+  const path = document.createElement('div');
+  path.style.position = 'absolute';
+  path.style.inset = '0';
+  path.style.transformOrigin = '0 0';
+
+  const staticSrc = resolveStaticEmojiSource(undefined, undefined, undefined, emoji);
+  if (staticSrc) {
+    const img = document.createElement('img');
+    img.src = staticSrc;
+    img.alt = emoji;
+    img.draggable = false;
+    img.style.width = '100%';
+    img.style.height = '100%';
+    img.style.objectFit = 'contain';
+    img.style.pointerEvents = 'none';
+    img.style.userSelect = 'none';
+    path.appendChild(img);
+  } else {
+    const span = document.createElement('span');
+    span.className = 'emoji-font';
+    span.textContent = emoji;
+    span.style.width = '100%';
+    span.style.height = '100%';
+    span.style.display = 'flex';
+    span.style.alignItems = 'center';
+    span.style.justifyContent = 'center';
+    span.style.fontSize = `${fromSize * 0.75}px`;
+    span.style.lineHeight = '1';
+    path.appendChild(span);
+  }
+
+  flight.appendChild(path);
   document.body.appendChild(flight);
 
-  const b = 4 * (startY - ELEVATION - startY) - (endY - startY);
-  const a = endY - startY - b;
+  const isBadge = Boolean(
+    targetEl &&
+    (targetEl.hasAttribute('data-reaction-emoji') ||
+      targetEl.classList.contains('reaction-badge') ||
+      targetEl.classList.contains('reaction-badge-btn'))
+  );
 
-  const STEPS = 16;
-  const keyframes: Keyframe[] = [];
-  for (let i = 0; i <= STEPS; i++) {
-    const t = i / STEPS;
-    const curX = startX + (endX - startX) * t;
-    const curY = startY + b * t + a * t * t;
-    const scale = 1.05 - 0.22 * t;
-    keyframes.push({
-      transform: `translate3d(${curX - initSize / 2}px, ${curY - initSize / 2}px, 0) scale(${scale})`,
-      opacity: t > 0.9 ? (1 - t) / 0.1 : 1,
-      offset: t,
+  let prevTargetVisibility = '';
+  if (isBadge && targetEl) {
+    prevTargetVisibility = targetEl.style.visibility;
+    targetEl.style.visibility = 'hidden';
+  }
+
+  const scaleX = toWidth / fromSize;
+  const scaleY = toHeight / fromSize;
+
+  const startY = fromRect.top + fromSize / 2;
+  const endYCenter = toRect.top + toHeight / 2;
+  const near = Math.abs(toRect.left - fromRect.left) < NEAR && Math.abs(endYCenter - startY) < NEAR;
+  const halfwayY = near ? (startY + endYCenter) / 2 : startY - ELEVATION;
+  const b = 4 * (halfwayY - startY) - (endYCenter - startY);
+  const a = endYCenter - startY - b;
+
+  const up: Keyframe[] = [];
+  for (let i = 0; i <= STEPS; ++i) {
+    const offset = i / STEPS;
+    const height = fromSize * (1 + (scaleY - 1) * offset);
+    const middle = startY + b * offset + a * offset * offset;
+    up.push({
+      transform: `translate3d(0, ${middle - height / 2 - fromRect.top}px, 0)`,
+      offset,
     });
   }
 
-  const anim = flight.animate(keyframes, {
+  flight.animate(up, {
     duration: DURATION,
     easing: 'linear',
     fill: 'forwards',
   });
 
-  anim.onfinish = () => {
+  const across = path.animate(
+    [
+      { transform: 'translate3d(0, 0, 0) scale(1, 1)' },
+      { transform: `translate3d(${toRect.left - fromRect.left}px, 0, 0) scale(${scaleX}, ${scaleY})` },
+    ],
+    {
+      duration: DURATION,
+      easing: 'linear',
+      fill: 'forwards',
+    }
+  );
+
+  let hitFired = false;
+  const triggerHit = () => {
+    if (hitFired) return;
+    hitFired = true;
+    playReactionBurst(emoji, targetEl, { x: endX, y: endY });
+  };
+
+  const hitTimeout = setTimeout(triggerHit, DURATION * HIT_AT);
+
+  across.onfinish = () => {
+    clearTimeout(hitTimeout);
+    triggerHit();
     if (flight.parentNode) {
       flight.parentNode.removeChild(flight);
     }
-    playReactionBurst(emoji, targetEl, { x: endX, y: endY });
+    if (isBadge && targetEl) {
+      targetEl.style.visibility = prevTargetVisibility;
+      try {
+        targetEl.animate(
+          [
+            { transform: 'scale(0.55)' },
+            { transform: 'scale(1.22)' },
+            { transform: 'scale(0.94)' },
+            { transform: 'scale(1.04)' },
+            { transform: 'scale(1)' },
+          ],
+          { duration: 260, easing: 'cubic-bezier(0.18, 0.89, 0.32, 1.28)' }
+        );
+      } catch {}
+    }
   };
 }
 
@@ -186,20 +274,6 @@ export function playReactionBurst(emoji: string, targetEl?: HTMLElement | null, 
     if (rect.width > 0 && rect.height > 0) {
       cx = rect.left + rect.width / 2;
       cy = rect.top + rect.height / 2;
-    }
-    if (targetEl.hasAttribute('data-reaction-emoji') || targetEl.classList.contains('reaction-badge')) {
-      try {
-        targetEl.animate(
-          [
-            { transform: 'scale(1)' },
-            { transform: 'scale(1.28)' },
-            { transform: 'scale(0.92)' },
-            { transform: 'scale(1.06)' },
-            { transform: 'scale(1)' },
-          ],
-          { duration: 320, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
-        );
-      } catch {}
     }
   }
 
@@ -219,19 +293,37 @@ export function playReactionBurst(emoji: string, targetEl?: HTMLElement | null, 
   shockwave.style.height = '32px';
   container.appendChild(shockwave);
 
+  const staticSrc = resolveStaticEmojiSource(undefined, undefined, undefined, emoji);
+
   for (let i = 0; i < TG_PLACEHOLDER_VECTORS.length; i++) {
     const v = TG_PLACEHOLDER_VECTORS[i];
     const particle = document.createElement('div');
     particle.className = 'orbita-reaction-particle-emoji emoji-font';
-    particle.textContent = emoji;
     particle.style.left = `${cx}px`;
     particle.style.top = `${cy}px`;
-    particle.style.fontSize = '20px';
     particle.style.setProperty('--tx', `${v.dx}px`);
     particle.style.setProperty('--ty', `${v.dy}px`);
     particle.style.setProperty('--fall', `${v.fall}px`);
     particle.style.setProperty('--scale', `${v.scale}`);
     particle.style.animationDelay = `${v.delay}ms`;
+
+    if (staticSrc) {
+      particle.style.width = '20px';
+      particle.style.height = '20px';
+      const img = document.createElement('img');
+      img.src = staticSrc;
+      img.alt = emoji;
+      img.draggable = false;
+      img.style.width = '100%';
+      img.style.height = '100%';
+      img.style.objectFit = 'contain';
+      img.style.pointerEvents = 'none';
+      particle.appendChild(img);
+    } else {
+      particle.textContent = emoji;
+      particle.style.fontSize = '20px';
+    }
+
     container.appendChild(particle);
   }
 

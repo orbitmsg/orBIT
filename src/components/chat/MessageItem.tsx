@@ -61,7 +61,6 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
     }, [isEmoji, emojiCount]);
 
     const isChannel = activeChat?.type === 'channel';
-    const isJustSent = isOwn && (Date.now() - msg.time < 1500);
 
     const msgReactions = msg.reactions;
     const hasReactions = Boolean(msgReactions && Object.keys(msgReactions).some((k) => !k.startsWith('_') && Array.isArray(msgReactions[k]) && msgReactions[k]!.length > 0));
@@ -158,7 +157,7 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
         >
           <div
             data-bubble={isStickerEmoji ? undefined : 'true'}
-            className={`w-full relative flex flex-col ${isJustSent ? 'telegram-send-anim' : ''}`}
+            className="w-full relative flex flex-col"
             style={{
               padding: isStickerEmoji ? '0px' : isEmoji ? '5px 11px 5px 11px' : '6.5px 12px 6.5px 11px',
               borderRadius: isStickerEmoji ? '0px' : bubbleRadius,

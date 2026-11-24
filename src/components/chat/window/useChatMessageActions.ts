@@ -599,15 +599,18 @@ export const useChatMessageActions = ({
     }
 
     const reactionSendAnimation = useChatStore.getState().reactionSendAnimation;
-    if (reactionSendAnimation !== false && typeof document !== 'undefined') {
-      const msgEl = document.querySelector(`[data-message-id="${msgId}"]`);
-      if (msgEl) {
-        const badgeEl = (msgEl.querySelector(`[data-reaction-emoji="${emoji}"]`) ||
-          msgEl.querySelector('[data-bubble="true"]') ||
-          msgEl.querySelector('[data-message="true"]') ||
-          msgEl) as HTMLElement;
-        playTelegramReactionFlight(emoji, sourceRect, badgeEl);
-      }
+    if (result === 'add' && reactionSendAnimation !== false && typeof document !== 'undefined') {
+      requestAnimationFrame(() => {
+        const msgEl = document.querySelector(`[data-message-id="${msgId}"]`);
+        if (msgEl) {
+          const badgeEl = (msgEl.querySelector(`[data-reaction-emoji="${emoji}"]`) ||
+            msgEl.querySelector('.reaction-badge') ||
+            msgEl.querySelector('[data-bubble="true"]') ||
+            msgEl.querySelector('[data-message="true"]') ||
+            msgEl) as HTMLElement;
+          playTelegramReactionFlight(emoji, sourceRect, badgeEl);
+        }
+      });
     }
 
     setContextMenu((prev) => (prev.visible ? { ...prev, visible: false } : prev));

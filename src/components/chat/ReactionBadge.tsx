@@ -395,9 +395,10 @@ export const ReactionBadge: React.FC<ReactionBadgeProps> = React.memo(({
   return (
     <button
       type="button"
+      data-reaction-emoji={emoji}
       onClick={handleClick}
       aria-label={`${emoji} ${uniqueCount}`}
-      className={`reaction-badge-btn select-none active:scale-95 ${isOwn ? 'is-own' : 'is-incoming'} ${hasReacted ? 'is-active' : 'is-inactive'}`}
+      className={`reaction-badge-btn reaction-badge select-none active:scale-95 ${isOwn ? 'is-own' : 'is-incoming'} ${hasReacted ? 'is-active' : 'is-inactive'}`}
     >
       <AnimatedEmoji
         emoji={emoji}

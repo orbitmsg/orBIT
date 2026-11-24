@@ -1,54 +1,77 @@
 export function runTelegramSlideDelete(
   element: HTMLElement,
-  isOwn: boolean = false,
+  _isOwn: boolean = false,
   onComplete?: () => void
 ) {
-  if (!element || typeof element.animate !== 'function') {
+  if (!element || typeof element.animate !== 'function' || !element.isConnected) {
     onComplete?.();
     return;
   }
 
-  const initialHeight = element.offsetHeight;
-  const slideDistance = isOwn ? 48 : -48;
+  const parent = element.parentElement;
+  if (!parent) {
+    onComplete?.();
+    return;
+  }
 
-  const bubbleOrContent = (element.querySelector('[data-bubble="true"]') ||
-    element.querySelector('[data-message="true"]') ||
-    element) as HTMLElement;
+  const rect = element.getBoundingClientRect();
+  const height = element.offsetHeight || rect.height;
+  const computed = window.getComputedStyle(element);
+  const marginBottom = computed.marginBottom || '0px';
 
-  const animOptions: KeyframeAnimationOptions = {
+  const placeholder = document.createElement('div');
+  placeholder.className = 'bubble-delete-placeholder';
+  placeholder.style.cssText = `width: 100%; height: ${height}px; margin-bottom: ${marginBottom}; pointer-events: none; overflow: hidden; flex-shrink: 0;`;
+
+  const offsetParent = (element.offsetParent as HTMLElement) || parent;
+  const offsetRect = offsetParent.getBoundingClientRect();
+  const top = rect.top - offsetRect.top + offsetParent.scrollTop;
+  const left = rect.left - offsetRect.left + offsetParent.scrollLeft;
+
+  parent.insertBefore(placeholder, element);
+
+  element.style.position = 'absolute';
+  element.style.top = `${top}px`;
+  element.style.left = `${left}px`;
+  element.style.width = `${rect.width}px`;
+  element.style.height = `${height}px`;
+  element.style.margin = '0';
+  element.style.pointerEvents = 'none';
+  element.style.zIndex = '1';
+
+  const options: KeyframeAnimationOptions = {
     duration: 250,
-    easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
     fill: 'forwards',
+    easing: 'cubic-bezier(.4, .0, .2, 1)',
   };
 
-  element.style.pointerEvents = 'none';
-  element.style.overflow = 'hidden';
-
-  const rowAnim = element.animate(
+  const placeholderAnimation = placeholder.animate(
     [
-      { height: `${initialHeight}px`, maxHeight: `${initialHeight}px`, opacity: 1, marginBottom: '', paddingTop: '', paddingBottom: '' },
-      { height: '0px', maxHeight: '0px', opacity: 0, marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' },
+      { height: `${height}px`, marginBottom },
+      { height: '0.01px', marginBottom: '0px' },
     ],
-    animOptions
+    options
   );
 
-  if (bubbleOrContent !== element) {
-    bubbleOrContent.animate(
-      [
-        { transform: 'translateX(0px) scale(1)', opacity: 1 },
-        { transform: `translateX(${slideDistance}px) scale(0.85)`, opacity: 0 },
-      ],
-      animOptions
-    );
-  }
+  const deletionAnimation = element.animate(
+    [
+      { opacity: 1 },
+      { opacity: 0 },
+    ],
+    options
+  );
 
   let finished = false;
   const done = () => {
     if (finished) return;
     finished = true;
+    placeholder.remove();
+    element.remove();
     onComplete?.();
   };
 
-  rowAnim.onfinish = done;
-  setTimeout(done, 280);
+  Promise.all([placeholderAnimation.finished, deletionAnimation.finished])
+    .then(done, done);
+
+  setTimeout(done, 300);
 }

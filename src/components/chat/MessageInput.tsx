@@ -199,15 +199,6 @@ export const MessageInput = memo<MessageInputProps>(({
   const [hasSelection, setHasSelection] = useState(false);
 
   const [linkModalData, setLinkModalData] = useState<{ open: boolean; text: string; url: string; range: Range | null }>({ open: false, text: '', url: '', range: null });
-  interface FlyingTextAnimState {
-    id: number;
-    text: string;
-    startX: number;
-    startY: number;
-    deltaX: number;
-    deltaY: number;
-  }
-  const [flyingAnim, setFlyingAnim] = useState<FlyingTextAnimState | null>(null);
 
   const currentText = editingIndex !== null ? editText : inputText;
   const setCurrentText = editingIndex !== null ? setEditText : setInputText;
@@ -679,29 +670,6 @@ export const MessageInput = memo<MessageInputProps>(({
     let textToSend = currentText;
     if (editorRef.current) {
       textToSend = htmlToMarkdown(editorRef.current);
-      if (textToSend.trim() && editingIndex === null) {
-        const rect = editorRef.current.getBoundingClientRect();
-        const containerRect = inputContainerRef.current?.getBoundingClientRect();
-        const id = Date.now();
-        const approxTextWidth = Math.min(Math.max(textToSend.trim().length * 7.5, 28), 360);
-        const rightEdge = containerRect ? containerRect.right : window.innerWidth;
-        const targetX = rightEdge - 28 - approxTextWidth;
-        const deltaX = targetX - rect.left;
-        const targetY = containerRect ? containerRect.top - 42 : rect.top - 50;
-        const deltaY = targetY - rect.top;
-
-        setFlyingAnim({
-          id,
-          text: textToSend,
-          startX: rect.left,
-          startY: rect.top,
-          deltaX,
-          deltaY,
-        });
-        setTimeout(() => {
-          setFlyingAnim((cur) => (cur?.id === id ? null : cur));
-        }, 100);
-      }
       editorRef.current.innerHTML = '';
       setIsEditorEmpty(true);
     }
@@ -1145,7 +1113,7 @@ export const MessageInput = memo<MessageInputProps>(({
               contentEditable={true}
               suppressContentEditableWarning
               spellCheck={false}
-              data-empty={isEditorEmpty && !flyingAnim}
+              data-empty={isEditorEmpty}
               data-placeholder={
                 editingIndex !== null
                   ? t('chatWindow.edit_message_placeholder')
@@ -1497,33 +1465,6 @@ export const MessageInput = memo<MessageInputProps>(({
           color: inherit !important;
         }
       `}</style>
-      {flyingAnim && typeof document !== 'undefined' && createPortal(
-        <div
-          className="tg-flying-text"
-          style={{
-            position: 'fixed',
-            top: flyingAnim.startY,
-            left: flyingAnim.startX,
-            background: 'transparent',
-            color: 'var(--text-main, #ffffff)',
-            fontSize: '14px',
-            lineHeight: '20px',
-            fontFamily: 'inherit',
-            pointerEvents: 'none',
-            zIndex: 99999,
-            whiteSpace: 'pre-wrap',
-            wordBreak: 'break-word',
-            boxShadow: 'none',
-            border: 'none',
-            textShadow: '0 0 1px rgba(255, 255, 255, 0.4)',
-            '--delta-x': `${flyingAnim.deltaX}px`,
-            '--delta-y': `${flyingAnim.deltaY}px`,
-          } as React.CSSProperties}
-        >
-          {flyingAnim.text}
-        </div>,
-        document.body
-      )}
     </div>
   );
 });

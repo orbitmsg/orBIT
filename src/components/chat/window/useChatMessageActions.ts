@@ -14,6 +14,7 @@ import { type ConfirmActionType } from '../../common/ActionConfirmModal';
 import { parseMedia, decryptedUrlCache, encryptFile, generateEphemeralKey } from './chatWindowHelpers';
 import { arrayBufferToBase64 } from '../../../utils/messageUtils';
 import { playTelegramReactionFlight } from '../../../utils/reactionBurst';
+import { recordReactionUsage } from '../../../services/reactionHistory';
 
 export interface UseChatMessageActionsProps {
   activeChatId: string | null;
@@ -627,6 +628,9 @@ export const useChatMessageActions = ({
       const currentUsers = latestMsg?.reactions?.[emoji] || [];
       const isPresent = currentUsers.includes(reactionUserId) || (myCode ? currentUsers.includes(myCode) : false) || (myUserId ? currentUsers.includes(myUserId) : false) || currentUsers.includes(myNickname);
       const finalAction: 'add' | 'remove' = isPresent ? 'add' : 'remove';
+      if (finalAction === 'add') {
+        recordReactionUsage(emoji);
+      }
 
       if (isLobby) {
         const cleanLobbyId = activeChatId.split(':')[0];

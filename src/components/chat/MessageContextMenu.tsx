@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { sqliteStorage } from '../../services/sqliteStorage';
 import {
   allEmojis,
   searchEmojis,
@@ -15,10 +14,14 @@ import {
   getAnimatedEmojiByChar,
   getAnimatedEmojiById,
 } from '../../lib/animated-emojis';
+export { DEFAULT_QUICK_REACTIONS, QUICK_REACTIONS } from '../../services/reactionHistory';
 import {
-  addRecentAnimatedEmoji,
-  getRecentAnimatedEmojis,
-} from '../../services/sqliteStorage';
+  resolveToChar,
+  initReactionHistory,
+  getAllFrequentReactionsSync,
+  recordReactionUsage,
+  subscribeReactionHistory,
+} from '../../services/reactionHistory';
 
 const DownIcon: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ size = 20, style }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
@@ -164,22 +167,6 @@ export interface ContextMenuState {
   isFailed?: boolean;
 }
 
-const FREQUENT_REACTIONS_KEY = 'orbita-frequent-reactions';
-const RECENT_REACTIONS_KEY = 'orbita-recent-reactions';
-export const DEFAULT_QUICK_REACTIONS = ['❤️', '👍', '🔥', '🥰', '👏', '😁', '🎉'];
-export const QUICK_REACTIONS = DEFAULT_QUICK_REACTIONS;
-
-const resolveToChar = (item: string): string => {
-  if (!item) return item;
-  const byId = getAnimatedEmojiById(item);
-  if (byId?.char) return byId.char;
-  const byChar = getAnimatedEmojiByChar(item);
-  if (byChar?.char) return byChar.char;
-  const em = getEmojiByChar(item);
-  if (em?.char) return em.char;
-  return item;
-};
-
 export const clampMenuPosition = (
   x: number,
   y: number,
@@ -222,23 +209,15 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const [recentEmojis, setRecentEmojis] = useState<string[]>([...DEFAULT_QUICK_REACTIONS]);
+  const [recentEmojis, setRecentEmojis] = useState<string[]>(() => getAllFrequentReactionsSync());
 
   useEffect(() => {
-    Promise.all([
-      sqliteStorage.getJson<string[]>(FREQUENT_REACTIONS_KEY, []),
-      getRecentAnimatedEmojis().catch(() => []),
-    ]).then(([frequent, recentAnimated]) => {
-      const merged = [
-        ...(Array.isArray(frequent) ? frequent : []),
-        ...(Array.isArray(recentAnimated) ? recentAnimated : []),
-        ...DEFAULT_QUICK_REACTIONS,
-      ].map(resolveToChar);
-      const unique = Array.from(new Set(merged)).filter(Boolean).slice(0, 36);
-      if (unique.length > 0) {
-        setRecentEmojis(unique);
-      }
-    }).catch(() => {});
+    initReactionHistory().then((list) => {
+      setRecentEmojis(list);
+    });
+    return subscribeReactionHistory((list) => {
+      setRecentEmojis(list);
+    });
   }, []);
 
   const handleSelect = useCallback(
@@ -257,13 +236,7 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
         }
       }
       onSelectReaction?.(emoji, sourceRect);
-      addRecentAnimatedEmoji(emoji).catch(() => {});
-      setRecentEmojis((prev) => {
-        const updated = [emoji, ...prev.filter((e) => e !== emoji)].slice(0, 36);
-        sqliteStorage.setJson(FREQUENT_REACTIONS_KEY, updated).catch(() => {});
-        sqliteStorage.setJson(RECENT_REACTIONS_KEY, updated).catch(() => {});
-        return updated;
-      });
+      recordReactionUsage(emoji);
       onCloseMenu();
     },
     [onSelectReaction, onCloseMenu]

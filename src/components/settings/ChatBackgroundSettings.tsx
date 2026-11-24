@@ -11,6 +11,23 @@ import {
   getTintedWallpaperColorsForAccent,
 } from '../../themes/tgWebKPresets';
 import { MD3, Block, M3Switch, SectionHeader } from './SettingsShared';
+import { BubbleSlider } from './AppearanceSettings';
+import { TelegramWallpaperLayer } from '../common/TelegramWallpaperLayer';
+
+const PATTERN_PREVIEW_POSITIONS = [
+  '12% 18%',
+  '64% 12%',
+  '28% 72%',
+  '82% 45%',
+  '45% 24%',
+  '16% 86%',
+  '74% 78%',
+  '38% 54%',
+  '90% 15%',
+  '20% 42%',
+  '56% 88%',
+  '8% 64%',
+];
 
 export const ChatBackgroundSettings: React.FC = () => {
   const { t } = useTranslation();
@@ -18,13 +35,22 @@ export const ChatBackgroundSettings: React.FC = () => {
   const setChatBackground = useChatStore((s) => s.setChatBackground);
   const currentTheme = useChatStore((s) => s.currentTheme);
   const chatColor = useChatStore((s) => s.chatColor);
+  const tgThemePresetId = useChatStore((s) => s.tgThemePresetId);
+  const setTgThemePresetId = useChatStore((s) => s.setTgThemePresetId);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const colorInputRef = useRef<HTMLInputElement>(null);
   const [showColorPicker, setShowColorPicker] = useState(false);
 
   const baseTheme = resolveTgBaseTheme(currentTheme);
   const isTinted = baseTheme === 'tinted';
+  const isLightBase = baseTheme === 'day' || baseTheme === 'light';
   const isImageWallpaper = chatBackground?.type === 'image';
+  const currentIntensity =
+    typeof chatBackground?.intensity === 'number'
+      ? chatBackground.intensity
+      : isLightBase
+      ? 45
+      : 72;
 
   const applySolidColor = (hex: string) => {
     let finalHex = hex;
@@ -35,6 +61,9 @@ export const ChatBackgroundSettings: React.FC = () => {
     setChatBackground({
       type: 'color',
       value: finalHex,
+      pattern: true,
+      dark: !isLightBase,
+      intensity: currentIntensity,
       blur: false,
     });
   };
@@ -49,6 +78,7 @@ export const ChatBackgroundSettings: React.FC = () => {
         setChatBackground({
           type: 'image',
           value: result,
+          intensity: currentIntensity,
           blur: Boolean(chatBackground?.blur),
         });
       }
@@ -65,8 +95,29 @@ export const ChatBackgroundSettings: React.FC = () => {
     });
   };
 
+  const handleIntensityChange = (nextIntensity: number) => {
+    if (chatBackground) {
+      setChatBackground({
+        ...chatBackground,
+        intensity: nextIntensity,
+      });
+    } else {
+      setChatBackground({
+        type: 'default',
+        value: '',
+        pattern: true,
+        dark: !isLightBase,
+        intensity: nextIntensity,
+        blur: false,
+      });
+    }
+  };
+
   const handleReset = () => {
     setChatBackground(null);
+    if (tgThemePresetId) {
+      setTgThemePresetId('');
+    }
     setShowColorPicker(false);
   };
 
@@ -77,11 +128,11 @@ export const ChatBackgroundSettings: React.FC = () => {
       transition={{ duration: 0.18 }}
       style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 32 }}
     >
-      <Block>
+      <Block style={{ padding: '4px 0 6px' }}>
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          aria-label={t('settings.upload_wallpaper', 'Загрузить обои')}
+          aria-label={t('settings.upload_wallpaper', 'Загрузить изображение')}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -94,7 +145,7 @@ export const ChatBackgroundSettings: React.FC = () => {
             border: 'none',
             outline: 'none',
             cursor: 'pointer',
-            color: 'var(--accent-text, var(--accent-color, #8774E1))',
+            color: MD3.onSurface,
             fontSize: 14.5,
             fontWeight: 500,
             textAlign: 'left',
@@ -103,8 +154,8 @@ export const ChatBackgroundSettings: React.FC = () => {
           onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--surface-hover)')}
           onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
         >
-          <Upload size={19} />
-          <span>{t('settings.upload_wallpaper', 'Загрузить обои')}</span>
+          <Upload size={19} color={MD3.onSurfaceVar} />
+          <span>{t('settings.upload_wallpaper', 'Загрузить изображение')}</span>
           <input
             ref={fileInputRef}
             type="file"
@@ -117,7 +168,7 @@ export const ChatBackgroundSettings: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowColorPicker((v) => !v)}
-          aria-label={t('settings.set_color', 'Установить цвет')}
+          aria-label={t('settings.set_color', 'Задать цвет')}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -130,7 +181,7 @@ export const ChatBackgroundSettings: React.FC = () => {
             border: 'none',
             outline: 'none',
             cursor: 'pointer',
-            color: 'var(--accent-text, var(--accent-color, #8774E1))',
+            color: MD3.onSurface,
             fontSize: 14.5,
             fontWeight: 500,
             textAlign: 'left',
@@ -139,14 +190,14 @@ export const ChatBackgroundSettings: React.FC = () => {
           onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--surface-hover)')}
           onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
         >
-          <Palette size={19} />
-          <span>{t('settings.set_color', 'Установить цвет')}</span>
+          <Palette size={19} color={MD3.onSurfaceVar} />
+          <span>{t('settings.set_color', 'Задать цвет')}</span>
         </button>
 
         <button
           type="button"
           onClick={handleReset}
-          aria-label={t('settings.reset_wallpaper', 'Сбросить настройки')}
+          aria-label={t('settings.reset_wallpaper', 'Восстановить по умолчанию')}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -159,7 +210,7 @@ export const ChatBackgroundSettings: React.FC = () => {
             border: 'none',
             outline: 'none',
             cursor: 'pointer',
-            color: 'var(--accent-text, var(--accent-color, #8774E1))',
+            color: MD3.onSurface,
             fontSize: 14.5,
             fontWeight: 500,
             textAlign: 'left',
@@ -168,8 +219,8 @@ export const ChatBackgroundSettings: React.FC = () => {
           onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--surface-hover)')}
           onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
         >
-          <RotateCcw size={19} />
-          <span>{t('settings.reset_wallpaper', 'Сбросить настройки')}</span>
+          <RotateCcw size={19} color={MD3.onSurfaceVar} />
+          <span>{t('settings.reset_wallpaper', 'Восстановить по умолчанию')}</span>
         </button>
 
         <div
@@ -191,6 +242,22 @@ export const ChatBackgroundSettings: React.FC = () => {
             disabled={!isImageWallpaper}
           />
         </div>
+
+        <div style={{ paddingTop: 4 }}>
+          <BubbleSlider
+            label={t('settings.pattern_intensity', 'Яркость узора')}
+            labelColor={MD3.onSurface}
+            value={currentIntensity}
+            onChange={handleIntensityChange}
+            onChangeCommitted={handleIntensityChange}
+            min={0}
+            max={100}
+            step={1}
+            valuePlacement="right"
+            formatValue={(v) => `${v}`}
+            ariaLabel={t('settings.pattern_intensity', 'Яркость узора')}
+          />
+        </div>
       </Block>
 
       {showColorPicker && (
@@ -206,7 +273,9 @@ export const ChatBackgroundSettings: React.FC = () => {
               }}
             >
               {TG_SOLID_COLORS.map((hex) => {
-                const isSelected = chatBackground?.type === 'color' && chatBackground.value.toLowerCase() === hex.toLowerCase();
+                const isSelected =
+                  chatBackground?.type === 'color' &&
+                  chatBackground.value.toLowerCase() === hex.toLowerCase();
                 return (
                   <button
                     key={hex}
@@ -217,7 +286,9 @@ export const ChatBackgroundSettings: React.FC = () => {
                       height: 52,
                       borderRadius: 10,
                       backgroundColor: hex,
-                      border: isSelected ? '2.5px solid var(--accent-color, #8774E1)' : '1px solid var(--border-color)',
+                      border: isSelected
+                        ? '2.5px solid var(--accent-color, #8774E1)'
+                        : '1px solid var(--border-color)',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
@@ -257,6 +328,7 @@ export const ChatBackgroundSettings: React.FC = () => {
                 type="color"
                 value={chatBackground?.type === 'color' ? chatBackground.value : '#1e3557'}
                 onChange={(e) => applySolidColor(e.target.value)}
+                aria-label={t('settings.custom_color', 'Свой цвет')}
                 style={{ display: 'none' }}
               />
             </button>
@@ -265,21 +337,34 @@ export const ChatBackgroundSettings: React.FC = () => {
       )}
 
       <div>
-        <SectionHeader title={t('settings.wallpaper_gallery', 'Готовые фоны')} />
+        <SectionHeader title={t('settings.wallpapers_section_title', 'Цвета, градиенты и узоры')} />
         <div
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(3, 1fr)',
-            gap: 8,
+            gap: 6,
             padding: '0 8px',
           }}
         >
-          {TG_WALLPAPER_PRESETS.map((wp) => {
+          {TG_WALLPAPER_PRESETS.map((wp, idx) => {
             const gradientValue =
               wp.colors.length > 1
                 ? `linear-gradient(${wp.angle ?? 135}deg, ${wp.colors.join(', ')})`
                 : wp.colors[0];
-            const isSelected = chatBackground?.type === 'gradient' && chatBackground.value === gradientValue;
+            const isSelected =
+              chatBackground?.type === 'gradient' && chatBackground.value === gradientValue;
+            const wpIntensity = Math.round((wp.patternOpacity ?? 0.72) * 100);
+            const tileBgConfig = {
+              type: 'gradient' as const,
+              value: gradientValue,
+              colors: wp.colors,
+              pattern: true,
+              dark: wp.dark ?? true,
+              intensity: wpIntensity,
+              blur: false,
+              angle: wp.angle ?? 135,
+            };
+
             return (
               <button
                 key={wp.id}
@@ -288,7 +373,12 @@ export const ChatBackgroundSettings: React.FC = () => {
                   setChatBackground({
                     type: 'gradient',
                     value: gradientValue,
+                    colors: wp.colors,
+                    pattern: true,
+                    dark: wp.dark ?? true,
+                    intensity: isSelected ? currentIntensity : wpIntensity,
                     blur: false,
+                    angle: wp.angle ?? 135,
                   })
                 }
                 aria-label={wp.id}
@@ -297,21 +387,29 @@ export const ChatBackgroundSettings: React.FC = () => {
                   position: 'relative',
                   width: '100%',
                   aspectRatio: '3 / 4',
-                  borderRadius: 12,
-                  background: gradientValue,
-                  border: isSelected ? '2.5px solid var(--accent-color, #8774E1)' : '1px solid var(--border-color)',
+                  borderRadius: 10,
+                  border: isSelected
+                    ? '2.5px solid var(--accent-color, #8774E1)'
+                    : '1px solid var(--border-color)',
                   cursor: 'pointer',
                   overflow: 'hidden',
                   outline: 'none',
                   padding: 0,
+                  backgroundColor: '#09090b',
                 }}
               >
+                <TelegramWallpaperLayer
+                  overrideBackground={tileBgConfig}
+                  patternSize="260px auto"
+                  patternPosition={PATTERN_PREVIEW_POSITIONS[idx % PATTERN_PREVIEW_POSITIONS.length]}
+                />
                 {isSelected && (
                   <div
                     style={{
                       position: 'absolute',
                       top: 8,
                       right: 8,
+                      zIndex: 2,
                       width: 24,
                       height: 24,
                       borderRadius: '50%',
@@ -320,7 +418,7 @@ export const ChatBackgroundSettings: React.FC = () => {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      boxShadow: '0 2px 6px rgba(0,0,0,0.35)',
+                      boxShadow: '0 2px 6px rgba(0,0,0,0.4)',
                     }}
                   >
                     <Check size={14} strokeWidth={3} />

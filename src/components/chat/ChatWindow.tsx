@@ -41,8 +41,6 @@ import { lobbyService } from '../../services/lobbyService';
 import { ChatWindowModals } from './window/ChatWindowModals';
 import { ChatScrollToBottomButton } from './window/ChatScrollToBottomButton';
 import { ChatMessageItem } from './window/ChatMessageItem';
-import { TG_CHAT_THEMES } from '../../themes/tgWebKPresets';
-import { resolveTgBaseTheme } from '../../theme';
 import { useChatDragDrop } from './window/useChatDragDrop';
 import { useChatScroll } from './window/useChatScroll';
 import { useChatRealtime } from './window/useChatRealtime';
@@ -96,9 +94,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
   const activeChannelId = useChatStore((s) => s.activeChannelId);
   const activeChannelName = useChatStore((s) => s.activeChannelName);
   const activeChannelType = useChatStore((s) => s.activeChannelType);
-  const chatBackground = useChatStore((s) => s.chatBackground);
-  const tgThemePresetId = useChatStore((s) => s.tgThemePresetId);
-  const currentTheme = useChatStore((s) => s.currentTheme);
   const isLobby = Boolean(activeChatId?.startsWith('lobby_'));
   const effectiveChatKey = isLobby && activeChannelId ? `${activeChatId}:${activeChannelId}` : (activeChatId || '');
 
@@ -1211,40 +1206,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
       onClick={handleChatWindowClick}
       onContextMenu={(e) => e.preventDefault()}
     >
-      {(() => {
-        const preset = tgThemePresetId ? TG_CHAT_THEMES.find((p) => p.id === tgThemePresetId) : undefined;
-        const resolvedBase = resolveTgBaseTheme(currentTheme);
-        const presetVariant = preset
-          ? resolvedBase === 'day' || resolvedBase === 'light'
-            ? preset.day
-            : preset.night
-          : undefined;
-        let bgStyle: React.CSSProperties | null = null;
-        if (chatBackground?.type === 'color' && chatBackground.value) {
-          bgStyle = { backgroundColor: chatBackground.value };
-        } else if (chatBackground?.type === 'gradient' && chatBackground.value) {
-          bgStyle = { backgroundImage: chatBackground.value };
-        } else if (chatBackground?.type === 'image' && chatBackground.value) {
-          bgStyle = {
-            backgroundImage: `url(${chatBackground.value})`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            filter: chatBackground.blur ? 'blur(18px)' : undefined,
-            transform: chatBackground.blur ? 'scale(1.06)' : undefined,
-          };
-        } else if (presetVariant && presetVariant.wallpaperColors.length >= 2) {
-          bgStyle = {
-            backgroundImage: `linear-gradient(155deg, ${presetVariant.wallpaperColors.join(', ')})`,
-          };
-        }
-        return bgStyle ? (
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 z-0 pointer-events-none"
-            style={bgStyle}
-          />
-        ) : null;
-      })()}
       <div className="absolute top-0 left-0 right-0 z-20 pointer-events-none w-full" style={{ backgroundColor: 'transparent' }}>
         <ChatHeader
           headerRef={headerRef}

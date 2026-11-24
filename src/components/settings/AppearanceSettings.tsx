@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { Check, ChevronRight, Contrast, Image as ImageIcon, Palette, Zap } from 'lucide-react';
+import { Check, ChevronRight, Contrast, Image as ImageIcon, Palette, X, Zap } from 'lucide-react';
+import { TelegramWallpaperLayer } from '../common/TelegramWallpaperLayer';
 import { useShallow } from 'zustand/react/shallow';
 import {
   useChatStore,
@@ -788,6 +789,7 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
     resetChatColor,
     tgThemePresetId,
     setTgThemePresetId,
+    setChatBackground,
     increaseContrast,
     setIncreaseContrast,
     fontFamily,
@@ -816,6 +818,7 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
       resetChatColor: s.resetChatColor,
       tgThemePresetId: s.tgThemePresetId,
       setTgThemePresetId: s.setTgThemePresetId,
+      setChatBackground: s.setChatBackground,
       increaseContrast: s.increaseContrast,
       setIncreaseContrast: s.setIncreaseContrast,
       fontFamily: s.fontFamily,
@@ -907,6 +910,7 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
   const handleSelectTgPreset = (presetId: string) => {
     const preset = TG_CHAT_THEMES.find((p) => p.id === presetId);
     if (!preset) return;
+    setChatBackground(null);
     setTgThemePresetId(preset.id);
     if (preset.id === '') {
       resetChatColor();
@@ -916,6 +920,7 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
   };
 
   const handleSelectBaseTheme = (nextTheme: ThemeId) => {
+    setChatBackground(null);
     setTgThemePresetId('');
     setTheme(nextTheme);
     if (nextTheme === 'day') {
@@ -1089,12 +1094,17 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
             }}
           >
             {TG_CHAT_THEMES.map((preset) => {
+              const isResetTile = preset.id === '';
               const isSelected = tgThemePresetId === preset.id;
               const palette = preset[presetVariantKey];
-              const bgTop = palette.wallpaperColors[0] || palette.accentColor;
-              const bgBottom = palette.wallpaperColors[1] || bgTop;
-              const ownBubbleBg = palette.messageColors[0] || palette.accentColor;
-              const incomingBubbleBg = presetVariantKey === 'day' ? '#ffffff' : '#212121';
+              const ownGradient =
+                palette.messageColors.length > 1
+                  ? `linear-gradient(135deg, ${palette.messageColors[0]} 0%, ${palette.messageColors[1]} 100%)`
+                  : palette.messageColors[0] || palette.accentColor;
+              const incomingBubbleBg =
+                presetVariantKey === 'day'
+                  ? 'rgba(255, 255, 255, 0.92)'
+                  : 'rgba(33, 33, 33, 0.88)';
               return (
                 <button
                   key={preset.id || 'default'}
@@ -1110,85 +1120,93 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
                     alignItems: 'center',
                     gap: 6,
                     flexShrink: 0,
-                    width: 72,
-                    padding: '6px 4px',
-                    borderRadius: 12,
+                    padding: 2,
+                    borderRadius: 14,
                     border: isSelected
                       ? '2px solid var(--accent-color, #8774E1)'
                       : '2px solid transparent',
-                    backgroundColor: isSelected ? 'var(--surface-hover)' : 'transparent',
-                    transition: 'border-color 150ms ease, background-color 150ms ease',
+                    transition: 'border-color 150ms ease, transform 150ms ease',
                   }}
                 >
-                  <div
-                    style={{
-                      width: 58,
-                      height: 76,
-                      borderRadius: 10,
-                      background: `linear-gradient(160deg, ${bgTop} 0%, ${bgBottom} 100%)`,
-                      border: '1px solid var(--border-color)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'center',
-                      gap: 6,
-                      padding: 6,
-                      boxSizing: 'border-box',
-                      position: 'relative',
-                    }}
-                  >
+                  {isResetTile ? (
                     <div
                       style={{
-                        alignSelf: 'flex-start',
-                        width: 28,
-                        height: 10,
-                        borderRadius: 5,
-                        backgroundColor: incomingBubbleBg,
+                        width: 72,
+                        height: 92,
+                        borderRadius: 12,
+                        backgroundColor: 'var(--bg-primary, #141416)',
+                        border: '1px solid var(--border-color)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: MD3.onSurfaceVar,
                       }}
-                    />
+                    >
+                      <X size={20} strokeWidth={1.8} />
+                    </div>
+                  ) : (
                     <div
                       style={{
-                        alignSelf: 'flex-end',
-                        width: 30,
-                        height: 10,
-                        borderRadius: 5,
-                        backgroundColor: ownBubbleBg,
+                        position: 'relative',
+                        width: 72,
+                        height: 92,
+                        borderRadius: 12,
+                        overflow: 'hidden',
+                        border: '1px solid var(--border-color)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        padding: '10px 7px 6px',
+                        boxSizing: 'border-box',
                       }}
-                    />
-                    {isSelected && (
+                    >
+                      <TelegramWallpaperLayer
+                        overrideThemePresetId={preset.id}
+                        overrideBackground={null}
+                        patternSize="160px auto"
+                      />
                       <div
                         style={{
-                          position: 'absolute',
-                          bottom: 4,
-                          right: 4,
-                          width: 18,
-                          height: 18,
-                          borderRadius: '50%',
-                          backgroundColor: 'var(--accent-color, #8774E1)',
+                          position: 'relative',
+                          zIndex: 1,
                           display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
+                          flexDirection: 'column',
+                          gap: 6,
                         }}
                       >
-                        <Check size={11} strokeWidth={3} color="#ffffff" />
+                        <div
+                          style={{
+                            alignSelf: 'flex-end',
+                            width: 34,
+                            height: 12,
+                            borderRadius: 6,
+                            background: ownGradient,
+                          }}
+                        />
+                        <div
+                          style={{
+                            alignSelf: 'flex-start',
+                            width: 32,
+                            height: 12,
+                            borderRadius: 6,
+                            backgroundColor: incomingBubbleBg,
+                          }}
+                        />
                       </div>
-                    )}
-                  </div>
-                  <span
-                    style={{
-                      fontSize: 11.5,
-                      fontWeight: isSelected ? 600 : 500,
-                      color: isSelected
-                        ? 'var(--accent-text, var(--accent-color, #8774E1))'
-                        : MD3.onSurface,
-                      textAlign: 'center',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      width: '100%',
-                    }}
-                  >
-                    {isRu ? preset.nameRu : preset.nameEn}
-                  </span>
+                      <div
+                        style={{
+                          position: 'relative',
+                          zIndex: 1,
+                          fontSize: 21,
+                          lineHeight: 1,
+                          textAlign: 'center',
+                          userSelect: 'none',
+                        }}
+                      >
+                        {preset.emoticon}
+                      </div>
+                    </div>
+                  )}
                 </button>
               );
             })}

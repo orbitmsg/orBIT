@@ -12,8 +12,8 @@ import {
   type Language,
 } from '../../../store/useChatStore';
 import { useShallow } from 'zustand/react/shallow';
-import { DEFAULT_CHAT_COLOR, resolveTgBaseTheme, type ThemeId } from '../../../theme';
-import { TG_CHAT_THEMES } from '../../../themes/tgWebKPresets';
+import { DEFAULT_CHAT_COLOR, type ThemeId } from '../../../theme';
+import { TelegramWallpaperLayer } from '../../common/TelegramWallpaperLayer';
 import { sqliteStorage } from '../../../services/sqliteStorage';
 
 interface SettingsRestartModalProps {
@@ -301,46 +301,12 @@ export const ChatBubblePreview: React.FC<ChatBubblePreviewProps> = ({
   textScale,
   bubbleRadius,
   chatColor,
-  currentTheme,
 }) => {
   const { t } = useTranslation();
-  const chatBackground = useChatStore((s) => s.chatBackground);
-  const tgThemePresetId = useChatStore((s) => s.tgThemePresetId);
   const timeFormat = useChatStore((s) => s.timeFormat);
   const activeFont = FONT_MAP[fontFamily] || FONT_MAP.system;
   const scaleFactor = (Number.isFinite(textScale) && textScale > 0 ? textScale : 100) / 100;
-  const resolvedBase = resolveTgBaseTheme(currentTheme);
-  const activePreset = tgThemePresetId ? TG_CHAT_THEMES.find((p) => p.id === tgThemePresetId) : undefined;
-  const presetVariant = activePreset
-    ? resolvedBase === 'day' || resolvedBase === 'light'
-      ? activePreset.day
-      : activePreset.night
-    : undefined;
   const ownBubbleBg = chatColor || 'var(--chat-bubble-own-bg, var(--accent-color, #8774E1))' || DEFAULT_CHAT_COLOR;
-
-  const previewBgStyle: React.CSSProperties = (() => {
-    if (chatBackground?.type === 'color' && chatBackground.value) {
-      return { backgroundColor: chatBackground.value };
-    }
-    if (chatBackground?.type === 'gradient' && chatBackground.value) {
-      return { backgroundImage: chatBackground.value };
-    }
-    if (chatBackground?.type === 'image' && chatBackground.value) {
-      return {
-        backgroundImage: `url(${chatBackground.value})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-      };
-    }
-    if (presetVariant && presetVariant.wallpaperColors.length >= 2) {
-      return {
-        backgroundImage: `linear-gradient(155deg, ${presetVariant.wallpaperColors.join(', ')})`,
-      };
-    }
-    return {
-      backgroundColor: 'var(--bg-primary, #181818)',
-    };
-  })();
 
   const incomingTime = timeFormat === 'h12' ? '8:19 PM' : '20:19';
   const outgoingTime = timeFormat === 'h12' ? '8:20 PM' : '20:20';
@@ -354,14 +320,14 @@ export const ChatBubblePreview: React.FC<ChatBubblePreviewProps> = ({
         flexDirection: 'column',
         gap: 10,
         padding: '14px 14px',
-        ...previewBgStyle,
         borderRadius: 12,
         border: '1px solid var(--border-color)',
-        transition: 'background-color 180ms ease, border-color 180ms ease',
+        transition: 'border-color 180ms ease',
       }}
     >
+      <TelegramWallpaperLayer patternSize="240px auto" />
       <div
-        className="relative flex flex-col"
+        className="relative z-10 flex flex-col"
         style={{
           alignSelf: 'flex-start',
           maxWidth: 'min(460px, 88%)',
@@ -424,7 +390,7 @@ export const ChatBubblePreview: React.FC<ChatBubblePreviewProps> = ({
       </div>
 
       <div
-        className="relative flex flex-col"
+        className="relative z-10 flex flex-col"
         style={{
           alignSelf: 'flex-end',
           maxWidth: 'min(460px, 88%)',

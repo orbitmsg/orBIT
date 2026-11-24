@@ -1171,6 +1171,8 @@
       "set_color": "Set a Color",
       "reset_wallpaper": "Reset to Default",
       "wallpaper_blur": "Blur",
+      "pattern_intensity": "Pattern Intensity",
+      "wallpapers_section_title": "Colors, Gradients & Patterns",
       "solid_colors": "Solid Colors",
       "wallpaper_gallery": "Wallpapers",
       "keyboard_section": "Keyboard",

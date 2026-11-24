@@ -386,6 +386,10 @@ export type TimeFormatOption = 'h12' | 'h23';
 export interface ChatBackgroundConfig {
   type: 'default' | 'color' | 'gradient' | 'image';
   value: string;
+  colors?: string[];
+  pattern?: boolean;
+  dark?: boolean;
+  intensity?: number;
   blur: boolean;
   angle?: number;
 }

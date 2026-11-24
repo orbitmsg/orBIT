@@ -1169,6 +1169,8 @@
       "set_color": "Выбрать цвет",
       "reset_wallpaper": "Сбросить по умолчанию",
       "wallpaper_blur": "Размытие",
+      "pattern_intensity": "Яркость узора",
+      "wallpapers_section_title": "Цвета, градиенты и узоры",
       "solid_colors": "Однотонные цвета",
       "wallpaper_gallery": "Коллекция обоев",
       "keyboard_section": "Клавиатура",

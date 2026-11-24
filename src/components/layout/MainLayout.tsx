@@ -57,6 +57,7 @@ import { useMainLayoutSync } from './hooks/useMainLayoutSync';
 import { useConnectRequestHandler } from './hooks/useConnectRequestHandler';
 import { CreateLobbyModal } from '../lobby/CreateLobbyModal';
 import { ExploreLobbiesView } from '../lobby/ExploreLobbiesView';
+import { TelegramWallpaperLayer } from '../common/TelegramWallpaperLayer';
 
 interface ChatContextMenu {
   visible: boolean;
@@ -1147,7 +1148,7 @@ export const MainLayout = () => {
 
   return (
     <div
-      className="flex flex-1 h-full overflow-hidden"
+      className="relative flex flex-1 h-full overflow-hidden"
       style={{
         backgroundColor: 'var(--bg-primary, #070708)',
         padding: 0,
@@ -1155,12 +1156,14 @@ export const MainLayout = () => {
         boxSizing: 'border-box',
       }}
     >
+      <TelegramWallpaperLayer />
+
       {(!isMobileView || !activeChatId) && (
         <ResizableSidebar
           defaultWidth={320}
           minWidth={320}
           maxWidth={520}
-          className="flex-none"
+          className="flex-none relative z-10"
           resizable={!isMobileView}
           style={{
             padding: isMobileView ? 0 : '4px 8px 8px 20px',
@@ -1256,7 +1259,7 @@ export const MainLayout = () => {
 
       <div
         ref={workspaceRef}
-        className="flex flex-1 min-w-0 relative flex-col"
+        className="flex flex-1 min-w-0 relative z-10 flex-col"
         style={{ backgroundColor: 'transparent', gap: 0, padding: 0, margin: 0 }}
       >
         {!(isMobileView && !activeChatId) && (isCallMinimized ? <CallMiniPlayer /> : <GlobalAudioPlayer />)}

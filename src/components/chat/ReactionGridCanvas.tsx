@@ -1,12 +1,10 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useCallback } from 'react';
 
 export interface ReactionCanvasItem {
   id: string;
-  tgsUrl: string;
   char: string;
-  x: number;
-  y: number;
-  size: number;
+  webpUrl?: string;
+  tgsUrl?: string;
 }
 
 export const toAbsoluteUrl = (path: string): string => {
@@ -67,17 +65,44 @@ async function getWasmExports(): Promise<any> {
 }
 
 const jsonCache = new Map<string, string>();
-const handleCache = new Map<string, { handle: number; frameCount: number; frameRate: number }>();
-const loadingUrls = new Set<string>();
-const failedUrls = new Set<string>();
+const loadingTgs = new Set<string>();
+const failedTgs = new Set<string>();
 
-async function loadTgsJson(url: string, id: string): Promise<string | null> {
+const MAX_WASM_HANDLES = 8;
+const wasmHandleLru: string[] = [];
+const wasmHandleMap = new Map<string, { handle: number; frameCount: number; frameRate: number }>();
+
+function freeWasmHandle(url: string) {
+  const item = wasmHandleMap.get(url);
+  if (item && wasmExports && typeof wasmExports.tlottie_drop === 'function') {
+    try {
+      wasmExports.tlottie_drop(item.handle);
+    } catch {}
+  }
+  wasmHandleMap.delete(url);
+  const idx = wasmHandleLru.indexOf(url);
+  if (idx !== -1) wasmHandleLru.splice(idx, 1);
+}
+
+function storeWasmHandle(url: string, res: { handle: number; frameCount: number; frameRate: number }) {
+  if (wasmHandleMap.has(url)) {
+    const idx = wasmHandleLru.indexOf(url);
+    if (idx !== -1) wasmHandleLru.splice(idx, 1);
+  } else if (wasmHandleLru.length >= MAX_WASM_HANDLES) {
+    const oldest = wasmHandleLru.shift();
+    if (oldest) freeWasmHandle(oldest);
+  }
+  wasmHandleMap.set(url, res);
+  wasmHandleLru.push(url);
+}
+
+async function loadTgsJson(url: string): Promise<string | null> {
   if (jsonCache.has(url)) return jsonCache.get(url)!;
 
   if (typeof window !== 'undefined' && (window as any).orbita?.loadTgs) {
     try {
       const match = url.match(/([0-9a-zA-Z_-]+\.tgs)/i);
-      const filename = match ? match[1] : `${id}.tgs`;
+      const filename = match ? match[1] : url;
       const json = await (window as any).orbita.loadTgs(filename);
       if (json && typeof json === 'string') {
         jsonCache.set(url, json);
@@ -126,30 +151,52 @@ function createAnimationHandle(exports: any, jsonStr: string) {
   return { handle, frameCount, frameRate };
 }
 
+const imageCache = new Map<string, HTMLImageElement>();
+const loadingImages = new Set<string>();
+
+function getImage(url: string, onLoaded?: () => void): HTMLImageElement | null {
+  if (!url) return null;
+  const cached = imageCache.get(url);
+  if (cached) return cached;
+  if (!loadingImages.has(url)) {
+    loadingImages.add(url);
+    const img = new Image();
+    img.src = url;
+    img.onload = () => {
+      loadingImages.delete(url);
+      imageCache.set(url, img);
+      onLoaded?.();
+    };
+    img.onerror = () => {
+      loadingImages.delete(url);
+    };
+  }
+  return null;
+}
+
 let scratchCanvas: HTMLCanvasElement | null = null;
 let scratchCtx: CanvasRenderingContext2D | null = null;
 let scratchSize = 0;
+let scratchImgData: ImageData | null = null;
 
 function getScratch(size: number) {
   if (!scratchCanvas || scratchSize < size) {
-    scratchSize = Math.max(size, 128);
+    scratchSize = Math.max(size, 64);
     scratchCanvas = document.createElement('canvas');
     scratchCanvas.width = scratchSize;
     scratchCanvas.height = scratchSize;
     scratchCtx = scratchCanvas.getContext('2d', { willReadFrequently: true });
+    scratchImgData = scratchCtx ? scratchCtx.createImageData(scratchSize, scratchSize) : null;
   }
-  return { scratchCanvas, scratchCtx };
+  return { scratchCanvas, scratchCtx, scratchImgData };
 }
 
-interface ReactionGridCanvasProps {
+export interface ReactionGridCanvasProps {
   width: number;
   height: number;
-  scrollTop?: number;
   items: ReactionCanvasItem[];
-  hoveredId?: string | null;
-  isExpanded?: boolean;
   isAnimationsEnabled?: boolean;
-  onItemReady?: (id: string) => void;
+  onSelectItem: (char: string, sourceRect: { left: number; top: number; width: number; height: number }) => void;
   className?: string;
   style?: React.CSSProperties;
 }
@@ -157,34 +204,40 @@ interface ReactionGridCanvasProps {
 export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
   width,
   height,
-  scrollTop = 0,
   items,
-  hoveredId = null,
-  isExpanded = false,
   isAnimationsEnabled = true,
+  onSelectItem,
   className = '',
   style,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const itemsRef = useRef(items);
   itemsRef.current = items;
-  const scrollTopRef = useRef(scrollTop);
-  scrollTopRef.current = scrollTop;
-  const hoveredIdRef = useRef(hoveredId);
-  hoveredIdRef.current = hoveredId;
-  const isExpandedRef = useRef(isExpanded);
-  isExpandedRef.current = isExpanded;
+  const isAnimationsEnabledRef = useRef(isAnimationsEnabled);
+  isAnimationsEnabledRef.current = isAnimationsEnabled;
+  const onSelectItemRef = useRef(onSelectItem);
+  onSelectItemRef.current = onSelectItem;
+
   const widthRef = useRef(width);
   widthRef.current = width;
   const heightRef = useRef(height);
   heightRef.current = height;
+
+  const scrollTopRef = useRef(0);
+  const hoveredIndexRef = useRef<number>(-1);
+  const isScrollingRef = useRef(false);
+  const scrollStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isDraggingScrollbarRef = useRef(false);
+  const dragStartYRef = useRef(0);
+  const dragStartScrollTopRef = useRef(0);
+
+  const requestRenderRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     getWasmExports().catch(() => {});
   }, []);
 
   useEffect(() => {
-    if (!isAnimationsEnabled) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -193,16 +246,17 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
     let animId: number | null = null;
     let running = true;
 
-    const tick = (now: number) => {
+    const render = (now: number) => {
       if (!running) return;
 
       const dpr = window.devicePixelRatio || 1;
       const w = widthRef.current;
       const h = heightRef.current;
-      const currentScroll = scrollTopRef.current;
-      const hovered = hoveredIdRef.current;
-      const expanded = isExpandedRef.current;
       const currentItems = itemsRef.current;
+      const currentScroll = scrollTopRef.current;
+      const hoveredIdx = hoveredIndexRef.current;
+      const isAnimations = isAnimationsEnabledRef.current;
+      const isScrolling = isScrollingRef.current;
 
       const expectedW = Math.round(w * dpr);
       const expectedH = Math.round(h * dpr);
@@ -213,55 +267,79 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      if (expanded) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(0, 44 * dpr, canvas.width, (h - 44) * dpr);
-        ctx.clip();
+      const PADDING_X = 8;
+      const CELL_SIZE = 40;
+      const COLS = 7;
+      const ICON_SIZE = 28;
+
+      const totalRows = Math.ceil(currentItems.length / COLS);
+      const contentHeight = totalRows * CELL_SIZE + 16;
+      const maxScroll = Math.max(0, contentHeight - h);
+      if (scrollTopRef.current > maxScroll) {
+        scrollTopRef.current = maxScroll;
       }
 
-      const minY = expanded ? 40 : -10;
-      const maxY = h + 10;
+      const startRow = Math.max(0, Math.floor((currentScroll - CELL_SIZE) / CELL_SIZE));
+      const endRow = Math.min(totalRows - 1, Math.ceil((currentScroll + h + CELL_SIZE) / CELL_SIZE));
 
-      for (let i = 0; i < currentItems.length; i++) {
+      const startIndex = startRow * COLS;
+      const endIndex = Math.min(currentItems.length - 1, (endRow + 1) * COLS - 1);
+
+      for (let i = startIndex; i <= endIndex; i++) {
         const item = currentItems[i];
-        const screenY = item.y - currentScroll;
-        const screenX = item.x;
-        const size = item.size;
+        if (!item) continue;
 
-        if (screenY + size < minY || screenY > maxY) {
-          continue;
+        const col = i % COLS;
+        const row = Math.floor(i / COLS);
+
+        const cellX = PADDING_X + col * CELL_SIZE;
+        const cellY = 8 + row * CELL_SIZE - currentScroll;
+
+        if (cellY + CELL_SIZE < 0 || cellY > h) continue;
+
+        const isHovered = hoveredIdx === i;
+        if (isHovered) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+          ctx.beginPath();
+          ctx.roundRect(
+            Math.round((cellX + 2) * dpr),
+            Math.round((cellY + 2) * dpr),
+            Math.round(36 * dpr),
+            Math.round(36 * dpr),
+            Math.round(10 * dpr)
+          );
+          ctx.fill();
         }
 
-        const isHovered = hovered === item.id;
-        const scale = isHovered ? 1.2 : 1;
-        const drawSize = size * scale;
-        const drawX = screenX - (drawSize - size) / 2;
-        const drawY = screenY - (drawSize - size) / 2;
+        const scale = isHovered ? 1.18 : 1.0;
+        const drawSize = ICON_SIZE * scale;
+        const drawX = cellX + (CELL_SIZE - drawSize) / 2;
+        const drawY = cellY + (CELL_SIZE - drawSize) / 2;
 
         let rendered = false;
 
-        if (item.tgsUrl && wasmExports) {
-          let handleObj = handleCache.get(item.tgsUrl);
-          if (!handleObj && !loadingUrls.has(item.tgsUrl) && !failedUrls.has(item.tgsUrl)) {
-            loadingUrls.add(item.tgsUrl);
-            loadTgsJson(item.tgsUrl, item.id)
+        const shouldAnimate = isAnimations && !isScrolling && (isHovered || (i < startIndex + 6 && wasmExports));
+        if (shouldAnimate && item.tgsUrl && wasmExports) {
+          let handleObj = wasmHandleMap.get(item.tgsUrl);
+          if (!handleObj && !loadingTgs.has(item.tgsUrl) && !failedTgs.has(item.tgsUrl)) {
+            loadingTgs.add(item.tgsUrl);
+            loadTgsJson(item.tgsUrl)
               .then((jsonStr) => {
-                loadingUrls.delete(item.tgsUrl);
+                loadingTgs.delete(item.tgsUrl!);
                 if (jsonStr && wasmExports) {
                   const res = createAnimationHandle(wasmExports, jsonStr);
                   if (res) {
-                    handleCache.set(item.tgsUrl, res);
+                    storeWasmHandle(item.tgsUrl!, res);
                   } else {
-                    failedUrls.add(item.tgsUrl);
+                    failedTgs.add(item.tgsUrl!);
                   }
                 } else {
-                  failedUrls.add(item.tgsUrl);
+                  failedTgs.add(item.tgsUrl!);
                 }
               })
               .catch(() => {
-                loadingUrls.delete(item.tgsUrl);
-                failedUrls.add(item.tgsUrl);
+                loadingTgs.delete(item.tgsUrl!);
+                failedTgs.add(item.tgsUrl!);
               });
           }
 
@@ -273,15 +351,11 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
 
             const ptr = wasmExports.tlottie_render(handleObj.handle, frameNo, renderPx, renderPx, 1);
             if (ptr) {
-              const pixels = new Uint8ClampedArray(
-                wasmExports.memory.buffer,
-                ptr,
-                renderPx * renderPx * 4
-              );
-              const imgData = new ImageData(pixels, renderPx, renderPx);
-              const { scratchCanvas: sCanvas, scratchCtx: sCtx } = getScratch(renderPx);
-              if (sCanvas && sCtx) {
-                sCtx.putImageData(imgData, 0, 0);
+              const { scratchCanvas: sCanvas, scratchCtx: sCtx, scratchImgData: sImgData } = getScratch(renderPx);
+              if (sCanvas && sCtx && sImgData) {
+                const pixels = new Uint8ClampedArray(wasmExports.memory.buffer, ptr, renderPx * renderPx * 4);
+                sImgData.data.set(pixels);
+                sCtx.putImageData(sImgData, 0, 0, 0, 0, renderPx, renderPx);
                 ctx.drawImage(
                   sCanvas,
                   0,
@@ -299,6 +373,22 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
           }
         }
 
+        if (!rendered && item.webpUrl) {
+          const img = getImage(item.webpUrl, () => {
+            if (running) animId = requestAnimationFrame(render);
+          });
+          if (img && img.complete && img.naturalWidth > 0) {
+            ctx.drawImage(
+              img,
+              Math.round(drawX * dpr),
+              Math.round(drawY * dpr),
+              Math.round(drawSize * dpr),
+              Math.round(drawSize * dpr)
+            );
+            rendered = true;
+          }
+        }
+
         if (!rendered && item.char) {
           ctx.fillStyle = '#ffffff';
           const fontSize = Math.round(drawSize * dpr * 0.82);
@@ -313,32 +403,194 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
         }
       }
 
-      if (expanded) {
-        ctx.restore();
+      if (maxScroll > 0) {
+        const scrollbarTrackHeight = h - 16;
+        const scrollbarThumbHeight = Math.max(24, (h / contentHeight) * scrollbarTrackHeight);
+        const scrollbarY = 8 + (scrollTopRef.current / maxScroll) * (scrollbarTrackHeight - scrollbarThumbHeight);
+        const scrollbarX = w - 6;
+
+        ctx.fillStyle = isDraggingScrollbarRef.current ? 'rgba(255, 255, 255, 0.45)' : 'rgba(255, 255, 255, 0.22)';
+        ctx.beginPath();
+        ctx.roundRect(
+          Math.round(scrollbarX * dpr),
+          Math.round(scrollbarY * dpr),
+          Math.round(4 * dpr),
+          Math.round(scrollbarThumbHeight * dpr),
+          Math.round(2 * dpr)
+        );
+        ctx.fill();
       }
 
-      animId = requestAnimationFrame(tick);
+      animId = requestAnimationFrame(render);
     };
 
-    animId = requestAnimationFrame(tick);
+    requestRenderRef.current = () => {
+      if (running) {
+        if (animId !== null) cancelAnimationFrame(animId);
+        animId = requestAnimationFrame(render);
+      }
+    };
+
+    animId = requestAnimationFrame(render);
 
     return () => {
       running = false;
-      if (animId !== null) {
-        cancelAnimationFrame(animId);
+      if (animId !== null) cancelAnimationFrame(animId);
+      if (scrollStopTimerRef.current !== null) {
+        clearTimeout(scrollStopTimerRef.current);
       }
     };
-  }, [isAnimationsEnabled]);
+  }, []);
 
-  if (!isAnimationsEnabled) return null;
+  const handleWheel = useCallback((e: React.WheelEvent<HTMLCanvasElement>) => {
+    e.preventDefault();
+    const CELL_SIZE = 40;
+    const COLS = 7;
+    const totalRows = Math.ceil(itemsRef.current.length / COLS);
+    const contentHeight = totalRows * CELL_SIZE + 16;
+    const maxScroll = Math.max(0, contentHeight - heightRef.current);
+
+    scrollTopRef.current = Math.max(0, Math.min(maxScroll, scrollTopRef.current + e.deltaY));
+    isScrollingRef.current = true;
+
+    if (scrollStopTimerRef.current !== null) {
+      clearTimeout(scrollStopTimerRef.current);
+    }
+    scrollStopTimerRef.current = setTimeout(() => {
+      scrollStopTimerRef.current = null;
+      isScrollingRef.current = false;
+    }, 60);
+
+    requestRenderRef.current?.();
+  }, []);
+
+  const handlePointerDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+
+    if (mouseX >= widthRef.current - 12) {
+      isDraggingScrollbarRef.current = true;
+      dragStartYRef.current = mouseY;
+      dragStartScrollTopRef.current = scrollTopRef.current;
+      canvas.setPointerCapture(e.pointerId);
+    }
+  }, []);
+
+  const handlePointerMove = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+
+    if (isDraggingScrollbarRef.current) {
+      const deltaY = mouseY - dragStartYRef.current;
+      const CELL_SIZE = 40;
+      const COLS = 7;
+      const totalRows = Math.ceil(itemsRef.current.length / COLS);
+      const contentHeight = totalRows * CELL_SIZE + 16;
+      const maxScroll = Math.max(0, contentHeight - heightRef.current);
+      const trackHeight = heightRef.current - 16;
+      const thumbHeight = Math.max(24, (heightRef.current / contentHeight) * trackHeight);
+      const scrollRatio = maxScroll / Math.max(1, trackHeight - thumbHeight);
+
+      scrollTopRef.current = Math.max(0, Math.min(maxScroll, dragStartScrollTopRef.current + deltaY * scrollRatio));
+      requestRenderRef.current?.();
+      return;
+    }
+
+    const PADDING_X = 8;
+    const CELL_SIZE = 40;
+    const COLS = 7;
+    const contentX = mouseX - PADDING_X;
+    const contentY = mouseY - 8 + scrollTopRef.current;
+
+    if (contentX >= 0 && contentX < COLS * CELL_SIZE && contentY >= 0) {
+      const col = Math.floor(contentX / CELL_SIZE);
+      const row = Math.floor(contentY / CELL_SIZE);
+      const idx = row * COLS + col;
+      if (col < COLS && idx < itemsRef.current.length) {
+        if (hoveredIndexRef.current !== idx) {
+          hoveredIndexRef.current = idx;
+          canvas.style.cursor = 'pointer';
+          requestRenderRef.current?.();
+        }
+        return;
+      }
+    }
+
+    if (hoveredIndexRef.current !== -1) {
+      hoveredIndexRef.current = -1;
+      canvas.style.cursor = 'default';
+      requestRenderRef.current?.();
+    }
+  }, []);
+
+  const handlePointerUp = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (isDraggingScrollbarRef.current) {
+      isDraggingScrollbarRef.current = false;
+      try {
+        canvas?.releasePointerCapture(e.pointerId);
+      } catch {}
+      requestRenderRef.current?.();
+      return;
+    }
+
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+
+    const PADDING_X = 8;
+    const CELL_SIZE = 40;
+    const COLS = 7;
+    const contentX = mouseX - PADDING_X;
+    const contentY = mouseY - 8 + scrollTopRef.current;
+
+    if (contentX >= 0 && contentX < COLS * CELL_SIZE && contentY >= 0) {
+      const col = Math.floor(contentX / CELL_SIZE);
+      const row = Math.floor(contentY / CELL_SIZE);
+      const idx = row * COLS + col;
+      if (col < COLS && idx < itemsRef.current.length) {
+        const item = itemsRef.current[idx];
+        const screenX = rect.left + PADDING_X + col * CELL_SIZE;
+        const screenY = rect.top + 8 + row * CELL_SIZE - scrollTopRef.current;
+        const sourceRect = {
+          left: screenX,
+          top: screenY,
+          width: CELL_SIZE,
+          height: CELL_SIZE,
+        };
+        onSelectItemRef.current(item.char, sourceRect);
+      }
+    }
+  }, []);
+
+  const handlePointerLeave = useCallback(() => {
+    if (hoveredIndexRef.current !== -1) {
+      hoveredIndexRef.current = -1;
+      if (canvasRef.current) canvasRef.current.style.cursor = 'default';
+      requestRenderRef.current?.();
+    }
+  }, []);
 
   return (
     <canvas
       ref={canvasRef}
-      className={`absolute inset-0 pointer-events-none select-none z-[10] ${className}`}
+      onWheel={handleWheel}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerLeave={handlePointerLeave}
+      className={`block select-none ${className}`}
       style={{
         width: `${width}px`,
         height: `${height}px`,
+        touchAction: 'none',
         ...style,
       }}
     />

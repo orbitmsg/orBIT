@@ -619,7 +619,6 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
   }, []);
 
   const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    e.stopPropagation();
     if (onClick) {
       onClick(e);
     }

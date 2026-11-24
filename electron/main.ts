@@ -6058,16 +6058,25 @@ function resolveStickerDiskPath(rawPath: string): string {
   }
   const cwd = process.cwd();
   const appPath = app.getAppPath();
+  const baseName = path.basename(clean);
   const candidates = [
     path.join(cwd, 'public', clean),
     path.join(cwd, clean),
+    path.join(cwd, 'public', 'stickers', 'RestrictedEmoji_tgs', baseName),
+    path.join(cwd, 'public', 'stickers', 'RestrictedEmoji_static', baseName),
+    path.join(cwd, 'dist', 'stickers', 'RestrictedEmoji_tgs', baseName),
+    path.join(cwd, 'dist', 'stickers', 'RestrictedEmoji_static', baseName),
     path.join(appPath, 'public', clean),
     path.join(appPath, 'dist', clean),
     path.join(appPath, clean),
+    path.join(appPath, 'public', 'stickers', 'RestrictedEmoji_tgs', baseName),
+    path.join(appPath, 'dist', 'stickers', 'RestrictedEmoji_tgs', baseName),
     path.join(process.resourcesPath, 'public', clean),
     path.join(process.resourcesPath, 'dist', clean),
     path.join(__dirname, '../public', clean),
     path.join(__dirname, '../dist', clean),
+    path.join(__dirname, '../public', 'stickers', 'RestrictedEmoji_tgs', baseName),
+    path.join(__dirname, '../dist', 'stickers', 'RestrictedEmoji_tgs', baseName),
   ];
   for (const cand of candidates) {
     if (fs.existsSync(cand)) return cand;

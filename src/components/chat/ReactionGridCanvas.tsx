@@ -3,6 +3,7 @@ import React, { useEffect, useRef } from 'react';
 export interface ReactionCanvasItem {
   id: string;
   tgsUrl: string;
+  char: string;
   x: number;
   y: number;
   size: number;

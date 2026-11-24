@@ -15,6 +15,7 @@ let isExpanded = false;
 interface WorkerItem {
   id: string;
   tgsUrl: string;
+  char: string;
   x: number;
   y: number;
   size: number;
@@ -22,6 +23,7 @@ interface WorkerItem {
   frameCount?: number;
   frameRate?: number;
   loading?: boolean;
+  ready?: boolean;
 }
 
 const itemsMap = new Map<string, WorkerItem>();
@@ -164,6 +166,28 @@ function tick(now: number) {
         continue;
       }
 
+      if (!item.tgsUrl && item.char) {
+        const isHovered = hoveredId === item.id;
+        const scale = isHovered ? 1.2 : 1;
+        const drawSize = size * scale;
+        const drawX = screenX - (drawSize - size) / 2;
+        const drawY = screenY - (drawSize - size) / 2;
+        const fontSize = Math.round(drawSize * dpr * 0.82);
+        context.font = `${fontSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif`;
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.fillText(
+          item.char,
+          Math.round((drawX + drawSize / 2) * dpr),
+          Math.round((drawY + drawSize / 2) * dpr)
+        );
+        if (!item.ready) {
+          item.ready = true;
+          self.postMessage({ type: 'itemReady', payload: { id: item.id } });
+        }
+        continue;
+      }
+
       if (!item.handle) {
         if (!item.loading) {
           item.loading = true;
@@ -284,21 +308,30 @@ self.onmessage = async (e: MessageEvent) => {
         existing.y = item.y;
         existing.size = item.size;
         existing.tgsUrl = item.tgsUrl;
-        if (existing.handle) {
+        existing.char = item.char;
+        if (existing.handle || (!item.tgsUrl && item.char)) {
+          if (!existing.ready) {
+            existing.ready = true;
+          }
           self.postMessage({ type: 'itemReady', payload: { id: existing.id } });
         }
       } else {
-        const cached = handleCache.get(item.tgsUrl);
-        if (cached) {
-          itemsMap.set(item.id, {
-            ...item,
-            handle: cached.handle,
-            frameCount: cached.frameCount,
-            frameRate: cached.frameRate,
-          });
+        if (!item.tgsUrl && item.char) {
+          itemsMap.set(item.id, { ...item, ready: true });
           self.postMessage({ type: 'itemReady', payload: { id: item.id } });
         } else {
-          itemsMap.set(item.id, { ...item });
+          const cached = handleCache.get(item.tgsUrl);
+          if (cached) {
+            itemsMap.set(item.id, {
+              ...item,
+              handle: cached.handle,
+              frameCount: cached.frameCount,
+              frameRate: cached.frameRate,
+            });
+            self.postMessage({ type: 'itemReady', payload: { id: item.id } });
+          } else {
+            itemsMap.set(item.id, { ...item });
+          }
         }
       }
     }

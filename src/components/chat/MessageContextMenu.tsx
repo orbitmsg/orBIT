@@ -218,16 +218,6 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
   const scrollStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hoveredGridEmoji, setHoveredGridEmoji] = useState<string | null>(null);
   const [gridScrollTop, setGridScrollTop] = useState(0);
-  const [readyCanvasIds, setReadyCanvasIds] = useState<Set<string>>(() => new Set());
-
-  const handleItemReady = useCallback((id: string) => {
-    setReadyCanvasIds((prev) => {
-      if (prev.has(id)) return prev;
-      const next = new Set(prev);
-      next.add(id);
-      return next;
-    });
-  }, []);
 
   const [recentEmojis, setRecentEmojis] = useState<string[]>([...DEFAULT_QUICK_REACTIONS]);
 
@@ -352,15 +342,16 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
       const col = idx % 7;
       const row = Math.floor(idx / 7);
       const raw = resolveEmojiSource(undefined, undefined, emoji.id, emoji.char) || '';
-      const tgsUrl = toAbsoluteUrl(raw);
+      const tgsUrl = raw ? toAbsoluteUrl(raw) : '';
       return {
         id: `grid_${emoji.id}`,
         tgsUrl,
+        char: emoji.char,
         x: 12 + col * 40,
         y: 52 + row * 40,
         size: 28,
       };
-    }).filter((item) => Boolean(item.tgsUrl));
+    });
   }, [isAnimationsEnabled, isExpanded, displayedEmojis]);
 
   const handleGridScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
@@ -408,7 +399,6 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
             hoveredId={hoveredGridEmoji ? `grid_${hoveredGridEmoji}` : null}
             isExpanded={true}
             isAnimationsEnabled={isAnimationsEnabled}
-            onItemReady={handleItemReady}
           />
         )}
         <div className="flex items-center justify-between px-2 w-full h-[44px] flex-shrink-0 relative z-[20]">
@@ -531,7 +521,6 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
           >
             <div className="grid grid-cols-7 gap-1 justify-items-center pt-1 relative z-[1]">
               {displayedEmojis.map((emoji) => {
-                const isReady = isAnimationsEnabled && readyCanvasIds.has(`grid_${emoji.id}`);
                 return (
                   <button
                     key={emoji.id}
@@ -556,15 +545,8 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                       setHoveredGridEmoji((prev) => (prev === emoji.id ? null : prev));
                     }}
                   >
-                    {!isReady && (
-                      <AnimatedEmoji
-                        emoji={emoji.char}
-                        size={28}
-                        autoplay={isAnimationsEnabled}
-                        loop={true}
-                        staticOnly={!isAnimationsEnabled}
-                        fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{emoji.char}</span>}
-                      />
+                    {!isAnimationsEnabled && (
+                      <span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{emoji.char}</span>
                     )}
                   </button>
                 );

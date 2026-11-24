@@ -203,7 +203,7 @@ export const clampMenuPosition = (
 };
 
 interface QuickReactionHeaderProps {
-  onSelectReaction?: (emoji: string) => void;
+  onSelectReaction?: (emoji: string, sourceRect?: { left: number; top: number; width: number; height: number } | null) => void;
   onCloseMenu: () => void;
   isExpanded: boolean;
   setIsExpanded: (val: boolean) => void;
@@ -261,9 +261,11 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
   }, []);
 
   const handleSelect = useCallback(
-    (rawEmoji: string) => {
+    (rawEmoji: string, e?: React.MouseEvent) => {
       const emoji = resolveToChar(rawEmoji);
-      onSelectReaction?.(emoji);
+      const rect = e?.currentTarget?.getBoundingClientRect();
+      const sourceRect = rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null;
+      onSelectReaction?.(emoji, sourceRect);
       addRecentAnimatedEmoji(emoji).catch(() => {});
       setRecentEmojis((prev) => {
         const updated = [emoji, ...prev.filter((e) => e !== emoji)].slice(0, 36);
@@ -436,7 +438,7 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                     <button
                       key={emoji}
                       type="button"
-                      onClick={() => handleSelect(resolvedChar)}
+                      onClick={(e) => handleSelect(resolvedChar, e)}
                       aria-label={resolvedChar}
                       className="flex items-center justify-center flex-shrink-0 cursor-pointer transition-transform duration-150 ease-out hover:scale-125"
                       style={{
@@ -450,13 +452,15 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                         borderRadius: '50%',
                       }}
                     >
-                      <AnimatedEmoji
-                        emoji={resolvedChar}
-                        size={28}
-                        autoplay={isAnimationsEnabled}
-                        loop={true}
-                        fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{resolvedChar}</span>}
-                      />
+                      <span className="pointer-events-none flex items-center justify-center select-none" style={{ width: '28px', height: '28px' }}>
+                        <AnimatedEmoji
+                          emoji={resolvedChar}
+                          size={28}
+                          autoplay={isAnimationsEnabled}
+                          loop={true}
+                          fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{resolvedChar}</span>}
+                        />
+                      </span>
                     </button>
                   );
                 })}
@@ -540,7 +544,7 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                   <button
                     key={emoji.id}
                     type="button"
-                    onClick={() => handleSelect(emoji.char)}
+                    onClick={(e) => handleSelect(emoji.char, e)}
                     aria-label={emoji.char}
                     className="flex items-center justify-center cursor-pointer rounded-xl transition-all hover:scale-115"
                     style={{
@@ -627,7 +631,7 @@ interface MessageContextMenuProps {
   onSaveAs?: () => void;
   onForward?: () => void;
   onSelect: () => void;
-  onSelectReaction?: (emoji: string) => void;
+  onSelectReaction?: (emoji: string, sourceRect?: { left: number; top: number; width: number; height: number } | null) => void;
   canManageMessages?: boolean;
   onRetry?: () => void;
 }

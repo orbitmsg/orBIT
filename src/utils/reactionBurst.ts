@@ -91,6 +91,81 @@ function ensureBurstStyles(): void {
 
 const SPARK_COLORS = ['#FFD700', '#FFA500', '#FF69B4', '#A855F7', '#38BDF8', '#34D399', '#F43F5E'];
 
+export function playTelegramReactionFlight(
+  emoji: string,
+  fromRect?: { left: number; top: number; width: number; height: number } | null,
+  targetEl?: HTMLElement | null
+): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+  let toRect = { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 28, height: 28 };
+  if (targetEl) {
+    const r = targetEl.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      toRect = { left: r.left, top: r.top, width: r.width, height: r.height };
+    }
+  }
+
+  if (!fromRect) {
+    playReactionBurst(emoji, targetEl, { x: toRect.left + toRect.width / 2, y: toRect.top + toRect.height / 2 });
+    return;
+  }
+
+  const DURATION = 320;
+  const ELEVATION = 35;
+  const startX = fromRect.left + fromRect.width / 2;
+  const startY = fromRect.top + fromRect.height / 2;
+  const endX = toRect.left + toRect.width / 2;
+  const endY = toRect.top + toRect.height / 2;
+
+  const flight = document.createElement('div');
+  flight.style.position = 'fixed';
+  flight.style.left = '0';
+  flight.style.top = '0';
+  flight.style.zIndex = '999999';
+  flight.style.pointerEvents = 'none';
+  flight.style.userSelect = 'none';
+
+  const emojiEl = document.createElement('div');
+  emojiEl.textContent = emoji;
+  emojiEl.style.fontSize = `${Math.max(26, fromRect.width)}px`;
+  emojiEl.style.lineHeight = '1';
+  emojiEl.style.transformOrigin = 'center center';
+  emojiEl.className = 'emoji-font';
+  flight.appendChild(emojiEl);
+  document.body.appendChild(flight);
+
+  const b = 4 * (startY - ELEVATION - startY) - (endY - startY);
+  const a = endY - startY - b;
+
+  const STEPS = 16;
+  const keyframes: Keyframe[] = [];
+  for (let i = 0; i <= STEPS; i++) {
+    const t = i / STEPS;
+    const curX = startX + (endX - startX) * t;
+    const curY = startY + b * t + a * t * t;
+    const scale = 1.1 - 0.25 * t;
+    keyframes.push({
+      transform: `translate3d(${curX - 14}px, ${curY - 14}px, 0) scale(${scale})`,
+      opacity: t > 0.88 ? (1 - t) / 0.12 : 1,
+      offset: t,
+    });
+  }
+
+  const anim = flight.animate(keyframes, {
+    duration: DURATION,
+    easing: 'linear',
+    fill: 'forwards',
+  });
+
+  anim.onfinish = () => {
+    if (flight.parentNode) {
+      flight.parentNode.removeChild(flight);
+    }
+    playReactionBurst(emoji, targetEl, { x: endX, y: endY });
+  };
+}
+
 export function playReactionBurst(emoji: string, targetEl?: HTMLElement | null, point?: BurstPoint): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
@@ -105,17 +180,18 @@ export function playReactionBurst(emoji: string, targetEl?: HTMLElement | null, 
       cx = rect.left + rect.width / 2;
       cy = rect.top + rect.height / 2;
     }
-    try {
-      targetEl.animate(
-        [
-          { transform: 'scale(1)' },
-          { transform: 'scale(1.28)' },
-          { transform: 'scale(0.92)' },
-          { transform: 'scale(1)' },
-        ],
-        { duration: 320, easing: 'cubic-bezier(0.175, 0.885, 0.32, 1.275)' }
-      );
-    } catch {}
+    if (targetEl.hasAttribute('data-reaction-emoji')) {
+      try {
+        targetEl.animate(
+          [
+            { transform: 'scale(1)' },
+            { transform: 'scale(1.18)' },
+            { transform: 'scale(1)' },
+          ],
+          { duration: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
+        );
+      } catch {}
+    }
   }
 
   if (cx === 0 && cy === 0) {

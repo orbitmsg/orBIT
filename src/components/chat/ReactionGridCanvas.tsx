@@ -28,115 +28,117 @@ export const toAbsoluteUrl = (path: string): string => {
   }
 };
 
-let cachedWasmBufferPromise: Promise<ArrayBuffer> | null = null;
+let wasmExports: any = null;
+let wasmPromise: Promise<any> | null = null;
 
-function loadWasmBuffer(): Promise<ArrayBuffer> {
-  if (!cachedWasmBufferPromise) {
-    cachedWasmBufferPromise = (async () => {
-      const candidateUrls = [
-        toAbsoluteUrl('tlottie.wasm'),
-        toAbsoluteUrl('./tlottie.wasm'),
-        toAbsoluteUrl('/tlottie.wasm'),
-      ];
-
-      for (const url of candidateUrls) {
+async function getWasmExports(): Promise<any> {
+  if (wasmExports) return wasmExports;
+  if (!wasmPromise) {
+    wasmPromise = (async () => {
+      if (typeof window !== 'undefined' && (window as any).orbita?.loadWasm) {
         try {
-          const res = await fetch(url);
-          if (res.ok || res.status === 0) {
-            const buf = await res.arrayBuffer();
-            if (buf && buf.byteLength > 0) return buf;
+          const buf = await (window as any).orbita.loadWasm();
+          if (buf && buf.byteLength > 0) {
+            const { instance } = await WebAssembly.instantiate(buf, {});
+            wasmExports = instance.exports;
+            return wasmExports;
           }
-        } catch {}
-
-        try {
-          const buf = await new Promise<ArrayBuffer>((resolve, reject) => {
-            const xhr = new XMLHttpRequest();
-            xhr.open('GET', url, true);
-            xhr.responseType = 'arraybuffer';
-            xhr.onload = () => {
-              if (
-                (xhr.status === 200 || xhr.status === 0) &&
-                xhr.response &&
-                (xhr.response as ArrayBuffer).byteLength > 0
-              ) {
-                resolve(xhr.response as ArrayBuffer);
-              } else {
-                reject(new Error(String(xhr.status)));
-              }
-            };
-            xhr.onerror = () => reject(new Error('XHR error'));
-            xhr.send();
-          });
-          if (buf && buf.byteLength > 0) return buf;
         } catch {}
       }
 
-      if (typeof window !== 'undefined' && (window as any).require) {
+      const candidates = ['/tlottie.wasm', './tlottie.wasm', 'tlottie.wasm'];
+      for (const cand of candidates) {
         try {
-          const fs = (window as any).require('fs');
-          const path = (window as any).require('path');
-          const candidates = [
-            'public/tlottie.wasm',
-            'tlottie.wasm',
-            path.join(process.cwd(), 'public/tlottie.wasm'),
-            path.join(process.cwd(), 'tlottie.wasm'),
-          ];
-          for (const cand of candidates) {
-            if (fs.existsSync(cand)) {
-              const fileBuf = fs.readFileSync(cand);
-              return fileBuf.buffer.slice(fileBuf.byteOffset, fileBuf.byteOffset + fileBuf.byteLength);
+          const res = await fetch(cand);
+          if (res.ok || res.status === 0) {
+            const buf = await res.arrayBuffer();
+            if (buf && buf.byteLength > 0) {
+              const { instance } = await WebAssembly.instantiate(buf, {});
+              wasmExports = instance.exports;
+              return wasmExports;
             }
           }
         } catch {}
       }
-
-      throw new Error('Failed to load tlottie.wasm');
+      return null;
     })();
   }
-  return cachedWasmBufferPromise;
+  return wasmPromise;
 }
 
-const tgsBufferCache = new Map<string, ArrayBuffer>();
+const jsonCache = new Map<string, string>();
+const handleCache = new Map<string, { handle: number; frameCount: number; frameRate: number }>();
+const loadingUrls = new Set<string>();
+const failedUrls = new Set<string>();
 
-async function getTgsBuffer(url: string): Promise<ArrayBuffer | null> {
-  if (tgsBufferCache.has(url)) {
-    return tgsBufferCache.get(url)!;
+async function loadTgsJson(url: string, id: string): Promise<string | null> {
+  if (jsonCache.has(url)) return jsonCache.get(url)!;
+
+  if (typeof window !== 'undefined' && (window as any).orbita?.loadTgs) {
+    try {
+      const match = url.match(/([0-9a-zA-Z_-]+\.tgs)/i);
+      const filename = match ? match[1] : `${id}.tgs`;
+      const json = await (window as any).orbita.loadTgs(filename);
+      if (json && typeof json === 'string') {
+        jsonCache.set(url, json);
+        return json;
+      }
+    } catch {}
   }
+
   try {
     const res = await fetch(url);
     if (res.ok || res.status === 0) {
-      const buf = await res.arrayBuffer();
-      if (buf && buf.byteLength > 0) {
-        tgsBufferCache.set(url, buf);
-        return buf;
+      const buffer = await res.arrayBuffer();
+      if (buffer && buffer.byteLength > 0) {
+        if (typeof DecompressionStream !== 'undefined') {
+          try {
+            const ds = new DecompressionStream('gzip');
+            const blob = new Blob([buffer]);
+            const stream = blob.stream().pipeThrough(ds);
+            const decompressed = await new Response(stream).arrayBuffer();
+            const jsonStr = new TextDecoder().decode(decompressed);
+            if (jsonStr) {
+              jsonCache.set(url, jsonStr);
+              return jsonStr;
+            }
+          } catch {}
+        }
       }
     }
   } catch {}
 
-  if (typeof window !== 'undefined' && (window as any).require) {
-    try {
-      const fs = (window as any).require('fs');
-      const pathMod = (window as any).require('path');
-      const match = url.match(/([0-9a-zA-Z_-]+\.tgs)/i);
-      const filename = match ? match[1] : '';
-      if (filename) {
-        const candidates = [
-          pathMod.join(process.cwd(), 'public', 'stickers', 'RestrictedEmoji_tgs', filename),
-          pathMod.join(process.cwd(), 'dist', 'stickers', 'RestrictedEmoji_tgs', filename),
-          url.replace(/^file:\/\/\/?/, '').replace(/^https?:\/\/[^/]+\//, ''),
-        ];
-        for (const cand of candidates) {
-          if (cand && fs.existsSync(cand)) {
-            const fileBuf = fs.readFileSync(cand);
-            const ab = fileBuf.buffer.slice(fileBuf.byteOffset, fileBuf.byteOffset + fileBuf.byteLength);
-            tgsBufferCache.set(url, ab);
-            return ab;
-          }
-        }
-      }
-    } catch {}
-  }
   return null;
+}
+
+function createAnimationHandle(exports: any, jsonStr: string) {
+  if (!exports) return null;
+  const encoder = new TextEncoder();
+  const bytes = encoder.encode(jsonStr);
+  const ptr = exports.tlottie_alloc(bytes.length);
+  if (!ptr) return null;
+  new Uint8Array(exports.memory.buffer, ptr, bytes.length).set(bytes);
+  const handle = exports.tlottie_new_with_options(ptr, bytes.length, 0, 0, 0);
+  exports.tlottie_free(ptr, bytes.length);
+  if (!handle) return null;
+  const frameCount = exports.tlottie_frame_count(handle);
+  const frameRate = exports.tlottie_frame_rate(handle) || 60;
+  return { handle, frameCount, frameRate };
+}
+
+let scratchCanvas: HTMLCanvasElement | null = null;
+let scratchCtx: CanvasRenderingContext2D | null = null;
+let scratchSize = 0;
+
+function getScratch(size: number) {
+  if (!scratchCanvas || scratchSize < size) {
+    scratchSize = Math.max(size, 128);
+    scratchCanvas = document.createElement('canvas');
+    scratchCanvas.width = scratchSize;
+    scratchCanvas.height = scratchSize;
+    scratchCtx = scratchCanvas.getContext('2d', { willReadFrequently: true });
+  }
+  return { scratchCanvas, scratchCtx };
 }
 
 interface ReactionGridCanvasProps {
@@ -160,141 +162,173 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
   hoveredId = null,
   isExpanded = false,
   isAnimationsEnabled = true,
-  onItemReady,
   className = '',
   style,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const workerRef = useRef<Worker | null>(null);
-  const transferredRef = useRef(false);
-  const onItemReadyRef = useRef(onItemReady);
-  onItemReadyRef.current = onItemReady;
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const scrollTopRef = useRef(scrollTop);
+  scrollTopRef.current = scrollTop;
+  const hoveredIdRef = useRef(hoveredId);
+  hoveredIdRef.current = hoveredId;
+  const isExpandedRef = useRef(isExpanded);
+  isExpandedRef.current = isExpanded;
+  const widthRef = useRef(width);
+  widthRef.current = width;
+  const heightRef = useRef(height);
+  heightRef.current = height;
+
+  useEffect(() => {
+    getWasmExports().catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!isAnimationsEnabled) return;
     const canvas = canvasRef.current;
-    if (!canvas || transferredRef.current) return;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
 
-    try {
-      const offscreen = canvas.transferControlToOffscreen();
-      transferredRef.current = true;
+    let animId: number | null = null;
+    let running = true;
 
-      const worker = new Worker(
-        new URL('../../workers/reactionGridCompositor.worker.ts', import.meta.url),
-        { type: 'module' }
-      );
-      workerRef.current = worker;
+    const tick = (now: number) => {
+      if (!running) return;
 
-      worker.onmessage = async (e) => {
-        const { type, payload } = e.data;
-        if (type === 'itemReady' && payload?.id) {
-          onItemReadyRef.current?.(payload.id);
-        } else if (type === 'requestTgs' && payload?.url) {
-          const buf = await getTgsBuffer(payload.url);
-          if (buf && workerRef.current) {
-            workerRef.current.postMessage(
-              {
-                type: 'supplyTgs',
-                payload: { url: payload.url, buffer: buf.slice(0) },
-              },
-              [buf.slice(0)]
-            );
-          } else if (workerRef.current) {
-            workerRef.current.postMessage({
-              type: 'failTgs',
-              payload: { url: payload.url },
-            });
+      const dpr = window.devicePixelRatio || 1;
+      const w = widthRef.current;
+      const h = heightRef.current;
+      const currentScroll = scrollTopRef.current;
+      const hovered = hoveredIdRef.current;
+      const expanded = isExpandedRef.current;
+      const currentItems = itemsRef.current;
+
+      const expectedW = Math.round(w * dpr);
+      const expectedH = Math.round(h * dpr);
+      if (canvas.width !== expectedW || canvas.height !== expectedH) {
+        canvas.width = expectedW;
+        canvas.height = expectedH;
+      }
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (expanded) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 44 * dpr, canvas.width, (h - 44) * dpr);
+        ctx.clip();
+      }
+
+      const minY = expanded ? 40 : -10;
+      const maxY = h + 10;
+
+      for (let i = 0; i < currentItems.length; i++) {
+        const item = currentItems[i];
+        const screenY = item.y - currentScroll;
+        const screenX = item.x;
+        const size = item.size;
+
+        if (screenY + size < minY || screenY > maxY) {
+          continue;
+        }
+
+        const isHovered = hovered === item.id;
+        const scale = isHovered ? 1.2 : 1;
+        const drawSize = size * scale;
+        const drawX = screenX - (drawSize - size) / 2;
+        const drawY = screenY - (drawSize - size) / 2;
+
+        let rendered = false;
+
+        if (item.tgsUrl && wasmExports) {
+          let handleObj = handleCache.get(item.tgsUrl);
+          if (!handleObj && !loadingUrls.has(item.tgsUrl) && !failedUrls.has(item.tgsUrl)) {
+            loadingUrls.add(item.tgsUrl);
+            loadTgsJson(item.tgsUrl, item.id)
+              .then((jsonStr) => {
+                loadingUrls.delete(item.tgsUrl);
+                if (jsonStr && wasmExports) {
+                  const res = createAnimationHandle(wasmExports, jsonStr);
+                  if (res) {
+                    handleCache.set(item.tgsUrl, res);
+                  } else {
+                    failedUrls.add(item.tgsUrl);
+                  }
+                } else {
+                  failedUrls.add(item.tgsUrl);
+                }
+              })
+              .catch(() => {
+                loadingUrls.delete(item.tgsUrl);
+                failedUrls.add(item.tgsUrl);
+              });
+          }
+
+          if (handleObj) {
+            const totalFrames = handleObj.frameCount || 60;
+            const fps = handleObj.frameRate || 60;
+            const frameNo = Math.floor((now / 1000) * fps) % totalFrames;
+            const renderPx = Math.round(drawSize * dpr);
+
+            const ptr = wasmExports.tlottie_render(handleObj.handle, frameNo, renderPx, renderPx, 1);
+            if (ptr) {
+              const pixels = new Uint8ClampedArray(
+                wasmExports.memory.buffer,
+                ptr,
+                renderPx * renderPx * 4
+              );
+              const imgData = new ImageData(pixels, renderPx, renderPx);
+              const { scratchCanvas: sCanvas, scratchCtx: sCtx } = getScratch(renderPx);
+              if (sCanvas && sCtx) {
+                sCtx.putImageData(imgData, 0, 0);
+                ctx.drawImage(
+                  sCanvas,
+                  0,
+                  0,
+                  renderPx,
+                  renderPx,
+                  Math.round(drawX * dpr),
+                  Math.round(drawY * dpr),
+                  renderPx,
+                  renderPx
+                );
+                rendered = true;
+              }
+            }
           }
         }
-      };
 
-      loadWasmBuffer()
-        .then((buf) => {
-          if (!workerRef.current) return;
-          workerRef.current.postMessage(
-            {
-              type: 'init',
-              payload: {
-                canvas: offscreen,
-                width,
-                height,
-                dpr: window.devicePixelRatio || 1,
-                isExpanded,
-                wasmBuffer: buf.slice(0),
-              },
-            },
-            [offscreen]
+        if (!rendered && item.char) {
+          ctx.fillStyle = '#ffffff';
+          const fontSize = Math.round(drawSize * dpr * 0.82);
+          ctx.font = `${fontSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(
+            item.char,
+            Math.round((drawX + drawSize / 2) * dpr),
+            Math.round((drawY + drawSize / 2) * dpr)
           );
-        })
-        .catch(() => {
-          if (!workerRef.current) return;
-          workerRef.current.postMessage(
-            {
-              type: 'init',
-              payload: {
-                canvas: offscreen,
-                width,
-                height,
-                dpr: window.devicePixelRatio || 1,
-                isExpanded,
-                wasmUrl: toAbsoluteUrl('tlottie.wasm'),
-              },
-            },
-            [offscreen]
-          );
-        });
-    } catch {}
+        }
+      }
+
+      if (expanded) {
+        ctx.restore();
+      }
+
+      animId = requestAnimationFrame(tick);
+    };
+
+    animId = requestAnimationFrame(tick);
 
     return () => {
-      if (workerRef.current) {
-        try {
-          workerRef.current.postMessage({ type: 'destroy' });
-          workerRef.current.terminate();
-        } catch {}
-        workerRef.current = null;
+      running = false;
+      if (animId !== null) {
+        cancelAnimationFrame(animId);
       }
     };
   }, [isAnimationsEnabled]);
-
-  useEffect(() => {
-    if (!workerRef.current) return;
-    workerRef.current.postMessage({
-      type: 'setItems',
-      payload: { items },
-    });
-  }, [items]);
-
-  useEffect(() => {
-    if (!workerRef.current) return;
-    workerRef.current.postMessage({
-      type: 'setScroll',
-      payload: { scrollTop },
-    });
-  }, [scrollTop]);
-
-  useEffect(() => {
-    if (!workerRef.current) return;
-    workerRef.current.postMessage({
-      type: 'setHovered',
-      payload: { hoveredId },
-    });
-  }, [hoveredId]);
-
-  useEffect(() => {
-    if (!workerRef.current) return;
-    workerRef.current.postMessage({
-      type: 'setExpanded',
-      payload: { isExpanded },
-    });
-  }, [isExpanded]);
-
-  useEffect(() => {
-    if (!workerRef.current) return;
-    workerRef.current.postMessage({
-      type: 'resize',
-      payload: { width, height, isExpanded },
-    });
-  }, [width, height, isExpanded]);
 
   if (!isAnimationsEnabled) return null;
 

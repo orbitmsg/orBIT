@@ -6075,6 +6075,28 @@ function resolveStickerDiskPath(rawPath: string): string {
   return clean;
 }
 
+  ipcMain.handle('orbita:loadWasm', async () => {
+    try {
+      const candidates = [
+        path.join(process.cwd(), 'public', 'tlottie.wasm'),
+        path.join(process.cwd(), 'dist', 'tlottie.wasm'),
+        path.join(app.getAppPath(), 'public', 'tlottie.wasm'),
+        path.join(app.getAppPath(), 'dist', 'tlottie.wasm'),
+        path.join(process.resourcesPath, 'public', 'tlottie.wasm'),
+        path.join(process.resourcesPath, 'dist', 'tlottie.wasm'),
+        path.join(__dirname, '../public', 'tlottie.wasm'),
+        path.join(__dirname, '../dist', 'tlottie.wasm'),
+      ];
+      for (const cand of candidates) {
+        if (fs.existsSync(cand)) {
+          const fileBuf = fs.readFileSync(cand);
+          return fileBuf.buffer.slice(fileBuf.byteOffset, fileBuf.byteOffset + fileBuf.byteLength);
+        }
+      }
+    } catch {}
+    return null;
+  });
+
   ipcMain.handle('orbita:loadTgs', async (_event, filePath: string) => {
     try {
       const resolved = resolveStickerDiskPath(filePath);

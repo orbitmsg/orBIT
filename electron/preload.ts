@@ -30,6 +30,9 @@ contextBridge.exposeInMainWorld('orbita', {
   loadTgs: (filePath: string) =>
     ipcRenderer.invoke('orbita:loadTgs', filePath),
 
+  loadWasm: () =>
+    ipcRenderer.invoke('orbita:loadWasm'),
+
   batchLoadTgs: (filePaths: string[]) =>
     ipcRenderer.invoke('orbita:batchLoadTgs', filePaths),
 

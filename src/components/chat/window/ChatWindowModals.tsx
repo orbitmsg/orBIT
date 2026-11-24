@@ -70,7 +70,7 @@ export interface ChatWindowModalsProps {
   handleCopyImage: (url: string) => void;
   handleSaveAs: (indexOrId?: any) => void;
   handleSelectFromMenu: () => void;
-  triggerReactionMessage: (indexOrId: any, emoji: string) => void;
+  triggerReactionMessage: (indexOrId: any, emoji: string, sourceRect?: { left: number; top: number; width: number; height: number } | null) => void;
   isChannelOwner: boolean;
   messages: Message[];
   handleRetryMessage?: (indexOrId: number | string) => void;
@@ -342,7 +342,7 @@ export const ChatWindowModals: React.FC<ChatWindowModalsProps> = ({
               onSaveAs={() => handleSaveAs(contextMenu.messageId || contextMenu.messageIndex)}
               onForward={onForwardMessage ? () => onForwardMessage(contextMenu.messageId || contextMenu.messageIndex) : undefined}
               onSelect={handleSelectFromMenu}
-              onSelectReaction={(emoji) => triggerReactionMessage(contextMenu.messageId ?? contextMenu.messageIndex, emoji)}
+              onSelectReaction={(emoji, sourceRect) => triggerReactionMessage(contextMenu.messageId ?? contextMenu.messageIndex, emoji, sourceRect)}
               canManageMessages={activeChat?.type !== 'channel' || isChannelOwner}
               onRetry={handleRetryMessage ? () => handleRetryMessage(contextMenu.messageId || contextMenu.messageIndex) : undefined}
             />

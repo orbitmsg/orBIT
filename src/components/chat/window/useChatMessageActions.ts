@@ -13,7 +13,7 @@ import { clampMenuPosition, type ContextMenuState } from '../MessageContextMenu'
 import { type ConfirmActionType } from '../../common/ActionConfirmModal';
 import { parseMedia, decryptedUrlCache, encryptFile, generateEphemeralKey } from './chatWindowHelpers';
 import { arrayBufferToBase64 } from '../../../utils/messageUtils';
-import { playReactionBurst } from '../../../utils/reactionBurst';
+import { playTelegramReactionFlight } from '../../../utils/reactionBurst';
 
 export interface UseChatMessageActionsProps {
   activeChatId: string | null;
@@ -66,7 +66,7 @@ export interface UseChatMessageActionsReturn {
   requestPinMessage: (indexOrId?: number | string) => void;
   requestUnpinMessage: () => void;
   handleConfirmAction: () => void;
-  triggerReactionMessage: (indexOrId: number | string, emoji: string) => void;
+  triggerReactionMessage: (indexOrId: number | string, emoji: string, sourceRect?: { left: number; top: number; width: number; height: number } | null) => void;
   handleContextMenu: (e: React.MouseEvent, target: Message | number, isOwn: boolean) => void;
   handleReply: (indexOrId?: number | string) => void;
   handleEdit: (indexOrId?: number | string) => void;
@@ -566,7 +566,11 @@ export const useChatMessageActions = ({
     setConfirmModal({ isOpen: false, type: null });
   };
 
-  const triggerReactionMessage = (targetMessageIndexOrId: number | string, emoji: string) => {
+  const triggerReactionMessage = (
+    targetMessageIndexOrId: number | string,
+    emoji: string,
+    sourceRect?: { left: number; top: number; width: number; height: number } | null
+  ) => {
     if (!activeChatId) return;
 
     const isLobby = activeChatId.startsWith('lobby_');
@@ -601,7 +605,7 @@ export const useChatMessageActions = ({
           msgEl.querySelector('[data-bubble="true"]') ||
           msgEl.querySelector('[data-message="true"]') ||
           msgEl) as HTMLElement;
-        playReactionBurst(emoji, badgeEl);
+        playTelegramReactionFlight(emoji, sourceRect, badgeEl);
       }
     }
 

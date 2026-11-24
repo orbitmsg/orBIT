@@ -15,6 +15,7 @@ import {
   getAnimatedEmojis,
   searchAnimatedEmojis,
   getAnimatedEmojiByChar,
+  getAnimatedEmojiById,
 } from '../../lib/animated-emojis';
 import {
   addRecentAnimatedEmoji,
@@ -170,6 +171,17 @@ const RECENT_REACTIONS_KEY = 'orbita-recent-reactions';
 export const DEFAULT_QUICK_REACTIONS = ['❤️', '👍', '🔥', '🥰', '👏', '😁', '🎉'];
 export const QUICK_REACTIONS = DEFAULT_QUICK_REACTIONS;
 
+const resolveToChar = (item: string): string => {
+  if (!item) return item;
+  const byId = getAnimatedEmojiById(item);
+  if (byId?.char) return byId.char;
+  const byChar = getAnimatedEmojiByChar(item);
+  if (byChar?.char) return byChar.char;
+  const em = getEmojiByChar(item);
+  if (em?.char) return em.char;
+  return item;
+};
+
 export const clampMenuPosition = (
   x: number,
   y: number,
@@ -240,8 +252,8 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
         ...(Array.isArray(frequent) ? frequent : []),
         ...(Array.isArray(recentAnimated) ? recentAnimated : []),
         ...DEFAULT_QUICK_REACTIONS,
-      ];
-      const unique = Array.from(new Set(merged)).slice(0, 36);
+      ].map(resolveToChar);
+      const unique = Array.from(new Set(merged)).filter(Boolean).slice(0, 36);
       if (unique.length > 0) {
         setRecentEmojis(unique);
       }
@@ -249,7 +261,8 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
   }, []);
 
   const handleSelect = useCallback(
-    (emoji: string) => {
+    (rawEmoji: string) => {
+      const emoji = resolveToChar(rawEmoji);
       onSelectReaction?.(emoji);
       addRecentAnimatedEmoji(emoji).catch(() => {});
       setRecentEmojis((prev) => {
@@ -297,14 +310,15 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
     }
     const list: { id: string; char: string }[] = [];
     const seen = new Set<string>();
-    for (const char of recentEmojis) {
-      const anim = getAnimatedEmojiByChar(char);
+    for (const raw of recentEmojis) {
+      const char = resolveToChar(raw);
+      const anim = getAnimatedEmojiByChar(char) || getAnimatedEmojiById(raw);
       if (anim && !seen.has(anim.id)) {
         seen.add(anim.id);
         seen.add(anim.char);
         list.push({ id: anim.id, char: anim.char });
       } else {
-        const em = getEmojiByChar(char);
+        const em = getEmojiByChar(char) || getEmojiByChar(raw);
         if (em && !seen.has(em.id)) {
           seen.add(em.id);
           seen.add(em.char);
@@ -417,12 +431,13 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                 className="flex items-center gap-[2px] h-full"
               >
                 {recentEmojis.slice(0, 7).map((emoji) => {
+                  const resolvedChar = resolveToChar(emoji);
                   return (
                     <button
                       key={emoji}
                       type="button"
-                      onClick={() => handleSelect(emoji)}
-                      aria-label={emoji}
+                      onClick={() => handleSelect(resolvedChar)}
+                      aria-label={resolvedChar}
                       className="flex items-center justify-center flex-shrink-0 cursor-pointer transition-transform duration-150 ease-out hover:scale-125"
                       style={{
                         lineHeight: 1,
@@ -436,11 +451,11 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                       }}
                     >
                       <AnimatedEmoji
-                        emoji={emoji}
+                        emoji={resolvedChar}
                         size={28}
                         autoplay={isAnimationsEnabled}
                         loop={true}
-                        fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{emoji}</span>}
+                        fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{resolvedChar}</span>}
                       />
                     </button>
                   );

@@ -96,6 +96,49 @@ function loadWasmBuffer(): Promise<ArrayBuffer> {
   return cachedWasmBufferPromise;
 }
 
+const tgsBufferCache = new Map<string, ArrayBuffer>();
+
+async function getTgsBuffer(url: string): Promise<ArrayBuffer | null> {
+  if (tgsBufferCache.has(url)) {
+    return tgsBufferCache.get(url)!;
+  }
+  try {
+    const res = await fetch(url);
+    if (res.ok || res.status === 0) {
+      const buf = await res.arrayBuffer();
+      if (buf && buf.byteLength > 0) {
+        tgsBufferCache.set(url, buf);
+        return buf;
+      }
+    }
+  } catch {}
+
+  if (typeof window !== 'undefined' && (window as any).require) {
+    try {
+      const fs = (window as any).require('fs');
+      const pathMod = (window as any).require('path');
+      const match = url.match(/([0-9a-zA-Z_-]+\.tgs)/i);
+      const filename = match ? match[1] : '';
+      if (filename) {
+        const candidates = [
+          pathMod.join(process.cwd(), 'public', 'stickers', 'RestrictedEmoji_tgs', filename),
+          pathMod.join(process.cwd(), 'dist', 'stickers', 'RestrictedEmoji_tgs', filename),
+          url.replace(/^file:\/\/\/?/, '').replace(/^https?:\/\/[^/]+\//, ''),
+        ];
+        for (const cand of candidates) {
+          if (cand && fs.existsSync(cand)) {
+            const fileBuf = fs.readFileSync(cand);
+            const ab = fileBuf.buffer.slice(fileBuf.byteOffset, fileBuf.byteOffset + fileBuf.byteLength);
+            tgsBufferCache.set(url, ab);
+            return ab;
+          }
+        }
+      }
+    } catch {}
+  }
+  return null;
+}
+
 interface ReactionGridCanvasProps {
   width: number;
   height: number;
@@ -142,10 +185,26 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
       );
       workerRef.current = worker;
 
-      worker.onmessage = (e) => {
+      worker.onmessage = async (e) => {
         const { type, payload } = e.data;
         if (type === 'itemReady' && payload?.id) {
           onItemReadyRef.current?.(payload.id);
+        } else if (type === 'requestTgs' && payload?.url) {
+          const buf = await getTgsBuffer(payload.url);
+          if (buf && workerRef.current) {
+            workerRef.current.postMessage(
+              {
+                type: 'supplyTgs',
+                payload: { url: payload.url, buffer: buf.slice(0) },
+              },
+              [buf.slice(0)]
+            );
+          } else if (workerRef.current) {
+            workerRef.current.postMessage({
+              type: 'failTgs',
+              payload: { url: payload.url },
+            });
+          }
         }
       };
 

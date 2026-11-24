@@ -29,6 +29,9 @@ interface WorkerItem {
 const itemsMap = new Map<string, WorkerItem>();
 const jsonCache = new Map<string, string>();
 const handleCache = new Map<string, { handle: number; frameCount: number; frameRate: number }>();
+const tgsBufferCache = new Map<string, ArrayBuffer>();
+const pendingTgsResolvers = new Map<string, Array<() => void>>();
+const failedTgs = new Set<string>();
 
 function getScratch(size: number) {
   if (!scratchCanvas || scratchSize < size) {
@@ -98,7 +101,29 @@ async function loadTgs(url: string): Promise<string> {
   const cachedJson = jsonCache.get(url);
   if (cachedJson) return cachedJson;
 
-  const buffer = await fetchBinary(url);
+  let buffer = tgsBufferCache.get(url);
+  if (!buffer && !failedTgs.has(url)) {
+    try {
+      buffer = await fetchBinary(url);
+      tgsBufferCache.set(url, buffer);
+    } catch {
+      buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+        const list = pendingTgsResolvers.get(url) || [];
+        list.push(() => {
+          const b = tgsBufferCache.get(url);
+          if (b) resolve(b);
+          else reject(new Error('TGS buffer failed'));
+        });
+        pendingTgsResolvers.set(url, list);
+        self.postMessage({ type: 'requestTgs', payload: { url } });
+      });
+    }
+  }
+
+  if (!buffer) {
+    throw new Error('No buffer');
+  }
+
   let jsonStr = '';
   if (typeof DecompressionStream !== 'undefined') {
     try {
@@ -166,31 +191,46 @@ function tick(now: number) {
         continue;
       }
 
-      if (!item.tgsUrl && item.char) {
-        const isHovered = hoveredId === item.id;
-        const scale = isHovered ? 1.2 : 1;
-        const drawSize = size * scale;
-        const drawX = screenX - (drawSize - size) / 2;
-        const drawY = screenY - (drawSize - size) / 2;
-        const fontSize = Math.round(drawSize * dpr * 0.82);
-        context.font = `${fontSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif`;
-        context.textAlign = 'center';
-        context.textBaseline = 'middle';
-        context.fillText(
-          item.char,
-          Math.round((drawX + drawSize / 2) * dpr),
-          Math.round((drawY + drawSize / 2) * dpr)
-        );
-        if (!item.ready) {
-          item.ready = true;
-          self.postMessage({ type: 'itemReady', payload: { id: item.id } });
+      const isHovered = hoveredId === item.id;
+      const scale = isHovered ? 1.2 : 1;
+      const drawSize = size * scale;
+      const drawX = screenX - (drawSize - size) / 2;
+      const drawY = screenY - (drawSize - size) / 2;
+
+      if (item.handle && wasmExports) {
+        const totalFrames = item.frameCount || 60;
+        const fps = item.frameRate || 60;
+        const frameNo = Math.floor((now / 1000) * fps) % totalFrames;
+        const renderPx = Math.round(drawSize * dpr);
+
+        const ptr = wasmExports.tlottie_render(item.handle, frameNo, renderPx, renderPx, 1);
+        if (ptr) {
+          const pixels = new Uint8ClampedArray(
+            wasmExports.memory.buffer,
+            ptr,
+            renderPx * renderPx * 4
+          );
+          const imgData = new ImageData(pixels, renderPx, renderPx);
+          const { scratchCanvas: sCanvas, scratchCtx: sCtx } = getScratch(renderPx);
+          if (sCanvas && sCtx) {
+            sCtx.putImageData(imgData, 0, 0);
+            context.drawImage(
+              sCanvas,
+              0,
+              0,
+              renderPx,
+              renderPx,
+              Math.round(drawX * dpr),
+              Math.round(drawY * dpr),
+              renderPx,
+              renderPx
+            );
+          }
         }
         continue;
       }
 
-      if (!wasmExports) continue;
-
-      if (!item.handle) {
+      if (item.tgsUrl && !item.handle && !failedTgs.has(item.tgsUrl)) {
         if (!item.loading) {
           item.loading = true;
           const cached = handleCache.get(item.tgsUrl);
@@ -212,48 +252,30 @@ function tick(now: number) {
                   self.postMessage({ type: 'itemReady', payload: { id: item.id } });
                 }
               })
-              .catch(() => {})
+              .catch(() => {
+                failedTgs.add(item.tgsUrl);
+              })
               .finally(() => {
                 item.loading = false;
               });
           }
         }
-        continue;
       }
 
-      const isHovered = hoveredId === item.id;
-      const scale = isHovered ? 1.2 : 1;
-      const drawSize = size * scale;
-      const drawX = screenX - (drawSize - size) / 2;
-      const drawY = screenY - (drawSize - size) / 2;
-
-      const totalFrames = item.frameCount || 60;
-      const fps = item.frameRate || 60;
-      const frameNo = Math.floor((now / 1000) * fps) % totalFrames;
-      const renderPx = Math.round(drawSize * dpr);
-
-      const ptr = wasmExports.tlottie_render(item.handle, frameNo, renderPx, renderPx, 1);
-      if (ptr) {
-        const pixels = new Uint8ClampedArray(
-          wasmExports.memory.buffer,
-          ptr,
-          renderPx * renderPx * 4
+      if (item.char) {
+        context.fillStyle = '#ffffff';
+        const fontSize = Math.round(drawSize * dpr * 0.82);
+        context.font = `${fontSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif`;
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.fillText(
+          item.char,
+          Math.round((drawX + drawSize / 2) * dpr),
+          Math.round((drawY + drawSize / 2) * dpr)
         );
-        const imgData = new ImageData(pixels, renderPx, renderPx);
-        const { scratchCanvas: sCanvas, scratchCtx: sCtx } = getScratch(renderPx);
-        if (sCanvas && sCtx) {
-          sCtx.putImageData(imgData, 0, 0);
-          context.drawImage(
-            sCanvas,
-            0,
-            0,
-            renderPx,
-            renderPx,
-            Math.round(drawX * dpr),
-            Math.round(drawY * dpr),
-            renderPx,
-            renderPx
-          );
+        if (!item.ready) {
+          item.ready = true;
+          self.postMessage({ type: 'itemReady', payload: { id: item.id } });
         }
       }
     }
@@ -352,6 +374,22 @@ self.onmessage = async (e: MessageEvent) => {
       canvas.width = Math.round(payload.width * dpr);
       canvas.height = Math.round(payload.height * dpr);
     }
+  } else if (type === 'supplyTgs') {
+    const { url, buffer } = payload;
+    tgsBufferCache.set(url, buffer);
+    const callbacks = pendingTgsResolvers.get(url);
+    if (callbacks) {
+      pendingTgsResolvers.delete(url);
+      for (const cb of callbacks) cb();
+    }
+  } else if (type === 'failTgs') {
+    const { url } = payload;
+    failedTgs.add(url);
+    const callbacks = pendingTgsResolvers.get(url);
+    if (callbacks) {
+      pendingTgsResolvers.delete(url);
+      for (const cb of callbacks) cb();
+    }
   } else if (type === 'destroy') {
     running = false;
     if (animFrameId !== null) {
@@ -367,6 +405,9 @@ self.onmessage = async (e: MessageEvent) => {
     }
     handleCache.clear();
     jsonCache.clear();
+    tgsBufferCache.clear();
+    pendingTgsResolvers.clear();
+    failedTgs.clear();
     itemsMap.clear();
   }
 };

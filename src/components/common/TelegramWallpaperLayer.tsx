@@ -78,6 +78,7 @@ export const TelegramWallpaperLayer: React.FC<TelegramWallpaperLayerProps> = mem
           mode: 'solid' as const,
           color: activeBg.value,
           usePattern,
+          patternUrl: activeBg.patternUrl || PATTERN_SVG_URL,
           isDarkSurface,
           intensity,
         };
@@ -105,6 +106,7 @@ export const TelegramWallpaperLayer: React.FC<TelegramWallpaperLayerProps> = mem
           gradientCss,
           isDark,
           usePattern,
+          patternUrl: activeBg.patternUrl || PATTERN_SVG_URL,
           intensity,
         };
       }
@@ -115,10 +117,11 @@ export const TelegramWallpaperLayer: React.FC<TelegramWallpaperLayerProps> = mem
           gradientCss: buildMeshGradient(presetVariant.wallpaperColors, 135),
           isDark: !isLightBase,
           usePattern: true,
+          patternUrl: preset?.patternUrl || PATTERN_SVG_URL,
           intensity:
             typeof activeBg?.intensity === 'number'
               ? activeBg.intensity
-              : Math.round((presetVariant.patternOpacity ?? 0.5) * 100),
+              : Math.round((presetVariant.patternOpacity ?? 0.55) * 100),
         };
       }
 
@@ -145,11 +148,21 @@ export const TelegramWallpaperLayer: React.FC<TelegramWallpaperLayerProps> = mem
         gradientCss: buildMeshGradient(defaultColors, 135),
         isDark: !isLightBase,
         usePattern: true,
+        patternUrl: PATTERN_SVG_URL,
         intensity: defaultIntensity,
       };
     }, [activeBg, activePresetId, isLightBase, isTinted, resolvedBase]);
 
     const normalizedOpacity = Math.max(0, Math.min(1, resolvedLayer.intensity / 100));
+    const effectivePatternUrl =
+      resolvedLayer.mode === 'image' ? PATTERN_SVG_URL : resolvedLayer.patternUrl;
+    const isCustomPattern = effectivePatternUrl !== PATTERN_SVG_URL;
+    const resolvedPatternSize = (() => {
+      if (!isCustomPattern) return patternSize;
+      const numeric = parseFloat(patternSize);
+      if (!Number.isFinite(numeric)) return '260px auto';
+      return `${Math.round(numeric * 0.58)}px auto`;
+    })();
 
     if (resolvedLayer.mode === 'image') {
       return (
@@ -200,9 +213,9 @@ export const TelegramWallpaperLayer: React.FC<TelegramWallpaperLayerProps> = mem
               style={{
                 position: 'absolute',
                 inset: 0,
-                backgroundImage: `url("${PATTERN_SVG_URL}")`,
+                backgroundImage: `url("${effectivePatternUrl}")`,
                 backgroundRepeat: 'repeat',
-                backgroundSize: patternSize,
+                backgroundSize: resolvedPatternSize,
                 backgroundPosition: patternPosition,
                 filter: resolvedLayer.isDarkSurface ? 'invert(1)' : undefined,
                 mixBlendMode: resolvedLayer.isDarkSurface ? 'soft-light' : 'multiply',
@@ -234,12 +247,12 @@ export const TelegramWallpaperLayer: React.FC<TelegramWallpaperLayerProps> = mem
                 inset: 0,
                 background: resolvedLayer.gradientCss,
                 opacity: Math.max(0.08, normalizedOpacity),
-                WebkitMaskImage: `url("${PATTERN_SVG_URL}")`,
-                maskImage: `url("${PATTERN_SVG_URL}")`,
+                WebkitMaskImage: `url("${effectivePatternUrl}")`,
+                maskImage: `url("${effectivePatternUrl}")`,
                 WebkitMaskRepeat: 'repeat',
                 maskRepeat: 'repeat',
-                WebkitMaskSize: patternSize,
-                maskSize: patternSize,
+                WebkitMaskSize: resolvedPatternSize,
+                maskSize: resolvedPatternSize,
                 WebkitMaskPosition: patternPosition,
                 maskPosition: patternPosition,
               }}
@@ -272,9 +285,9 @@ export const TelegramWallpaperLayer: React.FC<TelegramWallpaperLayerProps> = mem
             style={{
               position: 'absolute',
               inset: 0,
-              backgroundImage: `url("${PATTERN_SVG_URL}")`,
+              backgroundImage: `url("${effectivePatternUrl}")`,
               backgroundRepeat: 'repeat',
-              backgroundSize: patternSize,
+              backgroundSize: resolvedPatternSize,
               backgroundPosition: patternPosition,
               filter: isTinted || resolvedLayer.isDark ? 'invert(1)' : undefined,
               mixBlendMode: isTinted || resolvedLayer.isDark ? 'soft-light' : 'overlay',

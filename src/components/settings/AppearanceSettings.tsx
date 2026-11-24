@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronRight, Contrast, Image as ImageIcon, Palette, X, Zap } from 'lucide-react';
 import { TelegramWallpaperLayer } from '../common/TelegramWallpaperLayer';
+import { AnimatedEmoji } from '../chat/AnimatedEmoji';
+import { emojiSyncManager } from '../../services/emojiSyncManager';
 import { useShallow } from 'zustand/react/shallow';
 import {
   useChatStore,
@@ -908,14 +910,10 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
   };
 
   const handleSelectTgPreset = (presetId: string) => {
-    const preset = TG_CHAT_THEMES.find((p) => p.id === presetId);
-    if (!preset) return;
     setChatBackground(null);
-    setTgThemePresetId(preset.id);
-    if (preset.id === '') {
-      resetChatColor();
-    } else {
-      setChatColor(preset[presetVariantKey].accentColor);
+    setTgThemePresetId(presetId);
+    if (presetId) {
+      emojiSyncManager.replayAll(`theme-tile-${presetId}`);
     }
   };
 
@@ -1085,7 +1083,12 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
         <SectionHeader title={t('settings.color_theme_section', 'Цветовая тема')} />
         <Block style={{ padding: '12px 0 8px', gap: 8 }}>
           <div
-            className="custom-scrollbar"
+            className="no-scrollbar"
+            onWheel={(e) => {
+              if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                e.currentTarget.scrollLeft += e.deltaY;
+              }
+            }}
             style={{
               display: 'flex',
               gap: 10,
@@ -1197,13 +1200,20 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
                         style={{
                           position: 'relative',
                           zIndex: 1,
-                          fontSize: 21,
-                          lineHeight: 1,
-                          textAlign: 'center',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          height: 28,
                           userSelect: 'none',
                         }}
                       >
-                        {preset.emoticon}
+                        <AnimatedEmoji
+                          emoji={preset.emoticon}
+                          size={28}
+                          autoplay={true}
+                          loop={false}
+                          syncId={`theme-tile-${preset.id}`}
+                        />
                       </div>
                     </div>
                   )}

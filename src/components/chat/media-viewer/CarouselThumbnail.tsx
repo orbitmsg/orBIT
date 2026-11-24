@@ -40,21 +40,23 @@ export const CarouselThumbnail = React.memo(({
 
   return (
     <div
+      data-selected={isSelected ? 'true' : 'false'}
       onClick={onClick}
       style={{
-        width: 48,
+        width: isSelected ? 72 : 34,
         height: 48,
+        margin: isSelected ? '0 6px' : '0',
         flexShrink: 0,
-        borderRadius: 4,
+        borderRadius: isSelected ? 6 : 4,
         overflow: 'hidden',
-        cursor: 'pointer',
+        cursor: isSelected ? 'default' : 'pointer',
         position: 'relative',
-        backgroundColor: 'rgba(255,255,255,0.15)',
+        backgroundColor: 'rgba(255,255,255,0.12)',
         outline: 'none',
         border: 'none',
-        opacity: isSelected ? 1 : 0.5,
-        filter: isSelected ? 'brightness(1)' : 'brightness(0.65)',
-        transition: 'none',
+        opacity: isSelected ? 1 : 0.55,
+        filter: isSelected ? 'brightness(1)' : 'brightness(0.68)',
+        transition: 'width 320ms cubic-bezier(0.2, 0, 0, 1), margin 320ms cubic-bezier(0.2, 0, 0, 1), opacity 200ms ease, filter 200ms ease, border-radius 220ms ease',
       }}
       className="hover:opacity-100 hover:brightness-100"
     >

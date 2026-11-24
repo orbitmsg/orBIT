@@ -13,7 +13,6 @@ import { groupService } from '../../services/groupService';
 import { extractCodeFromInput } from '../../utils/inviteLink';
 import { ChatPlaceholder } from '../chat/ChatPlaceholder';
 import { ChatWindow } from '../chat/ChatWindow';
-import { PeerProfilePanel } from '../chat/PeerProfilePanel';
 import { ablyService } from '../../services/ablyService';
 import { handleScrollbarThumbMouseDown, handleScrollbarTrackMouseDown } from '../../utils/scrollbarDrag';
 import { DoubleRatchet } from '../../lib/double-ratchet';
@@ -1144,7 +1143,50 @@ export const MainLayout = () => {
 
   const workspaceRef = useRef<HTMLDivElement>(null);
 
-  const showPeerProfilePanel = false;
+  const handleProfileLinkClick = useCallback(
+    (url: string) => {
+      const cleanUrl = url.trim();
+      if (cleanUrl.startsWith('@')) {
+        const targetUsername = cleanUrl.replace(/^@+/, '').trim().toLowerCase();
+        if (!targetUsername) return;
+        const myUid = useAuthStore.getState().userId;
+        const myC = useChatStore.getState().myCode;
+        const myU = useAuthStore.getState().username?.toLowerCase();
+        if (targetUsername === myU || targetUsername === myC?.toLowerCase() || targetUsername === myUid?.toLowerCase()) {
+          handleSelectChat('notes');
+          setActiveProfileChatId('notes');
+          return;
+        }
+        const currentChats = useChatStore.getState().chats;
+        const existingChat = currentChats.find(
+          (c) =>
+            c.type === 'private' &&
+            ((c.username && c.username.toLowerCase() === targetUsername) ||
+              c.peerCode?.toLowerCase() === targetUsername ||
+              c.originalPeerCode?.toLowerCase() === targetUsername)
+        );
+        if (existingChat) {
+          handleSelectChat(existingChat.id);
+          setActiveProfileChatId(existingChat.id);
+          return;
+        }
+        supabaseService.lookupProfileByUsername(targetUsername).then((user) => {
+          if (!user) {
+            useToastStore.getState().showToast(t('chatWindow.userNotFound'), 'text');
+            return;
+          }
+          handleSelectFoundUser(user);
+        }).catch(() => {
+          useToastStore.getState().showToast(t('chatWindow.userNotFound'), 'text');
+        });
+        return;
+      }
+      if ((window as any).orbita?.openExternal) {
+        (window as any).orbita.openExternal(cleanUrl);
+      }
+    },
+    [handleSelectChat, setActiveProfileChatId, handleSelectFoundUser, t]
+  );
 
   return (
     <div
@@ -1304,65 +1346,56 @@ export const MainLayout = () => {
               </div>
             </main>
 
-            {showPeerProfilePanel && activeChatObj && (
-              <PeerProfilePanel
-                chat={activeChatObj}
-                onOpenFullProfile={() => setActiveProfileChatId(activeChatObj.id)}
-              />
-            )}
+            <Suspense fallback={null}>
+              <AnimatePresence initial={false}>
+                {!isMobileView && activeProfileChatId && (
+                  <motion.aside
+                    key="docked-right-profile-panel"
+                    initial={{ width: 0, opacity: 0 }}
+                    animate={{ width: 348, opacity: 1 }}
+                    exit={{ width: 0, opacity: 0 }}
+                    transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex-none h-full overflow-hidden select-none"
+                    style={{
+                      padding: '4px 20px 8px 8px',
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    <div
+                      className="h-full flex flex-col"
+                      style={{
+                        width: 320,
+                        borderRadius: '22px',
+                        overflow: 'hidden',
+                        backgroundColor: 'var(--bg-secondary, #212121)',
+                        boxShadow: '0 4px 24px rgba(0, 0, 0, 0.25)',
+                        isolation: 'isolate',
+                      }}
+                    >
+                      <ProfileScreen
+                        chatId={activeProfileChatId}
+                        isDocked={true}
+                        onClose={() => setActiveProfileChatId(null)}
+                        isMobileView={false}
+                        onLinkClick={handleProfileLinkClick}
+                      />
+                    </div>
+                  </motion.aside>
+                )}
+              </AnimatePresence>
+            </Suspense>
           </div>
         )}
       </div>
 
         <Suspense fallback={null}>
-
           <AnimatePresence>
-            {activeProfileChatId && (
+            {isMobileView && activeProfileChatId && (
               <ProfileScreen
                 chatId={activeProfileChatId}
                 onClose={() => setActiveProfileChatId(null)}
                 isMobileView={isMobileView}
-                onLinkClick={(url) => {
-                  const cleanUrl = url.trim();
-                  if (cleanUrl.startsWith('@')) {
-                    const targetUsername = cleanUrl.replace(/^@+/, '').trim().toLowerCase();
-                    if (!targetUsername) return;
-                    const myUid = useAuthStore.getState().userId;
-                    const myC = useChatStore.getState().myCode;
-                    const myU = useAuthStore.getState().username?.toLowerCase();
-                    if (targetUsername === myU || targetUsername === myC?.toLowerCase() || targetUsername === myUid?.toLowerCase()) {
-                      handleSelectChat('notes');
-                      setActiveProfileChatId('notes');
-                      return;
-                    }
-                    const currentChats = useChatStore.getState().chats;
-                    const existingChat = currentChats.find(
-                      (c) =>
-                        c.type === 'private' &&
-                        ((c.username && c.username.toLowerCase() === targetUsername) ||
-                          c.peerCode?.toLowerCase() === targetUsername ||
-                          c.originalPeerCode?.toLowerCase() === targetUsername)
-                    );
-                    if (existingChat) {
-                      handleSelectChat(existingChat.id);
-                      setActiveProfileChatId(existingChat.id);
-                      return;
-                    }
-                    supabaseService.lookupProfileByUsername(targetUsername).then((user) => {
-                      if (!user) {
-                        useToastStore.getState().showToast(t('chatWindow.userNotFound'), 'text');
-                        return;
-                      }
-                      handleSelectFoundUser(user);
-                    }).catch(() => {
-                      useToastStore.getState().showToast(t('chatWindow.userNotFound'), 'text');
-                    });
-                    return;
-                  }
-                  if ((window as any).orbita?.openExternal) {
-                    (window as any).orbita.openExternal(cleanUrl);
-                  }
-                }}
+                onLinkClick={handleProfileLinkClick}
               />
             )}
           </AnimatePresence>

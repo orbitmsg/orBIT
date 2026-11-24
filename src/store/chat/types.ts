@@ -388,6 +388,7 @@ export interface ChatBackgroundConfig {
   value: string;
   colors?: string[];
   pattern?: boolean;
+  patternUrl?: string;
   dark?: boolean;
   intensity?: number;
   blur: boolean;

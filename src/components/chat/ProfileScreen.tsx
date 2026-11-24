@@ -48,7 +48,7 @@ import { ProfileActionButtons } from './profile/ProfileActionButtons';
 import { ProfileInfoCard } from './profile/ProfileInfoCard';
 import { resolveProfileId } from './profile/resolveProfileId';
 
-export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, onLinkClick }: ProfileScreenProps) => {
+export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDocked = false, onLinkClick }: ProfileScreenProps) => {
   const { t, i18n } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
   const [subTab, setSubTab] = useState<MediaType | null>(null);
@@ -1182,42 +1182,33 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, onLi
 
 
 
-  return (
-    <>
-      <div
-        style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 200,
-          display: 'flex',
-          alignItems: isMobileView ? 'stretch' : 'flex-start',
-          justifyContent: 'center',
-          backgroundColor: 'rgba(0, 0, 0, 0.55)',
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-          border: 'none',
-          padding: isMobileView ? '0' : 'min(7.5vh, 64px) 16px 16px',
-        }}
-        onClick={onClose}
-      >
+  const profileCardContent = (
         <motion.div
           onClick={(e) => e.stopPropagation()}
-          initial={{
-            opacity: 1,
-            scale: 1,
-            height: isMobileView ? 'calc(100vh - 30px)' : (typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750),
-          }}
-          animate={{
-            opacity: 1,
-            scale: 1,
-            height: isMobileView
-              ? 'calc(100vh - 30px)'
-              : (isEditingChannel || subTab !== null)
-              ? (typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750)
-              : targetHeight !== null
-              ? Math.min(targetHeight, typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750)
-              : (typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750),
-          }}
+          initial={
+            isDocked
+              ? { opacity: 1 }
+              : {
+                  opacity: 1,
+                  scale: 1,
+                  height: isMobileView ? 'calc(100vh - 30px)' : (typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750),
+                }
+          }
+          animate={
+            isDocked
+              ? { opacity: 1 }
+              : {
+                  opacity: 1,
+                  scale: 1,
+                  height: isMobileView
+                    ? 'calc(100vh - 30px)'
+                    : (isEditingChannel || subTab !== null)
+                    ? (typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750)
+                    : targetHeight !== null
+                    ? Math.min(targetHeight, typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750)
+                    : (typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750),
+                }
+          }
           transition={{
             height: { duration: 0.25, ease: [0.16, 1, 0.3, 1] },
             opacity: { duration: 0 },
@@ -1226,15 +1217,16 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, onLi
           style={{
             position: 'relative',
             width: '100%',
-            maxWidth: isMobileView ? '100vw' : '420px',
-            maxHeight: isMobileView ? 'calc(100vh - 30px)' : 'min(85vh, 750px)',
+            height: isDocked ? '100%' : undefined,
+            maxWidth: isDocked ? '100%' : (isMobileView ? '100vw' : '420px'),
+            maxHeight: isDocked ? '100%' : (isMobileView ? 'calc(100vh - 30px)' : 'min(85vh, 750px)'),
             display: 'flex',
             flexDirection: 'column',
-            margin: isMobileView ? '0' : '0 16px',
-            marginTop: isMobileView ? '30px' : '0',
-            backgroundColor: '#232428',
-            borderRadius: isMobileView ? 0 : 10,
-            boxShadow: isMobileView ? 'none' : '0 20px 60px rgba(0,0,0,0.5)',
+            margin: isDocked || isMobileView ? '0' : '0 16px',
+            marginTop: isDocked ? '0' : (isMobileView ? '30px' : '0'),
+            backgroundColor: isDocked ? 'var(--bg-secondary, #212121)' : 'var(--settings-surface, #232428)',
+            borderRadius: isDocked || isMobileView ? 0 : 10,
+            boxShadow: isDocked || isMobileView ? 'none' : '0 20px 60px rgba(0,0,0,0.5)',
             color: 'var(--text-main, #fff)',
             overflow: 'hidden',
             userSelect: 'none',
@@ -1336,7 +1328,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, onLi
                 zIndex: 30,
                 backgroundColor: subTab !== null
                   ? 'transparent'
-                  : `color-mix(in srgb, #232428 ${Math.min(100, Math.round((Math.max(0, scrollOffset - (effectiveBannerUrl ? 160 : 90)) / 22) * 100))}%, transparent)`,
+                  : `color-mix(in srgb, var(--bg-secondary, #232428) ${Math.min(100, Math.round((Math.max(0, scrollOffset - (effectiveBannerUrl ? 160 : 90)) / 22) * 100))}%, transparent)`,
                 borderBottom: 'none',
                 pointerEvents: 'none',
                 boxSizing: 'border-box',
@@ -1624,7 +1616,32 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, onLi
 
           <DeveloperToast isOpen={devToastOpen} nickname={chat?.name} />
         </motion.div>
-      </div>
+  );
+
+  return (
+    <>
+      {isDocked ? (
+        profileCardContent
+      ) : (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 200,
+            display: 'flex',
+            alignItems: isMobileView ? 'stretch' : 'flex-start',
+            justifyContent: 'center',
+            backgroundColor: 'rgba(0, 0, 0, 0.55)',
+            backdropFilter: 'none',
+            WebkitBackdropFilter: 'none',
+            border: 'none',
+            padding: isMobileView ? '0' : 'min(7.5vh, 64px) 16px 16px',
+          }}
+          onClick={onClose}
+        >
+          {profileCardContent}
+        </div>
+      )}
 
 
       {viewerState.isOpen && (

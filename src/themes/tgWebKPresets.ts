@@ -16,6 +16,7 @@ export type TgChatTheme = {
   emoticon: string;
   nameRu: string;
   nameEn: string;
+  patternUrl?: string;
   day: {
     accentColor: string;
     messageColors: string[];
@@ -33,6 +34,7 @@ export type TgChatTheme = {
 export type TgWallpaperPreset = {
   id: string;
   colors: string[];
+  patternUrl?: string;
   dark?: boolean;
   patternOpacity?: number;
   angle?: number;
@@ -303,17 +305,18 @@ export const TG_CHAT_THEMES: TgChatTheme[] = [
     emoticon: '✕',
     nameRu: 'Обычная',
     nameEn: 'Default',
+    patternUrl: './assets/tg-pattern.svg',
     day: {
       accentColor: '#3390ec',
       messageColors: ['#e3fee0'],
       wallpaperColors: ['#dbddbb', '#6ba587', '#d5d88d', '#88b884'],
-      patternOpacity: 0.3,
+      patternOpacity: 0.34,
     },
     night: {
       accentColor: '#8774E1',
       messageColors: ['#8774E1', '#6550c7'],
       wallpaperColors: ['#fec496', '#dd6cb9', '#962fbf', '#4f5bd5'],
-      patternOpacity: 0.45,
+      patternOpacity: 0.52,
     },
   },
   {
@@ -321,17 +324,18 @@ export const TG_CHAT_THEMES: TgChatTheme[] = [
     emoticon: '🐥',
     nameRu: 'Утёнок',
     nameEn: 'Duck',
+    patternUrl: './assets/tg-pattern-duck.svg',
     day: {
       accentColor: '#489836',
       messageColors: ['#dcf8c6'],
       wallpaperColors: ['#cce7b8', '#89c47f', '#e5f2b5', '#76b57c'],
-      patternOpacity: 0.35,
+      patternOpacity: 0.38,
     },
     night: {
-      accentColor: '#56c26f',
-      messageColors: ['#5ec464', '#268049'],
-      wallpaperColors: ['#84d665', '#469e63', '#a7de78', '#2a734a'],
-      patternOpacity: 0.45,
+      accentColor: '#46ab5e',
+      messageColors: ['#5cc969', '#257a44'],
+      wallpaperColors: ['#8fe06e', '#4aa865', '#b8eb7c', '#297549'],
+      patternOpacity: 0.62,
     },
   },
   {
@@ -339,17 +343,18 @@ export const TG_CHAT_THEMES: TgChatTheme[] = [
     emoticon: '☃️',
     nameRu: 'Зима',
     nameEn: 'Winter',
+    patternUrl: './assets/tg-pattern-winter.svg',
     day: {
       accentColor: '#3c88d6',
       messageColors: ['#dff0ff'],
       wallpaperColors: ['#d5e6f5', '#a9cce9', '#e6f2fc', '#90bde0'],
-      patternOpacity: 0.32,
+      patternOpacity: 0.36,
     },
     night: {
-      accentColor: '#48a8eb',
-      messageColors: ['#50a4e8', '#2a6cb8'],
-      wallpaperColors: ['#6bc7f5', '#4482d4', '#8fe0fc', '#3361b5'],
-      patternOpacity: 0.48,
+      accentColor: '#42a3eb',
+      messageColors: ['#57b2f5', '#2869b8'],
+      wallpaperColors: ['#6bc7f5', '#4482d4', '#94e4ff', '#2d5ca8'],
+      patternOpacity: 0.64,
     },
   },
   {
@@ -357,17 +362,18 @@ export const TG_CHAT_THEMES: TgChatTheme[] = [
     emoticon: '💎',
     nameRu: 'Кристалл',
     nameEn: 'Crystal',
+    patternUrl: './assets/tg-pattern-diamond.svg',
     day: {
       accentColor: '#2476d6',
       messageColors: ['#d7eeff'],
       wallpaperColors: ['#a7d5f7', '#89b7e8', '#c6e5fc', '#7ba9df'],
-      patternOpacity: 0.32,
+      patternOpacity: 0.36,
     },
     night: {
       accentColor: '#5c8bf5',
-      messageColors: ['#5d8cf5', '#4a4fb8'],
+      messageColors: ['#6191fa', '#464bb8'],
       wallpaperColors: ['#4d9ef5', '#6b63d9', '#77b8fc', '#41469c'],
-      patternOpacity: 0.48,
+      patternOpacity: 0.64,
     },
   },
   {
@@ -375,17 +381,18 @@ export const TG_CHAT_THEMES: TgChatTheme[] = [
     emoticon: '👨‍🏫',
     nameRu: 'Наука',
     nameEn: 'Science',
+    patternUrl: './assets/tg-pattern-math.svg',
     day: {
       accentColor: '#2e9e75',
       messageColors: ['#ddf7ed'],
       wallpaperColors: ['#b6ebd6', '#7bc9ad', '#cef4e6', '#5eb396'],
-      patternOpacity: 0.32,
+      patternOpacity: 0.36,
     },
     night: {
-      accentColor: '#3db88b',
-      messageColors: ['#4cc997', '#257d64'],
+      accentColor: '#38bd8a',
+      messageColors: ['#4cc997', '#227a61'],
       wallpaperColors: ['#65d9a8', '#2c8a72', '#8ce8be', '#22695e'],
-      patternOpacity: 0.48,
+      patternOpacity: 0.64,
     },
   },
   {
@@ -393,71 +400,74 @@ export const TG_CHAT_THEMES: TgChatTheme[] = [
     emoticon: '🌷',
     nameRu: 'Тюльпан',
     nameEn: 'Tulip',
+    patternUrl: './assets/tg-pattern-love.svg',
     day: {
       accentColor: '#d94877',
       messageColors: ['#ffe4ee'],
       wallpaperColors: ['#f8c6d8', '#e8a2be', '#fcdce6', '#df93b4'],
-      patternOpacity: 0.32,
+      patternOpacity: 0.36,
     },
     night: {
-      accentColor: '#eb6ca4',
-      messageColors: ['#e37b73', '#a6417c'],
+      accentColor: '#e65b96',
+      messageColors: ['#eb7f75', '#ab3f7d'],
       wallpaperColors: ['#f29682', '#c95092', '#f7b698', '#8a3573'],
-      patternOpacity: 0.48,
+      patternOpacity: 0.65,
     },
   },
   {
     id: 'theme:peach',
     emoticon: '🍑',
-    nameRu: 'Закат',
-    nameEn: 'Sunset',
+    nameRu: 'Персик',
+    nameEn: 'Peach',
+    patternUrl: './assets/tg-pattern-sweets.svg',
     day: {
       accentColor: '#e0642c',
       messageColors: ['#fff1dc'],
       wallpaperColors: ['#f5c59c', '#eaa36e', '#f8dbad', '#e6956f'],
-      patternOpacity: 0.32,
+      patternOpacity: 0.36,
     },
     night: {
-      accentColor: '#f08200',
-      messageColors: ['#f59e3d', '#ba5020'],
-      wallpaperColors: ['#fec496', '#dd6cb9', '#962fbf', '#4f5bd5'],
-      patternOpacity: 0.5,
+      accentColor: '#f08224',
+      messageColors: ['#f59e3d', '#ba4e20'],
+      wallpaperColors: ['#f7b06d', '#d96c45', '#ffd085', '#9c3e26'],
+      patternOpacity: 0.62,
     },
   },
   {
-    id: 'theme:ocean',
-    emoticon: '🌊',
-    nameRu: 'Океан',
-    nameEn: 'Ocean',
+    id: 'theme:unicorn',
+    emoticon: '🦄',
+    nameRu: 'Космос',
+    nameEn: 'Cosmos',
+    patternUrl: './assets/tg-pattern-space.svg',
     day: {
-      accentColor: '#129489',
-      messageColors: ['#d7fbf2'],
-      wallpaperColors: ['#95e4d9', '#67c8c2', '#c3f2ea', '#5bb8bb'],
-      patternOpacity: 0.32,
+      accentColor: '#7e5fe5',
+      messageColors: ['#f2e4ff'],
+      wallpaperColors: ['#dec0fa', '#b797ee', '#ebd2fc', '#9d82e3'],
+      patternOpacity: 0.36,
     },
     night: {
-      accentColor: '#00c2ed',
-      messageColors: ['#2ea6cc', '#185c80'],
-      wallpaperColors: ['#4ad3f5', '#277bb0', '#7ae6ff', '#1b5582'],
-      patternOpacity: 0.48,
+      accentColor: '#9b6df7',
+      messageColors: ['#9f75ff', '#5743bd'],
+      wallpaperColors: ['#70b5f9', '#8a68eb', '#c68cf5', '#4b409c'],
+      patternOpacity: 0.64,
     },
   },
 ];
 
 export const TG_WALLPAPER_PRESETS: TgWallpaperPreset[] = [
-  { id: 'wp-night-lime', colors: ['#549940', '#96c959', '#3f7332', '#6fa646'], dark: true, patternOpacity: 0.72, angle: 135 },
-  { id: 'wp-night-aurora', colors: ['#3eb5c9', '#8a6ce0', '#e377b4', '#4688d6'], dark: true, patternOpacity: 0.75, angle: 135 },
-  { id: 'wp-night-amber', colors: ['#cf7c3c', '#8f5932', '#e09e55', '#6b3e24'], dark: true, patternOpacity: 0.72, angle: 135 },
-  { id: 'wp-night-frost', colors: ['#b8c9d6', '#7f99ad', '#dce7f0', '#637a8c'], dark: true, patternOpacity: 0.7, angle: 135 },
-  { id: 'wp-night-olive', colors: ['#a6b84b', '#5d8a42', '#d4cf63', '#496e38'], dark: true, patternOpacity: 0.72, angle: 135 },
-  { id: 'wp-night-space', colors: ['#6282b8', '#42598a', '#7da2db', '#344770'], dark: true, patternOpacity: 0.75, angle: 135 },
-  { id: 'wp-night-violet', colors: ['#fec496', '#dd6cb9', '#962fbf', '#4f5bd5'], dark: true, patternOpacity: 0.75, angle: 135 },
-  { id: 'wp-night-emerald', colors: ['#6cd98f', '#248c74', '#8fe8a8', '#1b635a'], dark: true, patternOpacity: 0.72, angle: 135 },
-  { id: 'wp-night-flame', colors: ['#f2985c', '#cf4462', '#f7b96a', '#8c2848'], dark: true, patternOpacity: 0.75, angle: 135 },
-  { id: 'wp-tinted-blue', colors: ['#1e3557', '#182036', '#1c4352', '#16263a'], dark: true, patternOpacity: 0.55, angle: 135 },
-  { id: 'wp-dark-crimson', colors: ['#d6569b', '#752360', '#f07eb8', '#4a1444'], dark: true, patternOpacity: 0.72, angle: 135 },
-  { id: 'wp-day-classic', colors: ['#dbddbb', '#6ba587', '#d5d88d', '#88b884'], dark: false, patternOpacity: 0.45, angle: 135 },
-  { id: 'wp-day-sky', colors: ['#b1e0fa', '#82b0d8', '#a0d8e8', '#e5f0f8'], dark: false, patternOpacity: 0.42, angle: 135 },
-  { id: 'wp-pastel-peach', colors: ['#eaa36e', '#f0e486', '#f29ebf', '#e8c06e'], dark: false, patternOpacity: 0.42, angle: 135 },
-  { id: 'wp-pastel-lavender', colors: ['#e4b2ea', '#8376c2', '#eab9d9', '#b493e6'], dark: false, patternOpacity: 0.45, angle: 135 },
+  { id: 'wp-night-lime', colors: ['#549940', '#96c959', '#3f7332', '#6fa646'], patternUrl: './assets/tg-pattern-duck.svg', dark: true, patternOpacity: 0.72, angle: 135 },
+  { id: 'wp-night-aurora', colors: ['#3eb5c9', '#8a6ce0', '#e377b4', '#4688d6'], patternUrl: './assets/tg-pattern-diamond.svg', dark: true, patternOpacity: 0.75, angle: 135 },
+  { id: 'wp-night-amber', colors: ['#cf7c3c', '#8f5932', '#e09e55', '#6b3e24'], patternUrl: './assets/tg-pattern-sweets.svg', dark: true, patternOpacity: 0.72, angle: 135 },
+  { id: 'wp-night-frost', colors: ['#b8c9d6', '#7f99ad', '#dce7f0', '#637a8c'], patternUrl: './assets/tg-pattern-love.svg', dark: true, patternOpacity: 0.72, angle: 135 },
+  { id: 'wp-night-olive', colors: ['#a6b84b', '#5d8a42', '#d4cf63', '#496e38'], patternUrl: './assets/tg-pattern-winter.svg', dark: true, patternOpacity: 0.72, angle: 135 },
+  { id: 'wp-night-space', colors: ['#6282b8', '#42598a', '#7da2db', '#344770'], patternUrl: './assets/tg-pattern-space.svg', dark: true, patternOpacity: 0.75, angle: 135 },
+  { id: 'wp-night-math', colors: ['#65d9a8', '#2c8a72', '#8ce8be', '#22695e'], patternUrl: './assets/tg-pattern-math.svg', dark: true, patternOpacity: 0.75, angle: 135 },
+  { id: 'wp-night-violet', colors: ['#fec496', '#dd6cb9', '#962fbf', '#4f5bd5'], patternUrl: './assets/tg-pattern.svg', dark: true, patternOpacity: 0.75, angle: 135 },
+  { id: 'wp-night-flame', colors: ['#f2985c', '#cf4462', '#f7b96a', '#8c2848'], patternUrl: './assets/tg-pattern-love.svg', dark: true, patternOpacity: 0.75, angle: 135 },
+  { id: 'wp-tinted-blue', colors: ['#1e3557', '#182036', '#1c4352', '#16263a'], patternUrl: './assets/tg-pattern.svg', dark: true, patternOpacity: 0.55, angle: 135 },
+  { id: 'wp-dark-crimson', colors: ['#d6569b', '#752360', '#f07eb8', '#4a1444'], patternUrl: './assets/tg-pattern-sweets.svg', dark: true, patternOpacity: 0.72, angle: 135 },
+  { id: 'wp-day-classic', colors: ['#dbddbb', '#6ba587', '#d5d88d', '#88b884'], patternUrl: './assets/tg-pattern.svg', dark: false, patternOpacity: 0.45, angle: 135 },
+  { id: 'wp-day-sky', colors: ['#b1e0fa', '#82b0d8', '#a0d8e8', '#e5f0f8'], patternUrl: './assets/tg-pattern-winter.svg', dark: false, patternOpacity: 0.42, angle: 135 },
+  { id: 'wp-pastel-peach', colors: ['#eaa36e', '#f0e486', '#f29ebf', '#e8c06e'], patternUrl: './assets/tg-pattern-duck.svg', dark: false, patternOpacity: 0.42, angle: 135 },
+  { id: 'wp-pastel-lavender', colors: ['#e4b2ea', '#8376c2', '#eab9d9', '#b493e6'], patternUrl: './assets/tg-pattern-space.svg', dark: false, patternOpacity: 0.45, angle: 135 },
 ];

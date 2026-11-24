@@ -28,6 +28,7 @@ export interface ProfileScreenProps {
   chatId: string;
   onClose: () => void;
   isMobileView?: boolean;
+  isDocked?: boolean;
   onLinkClick?: (url: string) => void;
 }
 

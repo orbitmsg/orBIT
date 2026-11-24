@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import {
   Download,
@@ -43,6 +44,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
+  const [slideDirection, setSlideDirection] = useState<1 | -1 | 0>(0);
   const [rotation, setRotation] = useState(0);
   const [zoomScale, setZoomScale] = useState(1);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
@@ -120,6 +122,27 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
 
   const carouselRef = useRef<HTMLDivElement>(null);
   const optionsMenuRef = useRef<HTMLDivElement>(null);
+
+  const navigateToIndex = useCallback((nextIdx: number) => {
+    setCurrentIndex((prev) => {
+      if (nextIdx === prev) return prev;
+      setSlideDirection(nextIdx > prev ? 1 : -1);
+      return nextIdx;
+    });
+    setRotation(0);
+    setZoomScale(1);
+    setPanOffset({ x: 0, y: 0 });
+  }, []);
+
+  useEffect(() => {
+    const container = carouselRef.current;
+    if (!container) return;
+    const selectedEl = container.querySelector('[data-selected="true"]') as HTMLElement | null;
+    if (selectedEl) {
+      const targetLeft = selectedEl.offsetLeft - container.clientWidth / 2 + selectedEl.clientWidth / 2;
+      container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+    }
+  }, [currentIndex]);
 
   const resetIdleTimer = useCallback(() => {
     setAreControlsVisible(true);
@@ -421,10 +444,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
           videoRef.current.currentTime = Math.max(0, videoRef.current.currentTime - 5);
           setCurrentTime(videoRef.current.currentTime);
         } else if (currentIndex > 0) {
-          setCurrentIndex((idx) => idx - 1);
-          setRotation(0);
-          setZoomScale(1);
-          setPanOffset({ x: 0, y: 0 });
+          navigateToIndex(currentIndex - 1);
         }
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
@@ -432,10 +452,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
           videoRef.current.currentTime = Math.min(duration || 10000, videoRef.current.currentTime + 5);
           setCurrentTime(videoRef.current.currentTime);
         } else if (currentIndex < items.length - 1) {
-          setCurrentIndex((idx) => idx + 1);
-          setRotation(0);
-          setZoomScale(1);
-          setPanOffset({ x: 0, y: 0 });
+          navigateToIndex(currentIndex + 1);
         }
       } else if (e.key === ' ' && isVideo && videoRef.current) {
         e.preventDefault();
@@ -549,19 +566,13 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
 
     navigator.mediaSession.setActionHandler('previoustrack', () => {
       if (currentIndexRef.current > 0) {
-        setCurrentIndex(currentIndexRef.current - 1);
-        setRotation(0);
-        setZoomScale(1);
-        setPanOffset({ x: 0, y: 0 });
+        navigateToIndex(currentIndexRef.current - 1);
       }
     });
 
     navigator.mediaSession.setActionHandler('nexttrack', () => {
       if (currentIndexRef.current < itemsRef.current.length - 1) {
-        setCurrentIndex(currentIndexRef.current + 1);
-        setRotation(0);
-        setZoomScale(1);
-        setPanOffset({ x: 0, y: 0 });
+        navigateToIndex(currentIndexRef.current + 1);
       }
     });
 
@@ -1069,10 +1080,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
           onClick={(e) => {
             e.stopPropagation();
             if (currentIndex > 0) {
-              setCurrentIndex((i) => i - 1);
-              setRotation(0);
-              setZoomScale(1);
-              setPanOffset({ x: 0, y: 0 });
+              navigateToIndex(currentIndex - 1);
             }
           }}
           disabled={currentIndex === 0}
@@ -1117,10 +1125,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
           onClick={(e) => {
             e.stopPropagation();
             if (currentIndex < items.length - 1) {
-              setCurrentIndex((i) => i + 1);
-              setRotation(0);
-              setZoomScale(1);
-              setPanOffset({ x: 0, y: 0 });
+              navigateToIndex(currentIndex + 1);
             }
           }}
           disabled={currentIndex === items.length - 1}
@@ -1178,6 +1183,37 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
           boxSizing: 'border-box',
         }}
       >
+        <AnimatePresence mode="popLayout" initial={false} custom={slideDirection}>
+          <motion.div
+            key={currentIndex}
+            custom={slideDirection}
+            variants={{
+              enter: (dir: number) => ({
+                x: dir === 0 ? 0 : dir > 0 ? 180 : -180,
+                opacity: dir === 0 ? 1 : 0,
+              }),
+              center: {
+                x: 0,
+                opacity: 1,
+              },
+              exit: (dir: number) => ({
+                x: dir === 0 ? 0 : dir > 0 ? -180 : 180,
+                opacity: 0,
+              }),
+            }}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            style={{
+              width: '100%',
+              height: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              pointerEvents: 'none',
+            }}
+          >
         {displaySrc ? (
           isVideo ? (
             <div
@@ -1576,6 +1612,8 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
             )}
           </div>
         ) : null}
+          </motion.div>
+        </AnimatePresence>
       </div>
 
       {isVideo && (
@@ -1657,10 +1695,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
                     isSelected={globalIdx === currentIndex}
                     onClick={() => {
                       if (globalIdx !== -1) {
-                        setCurrentIndex(globalIdx);
-                        setRotation(0);
-                        setZoomScale(1);
-                        setPanOffset({ x: 0, y: 0 });
+                        navigateToIndex(globalIdx);
                       }
                     }}
                   />

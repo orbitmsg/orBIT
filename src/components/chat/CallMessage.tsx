@@ -22,6 +22,7 @@ export const CallMessage = memo(
   }: CallMessageProps) => {
     const { t } = useTranslation();
     const bubbleRadius = useChatStore((state) => state.bubbleRadius);
+    const timeFormat = useChatStore((state) => state.timeFormat);
 
     const parts = msg.text.split(', ');
     const directionPart = parts[0].replace(/^\[Call\]\s/, '');
@@ -51,7 +52,7 @@ export const CallMessage = memo(
       mainText = isOutgoing ? t('call.outgoing_call') : t('call.incoming_call');
     }
 
-    const timeStr = formatTimeOfDay(msg.time);
+    const timeStr = formatTimeOfDay(msg.time, timeFormat);
 
     let durationDisplay = '';
     if (showDuration) {

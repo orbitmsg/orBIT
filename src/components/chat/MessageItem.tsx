@@ -44,12 +44,13 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
     const activeChat = activeChatProp || storeActiveChat;
     const emojiAutoplayChat = useChatStore((s) => s.emojiAutoplayChat);
     const chatElementAnimations = useChatStore((s) => s.chatElementAnimations);
+    const timeFormat = useChatStore((s) => s.timeFormat);
     const isEmojiAnimationEnabled = Boolean(emojiAutoplayChat && chatElementAnimations !== false);
     const parsed = useMemo(() => parseReplyChain(msg.text), [msg.text]);
     const isEmoji = useMemo(() => isEmojiOnly(parsed.body) && parsed.body.trim().length > 0, [parsed.body]);
     const emojiCount = useMemo(() => (isEmoji ? countEmojis(parsed.body) : 0), [parsed.body, isEmoji]);
 
-    const timeStr = useMemo(() => formatTimeOfDay(msg.time), [msg.time]);
+    const timeStr = useMemo(() => formatTimeOfDay(msg.time, timeFormat), [msg.time, timeFormat]);
 
     const bubbleFontSize = useMemo(() => {
       if (isEmoji) {

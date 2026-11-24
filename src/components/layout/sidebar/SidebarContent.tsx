@@ -110,7 +110,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
   const isCallMinimized = useCallStore((s) => s.isMinimized);
   const isInChatSearch = Boolean(inChatSearch?.isOpen);
 
-  const surfaceTint = '#232428';
+  const surfaceTint = 'var(--surface-container, #212121)';
 
   const [isBurgerMenuOpen, setIsBurgerMenuOpen] = useState(false);
   const burgerMenuRef = useRef<HTMLDivElement>(null);
@@ -227,12 +227,12 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                 ref={burgerBtnRef}
                 onClick={() => setIsBurgerMenuOpen((prev) => !prev)}
                 aria-label={t('mainMenu.open_menu', 'Открыть меню')}
-                className="flex items-center justify-center cursor-pointer transition-all active:scale-95 text-[var(--text-dim,#aaaaaa)] hover:text-[var(--text-main,#ffffff)] hover:bg-[rgba(255,255,255,0.08)] rounded-full shrink-0"
+                className="flex items-center justify-center cursor-pointer transition-all active:scale-95 text-[var(--text-dim,#aaaaaa)] hover:text-[var(--text-main,#ffffff)] hover:bg-[var(--surface-hover,rgba(255,255,255,0.08))] rounded-full shrink-0"
                 style={{
                   width: '38px',
                   height: '38px',
                   border: 'none',
-                  background: isBurgerMenuOpen ? 'rgba(255, 255, 255, 0.1)' : 'transparent',
+                  background: isBurgerMenuOpen ? 'var(--surface-active, rgba(255, 255, 255, 0.1))' : 'transparent',
                   outline: 'none',
                   padding: 0,
                 }}
@@ -245,20 +245,20 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                 style={{
                   height: '38px',
                   borderRadius: '9999px',
-                  backgroundColor: 'rgba(0, 0, 0, 0.28)',
+                  backgroundColor: 'var(--surface-container-soft, rgba(0, 0, 0, 0.24))',
                   border: 'none',
                   outline: 'none',
                   boxSizing: 'border-box',
                 }}
               >
-                <Search size={16} className="text-[#8e8e93] shrink-0" />
+                <Search size={16} className="text-[var(--text-dim,#8e8e93)] shrink-0" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t('search.placeholder', 'Поиск')}
                   aria-label={t('search.placeholder', 'Поиск')}
-                  className="w-full bg-transparent border-none outline-none text-[13.5px] text-[var(--text-main,#ffffff)] placeholder-[#8e8e93]"
+                  className="w-full bg-transparent border-none outline-none text-[13.5px] text-[var(--text-main,#ffffff)] placeholder-[var(--text-dim,#8e8e93)]"
                   style={{ lineHeight: '18px' }}
                 />
                 {searchQuery && (
@@ -308,20 +308,20 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
               {isBurgerMenuOpen && (
                 <motion.div
                   ref={burgerMenuRef}
-                  initial={{ opacity: 0, scale: 0.95, y: -4 }}
+                  initial={{ opacity: 0, scale: 0.94, y: -6 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95, y: -4 }}
-                  transition={{ duration: 0.12 }}
-                  className="absolute top-[48px] left-[10px] z-[300] select-none overflow-hidden flex flex-col"
+                  exit={{ opacity: 0, scale: 0.94, y: -6 }}
+                  transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+                  className="absolute top-[50px] left-[8px] z-[300] select-none overflow-hidden flex flex-col"
                   style={{
                     minWidth: '240px',
-                    backgroundColor: '#212121',
-                    backdropFilter: 'blur(20px)',
-                    WebkitBackdropFilter: 'blur(20px)',
-                    borderRadius: '12px',
-                    border: '1px solid rgba(255, 255, 255, 0.08)',
-                    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.5), 0 0 1px rgba(255, 255, 255, 0.1)',
-                    padding: '6px 4px',
+                    backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.78))',
+                    backdropFilter: 'blur(50px) saturate(1.4)',
+                    WebkitBackdropFilter: 'blur(50px) saturate(1.4)',
+                    borderRadius: '16px',
+                    border: 'var(--tg-menu-border, 1px solid rgba(255, 255, 255, 0.08))',
+                    boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.42), 0 0 1px rgba(255, 255, 255, 0.08))',
+                    padding: '6px',
                   }}
                   onClick={(e) => e.stopPropagation()}
                 >
@@ -329,13 +329,27 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                     type="button"
                     onClick={() => {
                       setIsBurgerMenuOpen(false);
+                      onOpenProfile?.();
+                    }}
+                    aria-label={t('mainMenu.my_profile', 'Мой профиль')}
+                    className="w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium transition-colors hover:bg-[var(--tg-menu-item-hover,rgba(255,255,255,0.08))] active:scale-[0.98] rounded-[12px] text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
+                    style={{ background: 'transparent' }}
+                  >
+                    <User size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
+                    <span className="truncate">{t('mainMenu.my_profile', 'Мой профиль')}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsBurgerMenuOpen(false);
                       handleOpenSavedMessages();
                     }}
                     aria-label={t('mainMenu.saved_messages', 'Избранное')}
-                    className="w-full flex items-center gap-4 px-3.5 h-[42px] text-[14px] font-normal transition-all hover:bg-[rgba(255,255,255,0.08)] active:scale-[0.98] rounded-lg text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
+                    className="w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium transition-colors hover:bg-[var(--tg-menu-item-hover,rgba(255,255,255,0.08))] active:scale-[0.98] rounded-[12px] text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
                     style={{ background: 'transparent' }}
                   >
-                    <Bookmark size={20} className="text-[#aaaaaa] shrink-0" />
+                    <Bookmark size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
                     <span className="truncate">{t('mainMenu.saved_messages', 'Избранное')}</span>
                   </button>
 
@@ -343,15 +357,17 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                     type="button"
                     onClick={() => {
                       setIsBurgerMenuOpen(false);
-                      onOpenProfile?.();
+                      onOpenSettings?.();
                     }}
-                    aria-label={t('mainMenu.my_profile', 'Мой профиль')}
-                    className="w-full flex items-center gap-4 px-3.5 h-[42px] text-[14px] font-normal transition-all hover:bg-[rgba(255,255,255,0.08)] active:scale-[0.98] rounded-lg text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
+                    aria-label={t('mainMenu.settings', 'Настройки')}
+                    className="w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium transition-colors hover:bg-[var(--tg-menu-item-hover,rgba(255,255,255,0.08))] active:scale-[0.98] rounded-[12px] text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
                     style={{ background: 'transparent' }}
                   >
-                    <User size={20} className="text-[#aaaaaa] shrink-0" />
-                    <span className="truncate">{t('mainMenu.my_profile', 'Мой профиль')}</span>
+                    <Settings size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
+                    <span className="truncate">{t('mainMenu.settings', 'Настройки')}</span>
                   </button>
+
+                  <div className="w-full my-1" style={{ height: '1px', backgroundColor: 'var(--border-color, rgba(255, 255, 255, 0.08))' }} />
 
                   <button
                     type="button"
@@ -360,14 +376,12 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                       onOpenAddFriend?.();
                     }}
                     aria-label={t('mainMenu.add_friend', 'Добавить друга')}
-                    className="w-full flex items-center gap-4 px-3.5 h-[42px] text-[14px] font-normal transition-all hover:bg-[rgba(255,255,255,0.08)] active:scale-[0.98] rounded-lg text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
+                    className="w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium transition-colors hover:bg-[var(--tg-menu-item-hover,rgba(255,255,255,0.08))] active:scale-[0.98] rounded-[12px] text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
                     style={{ background: 'transparent' }}
                   >
-                    <UserPlus size={20} className="text-[#aaaaaa] shrink-0" />
+                    <UserPlus size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
                     <span className="truncate">{t('mainMenu.add_friend', 'Добавить друга')}</span>
                   </button>
-
-                  <div className="w-full my-1" style={{ height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.08)' }} />
 
                   <button
                     type="button"
@@ -376,10 +390,10 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                       _onOpenCreateGroup?.();
                     }}
                     aria-label={t('mainMenu.create_group', 'Создать группу')}
-                    className="w-full flex items-center gap-4 px-3.5 h-[42px] text-[14px] font-normal transition-all hover:bg-[rgba(255,255,255,0.08)] active:scale-[0.98] rounded-lg text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
+                    className="w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium transition-colors hover:bg-[var(--tg-menu-item-hover,rgba(255,255,255,0.08))] active:scale-[0.98] rounded-[12px] text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
                     style={{ background: 'transparent' }}
                   >
-                    <Users size={20} className="text-[#aaaaaa] shrink-0" />
+                    <Users size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
                     <span className="truncate">{t('mainMenu.create_group', 'Создать группу')}</span>
                   </button>
 
@@ -391,32 +405,16 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                         _onOpenCreateChannel();
                       }}
                       aria-label={t('mainMenu.create_channel', 'Создать канал')}
-                      className="w-full flex items-center gap-4 px-3.5 h-[42px] text-[14px] font-normal transition-all hover:bg-[rgba(255,255,255,0.08)] active:scale-[0.98] rounded-lg text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
+                      className="w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium transition-colors hover:bg-[var(--tg-menu-item-hover,rgba(255,255,255,0.08))] active:scale-[0.98] rounded-[12px] text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
                       style={{ background: 'transparent' }}
                     >
-                      <Radio size={20} className="text-[#aaaaaa] shrink-0" />
+                      <Radio size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
                       <span className="truncate">{t('mainMenu.create_channel', 'Создать канал')}</span>
                     </button>
                   )}
 
-                  <div className="w-full my-1" style={{ height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.08)' }} />
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsBurgerMenuOpen(false);
-                      onOpenSettings?.();
-                    }}
-                    aria-label={t('mainMenu.settings', 'Настройки')}
-                    className="w-full flex items-center gap-4 px-3.5 h-[42px] text-[14px] font-normal transition-all hover:bg-[rgba(255,255,255,0.08)] active:scale-[0.98] rounded-lg text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
-                    style={{ background: 'transparent' }}
-                  >
-                    <Settings size={20} className="text-[#aaaaaa] shrink-0" />
-                    <span className="truncate">{t('mainMenu.settings', 'Настройки')}</span>
-                  </button>
-
-                  <div className="w-full my-1" style={{ height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.08)' }} />
-                  <div className="w-full py-1 text-center text-[11px] text-[#707579] select-none pointer-events-none">
+                  <div className="w-full my-1" style={{ height: '1px', backgroundColor: 'var(--border-color, rgba(255, 255, 255, 0.08))' }} />
+                  <div className="w-full py-1 text-center text-[11px] text-[var(--text-dim,#707579)] select-none pointer-events-none">
                     orBIT Desktop
                   </div>
                 </motion.div>

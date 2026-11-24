@@ -10,29 +10,12 @@ import { sqliteStorage } from '../services/sqliteStorage';
 import { getAuthStoreState } from './authStoreRef';
 
 import {
-  RotationSpeed,
-  FontFamily,
   FONT_MAP,
-  Language,
-  HeaderTitleOption,
-  NotificationPosition,
-  NotificationPreviewTheme,
-  IconOption,
-  ChatAction,
-  ChatTypingUser,
-  MediaItem,
-  AudioMetadata,
-  LinkPreviewData,
-  ForwardedFrom,
   ChatFolder,
   Message,
-  ChatMember,
   UserProfile,
   isMessageOutgoing,
   Chat,
-  IncomingFriendRequest,
-  ActiveProxyInfo,
-  InChatSearchState,
   TEXT_SCALE_MIN,
   TEXT_SCALE_MAX,
   MAX_MESSAGES_PER_CHAT,
@@ -64,8 +47,11 @@ export type {
   IncomingFriendRequest,
   ActiveProxyInfo,
   InChatSearchState,
+  DistanceUnit,
+  TimeFormatOption,
+  ChatBackgroundConfig,
   ChatState,
-};
+} from './chat/types';
 export {
   FONT_MAP,
   isMessageOutgoing,
@@ -187,9 +173,14 @@ export const useChatStore = create<ChatState>()(
       messagesByChatId: {},
       deletingMessageIds: {},
       passcode: null,
-      currentTheme: 'system',
+      currentTheme: 'night',
       themeTintId: DEFAULT_THEME_TINT_ID,
-      chatColor: getThemeTintById(DEFAULT_THEME_TINT_ID)[resolveThemeMode('system')].bubbleOwnBg,
+      chatColor: '#8774E1',
+      tgThemePresetId: '',
+      increaseContrast: false,
+      distanceUnit: 'kilometers',
+      timeFormat: 'h23',
+      chatBackground: null,
       currentView: 'chats',
       dotOverlay: true,
       blurProtection: false,
@@ -1608,33 +1599,40 @@ export const useChatStore = create<ChatState>()(
       setPasscode: (code) => set({ passcode: code }),
       setTheme: (theme) => {
         const state = get();
-        const tint = getThemeTintById(state.themeTintId);
-        const prevTintDefault = state.chatColor === tint.dark.bubbleOwnBg || state.chatColor === tint.light.bubbleOwnBg;
-        const nextMode = resolveThemeMode(theme);
-        const nextChatColor = prevTintDefault ? tint[nextMode].bubbleOwnBg : state.chatColor;
-        set({ currentTheme: theme, chatColor: nextChatColor });
-        applyThemeToRoot(theme, nextChatColor, tint.id);
+        set({ currentTheme: theme });
+        applyThemeToRoot(theme, state.chatColor, state.themeTintId, state.tgThemePresetId, state.increaseContrast);
       },
       setThemeTint: (tintId) => {
         const state = get();
         const tint = getThemeTintById(tintId);
         const resolvedMode = resolveThemeMode(state.currentTheme);
         const nextChatColor = tint[resolvedMode].bubbleOwnBg;
-        set({ themeTintId: tint.id, chatColor: nextChatColor });
-        applyThemeToRoot(state.currentTheme, nextChatColor, tint.id);
+        set({ themeTintId: tint.id, chatColor: nextChatColor, tgThemePresetId: '' });
+        applyThemeToRoot(state.currentTheme, nextChatColor, tint.id, '', state.increaseContrast);
       },
       setChatColor: (color) => {
-        set({ chatColor: color });
-        applyThemeToRoot(get().currentTheme, color, get().themeTintId);
+        const state = get();
+        set({ chatColor: color, tgThemePresetId: '' });
+        applyThemeToRoot(state.currentTheme, color, state.themeTintId, '', state.increaseContrast);
       },
       resetChatColor: () => {
         const state = get();
-        const tint = getThemeTintById(state.themeTintId);
-        const resolvedMode = resolveThemeMode(state.currentTheme);
-        const nextChatColor = tint[resolvedMode].bubbleOwnBg;
-        set({ chatColor: nextChatColor });
-        applyThemeToRoot(state.currentTheme, nextChatColor, tint.id);
+        set({ chatColor: '', tgThemePresetId: '' });
+        applyThemeToRoot(state.currentTheme, '', state.themeTintId, '', state.increaseContrast);
       },
+      setTgThemePresetId: (presetId) => {
+        const state = get();
+        set({ tgThemePresetId: presetId, chatColor: '' });
+        applyThemeToRoot(state.currentTheme, '', state.themeTintId, presetId, state.increaseContrast);
+      },
+      setIncreaseContrast: (enabled) => {
+        const state = get();
+        set({ increaseContrast: enabled });
+        applyThemeToRoot(state.currentTheme, state.chatColor, state.themeTintId, state.tgThemePresetId, enabled);
+      },
+      setDistanceUnit: (unit) => set({ distanceUnit: unit }),
+      setTimeFormat: (format) => set({ timeFormat: format }),
+      setChatBackground: (bg) => set({ chatBackground: bg }),
       toggleDots: () => set((state) => ({ dotOverlay: !state.dotOverlay })),
       setCurrentView: (view) => set({ currentView: view }),
       initialSettingsTab: 'main',

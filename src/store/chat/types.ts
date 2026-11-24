@@ -380,6 +380,16 @@ export function clampTextScale(value: number): number {
   return Math.min(TEXT_SCALE_MAX, Math.max(TEXT_SCALE_MIN, n));
 }
 
+export type DistanceUnit = 'kilometers' | 'miles';
+export type TimeFormatOption = 'h12' | 'h23';
+
+export interface ChatBackgroundConfig {
+  type: 'default' | 'color' | 'gradient' | 'image';
+  value: string;
+  blur: boolean;
+  angle?: number;
+}
+
 export interface ChatState {
   usersById: Record<string, UserProfile>;
   setUserProfile: (userId: string, profile: Partial<UserProfile> & { nickname?: string }) => void;
@@ -398,6 +408,11 @@ export interface ChatState {
   currentTheme: ThemeId;
   themeTintId: string;
   chatColor: string;
+  tgThemePresetId: string;
+  increaseContrast: boolean;
+  distanceUnit: DistanceUnit;
+  timeFormat: TimeFormatOption;
+  chatBackground: ChatBackgroundConfig | null;
   currentView: 'chats' | 'settings' | 'explore';
   dotOverlay: boolean;
   blurProtection: boolean;
@@ -592,6 +607,11 @@ export interface ChatState {
   setThemeTint: (tintId: string) => void;
   setChatColor: (color: string) => void;
   resetChatColor: () => void;
+  setTgThemePresetId: (presetId: string) => void;
+  setIncreaseContrast: (enabled: boolean) => void;
+  setDistanceUnit: (unit: DistanceUnit) => void;
+  setTimeFormat: (format: TimeFormatOption) => void;
+  setChatBackground: (bg: ChatBackgroundConfig | null) => void;
   toggleDots: () => void;
   setCurrentView: (view: 'chats' | 'settings' | 'explore') => void;
   initialSettingsTab?: string;

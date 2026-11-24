@@ -141,8 +141,20 @@ export function countEmojis(text: string): number {
   return count;
 }
 
-export function formatTimeOfDay(timestamp: number): string {
+export function formatTimeOfDay(timestamp: number, timeFormat?: 'h12' | 'h23'): string {
   const date = new Date(timestamp);
+  const resolvedFormat =
+    timeFormat ||
+    (typeof document !== 'undefined' && document.documentElement.dataset.timeFormat === 'h12'
+      ? 'h12'
+      : 'h23');
+  if (resolvedFormat === 'h12') {
+    const rawHours = date.getHours();
+    const period = rawHours >= 12 ? 'PM' : 'AM';
+    const hours12 = rawHours % 12 || 12;
+    const minutes = date.getMinutes().toString().padStart(2, '0');
+    return `${hours12}:${minutes} ${period}`;
+  }
   const hours = date.getHours().toString().padStart(2, '0');
   const minutes = date.getMinutes().toString().padStart(2, '0');
   return `${hours}:${minutes}`;

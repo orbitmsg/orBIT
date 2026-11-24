@@ -12,8 +12,8 @@ import {
   type Language,
 } from '../../../store/useChatStore';
 import { useShallow } from 'zustand/react/shallow';
-import { DEFAULT_CHAT_COLOR, resolveThemeMode, type ThemeId } from '../../../theme';
-import { getThemeTintById } from '../../../themes';
+import { DEFAULT_CHAT_COLOR, resolveTgBaseTheme, type ThemeId } from '../../../theme';
+import { TG_CHAT_THEMES } from '../../../themes/tgWebKPresets';
 import { sqliteStorage } from '../../../services/sqliteStorage';
 
 interface SettingsRestartModalProps {
@@ -302,26 +302,61 @@ export const ChatBubblePreview: React.FC<ChatBubblePreviewProps> = ({
   bubbleRadius,
   chatColor,
   currentTheme,
-  themeTintId,
 }) => {
   const { t } = useTranslation();
-  const resolvedMode = resolveThemeMode(currentTheme);
-  const tint = getThemeTintById(themeTintId);
-  const tintTokens = tint[resolvedMode];
+  const chatBackground = useChatStore((s) => s.chatBackground);
+  const tgThemePresetId = useChatStore((s) => s.tgThemePresetId);
+  const timeFormat = useChatStore((s) => s.timeFormat);
   const activeFont = FONT_MAP[fontFamily] || FONT_MAP.system;
   const scaleFactor = (Number.isFinite(textScale) && textScale > 0 ? textScale : 100) / 100;
-  const ownBubbleBg = chatColor || tintTokens.bubbleOwnBg || DEFAULT_CHAT_COLOR;
+  const resolvedBase = resolveTgBaseTheme(currentTheme);
+  const activePreset = tgThemePresetId ? TG_CHAT_THEMES.find((p) => p.id === tgThemePresetId) : undefined;
+  const presetVariant = activePreset
+    ? resolvedBase === 'day' || resolvedBase === 'light'
+      ? activePreset.day
+      : activePreset.night
+    : undefined;
+  const ownBubbleBg = chatColor || 'var(--chat-bubble-own-bg, var(--accent-color, #8774E1))' || DEFAULT_CHAT_COLOR;
+
+  const previewBgStyle: React.CSSProperties = (() => {
+    if (chatBackground?.type === 'color' && chatBackground.value) {
+      return { backgroundColor: chatBackground.value };
+    }
+    if (chatBackground?.type === 'gradient' && chatBackground.value) {
+      return { backgroundImage: chatBackground.value };
+    }
+    if (chatBackground?.type === 'image' && chatBackground.value) {
+      return {
+        backgroundImage: `url(${chatBackground.value})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+      };
+    }
+    if (presetVariant && presetVariant.wallpaperColors.length >= 2) {
+      return {
+        backgroundImage: `linear-gradient(155deg, ${presetVariant.wallpaperColors.join(', ')})`,
+      };
+    }
+    return {
+      backgroundColor: 'var(--bg-primary, #181818)',
+    };
+  })();
+
+  const incomingTime = timeFormat === 'h12' ? '8:19 PM' : '20:19';
+  const outgoingTime = timeFormat === 'h12' ? '8:20 PM' : '20:20';
 
   return (
     <div
       style={{
+        position: 'relative',
+        overflow: 'hidden',
         display: 'flex',
         flexDirection: 'column',
         gap: 10,
         padding: '14px 14px',
-        backgroundColor: tintTokens.bgPrimary,
-        borderRadius: 10,
-        border: `1px solid ${tintTokens.borderColor}`,
+        ...previewBgStyle,
+        borderRadius: 12,
+        border: '1px solid var(--border-color)',
         transition: 'background-color 180ms ease, border-color 180ms ease',
       }}
     >
@@ -334,7 +369,7 @@ export const ChatBubblePreview: React.FC<ChatBubblePreviewProps> = ({
           minWidth: '50px',
           padding: '7px 12px 7px 11px',
           borderRadius: `${bubbleRadius}px`,
-          background: tintTokens.bubbleIncomingBg,
+          background: 'var(--chat-bubble-incoming-bg, #212121)',
           color: 'var(--chat-bubble-incoming-text, var(--text-main))',
           fontSize: `calc(13px * ${scaleFactor})`,
           transition: 'background 180ms ease, border-radius 120ms ease, color 180ms ease',
@@ -381,7 +416,7 @@ export const ChatBubblePreview: React.FC<ChatBubblePreviewProps> = ({
                 lineHeight: 1,
               }}
             >
-              20:19
+              {incomingTime}
             </span>
           </span>
           <div style={{ clear: 'both' }} />
@@ -397,7 +432,7 @@ export const ChatBubblePreview: React.FC<ChatBubblePreviewProps> = ({
           minWidth: '50px',
           padding: '7px 12px 7px 11px',
           borderRadius: `${bubbleRadius}px`,
-          background: ownBubbleBg,
+          background: 'var(--chat-bubble-own-bg, ' + ownBubbleBg + ')',
           color: 'var(--bubble-own-text, #ffffff)',
           fontSize: `calc(13px * ${scaleFactor})`,
           transition: 'background 180ms ease, border-radius 120ms ease',
@@ -444,7 +479,7 @@ export const ChatBubblePreview: React.FC<ChatBubblePreviewProps> = ({
                 lineHeight: 1,
               }}
             >
-              20:20
+              {outgoingTime}
               <span
                 style={{
                   display: 'inline-flex',

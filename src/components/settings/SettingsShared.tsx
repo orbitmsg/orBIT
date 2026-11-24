@@ -13,18 +13,18 @@ export const QrCodeMiniIcon: React.FC<{ size?: number; color?: string }> = ({ si
 );
 
 export const MD3 = {
-  bg:            '#232428',
-  surface:       'var(--surface-container-soft, rgba(0, 0, 0, 0.22))',
-  surfaceVar:    'var(--md-surface-var,   var(--surface-container-strong, #342e47))',
-  outline:       'var(--md-outline,       var(--border-color, rgba(255,255,255,0.12)))',
-  outlineMed:    'var(--md-outline-med,   var(--border-color, rgba(255,255,255,0.20)))',
-  onSurface:     'var(--md-on-surface,    var(--text-main, #dbdee1))',
-  onSurfaceVar:  'var(--md-on-surface-var,var(--text-dim, #949ba4))',
-  primary:       'var(--md-primary,       var(--accent-color, #9b7dd4))',
-  onPrimary:     'var(--md-on-primary,    var(--accent-on-color, #ffffff))',
-  primaryCont:   'var(--md-primary-cont,  var(--surface-active, #42345e))',
-  error:         'var(--md-error,         #ff595a)',
-  errorCont:    'var(--md-error-cont,    rgba(255,89,90,0.12))',
+  bg:            'var(--settings-bg, #181818)',
+  surface:       'var(--settings-surface, #212121)',
+  surfaceVar:    'var(--md-surface-var, var(--surface-container-strong, #2c2c2c))',
+  outline:       'var(--md-outline, var(--border-color, rgba(255,255,255,0.08)))',
+  outlineMed:    'var(--md-outline-med, var(--border-color, rgba(255,255,255,0.16)))',
+  onSurface:     'var(--md-on-surface, var(--text-main, #ffffff))',
+  onSurfaceVar:  'var(--md-on-surface-var, var(--text-dim, #aaaaaa))',
+  primary:       'var(--md-primary, var(--accent-color, #8774E1))',
+  onPrimary:     'var(--md-on-primary, var(--accent-on-color, #ffffff))',
+  primaryCont:   'var(--md-primary-cont, var(--surface-active, rgba(135, 116, 225, 0.16)))',
+  error:         'var(--md-error, #ff595a)',
+  errorCont:     'var(--md-error-cont, rgba(255,89,90,0.12))',
 };
 
 export const GLOBAL_CSS = `
@@ -286,10 +286,10 @@ export const TogglePill = ({
 export const SectionHeader = ({ title, style }: { title: string; style?: React.CSSProperties }) => (
   <div
     style={{
-      fontSize: 12,
+      fontSize: 13,
       fontWeight: 600,
-      color: MD3.onSurfaceVar,
-      padding: '0 20px',
+      color: 'var(--accent-text, var(--accent-color, #8774E1))',
+      padding: '0 22px',
       marginBottom: 8,
       userSelect: 'none',
       letterSpacing: '0.01em',
@@ -304,14 +304,15 @@ export const Block = ({ children, style }: { children: ReactNode; style?: React.
   <div
     style={{
       backgroundColor: MD3.surface,
-      width: 'calc(100% - 20px)',
-      margin: '0 10px',
-      borderRadius: '10px',
+      width: 'calc(100% - 16px)',
+      margin: '0 8px',
+      borderRadius: '16px',
       overflow: 'hidden',
       display: 'flex',
       flexDirection: 'column',
       padding: '4px 0',
       boxSizing: 'border-box',
+      boxShadow: '0 1px 3px rgba(0, 0, 0, 0.12)',
       ...style,
     }}
   >
@@ -807,4 +808,4 @@ export const HotkeySwitch = ({
   );
 };
 
-export type TabId = 'main' | 'myAccount' | 'security' | 'connection' | 'chats' | 'calls' | 'font' | 'dataMemory' | 'energy' | 'notifications' | 'language' | 'preferences' | 'password' | 'qrCode' | 'backup' | 'cloudBackup' | 'pcBackup' | 'orbitaKey' | 'folders';
+export type TabId = 'main' | 'myAccount' | 'security' | 'connection' | 'chats' | 'chatBackground' | 'calls' | 'font' | 'dataMemory' | 'energy' | 'notifications' | 'language' | 'preferences' | 'password' | 'qrCode' | 'backup' | 'cloudBackup' | 'pcBackup' | 'orbitaKey' | 'folders';

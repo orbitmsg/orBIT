@@ -61,6 +61,8 @@ import {
 import { broadcastProfileUpdate } from '../settings/broadcastProfileUpdate';
 import { PrivacySettingsScreen } from '../settings/PrivacySettingsScreen';
 import { PasswordSettingsScreen } from '../settings/PasswordSettingsScreen';
+import { Search, MoreVertical, Pencil, QrCode, Trash2, X } from 'lucide-react';
+import { ChatBackgroundSettings } from '../settings/ChatBackgroundSettings';
 import {  BubbleSlider, ChatSettingsTab,
 } from '../settings/AppearanceSettings';
 import { CallsTab } from '../settings/tabs/CallsTab';
@@ -627,25 +629,69 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   const tabTitles: Record<string, string> = {
-    myAccount:     t('settings.my_account', 'Мой аккаунт'),
-    security:      t('settings.privacy'),
-    password:      securityService.isPasswordSet() ? t('security.modal_title_change') : t('security.modal_title_set'),
-    connection:    t('settings.connection'),
-    chats:         t('settings.chat_settings', 'Настройка чатов'),
-    calls:         t('settings.calls'),
-    font:          t('settings.chat_settings', 'Настройка чатов'),
-    dataMemory:    t('settings.data_memory'),
-    energy:        t('settings.energy_and_animations', 'Заряд батареи и анимации'),
-    notifications: t('settings.notifications_and_sounds') || 'Уведомления и звуки',
-    language:      t('settings.language'),
-    preferences:   t('settings.preferences'),
-    qrCode:        t('qrModal.title', 'Получить QR-код'),
-    backup:        t('backup.title', 'Резервные копии'),
-    cloudBackup:   t('backup.title', 'Резервные копии'),
-    pcBackup:      t('backup.title', 'Резервные копии'),
-    orbitaKey:     t('security.orbita_key_screen_title', 'Настройка Orbita Key'),
-    folders:       t('settings.chat_folders', 'Папки с чатами'),
+    myAccount:      t('settings.my_account', 'Мой аккаунт'),
+    security:       t('settings.privacy'),
+    password:       securityService.isPasswordSet() ? t('security.modal_title_change') : t('security.modal_title_set'),
+    connection:     t('settings.connection'),
+    chats:          t('settings.chat_settings', 'Настройка чатов'),
+    chatBackground: t('settings.chat_background', 'Обои для чатов'),
+    calls:          t('settings.calls'),
+    font:           t('settings.chat_settings', 'Настройка чатов'),
+    dataMemory:     t('settings.data_memory'),
+    energy:         t('settings.energy_and_animations', 'Заряд батареи и анимации'),
+    notifications:  t('settings.notifications_and_sounds') || 'Уведомления и звуки',
+    language:       t('settings.language'),
+    preferences:    t('settings.preferences'),
+    qrCode:         t('qrModal.title', 'Получить QR-код'),
+    backup:         t('backup.title', 'Резервные копии'),
+    cloudBackup:    t('backup.title', 'Резервные копии'),
+    pcBackup:       t('backup.title', 'Резервные копии'),
+    orbitaKey:      t('security.orbita_key_screen_title', 'Настройка Orbita Key'),
+    folders:        t('settings.chat_folders', 'Папки с чатами'),
   };
+
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [settingsSearchQuery, setSettingsSearchQuery] = useState('');
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setMoreMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [moreMenuOpen]);
+
+  const searchableSettings: { id: TabId; title: string; subtitle: string; keywords: string }[] = [
+    { id: 'myAccount', title: t('settings.my_account', 'Мой аккаунт'), subtitle: t('settings.my_account_sub', 'Имя пользователя, «О себе», день рождения'), keywords: 'профиль имя аватар о себе день рождения bio username profile' },
+    { id: 'chats', title: t('settings.chat_settings', 'Настройка чатов'), subtitle: t('settings.chat_settings_sub', 'Обои, тема, размер текста, клавиатура'), keywords: 'тема палитра шрифт размер текста скругление формат времени единицы расстояния theme font text size time format distance' },
+    { id: 'chatBackground', title: t('settings.chat_background', 'Обои для чатов'), subtitle: t('settings.wallpaper_gallery', 'Готовые фоны'), keywords: 'обои фон цвет размытие wallpaper background blur color' },
+    { id: 'notifications', title: t('common.notifications', 'Уведомления'), subtitle: t('settings.notifications_sub', 'Звуки, звонки, счётчик сообщений'), keywords: 'звук громкость уведомления sound volume notifications' },
+    { id: 'security', title: t('settings.privacy', 'Конфиденциальность'), subtitle: t('settings.privacy_sub', 'Код-пароль, Orbita Key, защита'), keywords: 'пароль код приватность безопасность ключ privacy passcode lock' },
+    { id: 'folders', title: t('settings.chat_folders', 'Папки с чатами'), subtitle: t('settings.manage_folders', 'Управлять папками'), keywords: 'папки чаты folders' },
+    { id: 'dataMemory', title: t('settings.data_memory', 'Данные и память'), subtitle: t('settings.storage_cache', 'Кэш'), keywords: 'память кэш автозагрузка трафик storage cache data' },
+    { id: 'energy', title: t('settings.energy_and_animations', 'Заряд батареи и анимации'), subtitle: t('settings.battery_saver', 'Режим экономии батареи'), keywords: 'энергия анимации стикеры эмодзи батарея energy animations lite mode' },
+    { id: 'calls', title: t('settings.calls', 'Звонки'), subtitle: t('settings.calls_devices', 'Устройства'), keywords: 'микрофон камера динамики звонки calls mic camera speaker' },
+    { id: 'connection', title: t('settings.connection', 'Подключение'), subtitle: t('settings.connection_desc', 'Настройка прокси и сети'), keywords: 'прокси сеть подключение proxy network' },
+    { id: 'language', title: t('settings.language', 'Язык'), subtitle: t('settings.language_desc', 'Выбери язык интерфейса'), keywords: 'язык русский английский language' },
+    { id: 'preferences', title: t('settings.preferences', 'Предпочтения'), subtitle: t('settings.preferences_hotkeys', 'Горячие клавиши'), keywords: 'автозапуск трей обновления горячие клавиши enter autostart tray updates' },
+    { id: 'backup', title: t('backup.title', 'Резервные копии'), subtitle: t('backup.cloud_backup_title', 'Облачная копия'), keywords: 'бэкап копия восстановление backup' },
+  ];
+
+  const filteredSearchItems = settingsSearchQuery.trim()
+    ? searchableSettings.filter((item) => {
+        const q = settingsSearchQuery.trim().toLowerCase();
+        return (
+          item.title.toLowerCase().includes(q) ||
+          item.subtitle.toLowerCase().includes(q) ||
+          item.keywords.toLowerCase().includes(q)
+        );
+      })
+    : [];
 
   const languageDisplayOptions = [
     { value: 'ru', label: 'Русский', native: 'Russian' },
@@ -780,6 +826,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     <MainTab
       avatarUrl={avatarUrl}
       nickname={nickname}
+      username={username || null}
+      bio={bio || null}
+      birthday={birthday || null}
       userId={userId}
       myCode={myCode}
       appVersion={appVersion}
@@ -791,6 +840,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       pushTab={pushTab}
       triggerDevToast={triggerDevToast}
       handleCopyCode={handleCopyCode}
+      handleCopyUsername={handleCopyUsername}
       setDeleteModalOpen={setDeleteModalOpen}
     />
   );
@@ -828,7 +878,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         return <ConnectionSettingsScreen onBack={handleBack} />;
       case 'chats':
       case 'font':
-        return <ChatSettingsTab fontOptions={FONT_OPTIONS} />;
+        return (
+          <ChatSettingsTab
+            fontOptions={FONT_OPTIONS}
+            onOpenBackground={() => pushTab('chatBackground')}
+            onOpenEnergy={() => pushTab('energy')}
+          />
+        );
+      case 'chatBackground':
+        return <ChatBackgroundSettings />;
       case 'folders':
         return <ChatFoldersSettings onBack={handleBack} />;
       case 'dataMemory':
@@ -968,100 +1026,303 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <div
           className="flex flex-col w-full h-full select-none relative overflow-hidden"
           style={{
-            backgroundColor: '#212121',
+            backgroundColor: 'var(--settings-bg, #181818)',
             color: MD3.onSurface,
           }}
         >
           <div
             style={{
               height: '52px',
-              padding: '0 12px',
-              backgroundColor: '#212121',
+              padding: '0 10px',
+              backgroundColor: 'var(--settings-surface, #212121)',
               flexShrink: 0,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+              borderBottom: '1px solid var(--border-color, rgba(255, 255, 255, 0.06))',
+              position: 'relative',
+              zIndex: 20,
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
-              <button
-                type="button"
-                onClick={handleBack}
-                aria-label={t('common.back', 'Назад')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  borderRadius: '50%',
-                  color: MD3.onSurfaceVar,
-                  cursor: 'pointer',
-                  width: '36px',
-                  height: '36px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  outline: 'none',
-                  transition: 'background-color 150ms, color 150ms',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)';
-                  e.currentTarget.style.color = '#ffffff';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'transparent';
-                  e.currentTarget.style.color = MD3.onSurfaceVar;
-                }}
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
-                </svg>
-              </button>
-              <h2
-                style={{
-                  fontSize: 18,
-                  fontWeight: 600,
-                  color: '#ffffff',
-                  margin: 0,
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                {isOnMain ? t('mainMenu.settings', 'Настройки') : getHeaderTitle()}
-              </h2>
-            </div>
-            {(isOnMain || activeTab === 'myAccount') && (
-              <button
-                type="button"
-                onClick={() => setNicknameEditOpen(true)}
-                aria-label={t('settings.edit_nickname_title', 'Изменить имя')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  borderRadius: '50%',
-                  color: MD3.onSurfaceVar,
-                  cursor: 'pointer',
-                  width: '36px',
-                  height: '36px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  outline: 'none',
-                  transition: 'background-color 150ms, color 150ms',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)';
-                  e.currentTarget.style.color = '#ffffff';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'transparent';
-                  e.currentTarget.style.color = MD3.onSurfaceVar;
-                }}
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
-                </svg>
-              </button>
+            {isSearchOpen ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSearchOpen(false);
+                    setSettingsSearchQuery('');
+                  }}
+                  aria-label={t('common.back', 'Назад')}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    borderRadius: '50%',
+                    color: MD3.onSurfaceVar,
+                    cursor: 'pointer',
+                    width: '36px',
+                    height: '36px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    outline: 'none',
+                  }}
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
+                  </svg>
+                </button>
+                <input
+                  type="text"
+                  autoFocus
+                  value={settingsSearchQuery}
+                  onChange={(e) => setSettingsSearchQuery(e.target.value)}
+                  placeholder={t('settings.search_settings', 'Поиск настроек...')}
+                  aria-label={t('settings.search_settings', 'Поиск настроек...')}
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    background: 'transparent',
+                    border: 'none',
+                    outline: 'none',
+                    color: MD3.onSurface,
+                    fontSize: 15,
+                  }}
+                />
+                {settingsSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSettingsSearchQuery('')}
+                    aria-label={t('common.clear', 'Очистить')}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      borderRadius: '50%',
+                      color: MD3.onSurfaceVar,
+                      cursor: 'pointer',
+                      width: '32px',
+                      height: '32px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      outline: 'none',
+                    }}
+                  >
+                    <X size={16} />
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+                  <button
+                    type="button"
+                    onClick={handleBack}
+                    aria-label={t('common.back', 'Назад')}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      borderRadius: '50%',
+                      color: MD3.onSurfaceVar,
+                      cursor: 'pointer',
+                      width: '36px',
+                      height: '36px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      outline: 'none',
+                      transition: 'background-color 150ms, color 150ms',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
+                      e.currentTarget.style.color = MD3.onSurface;
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = 'transparent';
+                      e.currentTarget.style.color = MD3.onSurfaceVar;
+                    }}
+                  >
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
+                    </svg>
+                  </button>
+                  <h2
+                    style={{
+                      fontSize: 18,
+                      fontWeight: 600,
+                      color: MD3.onSurface,
+                      margin: 0,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {isOnMain ? t('mainMenu.settings', 'Настройки') : getHeaderTitle()}
+                  </h2>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 2, position: 'relative' }}>
+                  {isOnMain && (
+                    <button
+                      type="button"
+                      onClick={() => setIsSearchOpen(true)}
+                      aria-label={t('search.placeholder', 'Поиск')}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        borderRadius: '50%',
+                        color: MD3.onSurfaceVar,
+                        cursor: 'pointer',
+                        width: '36px',
+                        height: '36px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        outline: 'none',
+                        transition: 'background-color 150ms, color 150ms',
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
+                        e.currentTarget.style.color = MD3.onSurface;
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor = 'transparent';
+                        e.currentTarget.style.color = MD3.onSurfaceVar;
+                      }}
+                    >
+                      <Search size={18} />
+                    </button>
+                  )}
+                  {(isOnMain || activeTab === 'myAccount') && (
+                    <button
+                      type="button"
+                      onClick={() => (isOnMain ? pushTab('myAccount') : setNicknameEditOpen(true))}
+                      aria-label={t('settings.edit_profile', 'Редактировать профиль')}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        borderRadius: '50%',
+                        color: MD3.onSurfaceVar,
+                        cursor: 'pointer',
+                        width: '36px',
+                        height: '36px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        outline: 'none',
+                        transition: 'background-color 150ms, color 150ms',
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
+                        e.currentTarget.style.color = MD3.onSurface;
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor = 'transparent';
+                        e.currentTarget.style.color = MD3.onSurfaceVar;
+                      }}
+                    >
+                      <Pencil size={18} />
+                    </button>
+                  )}
+                  {isOnMain && (
+                    <div ref={moreMenuRef} style={{ position: 'relative' }}>
+                      <button
+                        type="button"
+                        onClick={() => setMoreMenuOpen((v) => !v)}
+                        aria-label={t('common.more', 'Ещё')}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          borderRadius: '50%',
+                          color: MD3.onSurfaceVar,
+                          cursor: 'pointer',
+                          width: '36px',
+                          height: '36px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          outline: 'none',
+                          transition: 'background-color 150ms, color 150ms',
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
+                          e.currentTarget.style.color = MD3.onSurface;
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.backgroundColor = 'transparent';
+                          e.currentTarget.style.color = MD3.onSurfaceVar;
+                        }}
+                      >
+                        <MoreVertical size={18} />
+                      </button>
+                      <AnimatePresence>
+                        {moreMenuOpen && (
+                          <motion.div
+                            initial={{ opacity: 0, scale: 0.94, y: -4 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.94, y: -4 }}
+                            transition={{ duration: 0.12 }}
+                            style={{
+                              position: 'absolute',
+                              top: '42px',
+                              right: 0,
+                              minWidth: 196,
+                              backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.78))',
+                              backdropFilter: 'blur(50px) saturate(1.4)',
+                              WebkitBackdropFilter: 'blur(50px) saturate(1.4)',
+                              borderRadius: 16,
+                              border: 'var(--tg-menu-border, 1px solid rgba(255, 255, 255, 0.08))',
+                              boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.42))',
+                              padding: 6,
+                              zIndex: 300,
+                              display: 'flex',
+                              flexDirection: 'column',
+                            }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMoreMenuOpen(false);
+                                pushTab('myAccount');
+                              }}
+                              aria-label={t('settings.edit_profile', 'Редактировать профиль')}
+                              className="flex items-center gap-3 px-3 h-[38px] text-[13.5px] font-medium rounded-[12px] text-left cursor-pointer border-none outline-none transition-colors hover:bg-[var(--tg-menu-item-hover)]"
+                              style={{ background: 'transparent', color: MD3.onSurface }}
+                            >
+                              <Pencil size={16} style={{ color: MD3.onSurfaceVar }} />
+                              <span>{t('settings.edit_profile', 'Редактировать профиль')}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMoreMenuOpen(false);
+                                pushTab('qrCode');
+                              }}
+                              aria-label={t('qrModal.title', 'Получить QR-код')}
+                              className="flex items-center gap-3 px-3 h-[38px] text-[13.5px] font-medium rounded-[12px] text-left cursor-pointer border-none outline-none transition-colors hover:bg-[var(--tg-menu-item-hover)]"
+                              style={{ background: 'transparent', color: MD3.onSurface }}
+                            >
+                              <QrCode size={16} style={{ color: MD3.onSurfaceVar }} />
+                              <span>{t('qrModal.title', 'Получить QR-код')}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMoreMenuOpen(false);
+                                setDeleteModalOpen(true);
+                              }}
+                              aria-label={t('common.clear_identity', 'Удалить аккаунт')}
+                              className="flex items-center gap-3 px-3 h-[38px] text-[13.5px] font-medium rounded-[12px] text-left cursor-pointer border-none outline-none transition-colors hover:bg-[rgba(255,89,90,0.12)]"
+                              style={{ background: 'transparent', color: MD3.error }}
+                            >
+                              <Trash2 size={16} />
+                              <span>{t('common.clear_identity', 'Удалить аккаунт')}</span>
+                            </button>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  )}
+                </div>
+              </>
             )}
           </div>
 
@@ -1069,21 +1330,72 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             ref={settingsScrollRef}
             onScroll={triggerSettingsActive}
             onMouseMove={triggerSettingsActive}
-            className="flex-1 overflow-y-auto overflow-x-hidden custom-chat-scrollbar px-2 py-2"
+            className="flex-1 overflow-y-auto overflow-x-hidden custom-chat-scrollbar px-1.5 py-2"
             style={{ willChange: 'transform' }}
           >
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeTab}
-                initial={{ opacity: 0, x: 16 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -16 }}
-                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                style={{ display: 'flex', flexDirection: 'column', width: '100%' }}
-              >
-                {renderContent()}
-              </motion.div>
-            </AnimatePresence>
+            {isSearchOpen && settingsSearchQuery.trim() ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '4px 6px' }}>
+                {filteredSearchItems.length > 0 ? (
+                  <div
+                    style={{
+                      backgroundColor: MD3.surface,
+                      borderRadius: 16,
+                      padding: '6px 0',
+                      display: 'flex',
+                      flexDirection: 'column',
+                    }}
+                  >
+                    {filteredSearchItems.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setIsSearchOpen(false);
+                          setSettingsSearchQuery('');
+                          pushTab(item.id);
+                        }}
+                        aria-label={item.title}
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 2,
+                          padding: '10px 16px',
+                          margin: '1px 6px',
+                          borderRadius: 12,
+                          border: 'none',
+                          background: 'transparent',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                          outline: 'none',
+                        }}
+                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--surface-hover)')}
+                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                      >
+                        <span style={{ fontSize: 14.5, fontWeight: 500, color: MD3.onSurface }}>{item.title}</span>
+                        <span style={{ fontSize: 12.5, color: MD3.onSurfaceVar }}>{item.subtitle}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ padding: '32px 16px', textAlign: 'center', color: MD3.onSurfaceVar, fontSize: 14 }}>
+                    {t('settings.sidebar_empty_search', 'Ничего не найдено')}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeTab}
+                  initial={{ opacity: 0, x: 16 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -16 }}
+                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  style={{ display: 'flex', flexDirection: 'column', width: '100%' }}
+                >
+                  {renderContent()}
+                </motion.div>
+              </AnimatePresence>
+            )}
           </div>
 
           <DeveloperToast isOpen={devToastOpen} nickname={nickname || 'User'} />
@@ -1165,8 +1477,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             margin: 0,
             willChange: 'transform, opacity',
             marginTop: isMobileWidth ? '30px' : '0',
-            backgroundColor: '#232428',
-            borderRadius: isMobileWidth ? 0 : 10,
+            backgroundColor: 'var(--settings-bg, #181818)',
+            borderRadius: isMobileWidth ? 0 : 16,
             border: 'none',
             color: MD3.onSurface,
             boxShadow: isMobileWidth ? 'none' : '0 24px 64px rgba(0, 0, 0, 0.55)',
@@ -1199,7 +1511,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               display: 'flex',
               flexDirection: 'column',
               position: 'relative',
-              backgroundColor: '#232428',
+              backgroundColor: 'var(--settings-bg, #181818)',
             }}
           >
             <div
@@ -1209,7 +1521,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 zIndex: 10,
                 height: isMobileWidth ? undefined : '52px',
                 padding: isMobileWidth ? '16px 20px' : '0 22px',
-                backgroundColor: '#232428',
+                backgroundColor: 'var(--settings-surface, #212121)',
                 borderBottom: 'none',
                 flexShrink: 0,
                 userSelect: 'none',

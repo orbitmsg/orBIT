@@ -87,16 +87,16 @@ export const MyAccountTab = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              borderRadius: '20px',
+              borderRadius: '50%',
               overflow: 'hidden',
-              backgroundColor: '#232428',
+              backgroundColor: 'var(--settings-surface, #212121)',
             }}
           >
             <Avatar
               src={avatarUrl}
               alt={nickname || 'User'}
-              className="w-24 h-24 rounded-[20px]"
-              style={{ width: '96px', height: '96px', borderRadius: '20px' }}
+              className="w-24 h-24 rounded-full"
+              style={{ width: '96px', height: '96px', borderRadius: '50%' }}
             />
           </div>
           <button
@@ -113,7 +113,7 @@ export const MyAccountTab = ({
               borderRadius: '50%',
               background: 'var(--accent-color)',
               color: 'var(--accent-on-color, #ffffff)',
-              border: '3.5px solid #232428',
+              border: '3.5px solid var(--settings-bg, #181818)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',

@@ -6,6 +6,7 @@ import { useDecryptedMedia } from '../../lib/media-utils';
 import { useAudioStore } from '../../store/useAudioStore';
 import { AudioCoverWithPlay } from '../audio/AudioCoverWithPlay';
 import { MessageReactions } from './ReactionBadge';
+import { formatTimeOfDay } from '../../utils/messageUtils';
 
 const orbitFs = (px: number) => `calc(${px}px * var(--text-scale, 1))`;
 
@@ -49,6 +50,7 @@ export const AudioMessageBubble = memo(({
   const addToQueue = useAudioStore((state) => state.addToQueue);
 
   const autoLoad = useChatStore((state) => state.shouldAutoLoadMedia('audio', msg.fileSize || (msg as any).size, isOwn));
+  const timeFormat = useChatStore((state) => state.timeFormat);
 
   const title = msg.audioMetadata?.title || msg.mediaName?.replace(/\.[^.]+$/, '') || t('chatWindow.audio');
   const artist = msg.audioMetadata?.artist || '';
@@ -314,17 +316,10 @@ export const AudioMessageBubble = memo(({
               color: isOwn ? 'color-mix(in srgb, var(--bubble-own-text, #ffffff) 90%, transparent)' : 'var(--text-dim)',
             }}
           >
-            {formatTimeOfDay(msg.time)}
+            {formatTimeOfDay(msg.time, timeFormat)}
           </span>
         )}
       </div>
     </div>
   );
 });
-
-function formatTimeOfDay(timestamp: number): string {
-  const date = new Date(timestamp);
-  const hours = date.getHours().toString().padStart(2, '0');
-  const minutes = date.getMinutes().toString().padStart(2, '0');
-  return `${hours}:${minutes}`;
-}

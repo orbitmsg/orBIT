@@ -1,23 +1,24 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { Check } from 'lucide-react';
+import { Check, ChevronRight, Contrast, Image as ImageIcon, Palette, Zap } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   useChatStore,
   FONT_MAP,
-  TEXT_SCALE_MIN,
-  TEXT_SCALE_MAX,
   type FontFamily,
 } from '../../store/useChatStore';
 import {
   CHAT_COLOR_PRESETS,
   DEFAULT_CHAT_COLOR,
-  resolveThemeMode,
+  resolveTgBaseTheme,
   type ThemeId,
 } from '../../theme';
-import { THEME_TINT_PRESETS, getThemeTintById } from '../../themes';
-import { MD3, Block, SectionHeader } from './SettingsShared';
+import {
+  TG_CHAT_THEMES,
+  getAccentPresetsForBase,
+} from '../../themes/tgWebKPresets';
+import { MD3, Block, SectionHeader, M3Switch } from './SettingsShared';
 import { MessageStatus } from '../MessageStatus';
 import { ChatBubblePreview, FontTab } from './tabs/LanguageFontTabs';
 
@@ -670,18 +671,125 @@ export const BubbleRadiusControl = () => {
 
 export interface ChatSettingsTabProps {
   fontOptions?: { value: string; label: string }[];
+  onOpenBackground?: () => void;
+  onOpenEnergy?: () => void;
 }
 
-export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({ fontOptions }) => {
+const RadioCircle: React.FC<{ checked: boolean }> = ({ checked }) => (
+  <span
+    aria-hidden="true"
+    style={{
+      width: 20,
+      height: 20,
+      borderRadius: '50%',
+      border: `2px solid ${checked ? 'var(--accent-color, #8774E1)' : 'var(--text-dim, #717579)'}`,
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+      transition: 'border-color 150ms ease',
+    }}
+  >
+    {checked && (
+      <span
+        style={{
+          width: 10,
+          height: 10,
+          borderRadius: '50%',
+          backgroundColor: 'var(--accent-color, #8774E1)',
+        }}
+      />
+    )}
+  </span>
+);
+
+const TgOptionRow: React.FC<{
+  label: string;
+  subtitle?: string;
+  icon?: React.ReactNode;
+  iconBg?: string;
+  right?: React.ReactNode;
+  onClick?: () => void;
+}> = ({ label, subtitle, icon, iconBg, right, onClick }) => (
+  <div
+    onClick={onClick}
+    role={onClick ? 'button' : undefined}
+    tabIndex={onClick ? 0 : undefined}
+    onKeyDown={(e) => {
+      if (onClick && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        onClick();
+      }
+    }}
+    style={{
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      padding: '10px 14px',
+      borderRadius: 12,
+      margin: onClick ? '2px 6px' : 0,
+      cursor: onClick ? 'pointer' : 'default',
+      transition: 'background-color 140ms ease',
+      userSelect: 'none',
+      gap: 14,
+      boxSizing: 'border-box',
+    }}
+    onMouseEnter={(e) => {
+      if (onClick) e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
+    }}
+    onMouseLeave={(e) => {
+      if (onClick) e.currentTarget.style.backgroundColor = 'transparent';
+    }}
+  >
+    <div style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 1, minWidth: 0 }}>
+      {icon && (
+        <div
+          style={{
+            width: iconBg && iconBg !== 'transparent' ? 30 : 22,
+            height: iconBg && iconBg !== 'transparent' ? 30 : 22,
+            borderRadius: iconBg && iconBg !== 'transparent' ? 8 : 0,
+            backgroundColor: iconBg && iconBg !== 'transparent' ? iconBg : 'transparent',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
+        >
+          {icon}
+        </div>
+      )}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 14.5, fontWeight: 500, color: MD3.onSurface, lineHeight: 1.35 }}>
+          {label}
+        </div>
+        {subtitle && (
+          <div style={{ fontSize: 12.5, color: MD3.onSurfaceVar, lineHeight: 1.35, marginTop: 2 }}>
+            {subtitle}
+          </div>
+        )}
+      </div>
+    </div>
+    {right}
+  </div>
+);
+
+export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
+  fontOptions,
+  onOpenBackground,
+  onOpenEnergy,
+}) => {
   const { t, i18n } = useTranslation();
   const {
     currentTheme,
     setTheme,
     themeTintId,
-    setThemeTint,
     chatColor,
     setChatColor,
     resetChatColor,
+    tgThemePresetId,
+    setTgThemePresetId,
+    increaseContrast,
+    setIncreaseContrast,
     fontFamily,
     setFontFamily,
     textScale,
@@ -690,15 +798,26 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({ fontOptions })
     setBubbleRadius,
     appIcon,
     setAppIcon,
+    sendOnEnter,
+    setSendOnEnter,
+    distanceUnit,
+    setDistanceUnit,
+    timeFormat,
+    setTimeFormat,
+    chatElementAnimations,
+    emojiAutoplayChat,
   } = useChatStore(
     useShallow((s) => ({
       currentTheme: s.currentTheme,
       setTheme: s.setTheme,
       themeTintId: s.themeTintId,
-      setThemeTint: s.setThemeTint,
       chatColor: s.chatColor,
       setChatColor: s.setChatColor,
       resetChatColor: s.resetChatColor,
+      tgThemePresetId: s.tgThemePresetId,
+      setTgThemePresetId: s.setTgThemePresetId,
+      increaseContrast: s.increaseContrast,
+      setIncreaseContrast: s.setIncreaseContrast,
       fontFamily: s.fontFamily,
       setFontFamily: s.setFontFamily,
       textScale: s.textScale,
@@ -707,18 +826,60 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({ fontOptions })
       setBubbleRadius: s.setBubbleRadius,
       appIcon: s.appIcon,
       setAppIcon: s.setAppIcon,
+      sendOnEnter: s.sendOnEnter,
+      setSendOnEnter: s.setSendOnEnter,
+      distanceUnit: s.distanceUnit,
+      setDistanceUnit: s.setDistanceUnit,
+      timeFormat: s.timeFormat,
+      setTimeFormat: s.setTimeFormat,
+      chatElementAnimations: s.chatElementAnimations,
+      emojiAutoplayChat: s.emojiAutoplayChat,
     }))
   );
 
   const colorInputRef = useRef<HTMLInputElement>(null);
+  const resolvedBase = resolveTgBaseTheme(currentTheme);
+  const presetVariantKey: 'day' | 'night' =
+    resolvedBase === 'day' || resolvedBase === 'light' ? 'day' : 'night';
+  const accentPresets = useMemo(() => getAccentPresetsForBase(resolvedBase), [resolvedBase]);
   const isRu = (i18n.language || '').toLowerCase().startsWith('ru');
-  const resolvedMode = resolveThemeMode(currentTheme);
-  const activeTint = getThemeTintById(themeTintId);
-  const activeTintTokens = activeTint[resolvedMode];
+  const [liveTimeNow, setLiveTimeNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setLiveTimeNow(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
+
+  const textSizePx = useMemo(
+    () => Math.max(12, Math.min(20, Math.round((textScale / 100) * 16))),
+    [textScale]
+  );
+
+  const handleTextSizeChange = useCallback(
+    (px: number) => {
+      const nextScale = Math.round((px / 16) * 100);
+      setTextScale(nextScale);
+    },
+    [setTextScale]
+  );
+
+  const defaultAccentForBase =
+    resolvedBase === 'day'
+      ? '#3390ec'
+      : resolvedBase === 'light'
+      ? '#2D7ED5'
+      : resolvedBase === 'tinted'
+      ? '#3685FA'
+      : '#8774E1';
+
+  const isDefaultAccent =
+    !tgThemePresetId &&
+    (!chatColor || chatColor.toLowerCase() === defaultAccentForBase.toLowerCase());
+
   const isCustomColor =
     Boolean(chatColor) &&
-    chatColor !== activeTint.dark.bubbleOwnBg &&
-    chatColor !== activeTint.light.bubbleOwnBg;
+    !isDefaultAccent &&
+    !accentPresets.some((p) => p.accentColor.toLowerCase() === chatColor.toLowerCase());
 
   const resolvedFontOptions = useMemo(() => {
     if (fontOptions && fontOptions.length > 0) {
@@ -733,9 +894,52 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({ fontOptions })
   const handleCustomColorChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     if (val) {
+      setTgThemePresetId('');
       setChatColor(val);
     }
   };
+
+  const handleSelectAccentPreset = (hex: string) => {
+    setTgThemePresetId('');
+    setChatColor(hex);
+  };
+
+  const handleSelectTgPreset = (presetId: string) => {
+    const preset = TG_CHAT_THEMES.find((p) => p.id === presetId);
+    if (!preset) return;
+    setTgThemePresetId(preset.id);
+    if (preset.id === '') {
+      resetChatColor();
+    } else {
+      setChatColor(preset[presetVariantKey].accentColor);
+    }
+  };
+
+  const handleSelectBaseTheme = (nextTheme: ThemeId) => {
+    setTgThemePresetId('');
+    setTheme(nextTheme);
+    if (nextTheme === 'day') {
+      setChatColor('#3390ec');
+    } else if (nextTheme === 'light') {
+      setChatColor('#2D7ED5');
+    } else if (nextTheme === 'tinted') {
+      setChatColor('#3685FA');
+    } else if (nextTheme === 'night' || nextTheme === 'dark') {
+      setChatColor('#8774E1');
+    } else {
+      resetChatColor();
+    }
+  };
+
+  const isPowerSavingReduced = chatElementAnimations === false && !emojiAutoplayChat;
+
+  const themeVariants: { id: ThemeId; label: string }[] = [
+    { id: 'day', label: t('settings.theme_day', 'Дневная') },
+    { id: 'night', label: t('settings.theme_night', 'Ночная') },
+    { id: 'light', label: t('settings.theme_light_variant', 'Светлая') },
+    { id: 'tinted', label: t('settings.theme_tinted', 'Оттеночная') },
+    { id: 'system', label: t('settings.theme_system_default', 'Системная') },
+  ];
 
   const appIcons = useMemo(
     () => [
@@ -758,6 +962,30 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({ fontOptions })
     [t]
   );
 
+  const timeExample12 = useMemo(() => {
+    try {
+      return new Date(liveTimeNow).toLocaleTimeString(isRu ? 'ru-RU' : 'en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+      });
+    } catch {
+      return '8:20 PM';
+    }
+  }, [liveTimeNow, isRu]);
+
+  const timeExample24 = useMemo(() => {
+    try {
+      return new Date(liveTimeNow).toLocaleTimeString(isRu ? 'ru-RU' : 'en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
+    } catch {
+      return '20:20';
+    }
+  }, [liveTimeNow, isRu]);
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -766,7 +994,7 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({ fontOptions })
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: 18,
+        gap: 16,
         padding: '0 0 32px',
       }}
     >
@@ -782,215 +1010,434 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({ fontOptions })
       </Block>
 
       <div>
-        <SectionHeader title={t('settings.theme_mode_title', 'Тема')} />
-        <Block style={{ padding: '10px 0 0' }}>
-          <SignalThemePicker activeTheme={currentTheme} onThemeChange={setTheme} />
+        <SectionHeader title={t('settings.general_settings_section', 'Настройки')} />
+        <Block style={{ padding: '12px 0 4px', gap: 2 }}>
+          <BubbleSlider
+            label={t('settings.message_text_size', 'Размер текста сообщений')}
+            value={textSizePx}
+            onChange={(px) => {
+              const s = Math.round((px / 16) * 100);
+              document.documentElement.style.setProperty('--text-scale', String(s / 100));
+            }}
+            onChangeCommitted={handleTextSizeChange}
+            min={12}
+            max={20}
+            step={1}
+            valuePlacement="right"
+            formatValue={(v) => `${v}`}
+            ariaLabel={t('settings.message_text_size', 'Размер текста сообщений')}
+          />
+
+          {onOpenBackground && (
+            <TgOptionRow
+              icon={<ImageIcon size={17} color="#ffffff" />}
+              iconBg="#FF9500"
+              label={t('settings.chat_background', 'Обои для чатов')}
+              onClick={onOpenBackground}
+              right={<ChevronRight size={18} color={MD3.onSurfaceVar} />}
+            />
+          )}
+
+          <TgOptionRow
+            icon={<Contrast size={17} color="#ffffff" />}
+            iconBg="#5856D6"
+            label={t('settings.increase_contrast', 'Повышенный контраст')}
+            subtitle={t(
+              'settings.increase_contrast_info',
+              'Делает фон чата немного светлее, а пузырьки — контрастнее.'
+            )}
+            onClick={() => setIncreaseContrast(!increaseContrast)}
+            right={
+              <M3Switch
+                checked={increaseContrast}
+                onChange={() => setIncreaseContrast(!increaseContrast)}
+              />
+            }
+          />
+
+          {onOpenEnergy && (
+            <TgOptionRow
+              icon={<Zap size={17} color="#ffffff" />}
+              iconBg="#FF9F0A"
+              label={t('settings.power_saving', 'Энергосбережение')}
+              onClick={onOpenEnergy}
+              right={
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontSize: 13, color: MD3.onSurfaceVar }}>
+                    {isPowerSavingReduced
+                      ? t('settings.power_saving_on', 'Вкл.')
+                      : t('settings.power_saving_off', 'Выкл.')}
+                  </span>
+                  <ChevronRight size={18} color={MD3.onSurfaceVar} />
+                </div>
+              }
+            />
+          )}
         </Block>
       </div>
 
       <div>
-        <SectionHeader title={t('settings.theme_tint_title', 'Цветовой оттенок')} />
-        <Block style={{ padding: '14px 14px 12px', gap: 12 }}>
+        <SectionHeader title={t('settings.color_theme_section', 'Цветовая тема')} />
+        <Block style={{ padding: '12px 0 8px', gap: 8 }}>
           <div
+            className="custom-scrollbar"
             style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(108px, 1fr))',
-              gap: 8,
+              display: 'flex',
+              gap: 10,
+              overflowX: 'auto',
+              padding: '4px 16px 8px',
             }}
           >
-            {THEME_TINT_PRESETS.map((preset) => {
-              const isActive = themeTintId === preset.id;
-              const modeTokens = preset[resolvedMode];
-              const tintName = isRu ? preset.nameRu : preset.nameEn;
-
+            {TG_CHAT_THEMES.map((preset) => {
+              const isSelected = tgThemePresetId === preset.id;
+              const palette = preset[presetVariantKey];
+              const bgTop = palette.wallpaperColors[0] || palette.accentColor;
+              const bgBottom = palette.wallpaperColors[1] || bgTop;
+              const ownBubbleBg = palette.messageColors[0] || palette.accentColor;
+              const incomingBubbleBg = presetVariantKey === 'day' ? '#ffffff' : '#212121';
               return (
                 <button
-                  key={preset.id}
+                  key={preset.id || 'default'}
                   type="button"
-                  onClick={() => setThemeTint(preset.id)}
-                  aria-label={tintName}
-                  aria-pressed={isActive}
+                  onClick={() => handleSelectTgPreset(preset.id)}
+                  aria-label={isRu ? preset.nameRu : preset.nameEn}
+                  aria-pressed={isSelected}
                   style={{
                     all: 'unset',
-                    boxSizing: 'border-box',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 8,
-                    padding: '10px 8px',
+                    gap: 6,
+                    flexShrink: 0,
+                    width: 72,
+                    padding: '6px 4px',
                     borderRadius: 12,
-                    userSelect: 'none',
-                    backgroundColor: isActive
-                      ? 'var(--surface-active, color-mix(in srgb, var(--accent-color, #5865F2) 15%, var(--surface-container-strong)))'
-                      : 'var(--surface-container-soft)',
-                    border: isActive
-                      ? '2px solid var(--accent-color, #5865F2)'
-                      : '2px solid var(--border-color)',
-                    color: isActive ? 'var(--text-heading, var(--text-main))' : MD3.onSurface,
-                    transition: 'background-color 150ms ease, border-color 150ms ease, transform 150ms ease',
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!isActive) {
-                      e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!isActive) {
-                      e.currentTarget.style.backgroundColor = 'var(--surface-container-soft)';
-                    }
+                    border: isSelected
+                      ? '2px solid var(--accent-color, #8774E1)'
+                      : '2px solid transparent',
+                    backgroundColor: isSelected ? 'var(--surface-hover)' : 'transparent',
+                    transition: 'border-color 150ms ease, background-color 150ms ease',
                   }}
                 >
                   <div
                     style={{
+                      width: 58,
+                      height: 76,
+                      borderRadius: 10,
+                      background: `linear-gradient(160deg, ${bgTop} 0%, ${bgBottom} 100%)`,
+                      border: '1px solid var(--border-color)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'center',
+                      gap: 6,
+                      padding: 6,
+                      boxSizing: 'border-box',
                       position: 'relative',
-                      width: 34,
-                      height: 34,
-                      borderRadius: '50%',
-                      overflow: 'hidden',
-                      backgroundColor: modeTokens.bgPrimary,
-                      border: `1.5px solid ${isActive ? modeTokens.accent : 'var(--border-color)'}`,
-                      boxShadow: isActive ? `0 0 0 2px color-mix(in srgb, ${modeTokens.accent} 35%, transparent)` : 'none',
-                      flexShrink: 0,
                     }}
                   >
                     <div
                       style={{
-                        position: 'absolute',
-                        inset: 0,
-                        background: preset.swatch,
-                        clipPath: 'polygon(100% 0, 100% 100%, 0 100%)',
+                        alignSelf: 'flex-start',
+                        width: 28,
+                        height: 10,
+                        borderRadius: 5,
+                        backgroundColor: incomingBubbleBg,
                       }}
                     />
-                    {isActive && (
+                    <div
+                      style={{
+                        alignSelf: 'flex-end',
+                        width: 30,
+                        height: 10,
+                        borderRadius: 5,
+                        backgroundColor: ownBubbleBg,
+                      }}
+                    />
+                    {isSelected && (
                       <div
                         style={{
                           position: 'absolute',
-                          inset: 0,
+                          bottom: 4,
+                          right: 4,
+                          width: 18,
+                          height: 18,
+                          borderRadius: '50%',
+                          backgroundColor: 'var(--accent-color, #8774E1)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          backgroundColor: 'rgba(0, 0, 0, 0.28)',
                         }}
                       >
-                        <Check size={15} strokeWidth={3} color="#ffffff" />
+                        <Check size={11} strokeWidth={3} color="#ffffff" />
                       </div>
                     )}
                   </div>
                   <span
                     style={{
-                      fontSize: 12,
-                      fontWeight: isActive ? 600 : 500,
-                      lineHeight: 1.2,
+                      fontSize: 11.5,
+                      fontWeight: isSelected ? 600 : 500,
+                      color: isSelected
+                        ? 'var(--accent-text, var(--accent-color, #8774E1))'
+                        : MD3.onSurface,
                       textAlign: 'center',
-                      maxWidth: '100%',
+                      whiteSpace: 'nowrap',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                      color: isActive ? 'var(--accent-text, var(--accent-color, #5865F2))' : MD3.onSurface,
+                      width: '100%',
                     }}
                   >
-                    {tintName}
+                    {isRu ? preset.nameRu : preset.nameEn}
                   </span>
                 </button>
               );
             })}
           </div>
 
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            {themeVariants.map((variant) => {
+              const isSelected =
+                !tgThemePresetId &&
+                (currentTheme === variant.id ||
+                  (variant.id === 'night' && currentTheme === 'dark'));
+              return (
+                <TgOptionRow
+                  key={variant.id}
+                  label={variant.label}
+                  onClick={() => handleSelectBaseTheme(variant.id)}
+                  icon={<RadioCircle checked={isSelected} />}
+                />
+              );
+            })}
+          </div>
+
           <div
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
-              paddingTop: 10,
-              borderTop: 'none',
-              flexWrap: 'wrap',
+              height: 1,
+              backgroundColor: 'var(--border-color)',
+              margin: '4px 16px',
             }}
-          >
-            <button
-              type="button"
-              onClick={() => colorInputRef.current?.click()}
-              aria-label={t('settings.custom_color', 'Свой цвет')}
+          />
+
+          <div style={{ padding: '6px 16px 8px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: 13.5, fontWeight: 500, color: MD3.onSurface }}>
+                {t('settings.accent_color', 'Акцентный цвет')}
+              </span>
+              {!isDefaultAccent && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTgThemePresetId('');
+                    resetChatColor();
+                  }}
+                  aria-label={t('settings.reset_accent_color', 'Сбросить')}
+                  style={{
+                    all: 'unset',
+                    cursor: 'pointer',
+                    fontSize: 12.5,
+                    fontWeight: 500,
+                    color: 'var(--accent-text, var(--accent-color, #8774E1))',
+                  }}
+                >
+                  {t('settings.reset_accent_color', 'Сбросить')}
+                </button>
+              )}
+            </div>
+
+            <div
               style={{
-                all: 'unset',
-                cursor: 'pointer',
-                display: 'inline-flex',
+                display: 'flex',
                 alignItems: 'center',
-                gap: 8,
-                padding: '4px 8px 4px 4px',
-                borderRadius: 999,
-                fontSize: 12.5,
-                fontWeight: 500,
-                color: MD3.onSurface,
-                backgroundColor: isCustomColor
-                  ? 'color-mix(in srgb, var(--accent-color, #5865F2) 14%, transparent)'
-                  : 'transparent',
-                transition: 'background-color 150ms ease',
+                flexWrap: 'wrap',
+                gap: 10,
               }}
             >
-              <span
+              {resolvedBase !== 'tinted' && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectAccentPreset(defaultAccentForBase)}
+                  aria-label={t('settings.default', 'По умолчанию')}
+                  aria-pressed={isDefaultAccent}
+                  style={{
+                    all: 'unset',
+                    cursor: 'pointer',
+                    width: 28,
+                    height: 28,
+                    borderRadius: '50%',
+                    backgroundColor: defaultAccentForBase,
+                    border: '2px solid var(--border-color)',
+                    outline: isDefaultAccent ? `2px solid ${defaultAccentForBase}` : 'none',
+                    outlineOffset: 2,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  {isDefaultAccent && <Check size={14} strokeWidth={3} color="#ffffff" />}
+                </button>
+              )}
+
+              {accentPresets.map((presetItem) => {
+                const hex = presetItem.accentColor;
+                const isSelected =
+                  !tgThemePresetId &&
+                  !isDefaultAccent &&
+                  chatColor?.toLowerCase() === hex.toLowerCase();
+                return (
+                  <button
+                    key={presetItem.id}
+                    type="button"
+                    onClick={() => handleSelectAccentPreset(hex)}
+                    aria-label={hex}
+                    aria-pressed={isSelected}
+                    style={{
+                      all: 'unset',
+                      cursor: 'pointer',
+                      width: 28,
+                      height: 28,
+                      borderRadius: '50%',
+                      backgroundColor: hex,
+                      border: '1px solid rgba(255,255,255,0.16)',
+                      outline: isSelected ? `2px solid ${hex}` : 'none',
+                      outlineOffset: 2,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      boxSizing: 'border-box',
+                      transition: 'transform 120ms ease',
+                      transform: isSelected ? 'scale(1.08)' : 'scale(1)',
+                    }}
+                  >
+                    {isSelected && <Check size={14} strokeWidth={3} color="#ffffff" />}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => colorInputRef.current?.click()}
+                aria-label={t('settings.custom_color', 'Свой цвет')}
+                aria-pressed={isCustomColor}
                 style={{
-                  width: 22,
-                  height: 22,
+                  all: 'unset',
+                  cursor: 'pointer',
+                  width: 28,
+                  height: 28,
                   borderRadius: '50%',
-                  background: isCustomColor ? chatColor : activeTintTokens.bubbleOwnBg,
+                  background: isCustomColor
+                    ? chatColor
+                    : 'conic-gradient(from 0deg, #ff3b30, #ffcc00, #34c759, #007aff, #af52de, #ff3b30)',
                   border: '1.5px solid var(--border-color)',
+                  outline: isCustomColor ? `2px solid ${chatColor}` : 'none',
+                  outlineOffset: 2,
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  flexShrink: 0,
+                  boxSizing: 'border-box',
                 }}
               >
-                {isCustomColor && <Check size={12} strokeWidth={3} color="var(--bubble-own-text, #ffffff)" />}
-              </span>
-              <span>{t('settings.custom_color', 'Свой цвет')}</span>
-              <input
-                ref={colorInputRef}
-                type="color"
-                value={chatColor && chatColor.startsWith('#') ? chatColor : activeTintTokens.accent}
-                onChange={handleCustomColorChange}
-                aria-label={t('settings.custom_color', 'Свой цвет')}
-                style={{ display: 'none' }}
-              />
-            </button>
-
-            <button
-              type="button"
-              onClick={resetChatColor}
-              aria-label={t('settings.reset_all_chat_colors', 'Сбросить цвета всех чатов')}
-              style={{
-                all: 'unset',
-                cursor: 'pointer',
-                fontSize: 12.5,
-                fontWeight: 500,
-                color: 'var(--accent-text, var(--accent-color, #5865F2))',
-                padding: '4px 8px',
-                borderRadius: 8,
-                transition: 'opacity 150ms ease',
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.75')}
-              onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
-            >
-              {t('settings.reset_all_chat_colors', 'Сбросить цвета всех чатов')}
-            </button>
+                {isCustomColor ? (
+                  <Check size={14} strokeWidth={3} color="#ffffff" />
+                ) : (
+                  <Palette size={13} color="#ffffff" />
+                )}
+                <input
+                  ref={colorInputRef}
+                  type="color"
+                  value={chatColor && chatColor.startsWith('#') ? chatColor : defaultAccentForBase}
+                  onChange={handleCustomColorChange}
+                  aria-label={t('settings.custom_color', 'Свой цвет')}
+                  style={{ display: 'none' }}
+                />
+              </button>
+            </div>
           </div>
         </Block>
       </div>
 
       <div>
-        <SectionHeader title={t('settings.app_icon_title', 'Иконка приложения')} />
-        <Block style={{ padding: '14px 14px 12px', gap: 12 }}>
+        <SectionHeader title={t('settings.keyboard_section', 'Клавиатура')} />
+        <Block>
+          <TgOptionRow
+            label={t('settings.send_with_enter', 'Отправка по Enter')}
+            subtitle={t('settings.send_with_enter_sub', 'Shift+Enter — новая строка')}
+            icon={<RadioCircle checked={sendOnEnter} />}
+            onClick={() => setSendOnEnter(true)}
+          />
+          <TgOptionRow
+            label={t('settings.send_with_ctrl_enter', 'Отправка по Ctrl+Enter')}
+            subtitle={t('settings.send_with_ctrl_enter_sub', 'Enter — новая строка')}
+            icon={<RadioCircle checked={!sendOnEnter} />}
+            onClick={() => setSendOnEnter(false)}
+          />
+        </Block>
+      </div>
+
+      <div>
+        <SectionHeader title={t('settings.distance_units', 'Единицы измерения')} />
+        <Block>
+          <TgOptionRow
+            label={t('settings.kilometers', 'Километры')}
+            icon={<RadioCircle checked={distanceUnit === 'kilometers'} />}
+            onClick={() => setDistanceUnit('kilometers')}
+          />
+          <TgOptionRow
+            label={t('settings.miles', 'Мили')}
+            icon={<RadioCircle checked={distanceUnit === 'miles'} />}
+            onClick={() => setDistanceUnit('miles')}
+          />
+        </Block>
+      </div>
+
+      <div>
+        <SectionHeader title={t('settings.time_format', 'Формат времени')} />
+        <Block>
+          <TgOptionRow
+            label={t('settings.time_format_12h', '12-часовой')}
+            subtitle={timeExample12}
+            icon={<RadioCircle checked={timeFormat === 'h12'} />}
+            onClick={() => setTimeFormat('h12')}
+          />
+          <TgOptionRow
+            label={t('settings.time_format_24h', '24-часовой')}
+            subtitle={timeExample24}
+            icon={<RadioCircle checked={timeFormat === 'h23'} />}
+            onClick={() => setTimeFormat('h23')}
+          />
+        </Block>
+      </div>
+
+      <div>
+        <SectionHeader title={t('settings.bubble_and_icon_section', 'Оформление пузырьков и иконка')} />
+        <Block style={{ padding: '14px 0 8px', gap: 10 }}>
+          <BubbleSlider
+            label={t('settings.bubble_radius', 'Скругление сообщений')}
+            value={bubbleRadius}
+            onChange={setBubbleRadius}
+            onChangeCommitted={setBubbleRadius}
+            min={4}
+            max={16}
+            step={1}
+            valuePlacement="right"
+            formatValue={(v) => `${v}px`}
+            cssVar="--bubble-radius"
+            ariaLabel={t('settings.bubble_radius', 'Скругление сообщений')}
+          />
+
           <div
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(3, 1fr)',
               gap: 8,
+              padding: '0 14px 8px',
             }}
           >
             {appIcons.map((item) => {
-              const isActive = (item.id === 'orbita1' && (!appIcon || appIcon === 'orbita1' || appIcon === 'default')) || appIcon === item.id;
+              const isActive =
+                (item.id === 'orbita1' && (!appIcon || appIcon === 'orbita1' || appIcon === 'default')) ||
+                appIcon === item.id;
               return (
                 <button
                   key={item.id}
@@ -1007,40 +1454,29 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({ fontOptions })
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: 8,
-                    padding: '12px 8px',
+                    padding: '10px 8px',
                     borderRadius: 12,
                     userSelect: 'none',
                     backgroundColor: isActive
-                      ? 'var(--surface-active, color-mix(in srgb, var(--accent-color, #5865F2) 15%, var(--surface-container-strong)))'
+                      ? 'var(--surface-active, color-mix(in srgb, var(--accent-color, #8774E1) 15%, var(--surface-container-strong)))'
                       : 'var(--surface-container-soft)',
                     border: isActive
-                      ? '2px solid var(--accent-color, #5865F2)'
+                      ? '2px solid var(--accent-color, #8774E1)'
                       : '2px solid var(--border-color)',
                     color: isActive ? 'var(--text-heading, var(--text-main))' : MD3.onSurface,
-                    transition: 'background-color 150ms ease, border-color 150ms ease, transform 150ms ease',
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!isActive) {
-                      e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!isActive) {
-                      e.currentTarget.style.backgroundColor = 'var(--surface-container-soft)';
-                    }
+                    transition: 'background-color 150ms ease, border-color 150ms ease',
                   }}
                 >
                   <div
                     style={{
                       position: 'relative',
-                      width: 48,
-                      height: 48,
+                      width: 44,
+                      height: 44,
                       borderRadius: 12,
                       overflow: 'hidden',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      flexShrink: 0,
                     }}
                   >
                     <img
@@ -1065,21 +1501,15 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({ fontOptions })
                           borderRadius: 12,
                         }}
                       >
-                        <Check size={18} strokeWidth={3} color="#ffffff" />
+                        <Check size={16} strokeWidth={3} color="#ffffff" />
                       </div>
                     )}
                   </div>
                   <span
                     style={{
-                      fontSize: 12.5,
+                      fontSize: 12,
                       fontWeight: isActive ? 600 : 500,
-                      lineHeight: 1.2,
-                      textAlign: 'center',
-                      maxWidth: '100%',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                      color: isActive ? 'var(--accent-text, var(--accent-color, #5865F2))' : MD3.onSurface,
+                      color: isActive ? 'var(--accent-text, var(--accent-color, #8774E1))' : MD3.onSurface,
                     }}
                   >
                     {item.name}
@@ -1088,36 +1518,6 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({ fontOptions })
               );
             })}
           </div>
-        </Block>
-      </div>
-
-      <div>
-        <Block style={{ padding: '14px 0 4px', gap: 4 }}>
-          <BubbleSlider
-            label={t('settings.bubble_radius', 'Скругление сообщений')}
-            value={bubbleRadius}
-            onChange={setBubbleRadius}
-            onChangeCommitted={setBubbleRadius}
-            min={4}
-            max={16}
-            step={1}
-            valuePlacement="right"
-            formatValue={(v) => `${v}px`}
-            cssVar="--bubble-radius"
-            ariaLabel={t('settings.bubble_radius', 'Скругление сообщений')}
-          />
-          <BubbleSlider
-            label={t('settings.text_size', 'Размер текста')}
-            value={textScale}
-            onChange={setTextScale}
-            onChangeCommitted={setTextScale}
-            min={TEXT_SCALE_MIN}
-            max={TEXT_SCALE_MAX}
-            step={5}
-            valuePlacement="right"
-            formatValue={(v) => `${v}%`}
-            ariaLabel={t('settings.text_size', 'Размер текста')}
-          />
         </Block>
       </div>
 

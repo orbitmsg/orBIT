@@ -1173,7 +1173,7 @@ export const MainLayout = () => {
               style={{
                 borderRadius: isMobileView ? 0 : '22px',
                 overflow: 'hidden',
-                backgroundColor: '#212121',
+                backgroundColor: 'var(--bg-secondary, #212121)',
                 boxShadow: isMobileView ? 'none' : '0 4px 24px rgba(0, 0, 0, 0.25)',
                 border: 'none',
                 isolation: 'isolate',
@@ -1240,8 +1240,8 @@ export const MainLayout = () => {
                         animate={{ x: 0 }}
                         exit={{ x: '100%' }}
                         transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                        className="absolute inset-0 z-30 flex flex-col bg-[#212121] overflow-hidden"
-                        style={{ willChange: 'transform' }}
+                        className="absolute inset-0 z-30 flex flex-col overflow-hidden"
+                        style={{ willChange: 'transform', backgroundColor: 'var(--settings-bg, #181818)' }}
                       >
                         <SettingsScreen isInsideSidebar={true} />
                       </motion.div>

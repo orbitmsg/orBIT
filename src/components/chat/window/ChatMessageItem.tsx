@@ -106,6 +106,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
   const { t } = useTranslation();
   const stickersAutoplayChat = useChatStore((s) => s.stickersAutoplayChat);
   const chatElementAnimations = useChatStore((s) => s.chatElementAnimations);
+  const timeFormat = useChatStore((s) => s.timeFormat);
 
   const isOwn = isMessageOutgoing(msg, myCode, myNickname, activeChat, myUserId);
   const media = parseMedia(msg);
@@ -1019,7 +1020,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                         {t('chatWindow.edited')}
                       </span>
                     )}
-                    <span style={{ userSelect: 'none', WebkitUserSelect: 'none' }}>{formatTimeOfDay(msg.time)}</span>
+                    <span style={{ userSelect: 'none', WebkitUserSelect: 'none' }}>{formatTimeOfDay(msg.time, timeFormat)}</span>
                     {isOwn && (msg.status || msg.read) && (
                       <span style={{ display: 'inline-flex', alignItems: 'center', marginLeft: '5px', flexShrink: 0, userSelect: 'none', WebkitUserSelect: 'none' }}>
                         <MessageStatus

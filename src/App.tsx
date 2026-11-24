@@ -358,15 +358,22 @@ function App() {
 
   const chatColor = useChatStore((state) => state.chatColor);
   const themeTintId = useChatStore((state) => state.themeTintId);
+  const tgThemePresetId = useChatStore((state) => state.tgThemePresetId);
+  const increaseContrast = useChatStore((state) => state.increaseContrast);
+  const timeFormat = useChatStore((state) => state.timeFormat);
+
+  useEffect(() => {
+    document.documentElement.dataset.timeFormat = timeFormat;
+  }, [timeFormat]);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.orbita?.setThemeForElectron) {
       try {
-        const resolved = resolveThemeVars(currentTheme, chatColor, themeTintId);
+        const resolved = resolveThemeVars(currentTheme, chatColor, themeTintId, tgThemePresetId, increaseContrast);
         window.orbita.setThemeForElectron(resolved.resolvedMode, resolved.vars);
       } catch (err) {}
     }
-  }, [currentTheme, chatColor, themeTintId]);
+  }, [currentTheme, chatColor, themeTintId, tgThemePresetId, increaseContrast]);
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -480,8 +487,8 @@ function App() {
   }, [setLanguage, i18n, language, isHydrated]);
 
   useEffect(() => {
-    applyThemeToRoot(currentTheme, chatColor, themeTintId);
-  }, [currentTheme, chatColor, themeTintId]);
+    applyThemeToRoot(currentTheme, chatColor, themeTintId, tgThemePresetId, increaseContrast);
+  }, [currentTheme, chatColor, themeTintId, tgThemePresetId, increaseContrast]);
 
   useEffect(() => {
     if (!isHydrated) return;

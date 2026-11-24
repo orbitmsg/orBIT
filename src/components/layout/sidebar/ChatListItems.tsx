@@ -13,6 +13,7 @@ import { VerifiedBadge } from '../../common/VerifiedBadge';
 import { MessageStatus } from '../../MessageStatus';
 import { useChatStore, isMessageOutgoing, type Chat } from '../../../store/useChatStore';
 import { useAuthStore } from '../../../store/useAuthStore';
+import { formatTimeOfDay } from '../../../utils/messageUtils';
 import { getLastMsgDisplay } from './getLastMsgDisplay';
 
 export const formatUnreadCount = (count: number): string => {
@@ -69,10 +70,8 @@ export const ChatListItem = React.memo(({
       return msgs && msgs.length > 0 ? msgs[msgs.length - 1] : null;
     }, [chat.id])
   );
-  const lastMsgTime = lastMsg ? new Date(lastMsg.time) : null;
-  const timeStr = lastMsgTime
-    ? `${lastMsgTime.getHours().toString().padStart(2, '0')}:${lastMsgTime.getMinutes().toString().padStart(2, '0')}`
-    : '';
+  const timeFormat = useChatStore((s) => s.timeFormat);
+  const timeStr = lastMsg ? formatTimeOfDay(lastMsg.time, timeFormat) : '';
   const myUserId = useAuthStore((s) => s.userId);
   const isOwn = isMessageOutgoing(lastMsg, myCode, nickname, chat, myUserId);
   const status = isOwn && (lastMsg?.status || lastMsg?.read) ? ((lastMsg?.status === 'read' || lastMsg?.read) ? 'read' : lastMsg?.status) : undefined;

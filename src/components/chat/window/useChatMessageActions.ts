@@ -13,6 +13,7 @@ import { clampMenuPosition, type ContextMenuState } from '../MessageContextMenu'
 import { type ConfirmActionType } from '../../common/ActionConfirmModal';
 import { parseMedia, decryptedUrlCache, encryptFile, generateEphemeralKey } from './chatWindowHelpers';
 import { arrayBufferToBase64 } from '../../../utils/messageUtils';
+import { playReactionBurst } from '../../../utils/reactionBurst';
 
 export interface UseChatMessageActionsProps {
   activeChatId: string | null;
@@ -592,6 +593,18 @@ export const useChatMessageActions = ({
     if (result === 'limit_reached') {
       useToastStore.getState().showToast(t('common.max_reactions_limit'));
       return;
+    }
+
+    const reactionSendAnimation = useChatStore.getState().reactionSendAnimation;
+    if (reactionSendAnimation !== false && typeof document !== 'undefined') {
+      const msgEl = document.querySelector(`[data-message-id="${msgId}"]`);
+      if (msgEl) {
+        const badgeEl = (msgEl.querySelector(`[data-reaction-emoji="${emoji}"]`) ||
+          msgEl.querySelector('[data-bubble="true"]') ||
+          msgEl.querySelector('[data-message="true"]') ||
+          msgEl) as HTMLElement;
+        playReactionBurst(emoji, badgeEl);
+      }
     }
 
     setContextMenu((prev) => (prev.visible ? { ...prev, visible: false } : prev));

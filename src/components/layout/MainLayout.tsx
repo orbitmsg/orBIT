@@ -1159,7 +1159,7 @@ export const MainLayout = () => {
         <ResizableSidebar
           defaultWidth={320}
           minWidth={320}
-          maxWidth={400}
+          maxWidth={520}
           className="flex-none"
           resizable={!isMobileView}
           style={{

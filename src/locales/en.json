@@ -1254,10 +1254,12 @@
       "emoji_animations": "Emoji animation",
       "emoji_autoplay_picker": "Autoplay in side panel",
       "emoji_autoplay_chat": "Autoplay in messages",
+      "emoji_autoplay_reactions": "Autoplay reactions in context menu",
       "chat_animations": "Animations in chats",
       "autoplay_videos": "Play videos",
       "element_animations": "Element animations",
       "message_delete_animation": "Message deletion animation",
+      "reaction_send_animation": "Reaction send animation",
       "call_animations": "Call animations",
       "not_available": "Not available yet"
     },

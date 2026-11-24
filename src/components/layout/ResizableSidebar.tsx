@@ -154,7 +154,7 @@ export const ResizableSidebar: React.FC<ResizableSidebarProps> = ({
           style={{
             width: '12px',
             transform: 'translateX(50%)',
-            background: isResizing ? 'rgba(255, 255, 255, 0.14)' : 'transparent',
+            background: 'transparent',
             border: 'none',
             outline: 'none',
           }}

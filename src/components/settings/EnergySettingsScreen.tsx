@@ -15,8 +15,10 @@ export const EnergySettingsScreen: React.FC = () => {
 
   const emojiAutoplayPicker = useChatStore((s) => s.emojiAutoplayPicker);
   const emojiAutoplayChat = useChatStore((s) => s.emojiAutoplayChat);
+  const emojiAutoplayReactions = useChatStore((s) => s.emojiAutoplayReactions);
   const setEmojiAutoplayPicker = useChatStore((s) => s.setEmojiAutoplayPicker);
   const setEmojiAutoplayChat = useChatStore((s) => s.setEmojiAutoplayChat);
+  const setEmojiAutoplayReactions = useChatStore((s) => s.setEmojiAutoplayReactions);
 
   const chatAutoPlayVideos = useChatStore((s) => s.chatAutoPlayVideos);
   const setChatAutoPlayVideos = useChatStore((s) => s.setChatAutoPlayVideos);
@@ -24,14 +26,16 @@ export const EnergySettingsScreen: React.FC = () => {
   const setChatElementAnimations = useChatStore((s) => s.setChatElementAnimations);
   const messageDeleteAnimation = useChatStore((s) => s.messageDeleteAnimation);
   const setMessageDeleteAnimation = useChatStore((s) => s.setMessageDeleteAnimation);
+  const reactionSendAnimation = useChatStore((s) => s.reactionSendAnimation);
+  const setReactionSendAnimation = useChatStore((s) => s.setReactionSendAnimation);
 
   const [isStickersOpen, setIsStickersOpen] = useState(false);
   const [isEmojiOpen, setIsEmojiOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
 
   const stickersCount = (stickersAutoplayPanel ? 1 : 0) + (stickersAutoplayChat ? 1 : 0);
-  const emojiCount = (emojiAutoplayPicker ? 1 : 0) + (emojiAutoplayChat ? 1 : 0);
-  const chatCount = (chatAutoPlayVideos ? 1 : 0) + (chatElementAnimations ? 1 : 0) + (messageDeleteAnimation ? 1 : 0);
+  const emojiCount = (emojiAutoplayPicker ? 1 : 0) + (emojiAutoplayChat ? 1 : 0) + (emojiAutoplayReactions ? 1 : 0);
+  const chatCount = (chatAutoPlayVideos ? 1 : 0) + (chatElementAnimations ? 1 : 0) + (messageDeleteAnimation ? 1 : 0) + (reactionSendAnimation ? 1 : 0);
 
   const handleToggleStickers = () => {
     const next = stickersCount === 0;
@@ -43,6 +47,7 @@ export const EnergySettingsScreen: React.FC = () => {
     const next = emojiCount === 0;
     setEmojiAutoplayPicker(next);
     setEmojiAutoplayChat(next);
+    setEmojiAutoplayReactions(next);
   };
 
   const handleToggleChat = () => {
@@ -50,6 +55,7 @@ export const EnergySettingsScreen: React.FC = () => {
     setChatAutoPlayVideos(next);
     setChatElementAnimations(next);
     setMessageDeleteAnimation(next);
+    setReactionSendAnimation(next);
   };
 
   return (
@@ -260,7 +266,7 @@ export const EnergySettingsScreen: React.FC = () => {
                     color: MD3.onSurfaceVar,
                   }}
                 >
-                  {emojiCount}/2
+                  {emojiCount}/3
                 </span>
                 <motion.div
                   animate={{ rotate: isEmojiOpen ? 180 : 0 }}
@@ -359,6 +365,43 @@ export const EnergySettingsScreen: React.FC = () => {
                     {t('energy.emoji_autoplay_chat', 'Автозапуск в сообщениях')}
                   </span>
                 </div>
+
+                <div
+                  onClick={() => setEmojiAutoplayReactions(!emojiAutoplayReactions)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    padding: '8px 16px 8px 48px',
+                    cursor: 'pointer',
+                    userSelect: 'none',
+                  }}
+                  className="hover:bg-[var(--surface-hover)]"
+                >
+                  <div
+                    style={{
+                      width: '18px',
+                      height: '18px',
+                      borderRadius: '4px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: emojiAutoplayReactions ? 'var(--accent-color, #7C3AED)' : 'transparent',
+                      border: emojiAutoplayReactions ? 'none' : '2px solid var(--border-color)',
+                      transition: 'all 0.15s ease',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {emojiAutoplayReactions && (
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--accent-on-color, #ffffff)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    )}
+                  </div>
+                  <span style={{ fontSize: '14px', color: emojiAutoplayReactions ? MD3.onSurface : MD3.onSurfaceVar }}>
+                    {t('energy.emoji_autoplay_reactions', 'Автозапуск реакций в контекстном меню')}
+                  </span>
+                </div>
               </motion.div>
             )}
           </AnimatePresence>
@@ -411,7 +454,7 @@ export const EnergySettingsScreen: React.FC = () => {
                     color: MD3.onSurfaceVar,
                   }}
                 >
-                  {chatCount}/3
+                  {chatCount}/4
                 </span>
                 <motion.div
                   animate={{ rotate: isChatOpen ? 180 : 0 }}
@@ -545,6 +588,43 @@ export const EnergySettingsScreen: React.FC = () => {
                   </div>
                   <span style={{ fontSize: '14px', color: messageDeleteAnimation ? MD3.onSurface : MD3.onSurfaceVar }}>
                     {t('energy.message_delete_animation', 'Анимация удаления сообщений')}
+                  </span>
+                </div>
+
+                <div
+                  onClick={() => setReactionSendAnimation(!reactionSendAnimation)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    padding: '8px 16px 8px 48px',
+                    cursor: 'pointer',
+                    userSelect: 'none',
+                  }}
+                  className="hover:bg-[var(--surface-hover)]"
+                >
+                  <div
+                    style={{
+                      width: '18px',
+                      height: '18px',
+                      borderRadius: '4px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: reactionSendAnimation ? 'var(--accent-color, #7C3AED)' : 'transparent',
+                      border: reactionSendAnimation ? 'none' : '2px solid var(--border-color)',
+                      transition: 'all 0.15s ease',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {reactionSendAnimation && (
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--accent-on-color, #ffffff)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    )}
+                  </div>
+                  <span style={{ fontSize: '14px', color: reactionSendAnimation ? MD3.onSurface : MD3.onSurfaceVar }}>
+                    {t('energy.reaction_send_animation', 'Эффект при отправке реакции')}
                   </span>
                 </div>
               </motion.div>

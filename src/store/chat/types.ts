@@ -516,18 +516,22 @@ export interface ChatState {
   stickersAutoplayChat: boolean;
   emojiAutoplayPicker: boolean;
   emojiAutoplayChat: boolean;
+  emojiAutoplayReactions: boolean;
   chatAutoPlayVideos: boolean;
   chatElementAnimations: boolean;
   messageDeleteAnimation: boolean;
+  reactionSendAnimation: boolean;
   callAnimationsEnabled: boolean;
 
   setStickersAutoplayPanel: (enabled: boolean) => void;
   setStickersAutoplayChat: (enabled: boolean) => void;
   setEmojiAutoplayPicker: (enabled: boolean) => void;
   setEmojiAutoplayChat: (enabled: boolean) => void;
+  setEmojiAutoplayReactions: (enabled: boolean) => void;
   setChatAutoPlayVideos: (enabled: boolean) => void;
   setChatElementAnimations: (enabled: boolean) => void;
   setMessageDeleteAnimation: (enabled: boolean) => void;
+  setReactionSendAnimation: (enabled: boolean) => void;
   setCallAnimationsEnabled: (enabled: boolean) => void;
 
   setAutoLoadMedia: (enabled: boolean) => void;

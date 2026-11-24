@@ -208,11 +208,11 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
 }) => {
   const { t } = useTranslation();
   const chatElementAnimations = useChatStore((s) => s.chatElementAnimations);
-  const emojiAutoplayChat = useChatStore((s) => s.emojiAutoplayChat);
-  const isAnimationsEnabled = Boolean(chatElementAnimations !== false && emojiAutoplayChat !== false);
+  const emojiAutoplayReactions = useChatStore((s) => s.emojiAutoplayReactions);
+  const isAnimationsEnabled = Boolean(chatElementAnimations !== false && emojiAutoplayReactions !== false);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [displayLimit, setDisplayLimit] = useState(98);
+  const [displayLimit, setDisplayLimit] = useState(35);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const scrollStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hoveredGridEmoji, setHoveredGridEmoji] = useState<string | null>(null);
@@ -274,7 +274,7 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
 
   useEffect(() => {
     if (!isExpanded) {
-      setDisplayLimit(98);
+      setDisplayLimit(35);
       setSearchQuery('');
     } else if (searchInputRef.current) {
       searchInputRef.current.focus();
@@ -353,7 +353,7 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
 
     if (scrollHeight - scrollTop - clientHeight < 120) {
       const targetLimit = Math.ceil((scrollTop + clientHeight + 180) / 40) * 7;
-      setDisplayLimit((prev) => Math.min(allEmojisList.length, Math.max(prev + 70, targetLimit)));
+      setDisplayLimit((prev) => Math.min(allEmojisList.length, Math.max(prev + 28, targetLimit)));
     }
   }, [allEmojisList.length]);
 
@@ -535,9 +535,9 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                       <AnimatedEmoji
                         emoji={emoji.char}
                         size={28}
-                        autoplay={false}
-                        loop={false}
-                        staticOnly={true}
+                        autoplay={isAnimationsEnabled}
+                        loop={true}
+                        staticOnly={!isAnimationsEnabled}
                         fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{emoji.char}</span>}
                       />
                     )}

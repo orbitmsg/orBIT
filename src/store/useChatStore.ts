@@ -306,9 +306,11 @@ export const useChatStore = create<ChatState>()(
       stickersAutoplayChat: true,
       emojiAutoplayPicker: true,
       emojiAutoplayChat: true,
+      emojiAutoplayReactions: true,
       chatAutoPlayVideos: false,
       chatElementAnimations: true,
       messageDeleteAnimation: true,
+      reactionSendAnimation: true,
       callAnimationsEnabled: false,
 
       draftsByChatId: {},
@@ -2040,9 +2042,11 @@ export const useChatStore = create<ChatState>()(
       setStickersAutoplayChat: (enabled) => set({ stickersAutoplayChat: enabled }),
       setEmojiAutoplayPicker: (enabled) => set({ emojiAutoplayPicker: enabled }),
       setEmojiAutoplayChat: (enabled) => set({ emojiAutoplayChat: enabled }),
+      setEmojiAutoplayReactions: (enabled) => set({ emojiAutoplayReactions: enabled }),
       setChatAutoPlayVideos: (enabled) => set({ chatAutoPlayVideos: enabled }),
       setChatElementAnimations: (enabled) => set({ chatElementAnimations: enabled }),
       setMessageDeleteAnimation: (enabled) => set({ messageDeleteAnimation: enabled }),
+      setReactionSendAnimation: (enabled) => set({ reactionSendAnimation: enabled }),
       setCallAnimationsEnabled: (enabled) => set({ callAnimationsEnabled: enabled }),
 
       shouldAutoLoadMedia: (type, sizeBytes, isOwn) => {

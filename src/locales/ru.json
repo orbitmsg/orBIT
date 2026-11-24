@@ -1252,10 +1252,12 @@
       "emoji_animations": "Анимация эмодзи",
       "emoji_autoplay_picker": "Автозапуск в боковой панели",
       "emoji_autoplay_chat": "Автозапуск в сообщениях",
+      "emoji_autoplay_reactions": "Автозапуск реакций в контекстном меню",
       "chat_animations": "Анимации в чатах",
       "autoplay_videos": "Проигрывать видео",
       "element_animations": "Анимации элементов",
       "message_delete_animation": "Анимация удаления сообщений",
+      "reaction_send_animation": "Эффект при отправке реакции",
       "call_animations": "Анимации звонков",
       "not_available": "Пока недоступно"
     },

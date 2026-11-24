@@ -169,22 +169,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const { proxyEnabled, activeProxyId, proxies } = useConnectionStore();
   const activeProxy = proxies.find((p) => p.id === activeProxyId);
   const folders = useChatStore((s) => s.folders || []);
-  const initialSettingsTab = useChatStore((s) => s.initialSettingsTab) as TabId | undefined;
+  const initialSettingsTab = useChatStore((s) => s.initialSettingsTab);
   const [isMobileWidth, setIsMobileWidth] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 700 : false
   );
   const [tabStack, setTabStack] = useState<TabId[]>(() => {
-    if (isInsideSidebar) {
-      if (initialSettingsTab && initialSettingsTab !== 'main') {
-        return ['main', initialSettingsTab];
-      }
-      return ['main'];
+    if (initialSettingsTab && initialSettingsTab !== 'main') {
+      const mapped = ((initialSettingsTab as string) === 'profile' ? 'myAccount' : initialSettingsTab) as TabId;
+      return ['main', mapped];
     }
-    const mobile = typeof window !== 'undefined' ? window.innerWidth < 700 : false;
-    if (!mobile && (!initialSettingsTab || initialSettingsTab === 'main')) {
-      return ['myAccount'];
-    }
-    return [initialSettingsTab || 'main'];
+    return ['main'];
   });
   const activeTab = tabStack[tabStack.length - 1];
 
@@ -280,11 +274,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   useEffect(() => {
     const handleResize = () => {
-      const mobile = window.innerWidth < 700;
-      setIsMobileWidth(mobile);
-      if (!mobile) {
-        setTabStack((prev) => (prev[prev.length - 1] === 'main' ? ['myAccount'] : prev));
-      }
+      setIsMobileWidth(window.innerWidth < 700);
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
@@ -292,10 +282,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   useEffect(() => {
     if (initialSettingsTab) {
-      const targetTab = (!isMobileWidth && initialSettingsTab === 'main') ? 'myAccount' : initialSettingsTab;
-      setTabStack((prev) => (prev[prev.length - 1] === targetTab ? prev : [targetTab]));
+      if (initialSettingsTab !== 'main') {
+        const mapped = ((initialSettingsTab as string) === 'profile' ? 'myAccount' : initialSettingsTab) as TabId;
+        setTabStack(['main', mapped]);
+      } else {
+        setTabStack(['main']);
+      }
     }
-  }, [initialSettingsTab, isMobileWidth]);
+  }, [initialSettingsTab]);
 
   const pushTab = (tab: TabId) => setTabStack(prev => [...prev, tab]);
   const popTab = () => setTabStack(prev => prev.length > 1 ? prev.slice(0, -1) : prev);
@@ -911,7 +905,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     if (isOnMain) return t('settings.title');
     return tabTitles[activeTab] ?? '';
   };
-  const handleBack = () => popTab();
+  const handleBack = () => {
+    if (tabStack.length > 1) {
+      popTab();
+    } else if (activeTab !== 'main') {
+      setTabStack(['main']);
+    } else {
+      setCurrentView('chats');
+    }
+  };
   const handleSelectSidebarTab = (tab: TabId) => {
     setTabStack([tab]);
     if (settingsScrollRef.current) {
@@ -935,7 +937,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         return;
       }
       if (isInsideSidebar && activeTab !== 'main') {
-        popTab();
+        handleBack();
         return;
       }
       setCurrentView('chats');
@@ -984,7 +986,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
               <button
                 type="button"
-                onClick={isOnMain ? () => setCurrentView('chats') : handleBack}
+                onClick={handleBack}
                 aria-label={t('common.back', 'Назад')}
                 style={{
                   background: 'none',

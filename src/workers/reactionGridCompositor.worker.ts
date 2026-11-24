@@ -1,6 +1,9 @@
 let wasmExports: any = null;
 let canvas: OffscreenCanvas | null = null;
 let context: OffscreenCanvasRenderingContext2D | null = null;
+let scratchCanvas: OffscreenCanvas | null = null;
+let scratchCtx: OffscreenCanvasRenderingContext2D | null = null;
+let scratchSize = 0;
 let dpr = 1;
 let viewportHeight = 320;
 let currentScrollTop = 0;
@@ -22,9 +25,17 @@ interface WorkerItem {
 }
 
 const itemsMap = new Map<string, WorkerItem>();
-const frameCache = new Map<string, ImageBitmap>();
-const pendingBitmaps = new Set<string>();
-const MAX_CACHED_BITMAPS = 1800;
+const jsonCache = new Map<string, string>();
+const handleCache = new Map<string, { handle: number; frameCount: number; frameRate: number }>();
+
+function getScratch(size: number) {
+  if (!scratchCanvas || scratchSize < size) {
+    scratchSize = Math.max(size, 128);
+    scratchCanvas = new OffscreenCanvas(scratchSize, scratchSize);
+    scratchCtx = scratchCanvas.getContext('2d', { willReadFrequently: true });
+  }
+  return { scratchCanvas, scratchCtx };
+}
 
 function fetchBinary(url: string): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
@@ -82,25 +93,37 @@ async function initWasm(wasmUrl: string) {
 }
 
 async function loadTgs(url: string): Promise<string> {
+  const cachedJson = jsonCache.get(url);
+  if (cachedJson) return cachedJson;
+
   const buffer = await fetchBinary(url);
+  let jsonStr = '';
   if (typeof DecompressionStream !== 'undefined') {
     try {
       const ds = new DecompressionStream('gzip');
       const blob = new Blob([buffer]);
       const stream = blob.stream().pipeThrough(ds);
       const decompressed = await new Response(stream).arrayBuffer();
-      return new TextDecoder().decode(decompressed);
+      jsonStr = new TextDecoder().decode(decompressed);
     } catch {
       try {
         const ds = new DecompressionStream('deflate');
         const blob = new Blob([buffer]);
         const stream = blob.stream().pipeThrough(ds);
         const decompressed = await new Response(stream).arrayBuffer();
-        return new TextDecoder().decode(decompressed);
-      } catch {}
+        jsonStr = new TextDecoder().decode(decompressed);
+      } catch {
+        jsonStr = new TextDecoder().decode(buffer);
+      }
     }
+  } else {
+    jsonStr = new TextDecoder().decode(buffer);
   }
-  return new TextDecoder().decode(buffer);
+
+  if (jsonStr) {
+    jsonCache.set(url, jsonStr);
+  }
+  return jsonStr;
 }
 
 function createAnimationHandle(jsonStr: string) {
@@ -116,18 +139,6 @@ function createAnimationHandle(jsonStr: string) {
   const frameCount = wasmExports.tlottie_frame_count(handle);
   const frameRate = wasmExports.tlottie_frame_rate(handle) || 60;
   return { handle, frameCount, frameRate };
-}
-
-function cleanCache() {
-  if (frameCache.size > MAX_CACHED_BITMAPS) {
-    let count = 0;
-    for (const [key, bmp] of frameCache.entries()) {
-      bmp.close?.();
-      frameCache.delete(key);
-      count++;
-      if (count > 400) break;
-    }
-  }
 }
 
 function tick(now: number) {
@@ -148,27 +159,38 @@ function tick(now: number) {
       const screenX = item.x;
       const size = item.size;
 
-      if (screenY + size < -10 || screenY > viewportHeight + 10) {
+      const minY = isExpanded ? 40 : -10;
+      if (screenY + size < minY || screenY > viewportHeight + 10) {
         continue;
       }
 
       if (!item.handle) {
         if (!item.loading) {
           item.loading = true;
-          loadTgs(item.tgsUrl)
-            .then((jsonStr) => {
-              const res = createAnimationHandle(jsonStr);
-              if (res) {
-                item.handle = res.handle;
-                item.frameCount = res.frameCount;
-                item.frameRate = res.frameRate;
-                self.postMessage({ type: 'itemReady', payload: { id: item.id } });
-              }
-            })
-            .catch(() => {})
-            .finally(() => {
-              item.loading = false;
-            });
+          const cached = handleCache.get(item.tgsUrl);
+          if (cached) {
+            item.handle = cached.handle;
+            item.frameCount = cached.frameCount;
+            item.frameRate = cached.frameRate;
+            item.loading = false;
+            self.postMessage({ type: 'itemReady', payload: { id: item.id } });
+          } else {
+            loadTgs(item.tgsUrl)
+              .then((jsonStr) => {
+                const res = createAnimationHandle(jsonStr);
+                if (res) {
+                  handleCache.set(item.tgsUrl, res);
+                  item.handle = res.handle;
+                  item.frameCount = res.frameCount;
+                  item.frameRate = res.frameRate;
+                  self.postMessage({ type: 'itemReady', payload: { id: item.id } });
+                }
+              })
+              .catch(() => {})
+              .finally(() => {
+                item.loading = false;
+              });
+          }
         }
         continue;
       }
@@ -182,39 +204,30 @@ function tick(now: number) {
       const totalFrames = item.frameCount || 60;
       const fps = item.frameRate || 60;
       const frameNo = Math.floor((now / 1000) * fps) % totalFrames;
-      const cacheKey = `${item.id}_${frameNo}_${Math.round(drawSize * dpr)}`;
-      const cached = frameCache.get(cacheKey);
+      const renderPx = Math.round(drawSize * dpr);
 
-      if (cached) {
-        context.drawImage(
-          cached,
-          Math.round(drawX * dpr),
-          Math.round(drawY * dpr),
-          Math.round(drawSize * dpr),
-          Math.round(drawSize * dpr)
+      const ptr = wasmExports.tlottie_render(item.handle, frameNo, renderPx, renderPx, 1);
+      if (ptr) {
+        const pixels = new Uint8ClampedArray(
+          wasmExports.memory.buffer,
+          ptr,
+          renderPx * renderPx * 4
         );
-      } else if (!pendingBitmaps.has(cacheKey)) {
-        pendingBitmaps.add(cacheKey);
-        const renderPx = Math.round(drawSize * dpr);
-        const ptr = wasmExports.tlottie_render(item.handle, frameNo, renderPx, renderPx, 1);
-        if (ptr) {
-          const pixels = new Uint8ClampedArray(
-            wasmExports.memory.buffer,
-            ptr,
-            renderPx * renderPx * 4
+        const imgData = new ImageData(pixels, renderPx, renderPx);
+        const { scratchCanvas: sCanvas, scratchCtx: sCtx } = getScratch(renderPx);
+        if (sCanvas && sCtx) {
+          sCtx.putImageData(imgData, 0, 0);
+          context.drawImage(
+            sCanvas,
+            0,
+            0,
+            renderPx,
+            renderPx,
+            Math.round(drawX * dpr),
+            Math.round(drawY * dpr),
+            renderPx,
+            renderPx
           );
-          const imgData = new ImageData(new Uint8ClampedArray(pixels), renderPx, renderPx);
-          createImageBitmap(imgData)
-            .then((bmp) => {
-              frameCache.set(cacheKey, bmp);
-              cleanCache();
-            })
-            .catch(() => {})
-            .finally(() => {
-              pendingBitmaps.delete(cacheKey);
-            });
-        } else {
-          pendingBitmaps.delete(cacheKey);
         }
       }
     }
@@ -258,13 +271,8 @@ self.onmessage = async (e: MessageEvent) => {
     const newItems: WorkerItem[] = payload.items;
     const newIds = new Set(newItems.map((i) => i.id));
 
-    for (const [id, item] of itemsMap.entries()) {
+    for (const id of Array.from(itemsMap.keys())) {
       if (!newIds.has(id)) {
-        if (item.handle && wasmExports) {
-          try {
-            wasmExports.tlottie_drop(item.handle);
-          } catch {}
-        }
         itemsMap.delete(id);
       }
     }
@@ -280,7 +288,18 @@ self.onmessage = async (e: MessageEvent) => {
           self.postMessage({ type: 'itemReady', payload: { id: existing.id } });
         }
       } else {
-        itemsMap.set(item.id, { ...item });
+        const cached = handleCache.get(item.tgsUrl);
+        if (cached) {
+          itemsMap.set(item.id, {
+            ...item,
+            handle: cached.handle,
+            frameCount: cached.frameCount,
+            frameRate: cached.frameRate,
+          });
+          self.postMessage({ type: 'itemReady', payload: { id: item.id } });
+        } else {
+          itemsMap.set(item.id, { ...item });
+        }
       }
     }
   } else if (type === 'setScroll') {
@@ -305,19 +324,14 @@ self.onmessage = async (e: MessageEvent) => {
       animFrameId = null;
     }
     if (wasmExports) {
-      for (const item of itemsMap.values()) {
-        if (item.handle) {
-          try {
-            wasmExports.tlottie_drop(item.handle);
-          } catch {}
-        }
+      for (const item of handleCache.values()) {
+        try {
+          wasmExports.tlottie_drop(item.handle);
+        } catch {}
       }
     }
+    handleCache.clear();
+    jsonCache.clear();
     itemsMap.clear();
-    for (const bmp of frameCache.values()) {
-      bmp.close?.();
-    }
-    frameCache.clear();
-    pendingBitmaps.clear();
   }
 };

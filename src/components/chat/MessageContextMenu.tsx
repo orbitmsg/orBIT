@@ -6,7 +6,8 @@ import {
   searchEmojis,
   getEmojiByChar,
 } from '../../lib/emoji-data';
-import { AnimatedEmoji } from './AnimatedEmoji';
+import { AnimatedEmoji, resolveEmojiSource } from './AnimatedEmoji';
+import { ReactionGridCanvas, toAbsoluteUrl, type ReactionCanvasItem } from './ReactionGridCanvas';
 import { tgsMasterTicker } from './TgsPlayer';
 import { useChatStore } from '../../store/useChatStore';
 import {
@@ -214,6 +215,18 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
   const [displayLimit, setDisplayLimit] = useState(98);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const scrollStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [hoveredGridEmoji, setHoveredGridEmoji] = useState<string | null>(null);
+  const [gridScrollTop, setGridScrollTop] = useState(0);
+  const [readyCanvasIds, setReadyCanvasIds] = useState<Set<string>>(() => new Set());
+
+  const handleItemReady = useCallback((id: string) => {
+    setReadyCanvasIds((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  }, []);
 
   const [recentEmojis, setRecentEmojis] = useState<string[]>([...DEFAULT_QUICK_REACTIONS]);
 
@@ -307,8 +320,27 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
     return allEmojisList.slice(0, displayLimit);
   }, [allEmojisList, searchQuery, displayLimit]);
 
+  const canvasItems: ReactionCanvasItem[] = useMemo(() => {
+    if (!isAnimationsEnabled || !isExpanded) return [];
+
+    return displayedEmojis.map((emoji, idx) => {
+      const col = idx % 7;
+      const row = Math.floor(idx / 7);
+      const raw = resolveEmojiSource(undefined, undefined, emoji.id, emoji.char) || '';
+      const tgsUrl = toAbsoluteUrl(raw);
+      return {
+        id: `grid_${emoji.id}`,
+        tgsUrl,
+        x: 12 + col * 40,
+        y: 52 + row * 40,
+        size: 28,
+      };
+    }).filter((item) => Boolean(item.tgsUrl));
+  }, [isAnimationsEnabled, isExpanded, displayedEmojis]);
+
   const handleGridScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
     const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+    setGridScrollTop(scrollTop);
 
     tgsMasterTicker.pause();
     if (scrollStopTimerRef.current !== null) {
@@ -342,7 +374,19 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
           willChange: 'height, border-radius',
         }}
       >
-        <div className="flex items-center justify-between px-2 w-full h-[44px] flex-shrink-0 relative z-[2]">
+        {isExpanded && (
+          <ReactionGridCanvas
+            width={296}
+            height={expandedHeight}
+            scrollTop={gridScrollTop}
+            items={canvasItems}
+            hoveredId={hoveredGridEmoji ? `grid_${hoveredGridEmoji}` : null}
+            isExpanded={true}
+            isAnimationsEnabled={isAnimationsEnabled}
+            onItemReady={handleItemReady}
+          />
+        )}
+        <div className="flex items-center justify-between px-2 w-full h-[44px] flex-shrink-0 relative z-[20]">
         <div
           className="flex-1 min-w-0 h-full flex items-center mr-1"
           style={{ overflow: isExpanded ? 'hidden' : 'visible' }}
@@ -460,8 +504,9 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
             className="flex-1 overflow-y-auto overflow-x-hidden px-2 pb-2 custom-chat-scrollbar"
             onScroll={handleGridScroll}
           >
-            <div className="grid grid-cols-7 gap-1 justify-items-center pt-1">
+            <div className="grid grid-cols-7 gap-1 justify-items-center pt-1 relative z-[1]">
               {displayedEmojis.map((emoji) => {
+                const isReady = isAnimationsEnabled && readyCanvasIds.has(`grid_${emoji.id}`);
                 return (
                   <button
                     key={emoji.id}
@@ -479,18 +524,23 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                     }}
                     onMouseEnter={(e) => {
                       e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)';
+                      setHoveredGridEmoji(emoji.id);
                     }}
                     onMouseLeave={(e) => {
                       e.currentTarget.style.backgroundColor = 'transparent';
+                      setHoveredGridEmoji((prev) => (prev === emoji.id ? null : prev));
                     }}
                   >
-                    <AnimatedEmoji
-                      emoji={emoji.char}
-                      size={28}
-                      autoplay={isAnimationsEnabled}
-                      loop={true}
-                      fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{emoji.char}</span>}
-                    />
+                    {!isReady && (
+                      <AnimatedEmoji
+                        emoji={emoji.char}
+                        size={28}
+                        autoplay={false}
+                        loop={false}
+                        staticOnly={true}
+                        fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{emoji.char}</span>}
+                      />
+                    )}
                   </button>
                 );
               })}

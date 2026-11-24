@@ -1180,55 +1180,75 @@ export const MainLayout = () => {
                 transform: 'translateZ(0)',
               }}
             >
-              {activeChatObj && activeChatObj.type === 'group' && (currentView === 'chats' || currentView === 'settings') ? (
-                <LobbyChannelsSidebar
-                  lobbyId={activeChatObj.id}
-                  lobbyName={activeChatObj.name}
-                  isOwnerOrAdmin={Boolean(activeChatObj.isOwner || activeChatObj.role === 'owner' || activeChatObj.role === 'admin')}
-                  activeChannelId={activeChannelId}
-                  onSelectChannel={handleSelectLobbyChannel}
-                  onOpenVoiceCall={handleOpenLobbyVoiceCall}
-                  isVoiceActive={isVoiceActive}
-                  onDisconnectVoice={handleDisconnectLobbyVoice}
-                  onProfileClick={() => setActiveProfileChatId(activeChatObj.id)}
-                  onOpenProfile={() => setIsMyProfileOpen(true)}
-                  onOpenSettings={handleOpenSettings}
-                />
-              ) : (
-                <SidebarContent
-                  isMobileView={isMobileView}
-                  hideDock={true}
-                  isViewingArchive={isViewingArchive}
-                  setIsViewingArchive={setIsViewingArchive}
-                  archivedChats={archivedChats}
-                  searchQuery={searchQuery}
-                  setSearchQuery={setSearchQuery}
-                  setShowFriendRequestsModal={setShowFriendRequestsModal}
-                  incomingFriendRequests={incomingFriendRequests}
-                  isNetworkOnline={isNetworkOnline}
-                  handleBannerReconnect={handleBannerReconnect}
-                  chatListScrollRef={chatListScrollRef}
-                  handleChatListScroll={handleChatListScroll}
-                  showChatScrollbar={showChatScrollbar}
-                  handleChatListMouseLeave={handleChatListMouseLeave}
-                  chatTrackRef={chatTrackRef}
-                  chatThumbRef={chatThumbRef}
-                  handleScrollbarTrackMouseDown={handleScrollbarTrackMouseDown}
-                  handleScrollbarThumbMouseDown={handleScrollbarThumbMouseDown}
-                  visibleChats={visibleChats}
-                  renderChat={renderChat}
-                  searchChannelResult={searchChannelResult}
-                  handleSelectFoundChannel={handleSelectFoundChannel}
-                  globalFoundUsers={globalFoundUsers}
-                  handleSelectFoundUser={handleSelectFoundUser}
-                  isLightTheme={isLightTheme}
-                  onOpenCreateGroup={() => setConnectModalConfig({ isOpen: true, type: 'group' })}
-                  onOpenCreateChannel={() => setConnectModalConfig({ isOpen: true, type: 'channel' })}
-                  onOpenAddFriend={() => setConnectModalConfig({ isOpen: true, type: 'friend' })}
-                  onOpenSettings={handleOpenSettings}
-                  onOpenProfile={() => setIsMyProfileOpen(true)}
-                />
-              )}
+              <div className="relative w-full h-full overflow-hidden">
+                {activeChatObj && activeChatObj.type === 'group' && currentView === 'chats' ? (
+                  <LobbyChannelsSidebar
+                    lobbyId={activeChatObj.id}
+                    lobbyName={activeChatObj.name}
+                    isOwnerOrAdmin={Boolean(activeChatObj.isOwner || activeChatObj.role === 'owner' || activeChatObj.role === 'admin')}
+                    activeChannelId={activeChannelId}
+                    onSelectChannel={handleSelectLobbyChannel}
+                    onOpenVoiceCall={handleOpenLobbyVoiceCall}
+                    isVoiceActive={isVoiceActive}
+                    onDisconnectVoice={handleDisconnectLobbyVoice}
+                    onProfileClick={() => setActiveProfileChatId(activeChatObj.id)}
+                    onOpenProfile={() => setIsMyProfileOpen(true)}
+                    onOpenSettings={handleOpenSettings}
+                  />
+                ) : (
+                  <SidebarContent
+                    isMobileView={isMobileView}
+                    hideDock={true}
+                    isViewingArchive={isViewingArchive}
+                    setIsViewingArchive={setIsViewingArchive}
+                    archivedChats={archivedChats}
+                    searchQuery={searchQuery}
+                    setSearchQuery={setSearchQuery}
+                    setShowFriendRequestsModal={setShowFriendRequestsModal}
+                    incomingFriendRequests={incomingFriendRequests}
+                    isNetworkOnline={isNetworkOnline}
+                    handleBannerReconnect={handleBannerReconnect}
+                    chatListScrollRef={chatListScrollRef}
+                    handleChatListScroll={handleChatListScroll}
+                    showChatScrollbar={showChatScrollbar}
+                    handleChatListMouseLeave={handleChatListMouseLeave}
+                    chatTrackRef={chatTrackRef}
+                    chatThumbRef={chatThumbRef}
+                    handleScrollbarTrackMouseDown={handleScrollbarTrackMouseDown}
+                    handleScrollbarThumbMouseDown={handleScrollbarThumbMouseDown}
+                    visibleChats={visibleChats}
+                    renderChat={renderChat}
+                    searchChannelResult={searchChannelResult}
+                    handleSelectFoundChannel={handleSelectFoundChannel}
+                    globalFoundUsers={globalFoundUsers}
+                    handleSelectFoundUser={handleSelectFoundUser}
+                    isLightTheme={isLightTheme}
+                    onOpenCreateGroup={() => setConnectModalConfig({ isOpen: true, type: 'group' })}
+                    onOpenCreateChannel={() => setConnectModalConfig({ isOpen: true, type: 'channel' })}
+                    onOpenAddFriend={() => setConnectModalConfig({ isOpen: true, type: 'friend' })}
+                    onOpenSettings={handleOpenSettings}
+                    onOpenProfile={() => setIsMyProfileOpen(true)}
+                  />
+                )}
+
+                <Suspense fallback={null}>
+                  <AnimatePresence>
+                    {currentView === 'settings' && (
+                      <motion.div
+                        key="sidebar-settings-panel"
+                        initial={{ x: '100%' }}
+                        animate={{ x: 0 }}
+                        exit={{ x: '100%' }}
+                        transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                        className="absolute inset-0 z-30 flex flex-col bg-[#212121] overflow-hidden"
+                        style={{ willChange: 'transform' }}
+                      >
+                        <SettingsScreen isInsideSidebar={true} />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </Suspense>
+              </div>
             </div>
           </div>
         </ResizableSidebar>
@@ -1292,11 +1312,6 @@ export const MainLayout = () => {
       </div>
 
         <Suspense fallback={null}>
-          <AnimatePresence>
-            {currentView === 'settings' && (
-              <SettingsScreen />
-            )}
-          </AnimatePresence>
 
           <AnimatePresence>
             {activeProfileChatId && (

@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { securityService } from '../../services/securityService';
 
 import { OrbitaKeySettings } from '../settings/OrbitaKeySettings';
@@ -81,7 +81,13 @@ export {
   BubbleSlider,
 };
 
-export const SettingsScreen = () => {
+interface SettingsScreenProps {
+  isInsideSidebar?: boolean;
+}
+
+export const SettingsScreen: React.FC<SettingsScreenProps> = ({
+  isInsideSidebar = false,
+}) => {
   const { t } = useTranslation();
   const {
     language, setLanguage,
@@ -168,6 +174,12 @@ export const SettingsScreen = () => {
     typeof window !== 'undefined' ? window.innerWidth < 700 : false
   );
   const [tabStack, setTabStack] = useState<TabId[]>(() => {
+    if (isInsideSidebar) {
+      if (initialSettingsTab && initialSettingsTab !== 'main') {
+        return ['main', initialSettingsTab];
+      }
+      return ['main'];
+    }
     const mobile = typeof window !== 'undefined' ? window.innerWidth < 700 : false;
     if (!mobile && (!initialSettingsTab || initialSettingsTab === 'main')) {
       return ['myAccount'];
@@ -922,11 +934,18 @@ export const SettingsScreen = () => {
       ) {
         return;
       }
+      if (isInsideSidebar && activeTab !== 'main') {
+        popTab();
+        return;
+      }
       setCurrentView('chats');
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    isInsideSidebar,
+    activeTab,
+    popTab,
     nicknameEditOpen,
     nameEditOpen,
     usernameEditOpen,
@@ -939,6 +958,165 @@ export const SettingsScreen = () => {
   ]);
 
   const showBackButton = isMobileWidth ? activeTab !== 'main' : tabStack.length > 1;
+
+  if (isInsideSidebar) {
+    return (
+      <>
+        <div
+          className="flex flex-col w-full h-full select-none relative overflow-hidden"
+          style={{
+            backgroundColor: '#212121',
+            color: MD3.onSurface,
+          }}
+        >
+          <div
+            style={{
+              height: '52px',
+              padding: '0 12px',
+              backgroundColor: '#212121',
+              flexShrink: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+              <button
+                type="button"
+                onClick={isOnMain ? () => setCurrentView('chats') : handleBack}
+                aria-label={t('common.back', 'Назад')}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  borderRadius: '50%',
+                  color: MD3.onSurfaceVar,
+                  cursor: 'pointer',
+                  width: '36px',
+                  height: '36px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  outline: 'none',
+                  transition: 'background-color 150ms, color 150ms',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)';
+                  e.currentTarget.style.color = '#ffffff';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = 'transparent';
+                  e.currentTarget.style.color = MD3.onSurfaceVar;
+                }}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
+                </svg>
+              </button>
+              <h2
+                style={{
+                  fontSize: 18,
+                  fontWeight: 600,
+                  color: '#ffffff',
+                  margin: 0,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {isOnMain ? t('mainMenu.settings', 'Настройки') : getHeaderTitle()}
+              </h2>
+            </div>
+            {(isOnMain || activeTab === 'myAccount') && (
+              <button
+                type="button"
+                onClick={() => setNicknameEditOpen(true)}
+                aria-label={t('settings.edit_nickname_title', 'Изменить имя')}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  borderRadius: '50%',
+                  color: MD3.onSurfaceVar,
+                  cursor: 'pointer',
+                  width: '36px',
+                  height: '36px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  outline: 'none',
+                  transition: 'background-color 150ms, color 150ms',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)';
+                  e.currentTarget.style.color = '#ffffff';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = 'transparent';
+                  e.currentTarget.style.color = MD3.onSurfaceVar;
+                }}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
+                </svg>
+              </button>
+            )}
+          </div>
+
+          <div
+            ref={settingsScrollRef}
+            onScroll={triggerSettingsActive}
+            onMouseMove={triggerSettingsActive}
+            className="flex-1 overflow-y-auto overflow-x-hidden custom-chat-scrollbar px-2 py-2"
+            style={{ willChange: 'transform' }}
+          >
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, x: 16 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -16 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                style={{ display: 'flex', flexDirection: 'column', width: '100%' }}
+              >
+                {renderContent()}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          <DeveloperToast isOpen={devToastOpen} nickname={nickname || 'User'} />
+          <LinkCopiedToast isOpen={copyToastOpen} />
+        </div>
+
+        <NameEditModal open={nameEditOpen} onClose={() => setNameEditOpen(false)} currentNickname={nickname || ''} onSave={handleNameSave} />
+        <UsernameEditModal open={usernameEditOpen} onClose={() => setUsernameEditOpen(false)} currentUsername={username || null} onSave={handleUsernameSave} />
+        <BirthdayEditModal open={birthdayEditOpen} onClose={() => setBirthdayEditOpen(false)} currentBirthday={birthday || null} onSave={handleBirthdaySave} />
+        <EmojiAvatarModal
+          isOpen={emojiModalOpen}
+          onClose={() => setEmojiModalOpen(false)}
+          onSave={handleAvatarSave}
+        />
+        <AvatarCropperModal
+          isOpen={cropperModalOpen}
+          onClose={() => {
+            setCropperModalOpen(false);
+            setCropperImageSrc(null);
+          }}
+          imageSrc={cropperImageSrc}
+          onSave={handleAvatarSave}
+        />
+        <NicknameEditModal open={nicknameEditOpen} onClose={() => setNicknameEditOpen(false)} currentNickname={nickname || ''} onSave={handleNicknameSave} />
+        <DeleteAccountModal
+          isOpen={deleteModalOpen}
+          onClose={() => setDeleteModalOpen(false)}
+          onConfirm={async () => {
+            setDeleteModalOpen(false);
+            await useAccountStore.getState().deleteCurrentAccount();
+            setCurrentView('chats');
+          }}
+        />
+      </>
+    );
+  }
 
   return (
     <>

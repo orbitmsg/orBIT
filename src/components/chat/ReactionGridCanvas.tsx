@@ -26,131 +26,6 @@ export const toAbsoluteUrl = (path: string): string => {
   }
 };
 
-let wasmExports: any = null;
-let wasmPromise: Promise<any> | null = null;
-
-async function getWasmExports(): Promise<any> {
-  if (wasmExports) return wasmExports;
-  if (!wasmPromise) {
-    wasmPromise = (async () => {
-      if (typeof window !== 'undefined' && (window as any).orbita?.loadWasm) {
-        try {
-          const buf = await (window as any).orbita.loadWasm();
-          if (buf && buf.byteLength > 0) {
-            const { instance } = await WebAssembly.instantiate(buf, {});
-            wasmExports = instance.exports;
-            return wasmExports;
-          }
-        } catch {}
-      }
-
-      const candidates = ['/tlottie.wasm', './tlottie.wasm', 'tlottie.wasm'];
-      for (const cand of candidates) {
-        try {
-          const res = await fetch(cand);
-          if (res.ok || res.status === 0) {
-            const buf = await res.arrayBuffer();
-            if (buf && buf.byteLength > 0) {
-              const { instance } = await WebAssembly.instantiate(buf, {});
-              wasmExports = instance.exports;
-              return wasmExports;
-            }
-          }
-        } catch {}
-      }
-      return null;
-    })();
-  }
-  return wasmPromise;
-}
-
-const jsonCache = new Map<string, string>();
-const loadingTgs = new Set<string>();
-const failedTgs = new Set<string>();
-
-const MAX_WASM_HANDLES = 8;
-const wasmHandleLru: string[] = [];
-const wasmHandleMap = new Map<string, { handle: number; frameCount: number; frameRate: number }>();
-
-function freeWasmHandle(url: string) {
-  const item = wasmHandleMap.get(url);
-  if (item && wasmExports && typeof wasmExports.tlottie_drop === 'function') {
-    try {
-      wasmExports.tlottie_drop(item.handle);
-    } catch {}
-  }
-  wasmHandleMap.delete(url);
-  const idx = wasmHandleLru.indexOf(url);
-  if (idx !== -1) wasmHandleLru.splice(idx, 1);
-}
-
-function storeWasmHandle(url: string, res: { handle: number; frameCount: number; frameRate: number }) {
-  if (wasmHandleMap.has(url)) {
-    const idx = wasmHandleLru.indexOf(url);
-    if (idx !== -1) wasmHandleLru.splice(idx, 1);
-  } else if (wasmHandleLru.length >= MAX_WASM_HANDLES) {
-    const oldest = wasmHandleLru.shift();
-    if (oldest) freeWasmHandle(oldest);
-  }
-  wasmHandleMap.set(url, res);
-  wasmHandleLru.push(url);
-}
-
-async function loadTgsJson(url: string): Promise<string | null> {
-  if (jsonCache.has(url)) return jsonCache.get(url)!;
-
-  if (typeof window !== 'undefined' && (window as any).orbita?.loadTgs) {
-    try {
-      const match = url.match(/([0-9a-zA-Z_-]+\.tgs)/i);
-      const filename = match ? match[1] : url;
-      const json = await (window as any).orbita.loadTgs(filename);
-      if (json && typeof json === 'string') {
-        jsonCache.set(url, json);
-        return json;
-      }
-    } catch {}
-  }
-
-  try {
-    const res = await fetch(url);
-    if (res.ok || res.status === 0) {
-      const buffer = await res.arrayBuffer();
-      if (buffer && buffer.byteLength > 0) {
-        if (typeof DecompressionStream !== 'undefined') {
-          try {
-            const ds = new DecompressionStream('gzip');
-            const blob = new Blob([buffer]);
-            const stream = blob.stream().pipeThrough(ds);
-            const decompressed = await new Response(stream).arrayBuffer();
-            const jsonStr = new TextDecoder().decode(decompressed);
-            if (jsonStr) {
-              jsonCache.set(url, jsonStr);
-              return jsonStr;
-            }
-          } catch {}
-        }
-      }
-    }
-  } catch {}
-
-  return null;
-}
-
-function createAnimationHandle(exports: any, jsonStr: string) {
-  if (!exports) return null;
-  const encoder = new TextEncoder();
-  const bytes = encoder.encode(jsonStr);
-  const ptr = exports.tlottie_alloc(bytes.length);
-  if (!ptr) return null;
-  new Uint8Array(exports.memory.buffer, ptr, bytes.length).set(bytes);
-  const handle = exports.tlottie_new_with_options(ptr, bytes.length, 0, 0, 0);
-  exports.tlottie_free(ptr, bytes.length);
-  if (!handle) return null;
-  const frameCount = exports.tlottie_frame_count(handle);
-  const frameRate = exports.tlottie_frame_rate(handle) || 60;
-  return { handle, frameCount, frameRate };
-}
-
 const imageCache = new Map<string, HTMLImageElement>();
 const loadingImages = new Set<string>();
 
@@ -174,23 +49,6 @@ function getImage(url: string, onLoaded?: () => void): HTMLImageElement | null {
   return null;
 }
 
-let scratchCanvas: HTMLCanvasElement | null = null;
-let scratchCtx: CanvasRenderingContext2D | null = null;
-let scratchSize = 0;
-let scratchImgData: ImageData | null = null;
-
-function getScratch(size: number) {
-  if (!scratchCanvas || scratchSize < size) {
-    scratchSize = Math.max(size, 64);
-    scratchCanvas = document.createElement('canvas');
-    scratchCanvas.width = scratchSize;
-    scratchCanvas.height = scratchSize;
-    scratchCtx = scratchCanvas.getContext('2d', { willReadFrequently: true });
-    scratchImgData = scratchCtx ? scratchCtx.createImageData(scratchSize, scratchSize) : null;
-  }
-  return { scratchCanvas, scratchCtx, scratchImgData };
-}
-
 export interface ReactionGridCanvasProps {
   width: number;
   height: number;
@@ -205,7 +63,6 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
   width,
   height,
   items,
-  isAnimationsEnabled = true,
   onSelectItem,
   className = '',
   style,
@@ -213,8 +70,6 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const itemsRef = useRef(items);
   itemsRef.current = items;
-  const isAnimationsEnabledRef = useRef(isAnimationsEnabled);
-  isAnimationsEnabledRef.current = isAnimationsEnabled;
   const onSelectItemRef = useRef(onSelectItem);
   onSelectItemRef.current = onSelectItem;
 
@@ -225,17 +80,11 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
 
   const scrollTopRef = useRef(0);
   const hoveredIndexRef = useRef<number>(-1);
-  const isScrollingRef = useRef(false);
-  const scrollStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isDraggingScrollbarRef = useRef(false);
   const dragStartYRef = useRef(0);
   const dragStartScrollTopRef = useRef(0);
 
   const requestRenderRef = useRef<(() => void) | null>(null);
-
-  useEffect(() => {
-    getWasmExports().catch(() => {});
-  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -246,7 +95,7 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
     let animId: number | null = null;
     let running = true;
 
-    const render = (now: number) => {
+    const render = () => {
       if (!running) return;
 
       const dpr = window.devicePixelRatio || 1;
@@ -255,8 +104,6 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
       const currentItems = itemsRef.current;
       const currentScroll = scrollTopRef.current;
       const hoveredIdx = hoveredIndexRef.current;
-      const isAnimations = isAnimationsEnabledRef.current;
-      const isScrolling = isScrollingRef.current;
 
       const expectedW = Math.round(w * dpr);
       const expectedH = Math.round(h * dpr);
@@ -318,64 +165,9 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
 
         let rendered = false;
 
-        const shouldAnimate = isAnimations && !isScrolling && (isHovered || (i < startIndex + 6 && wasmExports));
-        if (shouldAnimate && item.tgsUrl && wasmExports) {
-          let handleObj = wasmHandleMap.get(item.tgsUrl);
-          if (!handleObj && !loadingTgs.has(item.tgsUrl) && !failedTgs.has(item.tgsUrl)) {
-            loadingTgs.add(item.tgsUrl);
-            loadTgsJson(item.tgsUrl)
-              .then((jsonStr) => {
-                loadingTgs.delete(item.tgsUrl!);
-                if (jsonStr && wasmExports) {
-                  const res = createAnimationHandle(wasmExports, jsonStr);
-                  if (res) {
-                    storeWasmHandle(item.tgsUrl!, res);
-                  } else {
-                    failedTgs.add(item.tgsUrl!);
-                  }
-                } else {
-                  failedTgs.add(item.tgsUrl!);
-                }
-              })
-              .catch(() => {
-                loadingTgs.delete(item.tgsUrl!);
-                failedTgs.add(item.tgsUrl!);
-              });
-          }
-
-          if (handleObj) {
-            const totalFrames = handleObj.frameCount || 60;
-            const fps = handleObj.frameRate || 60;
-            const frameNo = Math.floor((now / 1000) * fps) % totalFrames;
-            const renderPx = Math.round(drawSize * dpr);
-
-            const ptr = wasmExports.tlottie_render(handleObj.handle, frameNo, renderPx, renderPx, 1);
-            if (ptr) {
-              const { scratchCanvas: sCanvas, scratchCtx: sCtx, scratchImgData: sImgData } = getScratch(renderPx);
-              if (sCanvas && sCtx && sImgData) {
-                const pixels = new Uint8ClampedArray(wasmExports.memory.buffer, ptr, renderPx * renderPx * 4);
-                sImgData.data.set(pixels);
-                sCtx.putImageData(sImgData, 0, 0, 0, 0, renderPx, renderPx);
-                ctx.drawImage(
-                  sCanvas,
-                  0,
-                  0,
-                  renderPx,
-                  renderPx,
-                  Math.round(drawX * dpr),
-                  Math.round(drawY * dpr),
-                  renderPx,
-                  renderPx
-                );
-                rendered = true;
-              }
-            }
-          }
-        }
-
-        if (!rendered && item.webpUrl) {
+        if (item.webpUrl) {
           const img = getImage(item.webpUrl, () => {
-            if (running) animId = requestAnimationFrame(render);
+            if (running) scheduleRender();
           });
           if (img && img.complete && img.naturalWidth > 0) {
             ctx.drawImage(
@@ -420,27 +212,31 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
         );
         ctx.fill();
       }
-
-      animId = requestAnimationFrame(render);
     };
 
-    requestRenderRef.current = () => {
-      if (running) {
-        if (animId !== null) cancelAnimationFrame(animId);
-        animId = requestAnimationFrame(render);
-      }
+    const scheduleRender = () => {
+      if (!running || animId !== null) return;
+      animId = requestAnimationFrame(() => {
+        animId = null;
+        render();
+      });
     };
 
-    animId = requestAnimationFrame(render);
+    requestRenderRef.current = scheduleRender;
+    scheduleRender();
 
     return () => {
       running = false;
-      if (animId !== null) cancelAnimationFrame(animId);
-      if (scrollStopTimerRef.current !== null) {
-        clearTimeout(scrollStopTimerRef.current);
+      if (animId !== null) {
+        cancelAnimationFrame(animId);
+        animId = null;
       }
     };
   }, []);
+
+  useEffect(() => {
+    requestRenderRef.current?.();
+  }, [items, width, height]);
 
   const handleWheel = useCallback((e: React.WheelEvent<HTMLCanvasElement>) => {
     e.preventDefault();
@@ -451,16 +247,6 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
     const maxScroll = Math.max(0, contentHeight - heightRef.current);
 
     scrollTopRef.current = Math.max(0, Math.min(maxScroll, scrollTopRef.current + e.deltaY));
-    isScrollingRef.current = true;
-
-    if (scrollStopTimerRef.current !== null) {
-      clearTimeout(scrollStopTimerRef.current);
-    }
-    scrollStopTimerRef.current = setTimeout(() => {
-      scrollStopTimerRef.current = null;
-      isScrollingRef.current = false;
-    }, 60);
-
     requestRenderRef.current?.();
   }, []);
 

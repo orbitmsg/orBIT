@@ -7,9 +7,8 @@ import {
   searchEmojis,
   getEmojiByChar,
 } from '../../lib/emoji-data';
-import { AnimatedEmoji, resolveEmojiSource, resolveStaticEmojiSource } from './AnimatedEmoji';
+import { AnimatedEmoji, resolveStaticEmojiSource } from './AnimatedEmoji';
 import { ReactionGridCanvas, toAbsoluteUrl, type ReactionCanvasItem } from './ReactionGridCanvas';
-import { useChatStore } from '../../store/useChatStore';
 import {
   getAnimatedEmojis,
   searchAnimatedEmojis,
@@ -219,9 +218,6 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
   isOwn = false,
 }) => {
   const { t } = useTranslation();
-  const chatElementAnimations = useChatStore((s) => s.chatElementAnimations);
-  const emojiAutoplayReactions = useChatStore((s) => s.emojiAutoplayReactions);
-  const isAnimationsEnabled = Boolean(chatElementAnimations !== false && emojiAutoplayReactions !== false);
 
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -344,13 +340,11 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
     if (!isExpanded) return [];
 
     return allEmojisList.map((emoji) => {
-      const rawTgs = resolveEmojiSource(undefined, undefined, emoji.id, emoji.char) || '';
       const rawStatic = resolveStaticEmojiSource(undefined, undefined, emoji.id, emoji.char) || '';
       return {
         id: emoji.id,
         char: emoji.char,
         webpUrl: rawStatic ? toAbsoluteUrl(rawStatic) : '',
-        tgsUrl: rawTgs ? toAbsoluteUrl(rawTgs) : '',
       };
     });
   }, [isExpanded, allEmojisList]);
@@ -412,8 +406,10 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                         <AnimatedEmoji
                           emoji={resolvedChar}
                           size={28}
-                          autoplay={isAnimationsEnabled}
-                          loop={true}
+                          autoplay={false}
+                          loop={false}
+                          playOnHover={false}
+                          staticOnly={true}
                           fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{resolvedChar}</span>}
                         />
                       </span>
@@ -498,7 +494,6 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
               width={296}
               height={expandedHeight - 44}
               items={canvasItems}
-              isAnimationsEnabled={isAnimationsEnabled}
               onSelectItem={handleSelect}
             />
           </motion.div>

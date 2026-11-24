@@ -153,28 +153,50 @@ export const AnimatedEmoji: React.FC<AnimatedEmojiProps> = memo(({
   const dim = typeof size === 'number' ? `${size}px` : (size || '24px');
   const accessibleLabel = ariaLabel || emoji || char || (id ? String(id) : 'animated emoji');
 
-  if (staticOnly && resolvedStaticSrc) {
+  if (staticOnly) {
+    const staticSrc = resolvedStaticSrc || (resolvedSrc ? resolveStaticEmojiSource(resolvedSrc) : undefined);
+    if (staticSrc) {
+      return (
+        <img
+          src={staticSrc}
+          alt={accessibleLabel}
+          aria-label={accessibleLabel}
+          className={`inline-block select-none pointer-events-none object-contain ${className}`}
+          style={{
+            width: dim,
+            height: dim,
+            minWidth: dim,
+            minHeight: dim,
+            verticalAlign: 'middle',
+            flexShrink: 0,
+            userSelect: 'none',
+            WebkitUserSelect: 'none',
+            ...style,
+          }}
+          draggable={false}
+          loading="lazy"
+          onClick={onClick}
+        />
+      );
+    }
     return (
-      <img
-        src={resolvedStaticSrc}
-        alt={accessibleLabel}
-        aria-label={accessibleLabel}
-        className={`inline-block select-none pointer-events-none object-contain ${className}`}
+      <span
+        className={`inline-flex items-center justify-center select-none ${className}`}
         style={{
           width: dim,
           height: dim,
           minWidth: dim,
           minHeight: dim,
+          fontSize: `calc(${dim} * 0.8)`,
+          lineHeight: 1,
           verticalAlign: 'middle',
-          flexShrink: 0,
-          userSelect: 'none',
-          WebkitUserSelect: 'none',
           ...style,
         }}
-        draggable={false}
-        loading="lazy"
+        aria-label={accessibleLabel}
         onClick={onClick}
-      />
+      >
+        {fallback ?? (resolvedChar || emoji || char || null)}
+      </span>
     );
   }
 

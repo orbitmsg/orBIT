@@ -15,7 +15,6 @@ import {
   getAnimatedEmojiByChar,
 } from '../../lib/animated-emojis';
 import { AnimatedEmoji } from './AnimatedEmoji';
-import { batchPreloadAnimatedEmojis } from '../../services/animatedEmojiManager';
 
 interface ReactionPickerProps {
   onSelect: (emoji: string) => void;
@@ -87,9 +86,6 @@ export const ReactionPicker: React.FC<ReactionPickerProps> = ({
     if (searchInputRef.current) {
       searchInputRef.current.focus();
     }
-    const firstCat = getAnimatedEmojisByCategory('people');
-    const urls = firstCat.slice(0, 80).map((item) => item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`);
-    batchPreloadAnimatedEmojis(urls);
   }, []);
 
   useEffect(() => {

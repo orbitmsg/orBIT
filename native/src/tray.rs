@@ -236,9 +236,14 @@ unsafe extern "system" fn tray_menu_wnd_proc(
                     global_font.clone()
                 }
             };
-            let hfont = CreateFontW(
-                FONT_SIZE, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, font_name.as_ptr(),
+            let mut hfont = CreateFontW(
+                FONT_SIZE, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0x22, font_name.as_ptr(),
             );
+            if hfont == 0 {
+                hfont = CreateFontW(
+                    FONT_SIZE, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0x22, to_wide("Segoe UI").as_ptr(),
+                );
+            }
             let old_font = SelectObject(mem_dc, hfont);
 
             let current_hover = HOVER_INDEX.load(Ordering::SeqCst);
@@ -412,8 +417,19 @@ pub fn show_native_tray_menu(
     COLOR_TEXT.store(text, Ordering::SeqCst);
     COLOR_HOVER.store(hover, Ordering::SeqCst);
 
-    let fname = font_name.unwrap_or_else(|| "Segoe UI".to_string());
-    let wide_fname = to_wide(&fname);
+    let clean_fname = font_name
+        .as_deref()
+        .map(|s| {
+            let without_quotes: String = s.chars().filter(|&c| c != '\'' && c != '"').collect();
+            let first_font = without_quotes.split(',').next().unwrap_or("Segoe UI").trim();
+            if first_font.is_empty() || first_font.eq_ignore_ascii_case("system") {
+                "Segoe UI".to_string()
+            } else {
+                first_font.to_string()
+            }
+        })
+        .unwrap_or_else(|| "Segoe UI".to_string());
+    let wide_fname = to_wide(&clean_fname);
     {
         let mut global_font = MENU_FONT_NAME.lock().unwrap();
         *global_font = wide_fname.clone();
@@ -446,9 +462,14 @@ pub fn show_native_tray_menu(
         let mut max_text_width = 0;
         let calc_dc = CreateCompatibleDC(0);
         if calc_dc != 0 {
-            let font_for_calc = CreateFontW(
-                FONT_SIZE, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, wide_fname.as_ptr(),
+            let mut font_for_calc = CreateFontW(
+                FONT_SIZE, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0x22, wide_fname.as_ptr(),
             );
+            if font_for_calc == 0 {
+                font_for_calc = CreateFontW(
+                    FONT_SIZE, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0x22, to_wide("Segoe UI").as_ptr(),
+                );
+            }
             let old_calc_font = SelectObject(calc_dc, font_for_calc);
             for item in &wide_items {
                 let mut calc_rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };

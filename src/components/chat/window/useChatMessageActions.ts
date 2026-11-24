@@ -578,18 +578,16 @@ export const useChatMessageActions = ({
     const setReaction = useChatStore.getState().setReaction;
 
     const targetMsg = typeof targetMessageIndexOrId === 'number'
-      ? currentMsgs[targetMessageIndexOrId]
-      : currentMsgs.find((m) => m.id === targetMessageIndexOrId);
+      ? (messages[targetMessageIndexOrId] || currentMsgs[targetMessageIndexOrId])
+      : (messages.find((m) => m && (m.id === targetMessageIndexOrId || String(m.id) === String(targetMessageIndexOrId))) ||
+         currentMsgs.find((m) => m && (m.id === targetMessageIndexOrId || String(m.id) === String(targetMessageIndexOrId))));
 
-    if (!targetMsg || !targetMsg.id) return;
-    const msgId = targetMsg.id;
+    const msgId = targetMsg?.id || (typeof targetMessageIndexOrId === 'string' ? targetMessageIndexOrId : undefined);
+    if (!msgId) return;
 
     const userAliases = [myCode, myUserId, myNickname, 'YOU'].filter(Boolean) as string[];
     const reactionUserId = isLobby ? (myCode || myNickname || myUserId || 'YOU') : (myUserId || myCode || myNickname || 'YOU');
     const result = setReaction(effectiveChatKey, msgId, emoji, reactionUserId, 'toggle', userAliases);
-    if (effectiveChatKey !== activeChatId) {
-      setReaction(activeChatId, msgId, emoji, reactionUserId, 'toggle', userAliases);
-    }
     if (result === 'limit_reached') {
       useToastStore.getState().showToast(t('common.max_reactions_limit'));
       return;

@@ -4148,8 +4148,10 @@ function showTrayContextMenu() {
   const hoverColor = parseColorToBgr(hoverStr, 0x00211e1e);
   const textColor = parseColorToBgr(textStr, 0x00ffffff);
 
-  let fontName = currentFontFamily;
-  if (fontName === 'system' || !fontName) {
+  let rawFont = currentFontFamily || 'Segoe UI';
+  if (rawFont === 'system') rawFont = 'Segoe UI';
+  let fontName = rawFont.replace(/['"]/g, '').split(',')[0].trim();
+  if (!fontName) {
     fontName = 'Segoe UI';
   }
 

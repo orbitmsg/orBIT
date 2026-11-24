@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { runTelegramDisintegration } from '../utils/telegramDisintegration';
+import { runTelegramSlideDelete } from '../utils/telegramSlideDelete';
 import { persist } from 'zustand/middleware';
 import { ThemeId, applyThemeToRoot, resolveThemeMode } from '../theme';
 import { DEFAULT_THEME_TINT_ID, getThemeTintById } from '../themes';
@@ -948,88 +948,100 @@ export const useChatStore = create<ChatState>()(
       },
       deleteMessage: (chatId, messageId) => {
         const state = get();
+        const executeDelete = () => {
+          const currentState = get();
+          const baseChatId = chatId.includes(':') ? chatId.split(':')[0] : null;
+          const messages = currentState.messagesByChatId[chatId] || [];
+          const baseMessages = baseChatId ? (currentState.messagesByChatId[baseChatId] || []) : null;
+          const baseId = messageId.replace(/_part_\d+$/, '');
+          const updated = messages.filter(m => m.id !== messageId && m.id !== baseId);
+          const updatedBase = baseMessages ? baseMessages.filter(m => m.id !== messageId && m.id !== baseId) : null;
+          set({
+            messagesByChatId: {
+              ...currentState.messagesByChatId,
+              [chatId]: updated,
+              ...(baseChatId && updatedBase ? { [baseChatId]: updatedBase } : {}),
+            },
+            chats: currentState.chats.map(c =>
+              c.id === chatId || (chatId.includes(':') && c.id === chatId.split(':')[0])
+                ? {
+                    ...c,
+                    lastMsg: updated.length > 0 ? updated[updated.length - 1].text : 'История очищена',
+                  }
+                : c
+            ),
+          });
+          if (typeof window !== 'undefined' && (window as any).orbita?.storageDeleteMessage) {
+            (window as any).orbita.storageDeleteMessage(messageId).catch(() => {});
+          }
+        };
+
         if (state.messageDeleteAnimation !== false && typeof document !== 'undefined' && state.activeChatId === chatId) {
-          const domEl = document.querySelector(`[data-message-id="${messageId}"]`);
+          const domEl = document.querySelector(`[data-message-id="${messageId}"]`) as HTMLElement | null;
           if (domEl) {
-            const bubbleEl = (domEl.querySelector<HTMLElement>('[data-bubble="true"]') ||
-              domEl.querySelector<HTMLElement>('[data-message="true"]') ||
-              domEl) as HTMLElement;
-            runTelegramDisintegration(bubbleEl);
+            const isOwn = domEl.getAttribute('data-is-own') === 'true' ||
+              domEl.classList.contains('is-own') ||
+              Boolean(domEl.querySelector('[data-is-own="true"]'));
+            runTelegramSlideDelete(domEl, isOwn, executeDelete);
+            return;
           }
         }
-        const baseChatId = chatId.includes(':') ? chatId.split(':')[0] : null;
-        const messages = state.messagesByChatId[chatId] || [];
-        const baseMessages = baseChatId ? (state.messagesByChatId[baseChatId] || []) : null;
-        const baseId = messageId.replace(/_part_\d+$/, '');
-        const updated = messages.filter(m => m.id !== messageId && m.id !== baseId);
-        const updatedBase = baseMessages ? baseMessages.filter(m => m.id !== messageId && m.id !== baseId) : null;
-        set({
-          messagesByChatId: {
-            ...state.messagesByChatId,
-            [chatId]: updated,
-            ...(baseChatId && updatedBase ? { [baseChatId]: updatedBase } : {}),
-          },
-          chats: state.chats.map(c =>
-            c.id === chatId || (chatId.includes(':') && c.id === chatId.split(':')[0])
-              ? {
-                  ...c,
-                  lastMsg: updated.length > 0 ? updated[updated.length - 1].text : 'История очищена',
-                }
-              : c
-          ),
-        });
-        if (typeof window !== 'undefined' && (window as any).orbita?.storageDeleteMessage) {
-          (window as any).orbita.storageDeleteMessage(messageId).catch(() => {});
-        }
+        executeDelete();
       },
       deleteMessages: (chatId, messageIds) => {
         if (!chatId || !messageIds || messageIds.length === 0) return;
         const state = get();
-        if (state.messageDeleteAnimation !== false && typeof document !== 'undefined' && state.activeChatId === chatId) {
-          const visibleIds = messageIds.filter((id) => {
-            const el = document.querySelector(`[data-message-id="${id}"]`);
-            if (!el) return false;
-            const r = el.getBoundingClientRect();
-            return r.bottom > 0 && r.top < window.innerHeight;
+        const executeDelete = () => {
+          const currentState = get();
+          const baseChatId = chatId.includes(':') ? chatId.split(':')[0] : null;
+          const messages = currentState.messagesByChatId[chatId] || [];
+          const baseMessages = baseChatId ? (currentState.messagesByChatId[baseChatId] || []) : null;
+          const idSet = new Set(messageIds);
+          const updated = messages.filter(m => m.id ? (!idSet.has(m.id) && !idSet.has(m.id.replace(/_part_\d+$/, ''))) : true);
+          const updatedBase = baseMessages ? baseMessages.filter(m => m.id ? (!idSet.has(m.id) && !idSet.has(m.id.replace(/_part_\d+$/, ''))) : true) : null;
+          set({
+            messagesByChatId: {
+              ...currentState.messagesByChatId,
+              [chatId]: updated,
+              ...(baseChatId && updatedBase ? { [baseChatId]: updatedBase } : {}),
+            },
+            chats: currentState.chats.map(c =>
+              c.id === chatId || (chatId.includes(':') && c.id === chatId.split(':')[0])
+                ? {
+                    ...c,
+                    lastMsg: updated.length > 0 ? updated[updated.length - 1].text : 'История очищена',
+                  }
+                : c
+            ),
           });
-          const count = visibleIds.length || 1;
-          const particleBudget = Math.max(28, Math.min(220, Math.floor(1000 / count)));
-          visibleIds.forEach((messageId) => {
-            const domEl = document.querySelector(`[data-message-id="${messageId}"]`);
+          if (typeof window !== 'undefined' && (window as any).orbita?.storageDeleteMessage) {
+            messageIds.forEach(id => {
+              (window as any).orbita.storageDeleteMessage(id).catch(() => {});
+            });
+          }
+        };
+
+        if (state.messageDeleteAnimation !== false && typeof document !== 'undefined' && state.activeChatId === chatId) {
+          let animatedCount = 0;
+          let finishedCount = 0;
+          messageIds.forEach((messageId) => {
+            const domEl = document.querySelector(`[data-message-id="${messageId}"]`) as HTMLElement | null;
             if (domEl) {
-              const bubbleEl = (domEl.querySelector<HTMLElement>('[data-bubble="true"]') ||
-                domEl.querySelector<HTMLElement>('[data-message="true"]') ||
-                domEl) as HTMLElement;
-              runTelegramDisintegration(bubbleEl, undefined, particleBudget);
+              animatedCount++;
+              const isOwn = domEl.getAttribute('data-is-own') === 'true' ||
+                domEl.classList.contains('is-own') ||
+                Boolean(domEl.querySelector('[data-is-own="true"]'));
+              runTelegramSlideDelete(domEl, isOwn, () => {
+                finishedCount++;
+                if (finishedCount >= animatedCount) {
+                  executeDelete();
+                }
+              });
             }
           });
+          if (animatedCount > 0) return;
         }
-        const baseChatId = chatId.includes(':') ? chatId.split(':')[0] : null;
-        const messages = state.messagesByChatId[chatId] || [];
-        const baseMessages = baseChatId ? (state.messagesByChatId[baseChatId] || []) : null;
-        const idSet = new Set(messageIds);
-        const updated = messages.filter(m => m.id ? (!idSet.has(m.id) && !idSet.has(m.id.replace(/_part_\d+$/, ''))) : true);
-        const updatedBase = baseMessages ? baseMessages.filter(m => m.id ? (!idSet.has(m.id) && !idSet.has(m.id.replace(/_part_\d+$/, ''))) : true) : null;
-        set({
-          messagesByChatId: {
-            ...state.messagesByChatId,
-            [chatId]: updated,
-            ...(baseChatId && updatedBase ? { [baseChatId]: updatedBase } : {}),
-          },
-          chats: state.chats.map(c =>
-            c.id === chatId || (chatId.includes(':') && c.id === chatId.split(':')[0])
-              ? {
-                  ...c,
-                  lastMsg: updated.length > 0 ? updated[updated.length - 1].text : 'История очищена',
-                }
-              : c
-          ),
-        });
-        if (typeof window !== 'undefined' && (window as any).orbita?.storageDeleteMessage) {
-          messageIds.forEach(id => {
-            (window as any).orbita.storageDeleteMessage(id).catch(() => {});
-          });
-        }
+        executeDelete();
       },
       markVoiceListened: (chatId, messageId) => {
         if (!chatId || !messageId) return;
@@ -1177,7 +1189,6 @@ export const useChatStore = create<ChatState>()(
       },
       setReaction: (chatId, messageIndexOrId, emoji, user, action = 'toggle', userAliases) => {
         const state = get();
-        const messages = state.messagesByChatId[chatId] || [];
         const targetStr = String(messageIndexOrId);
 
         const rawCid = chatId;
@@ -1191,10 +1202,12 @@ export const useChatStore = create<ChatState>()(
 
         const isMe =
           user === 'YOU' ||
+          user === 'you' ||
           (user && (
             (Boolean(myUserId) && user.toLowerCase() === myUserId!.toLowerCase()) ||
             (Boolean(myCode) && user.toLowerCase() === myCode!.toLowerCase()) ||
-            (Boolean(myNickname) && user.toLowerCase() === myNickname!.toLowerCase())
+            (Boolean(myNickname) && user.toLowerCase() === myNickname!.toLowerCase()) ||
+            (Boolean(userAliases) && userAliases!.some((a) => a && (a === 'YOU' || (myCode && a.toLowerCase() === myCode.toLowerCase()) || (myNickname && a.toLowerCase() === myNickname.toLowerCase()) || (myUserId && a.toLowerCase() === myUserId.toLowerCase()))))
           ));
 
         const aliases = new Set<string>(userAliases || []);
@@ -1258,13 +1271,37 @@ export const useChatStore = create<ChatState>()(
 
         const isTargetUser = (u: string) => aliases.has(u) || (Boolean(u) && lowerAliases.has(u.toLowerCase()));
 
+        let resolvedChatId = chatId;
+        let messages = state.messagesByChatId[resolvedChatId] || [];
+        if (messages.length === 0 && chat) {
+          if (chat.id && (state.messagesByChatId[chat.id]?.length || 0) > 0) {
+            resolvedChatId = chat.id;
+            messages = state.messagesByChatId[resolvedChatId];
+          } else if (chat.peerCode && (state.messagesByChatId[chat.peerCode]?.length || 0) > 0) {
+            resolvedChatId = chat.peerCode;
+            messages = state.messagesByChatId[resolvedChatId];
+          }
+        }
+
         let targetIdx = -1;
         if (typeof messageIndexOrId === 'number' && messageIndexOrId >= 0 && messageIndexOrId < messages.length) {
           targetIdx = messageIndexOrId;
         } else {
           targetIdx = messages.findIndex(
-            (m) => m.id && (m.id === targetStr || m.id === targetStr.replace(/_part_\d+$/, ''))
+            (m) => m && m.id && (String(m.id) === targetStr || String(m.id) === targetStr.replace(/_part_\d+$/, ''))
           );
+        }
+
+        if (targetIdx === -1) {
+          for (const [cid, msgs] of Object.entries(state.messagesByChatId)) {
+            const found = msgs.findIndex((m) => m && m.id && (String(m.id) === targetStr || String(m.id) === targetStr.replace(/_part_\d+$/, '')));
+            if (found !== -1) {
+              resolvedChatId = cid;
+              messages = msgs;
+              targetIdx = found;
+              break;
+            }
+          }
         }
 
         if (targetIdx === -1) {
@@ -1369,18 +1406,27 @@ export const useChatStore = create<ChatState>()(
         };
         updated[targetIdx] = updatedMsg;
 
+        const allMatchingChatKeys = new Set<string>([chatId, resolvedChatId]);
+        if (chat?.id) allMatchingChatKeys.add(chat.id);
+        if (chat?.peerCode) allMatchingChatKeys.add(chat.peerCode);
+        if (state.activeChatId) {
+          if (state.activeChatId === chatId || (chat && (state.activeChatId === chat.id || state.activeChatId === chat.peerCode))) {
+            allMatchingChatKeys.add(state.activeChatId);
+          }
+        }
+
+        const nextMessagesByChatId = { ...state.messagesByChatId };
+        for (const k of allMatchingChatKeys) {
+          nextMessagesByChatId[k] = updated;
+        }
+
         set({
-          messagesByChatId: {
-            ...state.messagesByChatId,
-            [chatId]: updated,
-          },
+          messagesByChatId: nextMessagesByChatId,
         });
 
         if (updatedMsg && typeof window !== 'undefined' && (window as any).orbita?.storageAddMessage) {
-          (window as any).orbita.storageAddMessage(chatId, updatedMsg.id, updatedMsg).catch(() => {});
-          const cleanChatId = chatId.split(':')[0];
-          if (cleanChatId !== chatId) {
-            (window as any).orbita.storageAddMessage(cleanChatId, updatedMsg.id, updatedMsg).catch(() => {});
+          for (const k of allMatchingChatKeys) {
+            (window as any).orbita.storageAddMessage(k, updatedMsg.id, updatedMsg).catch(() => {});
           }
         }
 

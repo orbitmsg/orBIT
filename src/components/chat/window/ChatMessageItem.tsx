@@ -825,6 +825,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
         <div
           data-message-row="true"
           data-message-id={msg.id}
+          data-is-own={isOwn ? 'true' : 'false'}
           style={{ ...highlightWrapperStyle }}
           data-datelabel={getDateLabel(msg.time)}
           onClick={(e) => {
@@ -839,6 +840,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
               <div
                 data-message="true"
                 data-message-id={msg.id}
+                data-is-own={isOwn ? 'true' : 'false'}
                 data-sender={msg.sender}
                 data-read={String(msg.read)}
                 data-datelabel={getDateLabel(msg.time)}
@@ -889,6 +891,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
         <div
           data-message-row="true"
           data-message-id={msg.id}
+          data-is-own={isOwn ? 'true' : 'false'}
           style={{ ...highlightWrapperStyle }}
           data-datelabel={getDateLabel(msg.time)}
           onClick={(e) => {
@@ -929,6 +932,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
       <div
           data-message-row="true"
           data-message-id={msg.id}
+          data-is-own={isOwn ? 'true' : 'false'}
           style={{ ...highlightWrapperStyle }}
           data-datelabel={getDateLabel(msg.time)}
           onClick={(e) => {
@@ -943,6 +947,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
           <div
             data-message="true"
             data-message-id={msg.id}
+            data-is-own={isOwn ? 'true' : 'false'}
             data-sender={msg.sender}
             data-read={String(msg.read)}
             data-datelabel={getDateLabel(msg.time)}

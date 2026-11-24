@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { sqliteStorage } from '../../services/sqliteStorage';
 import {
+  allEmojis,
   searchEmojis,
   getEmojiByChar,
 } from '../../lib/emoji-data';
@@ -212,7 +213,7 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
   const isAnimationsEnabled = Boolean(chatElementAnimations !== false && emojiAutoplayReactions !== false);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [displayLimit, setDisplayLimit] = useState(35);
+  const [displayLimit, setDisplayLimit] = useState(140);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const scrollStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hoveredGridEmoji, setHoveredGridEmoji] = useState<string | null>(null);
@@ -274,7 +275,7 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
 
   useEffect(() => {
     if (!isExpanded) {
-      setDisplayLimit(35);
+      setDisplayLimit(140);
       setSearchQuery('');
     } else if (searchInputRef.current) {
       searchInputRef.current.focus();
@@ -285,10 +286,24 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
     if (!isExpanded) return [];
     if (searchQuery.trim()) {
       const animResults = searchAnimatedEmojis(searchQuery);
-      if (animResults.length > 0) {
-        return animResults.map((a) => ({ id: a.id, char: a.char }));
+      const staticResults = searchEmojis(searchQuery);
+      const searchList: { id: string; char: string }[] = [];
+      const searchSeen = new Set<string>();
+      for (const a of animResults) {
+        if (!searchSeen.has(a.id) && !searchSeen.has(a.char)) {
+          searchSeen.add(a.id);
+          searchSeen.add(a.char);
+          searchList.push({ id: a.id, char: a.char });
+        }
       }
-      return searchEmojis(searchQuery);
+      for (const s of staticResults) {
+        if (!searchSeen.has(s.id) && !searchSeen.has(s.char)) {
+          searchSeen.add(s.id);
+          searchSeen.add(s.char);
+          searchList.push({ id: s.id, char: s.char });
+        }
+      }
+      return searchList;
     }
     const list: { id: string; char: string }[] = [];
     const seen = new Set<string>();
@@ -296,20 +311,30 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
       const anim = getAnimatedEmojiByChar(char);
       if (anim && !seen.has(anim.id)) {
         seen.add(anim.id);
+        seen.add(anim.char);
         list.push({ id: anim.id, char: anim.char });
       } else {
         const em = getEmojiByChar(char);
         if (em && !seen.has(em.id)) {
           seen.add(em.id);
+          seen.add(em.char);
           list.push({ id: em.id, char: em.char });
         }
       }
     }
     const animatedCatalog = getAnimatedEmojis();
     for (const item of animatedCatalog) {
-      if (!seen.has(item.id)) {
+      if (!seen.has(item.id) && !seen.has(item.char)) {
         seen.add(item.id);
+        seen.add(item.char);
         list.push({ id: item.id, char: item.char });
+      }
+    }
+    for (const em of allEmojis) {
+      if (!seen.has(em.id) && !seen.has(em.char)) {
+        seen.add(em.id);
+        seen.add(em.char);
+        list.push({ id: em.id, char: em.char });
       }
     }
     return list;
@@ -351,9 +376,9 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
       tgsMasterTicker.resume();
     }, 80);
 
-    if (scrollHeight - scrollTop - clientHeight < 120) {
-      const targetLimit = Math.ceil((scrollTop + clientHeight + 180) / 40) * 7;
-      setDisplayLimit((prev) => Math.min(allEmojisList.length, Math.max(prev + 28, targetLimit)));
+    if (scrollHeight - scrollTop - clientHeight < 280) {
+      const targetLimit = Math.ceil((scrollTop + clientHeight + 360) / 40) * 7;
+      setDisplayLimit((prev) => Math.min(allEmojisList.length, Math.max(prev + 70, targetLimit)));
     }
   }, [allEmojisList.length]);
 

@@ -906,6 +906,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     return tabTitles[activeTab] ?? '';
   };
   const handleBack = () => {
+    useChatStore.setState({ initialSettingsTab: 'main' });
     if (tabStack.length > 1) {
       popTab();
     } else if (activeTab !== 'main') {

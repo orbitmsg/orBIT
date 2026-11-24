@@ -146,7 +146,7 @@ function createAnimationHandle(jsonStr: string) {
 function tick(now: number) {
   if (!running) return;
 
-  if (canvas && context && wasmExports) {
+  if (canvas && context) {
     context.clearRect(0, 0, canvas.width, canvas.height);
 
     if (isExpanded) {
@@ -187,6 +187,8 @@ function tick(now: number) {
         }
         continue;
       }
+
+      if (!wasmExports) continue;
 
       if (!item.handle) {
         if (!item.loading) {
@@ -277,6 +279,10 @@ self.onmessage = async (e: MessageEvent) => {
       canvas.height = Math.round((payload.height || 320) * dpr);
       context = canvas.getContext('2d');
     }
+    if (!running) {
+      running = true;
+      animFrameId = requestAnimationFrame(tick);
+    }
     if (payload.wasmBuffer) {
       try {
         const { instance } = await WebAssembly.instantiate(payload.wasmBuffer, {});
@@ -286,10 +292,6 @@ self.onmessage = async (e: MessageEvent) => {
       }
     } else {
       await initWasm(payload.wasmUrl || '/tlottie.wasm');
-    }
-    if (!running) {
-      running = true;
-      animFrameId = requestAnimationFrame(tick);
     }
   } else if (type === 'setItems') {
     const newItems: WorkerItem[] = payload.items;

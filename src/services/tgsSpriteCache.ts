@@ -1,11 +1,19 @@
 import lottie, { AnimationItem } from 'lottie-web';
-import { loadAnimatedEmoji, getPreloadedEmoji } from './animatedEmojiManager';
+import {
+  loadAnimatedEmoji,
+  getPreloadedEmoji,
+  loadAnimatedEmojiJsonString,
+  getPreloadedRawEmojiJson,
+} from './animatedEmojiManager';
 import { appVisibility } from '../utils/appVisibility';
 
 export const SPRITE_CELL_PX = 44;
+export const STICKER_CELL_PX = 88;
 const ATLAS_COLS = 12;
 const MAX_FALLBACK_FRAMES = 60;
-const MAX_SPRITE_ENTRIES = 260;
+const MAX_EMOJI_SPRITES = 260;
+const MAX_STICKER_SPRITES = 84;
+const MAX_STATIC_THUMBS = 200;
 const MAX_WEBP_ENTRIES = 1200;
 const MAX_SILHOUETTE_ENTRIES = 900;
 const MAX_CONCURRENT_WEBP = 8;
@@ -21,12 +29,21 @@ export interface BakedSprite {
   frameDurationMs: number;
 }
 
-const spriteCache = new Map<string, BakedSprite>();
+interface BakeTask {
+  key: string;
+  url: string;
+  cellPx: number;
+  maxFrames: number;
+}
+
+const emojiSpriteCache = new Map<string, BakedSprite>();
+const stickerSpriteCache = new Map<string, BakedSprite>();
+const staticThumbCache = new Map<string, BakedSprite>();
 const spriteWaiters = new Map<string, Set<() => void>>();
 
-const bakeQueue: string[] = [];
-const bakeQueueSet = new Set<string>();
-const activeBakingUrls = new Set<string>();
+const bakeQueue: BakeTask[] = [];
+const bakeQueueMap = new Map<string, BakeTask>();
+const activeBakingKeys = new Set<string>();
 let isScrollPaused = false;
 let scrollResumeTimer: ReturnType<typeof setTimeout> | null = null;
 let offscreenHost: HTMLDivElement | null = null;
@@ -99,13 +116,29 @@ interface WorkerSlot {
   ready: boolean;
   busy: boolean;
   currentTaskId: number;
-  currentUrl: string | null;
+  currentKey: string | null;
 }
 
 const workerPool: WorkerSlot[] = [];
 let wasmInitPromise: Promise<boolean> | null = null;
 let wasmUnavailable = false;
 let nextWorkerTaskId = 1;
+
+function makeCacheKey(url: string, cellPx: number, maxFrames: number): string {
+  if (maxFrames === 1) return `${url}@${cellPx}:s`;
+  if (cellPx === SPRITE_CELL_PX) return url;
+  return `${url}@${cellPx}`;
+}
+
+function getCacheStoreForKey(cacheKey: string, cellPx: number, maxFrames: number): { store: Map<string, BakedSprite>; limit: number } {
+  if (maxFrames === 1 || cacheKey.endsWith(':s')) {
+    return { store: staticThumbCache, limit: MAX_STATIC_THUMBS };
+  }
+  if (cellPx > SPRITE_CELL_PX) {
+    return { store: stickerSpriteCache, limit: MAX_STICKER_SPRITES };
+  }
+  return { store: emojiSpriteCache, limit: MAX_EMOJI_SPRITES };
+}
 
 async function fetchWasmBytes(): Promise<ArrayBuffer> {
   const url = new URL('./wasm/tlottie.wasm', window.location.href).href;
@@ -173,20 +206,22 @@ function handleWorkerMessage(slot: WorkerSlot, event: MessageEvent): void {
   }
 
   if (msg.type === 'baked' || msg.type === 'failed') {
-    const url = msg.url || slot.currentUrl;
+    const cacheKey = msg.cacheKey || slot.currentKey;
     slot.busy = false;
-    slot.currentUrl = null;
-    if (url) {
-      activeBakingUrls.delete(url);
+    slot.currentKey = null;
+    if (cacheKey) {
+      activeBakingKeys.delete(cacheKey);
       if (msg.type === 'baked' && msg.bitmap) {
-        setSpriteCache(url, {
+        const frameCount = msg.frameCount || 1;
+        const cellPx = msg.cellPx || SPRITE_CELL_PX;
+        setSpriteCache(cacheKey, cellPx, frameCount, {
           image: msg.bitmap as ImageBitmap,
-          cellPx: msg.cellPx || SPRITE_CELL_PX,
+          cellPx,
           atlasCols: msg.atlasCols || ATLAS_COLS,
-          frameCount: msg.frameCount || 1,
+          frameCount,
           frameDurationMs: msg.frameDurationMs || 16.67,
         });
-        notifySpriteWaiters(url);
+        notifySpriteWaiters(cacheKey);
       }
     }
     drainBakeQueue();
@@ -212,15 +247,15 @@ function ensureWorkerPool(): Promise<boolean> {
           ready: false,
           busy: false,
           currentTaskId: 0,
-          currentUrl: null,
+          currentKey: null,
         };
         w.onmessage = (e) => handleWorkerMessage(slot, e);
         w.onerror = () => {
-          if (slot.currentUrl) {
-            activeBakingUrls.delete(slot.currentUrl);
+          if (slot.currentKey) {
+            activeBakingKeys.delete(slot.currentKey);
           }
           slot.busy = false;
-          slot.currentUrl = null;
+          slot.currentKey = null;
           wasmUnavailable = true;
           drainBakeQueue();
         };
@@ -237,53 +272,60 @@ function ensureWorkerPool(): Promise<boolean> {
   return wasmInitPromise;
 }
 
-function getOffscreenHost(): HTMLDivElement | null {
+export function initSpriteEngine(): void {
+  ensureWorkerPool().catch(() => {});
+}
+
+function getOffscreenHost(cellPx: number): HTMLDivElement | null {
   if (typeof document === 'undefined' || !document.body) return null;
   if (!offscreenHost) {
     offscreenHost = document.createElement('div');
     offscreenHost.style.position = 'fixed';
     offscreenHost.style.left = '-9999px';
     offscreenHost.style.top = '-9999px';
-    offscreenHost.style.width = `${SPRITE_CELL_PX}px`;
-    offscreenHost.style.height = `${SPRITE_CELL_PX}px`;
     offscreenHost.style.visibility = 'hidden';
     offscreenHost.style.pointerEvents = 'none';
     offscreenHost.style.overflow = 'hidden';
     document.body.appendChild(offscreenHost);
   }
+  offscreenHost.style.width = `${cellPx}px`;
+  offscreenHost.style.height = `${cellPx}px`;
   return offscreenHost;
 }
 
-function setSpriteCache(url: string, sprite: BakedSprite): void {
-  if (spriteCache.has(url)) {
-    const prev = spriteCache.get(url);
+function setSpriteCache(cacheKey: string, cellPx: number, frameCount: number, sprite: BakedSprite): void {
+  const { store, limit } = getCacheStoreForKey(cacheKey, cellPx, frameCount);
+  if (store.has(cacheKey)) {
+    const prev = store.get(cacheKey);
     if (prev && prev.image !== sprite.image && typeof (prev.image as ImageBitmap).close === 'function') {
       try {
         (prev.image as ImageBitmap).close();
       } catch {}
     }
-    spriteCache.delete(url);
-  } else if (spriteCache.size >= MAX_SPRITE_ENTRIES) {
-    const oldestKey = spriteCache.keys().next().value;
+    store.delete(cacheKey);
+  } else if (store.size >= limit) {
+    const oldestKey = store.keys().next().value;
     if (oldestKey !== undefined) {
-      const evicted = spriteCache.get(oldestKey);
+      const evicted = store.get(oldestKey);
       if (evicted && typeof (evicted.image as ImageBitmap).close === 'function') {
         try {
           (evicted.image as ImageBitmap).close();
         } catch {}
       }
-      spriteCache.delete(oldestKey);
+      store.delete(oldestKey);
     }
   }
-  spriteCache.set(url, sprite);
+  store.set(cacheKey, sprite);
 }
 
-export function getBakedSprite(url: string): BakedSprite | null {
+export function getBakedSprite(url: string, cellPx = SPRITE_CELL_PX, maxFrames = 96): BakedSprite | null {
   if (!url) return null;
-  const hit = spriteCache.get(url);
+  const cacheKey = makeCacheKey(url, cellPx, maxFrames);
+  const { store } = getCacheStoreForKey(cacheKey, cellPx, maxFrames);
+  const hit = store.get(cacheKey);
   if (!hit) return null;
-  spriteCache.delete(url);
-  spriteCache.set(url, hit);
+  store.delete(cacheKey);
+  store.set(cacheKey, hit);
   return hit;
 }
 
@@ -299,71 +341,77 @@ export function pauseSpriteBakingDuringScroll(durationMs = 75): void {
   }, durationMs);
 }
 
-function notifySpriteWaiters(url: string): void {
-  const waiters = spriteWaiters.get(url);
+function notifySpriteWaiters(cacheKey: string): void {
+  const waiters = spriteWaiters.get(cacheKey);
   if (!waiters) return;
-  spriteWaiters.delete(url);
+  spriteWaiters.delete(cacheKey);
   waiters.forEach((cb) => cb());
 }
 
-export function requestBakeSprite(url: string, onReady?: () => void, highPriority = false): void {
-  if (!url || spriteCache.has(url)) return;
+export function requestBakeSprite(
+  url: string,
+  onReady?: () => void,
+  highPriority = false,
+  cellPx = SPRITE_CELL_PX,
+  maxFrames?: number
+): void {
+  if (!url) return;
+  const effectiveMaxFrames = maxFrames !== undefined ? maxFrames : (cellPx > SPRITE_CELL_PX ? 64 : 96);
+  const cacheKey = makeCacheKey(url, cellPx, effectiveMaxFrames);
+  const { store } = getCacheStoreForKey(cacheKey, cellPx, effectiveMaxFrames);
+  if (store.has(cacheKey)) return;
+
   if (onReady) {
-    let set = spriteWaiters.get(url);
+    let set = spriteWaiters.get(cacheKey);
     if (!set) {
       set = new Set();
-      spriteWaiters.set(url, set);
+      spriteWaiters.set(cacheKey, set);
     }
     set.add(onReady);
   }
-  if (activeBakingUrls.has(url)) return;
-  if (bakeQueueSet.has(url)) {
+  if (activeBakingKeys.has(cacheKey)) return;
+
+  const existing = bakeQueueMap.get(cacheKey);
+  if (existing) {
     if (highPriority) {
-      const idx = bakeQueue.indexOf(url);
+      const idx = bakeQueue.indexOf(existing);
       if (idx > 0) {
         bakeQueue.splice(idx, 1);
-        bakeQueue.unshift(url);
+        bakeQueue.unshift(existing);
       }
     }
     return;
   }
-  bakeQueueSet.add(url);
+
+  const task: BakeTask = { key: cacheKey, url, cellPx, maxFrames: effectiveMaxFrames };
+  bakeQueueMap.set(cacheKey, task);
   if (highPriority) {
-    bakeQueue.unshift(url);
+    bakeQueue.unshift(task);
     if (bakeQueue.length > MAX_BAKE_QUEUE) {
       const dropped = bakeQueue.pop();
       if (dropped) {
-        bakeQueueSet.delete(dropped);
-        spriteWaiters.delete(dropped);
+        bakeQueueMap.delete(dropped.key);
+        spriteWaiters.delete(dropped.key);
       }
     }
   } else {
-    bakeQueue.push(url);
+    bakeQueue.push(task);
     if (bakeQueue.length > MAX_BAKE_QUEUE) {
       const dropped = bakeQueue.shift();
       if (dropped) {
-        bakeQueueSet.delete(dropped);
-        spriteWaiters.delete(dropped);
+        bakeQueueMap.delete(dropped.key);
+        spriteWaiters.delete(dropped.key);
       }
     }
   }
   drainBakeQueue();
 }
 
-export function prioritizeVisibleSprites(urls: string[], onReady?: () => void): void {
-  for (let i = urls.length - 1; i >= 0; i--) {
-    const u = urls[i];
-    if (u && !spriteCache.has(u)) {
-      requestBakeSprite(u, onReady, true);
-    }
-  }
-}
-
-async function bakeFallbackWithLottieWeb(url: string): Promise<BakedSprite | null> {
-  const host = getOffscreenHost();
+async function bakeFallbackWithLottieWeb(task: BakeTask): Promise<BakedSprite | null> {
+  const host = getOffscreenHost(task.cellPx);
   if (!host) return null;
 
-  const animData = getPreloadedEmoji(url) || await loadAnimatedEmoji(url).catch(() => null);
+  const animData = getPreloadedEmoji(task.url) || await loadAnimatedEmoji(task.url).catch(() => null);
   if (!animData) return null;
 
   return new Promise<BakedSprite | null>((resolve) => {
@@ -418,14 +466,14 @@ async function bakeFallbackWithLottieWeb(url: string): Promise<BakedSprite | nul
       const totalFrames = Math.max(1, Number((anim as any).totalFrames) || 60);
       const frameRate = Math.max(15, Number((anim as any).frameRate) || 60);
       const durationMs = Math.max(250, Math.round((totalFrames / frameRate) * 1000));
-      const frameCount = Math.min(MAX_FALLBACK_FRAMES, Math.max(1, totalFrames));
+      const frameCount = Math.min(task.maxFrames, MAX_FALLBACK_FRAMES, Math.max(1, totalFrames));
       const frameDurationMs = frameCount > 1 ? durationMs / frameCount : 1000;
 
       const cols = Math.min(ATLAS_COLS, frameCount);
       const rows = Math.ceil(frameCount / cols);
       const atlas = document.createElement('canvas');
-      atlas.width = cols * SPRITE_CELL_PX;
-      atlas.height = rows * SPRITE_CELL_PX;
+      atlas.width = cols * task.cellPx;
+      atlas.height = rows * task.cellPx;
       const aCtx = atlas.getContext('2d');
       if (!aCtx) {
         finish(null);
@@ -454,10 +502,10 @@ async function bakeFallbackWithLottieWeb(url: string): Promise<BakedSprite | nul
               0,
               sourceCanvas.width,
               sourceCanvas.height,
-              col * SPRITE_CELL_PX,
-              row * SPRITE_CELL_PX,
-              SPRITE_CELL_PX,
-              SPRITE_CELL_PX
+              col * task.cellPx,
+              row * task.cellPx,
+              task.cellPx,
+              task.cellPx
             );
           }
           currentIdx++;
@@ -471,7 +519,7 @@ async function bakeFallbackWithLottieWeb(url: string): Promise<BakedSprite | nul
         } else {
           finish({
             image: atlas,
-            cellPx: SPRITE_CELL_PX,
+            cellPx: task.cellPx,
             atlasCols: cols,
             frameCount,
             frameDurationMs,
@@ -495,37 +543,41 @@ async function bakeFallbackWithLottieWeb(url: string): Promise<BakedSprite | nul
   });
 }
 
-function dispatchToWorker(slot: WorkerSlot, url: string): void {
-  activeBakingUrls.add(url);
+function dispatchToWorker(slot: WorkerSlot, task: BakeTask): void {
+  activeBakingKeys.add(task.key);
   slot.busy = true;
-  slot.currentUrl = url;
+  slot.currentKey = task.key;
   const taskId = nextWorkerTaskId++;
   slot.currentTaskId = taskId;
 
-  const cached = getPreloadedEmoji(url);
-  const promise = cached ? Promise.resolve(cached) : loadAnimatedEmoji(url);
+  const rawCached = getPreloadedRawEmojiJson(task.url);
+  const promise = rawCached
+    ? Promise.resolve(rawCached)
+    : loadAnimatedEmojiJsonString(task.url);
+
   promise
-    .then((animData) => {
-      if (!animData || wasmUnavailable) {
+    .then((jsonString) => {
+      if (!jsonString || wasmUnavailable) {
         slot.busy = false;
-        slot.currentUrl = null;
-        activeBakingUrls.delete(url);
+        slot.currentKey = null;
+        activeBakingKeys.delete(task.key);
         drainBakeQueue();
         return;
       }
-      const jsonString = typeof animData === 'string' ? animData : JSON.stringify(animData);
       slot.worker.postMessage({
         type: 'bake',
         taskId,
-        url,
+        url: task.url,
+        cacheKey: task.key,
         jsonString,
-        cellPx: SPRITE_CELL_PX,
+        cellPx: task.cellPx,
+        maxFrames: task.maxFrames,
       });
     })
     .catch(() => {
       slot.busy = false;
-      slot.currentUrl = null;
-      activeBakingUrls.delete(url);
+      slot.currentKey = null;
+      activeBakingKeys.delete(task.key);
       drainBakeQueue();
     });
 }
@@ -535,9 +587,8 @@ function drainBakeQueue(): void {
 
   if (!wasmUnavailable) {
     if (workerPool.length === 0) {
-      ensureWorkerPool().then((ok) => {
-        if (ok) drainBakeQueue();
-        else drainBakeQueue();
+      ensureWorkerPool().then(() => {
+        drainBakeQueue();
       });
       return;
     }
@@ -546,15 +597,16 @@ function drainBakeQueue(): void {
       const slot = workerPool[i];
       if (!slot.ready || slot.busy) continue;
       while (bakeQueue.length > 0) {
-        const nextUrl = bakeQueue.shift();
-        if (!nextUrl) continue;
-        bakeQueueSet.delete(nextUrl);
-        if (spriteCache.has(nextUrl)) {
-          notifySpriteWaiters(nextUrl);
+        const nextTask = bakeQueue.shift();
+        if (!nextTask) continue;
+        bakeQueueMap.delete(nextTask.key);
+        const { store } = getCacheStoreForKey(nextTask.key, nextTask.cellPx, nextTask.maxFrames);
+        if (store.has(nextTask.key)) {
+          notifySpriteWaiters(nextTask.key);
           continue;
         }
-        if (activeBakingUrls.has(nextUrl)) continue;
-        dispatchToWorker(slot, nextUrl);
+        if (activeBakingKeys.has(nextTask.key)) continue;
+        dispatchToWorker(slot, nextTask);
         break;
       }
     }
@@ -562,25 +614,26 @@ function drainBakeQueue(): void {
   }
 
   if (fallbackBaking) return;
-  const nextUrl = bakeQueue.shift();
-  if (!nextUrl) return;
-  bakeQueueSet.delete(nextUrl);
-  if (spriteCache.has(nextUrl)) {
-    notifySpriteWaiters(nextUrl);
+  const nextTask = bakeQueue.shift();
+  if (!nextTask) return;
+  bakeQueueMap.delete(nextTask.key);
+  const { store } = getCacheStoreForKey(nextTask.key, nextTask.cellPx, nextTask.maxFrames);
+  if (store.has(nextTask.key)) {
+    notifySpriteWaiters(nextTask.key);
     drainBakeQueue();
     return;
   }
   fallbackBaking = true;
-  activeBakingUrls.add(nextUrl);
-  bakeFallbackWithLottieWeb(nextUrl)
+  activeBakingKeys.add(nextTask.key);
+  bakeFallbackWithLottieWeb(nextTask)
     .then((sprite) => {
       if (sprite) {
-        setSpriteCache(nextUrl, sprite);
-        notifySpriteWaiters(nextUrl);
+        setSpriteCache(nextTask.key, nextTask.cellPx, nextTask.maxFrames, sprite);
+        notifySpriteWaiters(nextTask.key);
       }
     })
     .finally(() => {
-      activeBakingUrls.delete(nextUrl);
+      activeBakingKeys.delete(nextTask.key);
       fallbackBaking = false;
       if (!isScrollPaused && bakeQueue.length > 0) {
         requestAnimationFrame(drainBakeQueue);
@@ -726,10 +779,11 @@ export function drawEmojiCell(
   nowMs: number,
   animate: boolean,
   shadowColor: string,
-  onAssetReady?: () => void
+  onAssetReady?: () => void,
+  cellPx = SPRITE_CELL_PX
 ): void {
   if (animate && item.tgsUrl) {
-    const sprite = getBakedSprite(item.tgsUrl);
+    const sprite = getBakedSprite(item.tgsUrl, cellPx);
     if (sprite && sprite.frameCount > 0) {
       const frameIdx = Math.floor(nowMs / sprite.frameDurationMs) % sprite.frameCount;
       const col = frameIdx % sprite.atlasCols;
@@ -747,7 +801,7 @@ export function drawEmojiCell(
       );
       return;
     }
-    requestBakeSprite(item.tgsUrl, onAssetReady, true);
+    requestBakeSprite(item.tgsUrl, onAssetReady, true, cellPx);
   }
 
   if (item.webpUrl) {
@@ -756,6 +810,18 @@ export function drawEmojiCell(
       ctx.drawImage(img, dx, dy, drawSizePx, drawSizePx);
       return;
     }
+  } else if (item.tgsUrl) {
+    const fullCached = getBakedSprite(item.tgsUrl, cellPx);
+    if (fullCached && fullCached.frameCount > 0) {
+      ctx.drawImage(fullCached.image, 0, 0, fullCached.cellPx, fullCached.cellPx, dx, dy, drawSizePx, drawSizePx);
+      return;
+    }
+    const thumb = getBakedSprite(item.tgsUrl, cellPx, 1);
+    if (thumb && thumb.frameCount > 0) {
+      ctx.drawImage(thumb.image, 0, 0, thumb.cellPx, thumb.cellPx, dx, dy, drawSizePx, drawSizePx);
+      return;
+    }
+    requestBakeSprite(item.tgsUrl, onAssetReady, true, cellPx, 1);
   }
 
   if (item.char) {
@@ -766,13 +832,13 @@ export function drawEmojiCell(
   }
 }
 
-export function prewarmSpriteAndWebp(items: Array<{ tgsUrl?: string; webpUrl?: string }>): void {
+export function prewarmSpriteAndWebp(items: Array<{ tgsUrl?: string; webpUrl?: string }>, cellPx = SPRITE_CELL_PX): void {
   const webps: string[] = [];
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
     if (it.webpUrl) webps.push(it.webpUrl);
-    if (it.tgsUrl && !spriteCache.has(it.tgsUrl)) {
-      requestBakeSprite(it.tgsUrl, undefined, false);
+    if (it.tgsUrl && !getBakedSprite(it.tgsUrl, cellPx)) {
+      requestBakeSprite(it.tgsUrl, undefined, false, cellPx);
     }
   }
   if (webps.length > 0) {

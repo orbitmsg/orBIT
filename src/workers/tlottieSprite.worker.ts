@@ -67,7 +67,8 @@ function getOffscreen(width: number, height: number): { canvas: OffscreenCanvas;
 
 function renderAtlas(
   jsonString: string,
-  cellPx: number
+  cellPx: number,
+  maxFramesLimit?: number
 ): { bitmap: ImageBitmap; cellPx: number; atlasCols: number; frameCount: number; frameDurationMs: number } | null {
   const exports = ensureInstance();
   if (!exports) return null;
@@ -90,7 +91,8 @@ function renderAtlas(
     const rawFrameCount = Math.max(1, exports.tlottie_frame_count(animPtr) || 1);
     const fps = Math.max(15, Math.min(120, exports.tlottie_frame_rate(animPtr) || 60));
 
-    const frameCount = rawFrameCount <= MAX_ATLAS_FRAMES ? rawFrameCount : MAX_ATLAS_FRAMES;
+    const cap = maxFramesLimit && maxFramesLimit > 0 ? maxFramesLimit : MAX_ATLAS_FRAMES;
+    const frameCount = rawFrameCount <= cap ? rawFrameCount : cap;
     const durationMs = Math.max(200, Math.round((rawFrameCount / fps) * 1000));
     const frameDurationMs = frameCount > 1 ? durationMs / frameCount : 1000;
 
@@ -155,15 +157,16 @@ workerScope.onmessage = (event: MessageEvent) => {
   }
 
   if (data.type === 'bake') {
-    const { taskId, url, jsonString, cellPx } = data;
+    const { taskId, url, cacheKey, jsonString, cellPx, maxFrames } = data;
     try {
-      const result = renderAtlas(jsonString, cellPx);
+      const result = renderAtlas(jsonString, cellPx, maxFrames);
       if (result) {
         workerScope.postMessage(
           {
             type: 'baked',
             taskId,
             url,
+            cacheKey,
             bitmap: result.bitmap,
             cellPx: result.cellPx,
             atlasCols: result.atlasCols,
@@ -175,7 +178,7 @@ workerScope.onmessage = (event: MessageEvent) => {
         return;
       }
     } catch {}
-    workerScope.postMessage({ type: 'failed', taskId, url });
+    workerScope.postMessage({ type: 'failed', taskId, url, cacheKey });
   }
 };
 

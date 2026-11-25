@@ -4,7 +4,9 @@ const IDLE_PRUNE_TARGET = 120;
 const HIDDEN_CLEAR_DELAY_MS = 60000;
 
 const emojiCache = new Map<string, any>();
+const rawJsonCache = new Map<string, string>();
 const pendingRequests = new Map<string, Promise<any>>();
+const pendingRawRequests = new Map<string, Promise<string | null>>();
 const extractionQueue: Array<() => void> = [];
 let activeExtractions = 0;
 let hiddenClearTimer: ReturnType<typeof setTimeout> | null = null;
@@ -111,26 +113,23 @@ async function fetchBinary(path: string): Promise<ArrayBuffer> {
   throw new Error(`Failed to load sticker binary: ${path}`);
 }
 
-async function decompressTgs(buffer: ArrayBuffer): Promise<any> {
+async function decompressTgsText(buffer: ArrayBuffer): Promise<string> {
   if (typeof DecompressionStream !== 'undefined') {
     try {
       const ds = new DecompressionStream('gzip');
       const blob = new Blob([buffer]);
       const stream = blob.stream().pipeThrough(ds);
       const decompressedBuffer = await new Response(stream).arrayBuffer();
-      const text = new TextDecoder().decode(decompressedBuffer);
-      return JSON.parse(text);
+      return new TextDecoder().decode(decompressedBuffer);
     } catch {
       try {
         const dsDeflate = new DecompressionStream('deflate');
         const blobDeflate = new Blob([buffer]);
         const streamDeflate = blobDeflate.stream().pipeThrough(dsDeflate);
         const decompressedBufferDeflate = await new Response(streamDeflate).arrayBuffer();
-        const textDeflate = new TextDecoder().decode(decompressedBufferDeflate);
-        return JSON.parse(textDeflate);
+        return new TextDecoder().decode(decompressedBufferDeflate);
       } catch {
-        const textFallback = new TextDecoder().decode(buffer);
-        return JSON.parse(textFallback);
+        return new TextDecoder().decode(buffer);
       }
     }
   }
@@ -139,12 +138,16 @@ async function decompressTgs(buffer: ArrayBuffer): Promise<any> {
     try {
       const zlib = (window as any).require('zlib');
       const decompressed = zlib.gunzipSync(Buffer.from(buffer));
-      return JSON.parse(decompressed.toString('utf-8'));
+      return decompressed.toString('utf-8');
     } catch {}
   }
 
-  const rawText = new TextDecoder().decode(buffer);
-  return JSON.parse(rawText);
+  return new TextDecoder().decode(buffer);
+}
+
+async function decompressTgs(buffer: ArrayBuffer): Promise<any> {
+  const text = await decompressTgsText(buffer);
+  return JSON.parse(text);
 }
 
 function addToCache(path: string, data: any): void {
@@ -198,6 +201,73 @@ function scheduleIdlePrune(): void {
       }
     }
   }, 30000);
+}
+
+function addRawJsonToCache(path: string, text: string): void {
+  if (rawJsonCache.has(path)) {
+    rawJsonCache.delete(path);
+  } else if (rawJsonCache.size >= MAX_CACHE_SIZE) {
+    const oldestKey = rawJsonCache.keys().next().value;
+    if (oldestKey !== undefined) rawJsonCache.delete(oldestKey);
+  }
+  rawJsonCache.set(path, text);
+}
+
+export function getPreloadedRawEmojiJson(path: string): string | null {
+  const hit = rawJsonCache.get(path);
+  if (!hit) return null;
+  rawJsonCache.delete(path);
+  rawJsonCache.set(path, hit);
+  return hit;
+}
+
+export async function loadAnimatedEmojiJsonString(path: string): Promise<string | null> {
+  const rawCached = getPreloadedRawEmojiJson(path);
+  if (rawCached) return rawCached;
+
+  const objCached = getPreloadedEmoji(path);
+  if (objCached) {
+    const str = typeof objCached === 'string' ? objCached : JSON.stringify(objCached);
+    addRawJsonToCache(path, str);
+    return str;
+  }
+
+  const pending = pendingRawRequests.get(path);
+  if (pending) return pending;
+
+  const promise = (async () => {
+    try {
+      if (typeof window !== 'undefined' && (window as any).orbita?.loadTgs) {
+        try {
+          const res = await (window as any).orbita.loadTgs(path);
+          if (res) {
+            const str = typeof res === 'string' ? res : JSON.stringify(res);
+            addRawJsonToCache(path, str);
+            return str;
+          }
+        } catch {}
+      }
+
+      await acquireExtractionSlot();
+      try {
+        const again = getPreloadedRawEmojiJson(path);
+        if (again) return again;
+        const buffer = await fetchBinary(path);
+        const text = await decompressTgsText(buffer);
+        addRawJsonToCache(path, text);
+        return text;
+      } finally {
+        releaseExtractionSlot();
+      }
+    } catch {
+      return null;
+    } finally {
+      pendingRawRequests.delete(path);
+    }
+  })();
+
+  pendingRawRequests.set(path, promise);
+  return promise;
 }
 
 export async function loadAnimatedEmoji(path: string): Promise<any> {

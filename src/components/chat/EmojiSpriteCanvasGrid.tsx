@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useCallback } from 'react';
 import {
   drawEmojiCell,
   pauseSpriteBakingDuringScroll,
+  SPRITE_CELL_PX,
   subscribeSpriteTick,
 } from '../../services/tgsSpriteCache';
 
@@ -30,8 +31,10 @@ export interface EmojiSpriteCanvasGridProps {
   entries: SpriteGridEntry[];
   columns: number;
   iconSize: number;
+  cellPx?: number;
   paddingX?: number;
   animate: boolean;
+  animateOnHover?: boolean;
   onSelectItem: (item: SpriteEmojiItem, sourceRect: { left: number; top: number; width: number; height: number }) => void;
   scrollToCatId?: { catId: string; seq: number } | null;
   resetScrollKey?: string;
@@ -45,8 +48,10 @@ export const EmojiSpriteCanvasGrid: React.FC<EmojiSpriteCanvasGridProps> = React
   entries,
   columns,
   iconSize,
+  cellPx = SPRITE_CELL_PX,
   paddingX = 8,
   animate,
+  animateOnHover = false,
   onSelectItem,
   scrollToCatId,
   resetScrollKey,
@@ -91,10 +96,14 @@ export const EmojiSpriteCanvasGrid: React.FC<EmojiSpriteCanvasGridProps> = React
   columnsRef.current = columns;
   const iconSizeRef = useRef(iconSize);
   iconSizeRef.current = iconSize;
+  const cellPxRef = useRef(cellPx);
+  cellPxRef.current = cellPx;
   const paddingXRef = useRef(paddingX);
   paddingXRef.current = paddingX;
   const animateRef = useRef(animate);
   animateRef.current = animate;
+  const animateOnHoverRef = useRef(animateOnHover);
+  animateOnHoverRef.current = animateOnHover;
   const onSelectItemRef = useRef(onSelectItem);
   onSelectItemRef.current = onSelectItem;
 
@@ -183,8 +192,10 @@ export const EmojiSpriteCanvasGrid: React.FC<EmojiSpriteCanvasGridProps> = React
       const h = Math.max(1, heightRef.current);
       const cols = columnsRef.current;
       const baseIconSize = iconSizeRef.current;
+      const spriteCellPx = cellPxRef.current;
       const padX = paddingXRef.current;
-      const shouldAnimate = animateRef.current;
+      const shouldAnimateAll = animateRef.current;
+      const allowHoverAnim = animateOnHoverRef.current;
       const { items, totalHeight } = layoutRef.current;
 
       const expectedW = Math.round(w * dpr);
@@ -267,7 +278,7 @@ export const EmojiSpriteCanvasGrid: React.FC<EmojiSpriteCanvasGridProps> = React
             ctx.fill();
           }
 
-          const scale = isHovered ? 1.15 : 1;
+          const scale = isHovered ? 1.12 : 1;
           const drawSize = baseIconSize * scale;
           const drawX = cellX + (cellWidth - drawSize) / 2;
           const drawY = topY + (rowH - drawSize) / 2;
@@ -279,9 +290,10 @@ export const EmojiSpriteCanvasGrid: React.FC<EmojiSpriteCanvasGridProps> = React
             Math.round(drawY * dpr),
             Math.round(drawSize * dpr),
             nowMs,
-            shouldAnimate,
+            shouldAnimateAll || (allowHoverAnim && isHovered),
             palette.shadowColor,
-            scheduleRender
+            scheduleRender,
+            spriteCellPx
           );
         }
       }
@@ -317,9 +329,10 @@ export const EmojiSpriteCanvasGrid: React.FC<EmojiSpriteCanvasGridProps> = React
     scheduleRender();
 
     let unsubscribeTick: (() => void) | null = null;
-    if (animate) {
+    if (animate || animateOnHover) {
       unsubscribeTick = subscribeSpriteTick((nowMs) => {
         if (!running) return;
+        if (!animateRef.current && (!animateOnHoverRef.current || hoveredCellRef.current === null)) return;
         if (rafId !== null) {
           cancelAnimationFrame(rafId);
           rafId = null;
@@ -339,7 +352,7 @@ export const EmojiSpriteCanvasGrid: React.FC<EmojiSpriteCanvasGridProps> = React
       }
       void lastNowMs;
     };
-  }, [animate, entries, effectiveWidth, effectiveHeight]);
+  }, [animate, animateOnHover, entries, effectiveWidth, effectiveHeight]);
 
   const handleWheel = useCallback((e: React.WheelEvent<HTMLCanvasElement>) => {
     e.preventDefault();

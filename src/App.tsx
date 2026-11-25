@@ -29,7 +29,7 @@ import { optimizeAvatarUrl } from './components/common/Avatar';
 import { supabaseService } from './services/supabaseService';
 import { prewarmTgsAnimations } from './components/chat/TgsPlayer';
 import { preloadStaticEmojiImages, resolveStaticEmojiSource } from './components/chat/AnimatedEmoji';
-import { prewarmSpriteAndWebp } from './services/tgsSpriteCache';
+import { initSpriteEngine, prewarmSpriteAndWebp, SPRITE_CELL_PX } from './services/tgsSpriteCache';
 import { DEFAULT_QUICK_REACTIONS } from './services/reactionHistory';
 import { getAnimatedEmojis, getAnimatedEmojiByChar } from './lib/animated-emojis';
 
@@ -227,6 +227,7 @@ function App() {
       }
 
       try {
+        initSpriteEngine();
         const quickTgs: string[] = [];
         const quickWebp: string[] = [];
         const spriteWarmup: Array<{ tgsUrl?: string; webpUrl?: string }> = [];
@@ -238,7 +239,7 @@ function App() {
           if (webpUrl) quickWebp.push(webpUrl);
           if (tgsUrl || webpUrl) spriteWarmup.push({ tgsUrl, webpUrl });
         }
-        const topEmojis = getAnimatedEmojis().slice(0, 28);
+        const topEmojis = getAnimatedEmojis().slice(0, 48);
         const topEmojiUrls = topEmojis
           .slice(0, 21)
           .map((item) => item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`);
@@ -259,7 +260,7 @@ function App() {
           preloadStaticEmojiImages(combinedWebp);
         }
         if (spriteWarmup.length > 0) {
-          prewarmSpriteAndWebp(spriteWarmup);
+          prewarmSpriteAndWebp(spriteWarmup, SPRITE_CELL_PX);
         }
       } catch {}
     };

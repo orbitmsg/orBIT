@@ -30,6 +30,7 @@ import { supabaseService } from './services/supabaseService';
 import { prewarmTgsAnimations } from './components/chat/TgsPlayer';
 import { preloadStaticEmojiImages, resolveStaticEmojiSource } from './components/chat/AnimatedEmoji';
 import { initSpriteEngine, prewarmSpriteAndWebp, SPRITE_CELL_PX } from './services/tgsSpriteCache';
+import { prewarmReactionEffects } from './utils/reactionBurst';
 import { DEFAULT_QUICK_REACTIONS } from './services/reactionHistory';
 import { getAnimatedEmojis, getAnimatedEmojiByChar } from './lib/animated-emojis';
 
@@ -228,6 +229,7 @@ function App() {
 
       try {
         initSpriteEngine();
+        prewarmReactionEffects();
         const quickTgs: string[] = [];
         const quickWebp: string[] = [];
         const spriteWarmup: Array<{ tgsUrl?: string; webpUrl?: string }> = [];

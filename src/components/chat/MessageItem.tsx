@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeveloperBadge } from '../ui/DeveloperBadge';
 import { Pin } from 'lucide-react';
@@ -14,6 +14,9 @@ import { isValidLinkPreview } from '../../utils/linkPreviewUtils';
 import { MessageText } from './MessageText';
 import { AnimatedEmoji } from './AnimatedEmoji';
 import { emojiSyncManager } from '../../services/emojiSyncManager';
+import { playSingleEmojiEffect } from '../../utils/reactionBurst';
+
+const playedSingleEmojiIds = new Set<string>();
 
 interface MessageItemProps {
   msg: Message;
@@ -72,6 +75,23 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
 
     const isStickerEmoji = isEmoji && (emojiCount === 1 || emojiCount === 2) && !hasLinkPreview && parsed.quotes.length === 0 && !msg.forwardedFrom;
     const isSingleEmoji = isStickerEmoji && emojiCount === 1;
+    const singleEmojiRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+      if (!isSingleEmoji || !isEmojiAnimationEnabled || !msg.id) return;
+      if (playedSingleEmojiIds.has(msg.id)) return;
+      const msgTs = typeof msg.time === 'number' ? msg.time : new Date(msg.time).getTime();
+      const ageMs = Date.now() - msgTs;
+      if (!Number.isFinite(msgTs) || ageMs < -2000 || ageMs > 4000) return;
+
+      playedSingleEmojiIds.add(msg.id);
+      const timer = setTimeout(() => {
+        if (singleEmojiRef.current) {
+          playSingleEmojiEffect(parsed.body.trim(), singleEmojiRef.current, isOwn);
+        }
+      }, 120);
+      return () => clearTimeout(timer);
+    }, [isSingleEmoji, isEmojiAnimationEnabled, msg.id, msg.time, parsed.body, isOwn]);
 
     const emojiMatches = useMemo(() => {
       if (!isStickerEmoji) return [];
@@ -349,11 +369,13 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                 >
                   {isSingleEmoji ? (
                     <div
+                      ref={singleEmojiRef}
                       className={`w-[116px] h-[116px] flex items-center justify-center select-none ${isEmojiAnimationEnabled ? 'cursor-pointer active:scale-[0.98] transition-transform' : ''}`}
                       onClick={(e) => {
                         e.stopPropagation();
-                        if (msg.id && isEmojiAnimationEnabled) {
-                          emojiSyncManager.replayAll(msg.id);
+                        if (isEmojiAnimationEnabled) {
+                          if (msg.id) emojiSyncManager.replayAll(msg.id);
+                          playSingleEmojiEffect(parsed.body.trim(), e.currentTarget, isOwn);
                         }
                       }}
                     >

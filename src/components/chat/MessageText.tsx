@@ -2,6 +2,8 @@ import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnimatedEmoji } from './AnimatedEmoji';
 import { useChatStore } from '../../store/useChatStore';
+import { playSingleEmojiEffect } from '../../utils/reactionBurst';
+import { emojiSyncManager } from '../../services/emojiSyncManager';
 
 function ensureEmojiPresentation(char: string): string {
   if (!char) return '';
@@ -254,7 +256,8 @@ export const MessageText: React.FC<MessageTextProps> = ({
   if (isEmojiOnly) {
     const isSingle = emojiCount === 1;
     const emojiMatches = text.match(/(\p{Extended_Pictographic}(?:[\uFE0E\uFE0F]|[\u{1F3FB}-\u{1F3FF}]|\u200D\p{Extended_Pictographic})*|[\u{1F1E6}-\u{1F1FF}]{2})/gu) || [text];
-    const itemSize = isSingle ? 44 : emojiCount <= 3 ? 38 : 34;
+    const itemSize = isSingle ? 72 : emojiCount <= 3 ? 40 : 34;
+    const animateSingle = isSingle && isEmojiAnimationEnabled;
 
     return (
       <div
@@ -264,16 +267,22 @@ export const MessageText: React.FC<MessageTextProps> = ({
         }}
       >
         <span
-          className="select-text inline-flex flex-wrap items-center gap-0.5 leading-none"
+          className={`select-text inline-flex flex-wrap items-center gap-0.5 leading-none ${animateSingle ? 'cursor-pointer' : ''}`}
+          onClick={animateSingle ? (e) => {
+            e.stopPropagation();
+            if (syncId) emojiSyncManager.replayAll(syncId);
+            playSingleEmojiEffect(emojiMatches[0] || text.trim(), e.currentTarget, isOwn);
+          } : undefined}
         >
           {emojiMatches.map((char, idx) => (
             <AnimatedEmoji
               key={`emoji-only-${idx}`}
               emoji={char}
               size={itemSize}
-              staticOnly={true}
-              autoplay={false}
+              staticOnly={!animateSingle}
+              autoplay={animateSingle}
               loop={false}
+              syncId={animateSingle ? syncId : undefined}
               fallback={
                 <span className="emoji-font text-[28px] leading-none select-text">
                   {ensureEmojiPresentation(char)}

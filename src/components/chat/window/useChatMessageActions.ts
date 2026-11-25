@@ -603,12 +603,13 @@ export const useChatMessageActions = ({
       requestAnimationFrame(() => {
         const msgEl = document.querySelector(`[data-message-id="${msgId}"]`);
         if (msgEl) {
+          const isOwnMsg = msgEl.getAttribute('data-is-own') === 'true';
           const badgeEl = (msgEl.querySelector(`[data-reaction-emoji="${emoji}"]`) ||
             msgEl.querySelector('.reaction-badge') ||
             msgEl.querySelector('[data-bubble="true"]') ||
             msgEl.querySelector('[data-message="true"]') ||
             msgEl) as HTMLElement;
-          playTelegramReactionFlight(emoji, sourceRect, badgeEl);
+          playTelegramReactionFlight(emoji, sourceRect, badgeEl, isOwnMsg);
         }
       });
     }

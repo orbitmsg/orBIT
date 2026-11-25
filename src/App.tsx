@@ -28,6 +28,8 @@ import { initializeIdentityKeys } from './lib/identityKeys';
 import { optimizeAvatarUrl } from './components/common/Avatar';
 import { supabaseService } from './services/supabaseService';
 import { prewarmTgsAnimations } from './components/chat/TgsPlayer';
+import { preloadStaticEmojiImages, resolveStaticEmojiSource } from './components/chat/AnimatedEmoji';
+import { preloadReactionImages, toAbsoluteUrl } from './components/chat/ReactionGridCanvas';
 import { getAnimatedEmojis } from './lib/animated-emojis';
 
 appVisibility.init();
@@ -224,11 +226,19 @@ function App() {
       }
 
       try {
-        const topEmojiUrls = getAnimatedEmojis()
+        const topEmojis = getAnimatedEmojis().slice(0, 36);
+        const topEmojiUrls = topEmojis
           .slice(0, 24)
           .map((item) => item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`);
         if (topEmojiUrls.length > 0) {
           prewarmTgsAnimations(topEmojiUrls);
+        }
+        const topStaticUrls = topEmojis
+          .map((item) => resolveStaticEmojiSource(item.path, item.file, item.id, item.char))
+          .filter((u): u is string => Boolean(u));
+        if (topStaticUrls.length > 0) {
+          preloadStaticEmojiImages(topStaticUrls);
+          preloadReactionImages(topStaticUrls.map((u) => toAbsoluteUrl(u)));
         }
       } catch {}
     };

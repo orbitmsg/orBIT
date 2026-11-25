@@ -24,7 +24,7 @@ import {
   getAnimatedEmojiById,
   AnimatedEmojiItem,
 } from '../../lib/animated-emojis';
-import { AnimatedEmoji } from './AnimatedEmoji';
+import { AnimatedEmoji, preloadStaticEmojiImages, resolveStaticEmojiSource } from './AnimatedEmoji';
 import {
   GIF_REACTIONS,
   fetchGifsOnline,
@@ -193,14 +193,27 @@ export const EmojiPicker = ({
 
   useEffect(() => {
     const people = getAnimatedEmojisByCategory('people');
-    const urls = people.map((it) => it.path || `/stickers/RestrictedEmoji_tgs/${it.file}`);
-    batchPreloadAnimatedEmojis(urls);
+    const peopleWebps = people
+      .map((it) => resolveStaticEmojiSource(it.path, it.file, it.id, it.char))
+      .filter((u): u is string => Boolean(u));
+    if (peopleWebps.length > 0) {
+      preloadStaticEmojiImages(peopleWebps);
+    }
+
+    const topTgs = people
+      .slice(0, 24)
+      .map((it) => it.path || `/stickers/RestrictedEmoji_tgs/${it.file}`);
+    batchPreloadAnimatedEmojis(topTgs);
 
     if (typeof requestIdleCallback !== 'undefined') {
       const handle = requestIdleCallback(() => {
         const all = getAnimatedEmojis();
-        const allUrls = all.map((it) => it.path || `/stickers/RestrictedEmoji_tgs/${it.file}`);
-        batchPreloadAnimatedEmojis(allUrls);
+        const allWebps = all
+          .map((it) => resolveStaticEmojiSource(it.path, it.file, it.id, it.char))
+          .filter((u): u is string => Boolean(u));
+        if (allWebps.length > 0) {
+          preloadStaticEmojiImages(allWebps);
+        }
       });
       return () => cancelIdleCallback(handle);
     }

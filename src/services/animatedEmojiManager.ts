@@ -248,22 +248,66 @@ export async function loadAnimatedEmoji(path: string): Promise<any> {
   return promise;
 }
 
-export function preloadAnimatedEmoji(path: string): void {
-  if (!emojiCache.has(path) && !pendingRequests.has(path)) {
-    loadAnimatedEmoji(path).catch(() => {});
+const preloadQueue: string[] = [];
+const preloadQueuedSet = new Set<string>();
+let activePreloads = 0;
+const MAX_CONCURRENT_PRELOADS = 3;
+
+function drainPreloadQueue(): void {
+  while (activePreloads < MAX_CONCURRENT_PRELOADS && preloadQueue.length > 0) {
+    const nextPath = preloadQueue.shift();
+    if (!nextPath) continue;
+    preloadQueuedSet.delete(nextPath);
+    if (emojiCache.has(nextPath) || pendingRequests.has(nextPath)) {
+      continue;
+    }
+    activePreloads++;
+    loadAnimatedEmoji(nextPath)
+      .catch(() => {})
+      .finally(() => {
+        activePreloads--;
+        if (preloadQueue.length > 0) {
+          if (typeof requestIdleCallback !== 'undefined') {
+            requestIdleCallback(() => drainPreloadQueue());
+          } else {
+            setTimeout(drainPreloadQueue, 0);
+          }
+        }
+      });
   }
 }
 
+export function preloadAnimatedEmoji(path: string): void {
+  if (!path || emojiCache.has(path) || pendingRequests.has(path) || preloadQueuedSet.has(path)) {
+    return;
+  }
+  preloadQueuedSet.add(path);
+  preloadQueue.push(path);
+  drainPreloadQueue();
+}
+
 export function batchPreloadAnimatedEmojis(paths: string[]): void {
-  const missing = paths.filter((p) => p && !emojiCache.has(p) && !pendingRequests.has(p));
+  const missing: string[] = [];
+  for (let i = 0; i < paths.length; i++) {
+    const p = paths[i];
+    if (p && !emojiCache.has(p) && !pendingRequests.has(p) && !preloadQueuedSet.has(p)) {
+      missing.push(p);
+    }
+  }
   if (missing.length === 0) return;
 
+  const immediateChunk = missing.slice(0, 24);
   if (typeof window !== 'undefined' && (window as any).orbita?.batchLoadTgs) {
-    (window as any).orbita.batchLoadTgs(missing).catch(() => {});
+    (window as any).orbita.batchLoadTgs(immediateChunk).catch(() => {});
   }
   for (let i = 0; i < missing.length; i++) {
-    preloadAnimatedEmoji(missing[i]);
+    const p = missing[i];
+    if (!preloadQueuedSet.has(p)) {
+      preloadQueuedSet.add(p);
+      preloadQueue.push(p);
+    }
   }
+  drainPreloadQueue();
 }
 
 if (typeof document !== 'undefined') {
@@ -273,7 +317,7 @@ if (typeof document !== 'undefined') {
         hiddenClearTimer = setTimeout(() => {
           hiddenClearTimer = null;
           if (document.hidden) {
-            clearAnimatedEmojiCache();
+            pruneAnimatedEmojiCache(IDLE_PRUNE_TARGET);
           }
         }, HIDDEN_CLEAR_DELAY_MS);
       }

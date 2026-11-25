@@ -7,7 +7,7 @@ import {
   getEmojiByChar,
 } from '../../lib/emoji-data';
 import { AnimatedEmoji, resolveStaticEmojiSource } from './AnimatedEmoji';
-import { ReactionGridCanvas, toAbsoluteUrl, type ReactionCanvasItem } from './ReactionGridCanvas';
+import { ReactionGridCanvas, preloadReactionImages, toAbsoluteUrl, type ReactionCanvasItem } from './ReactionGridCanvas';
 import {
   getAnimatedEmojis,
   searchAnimatedEmojis,
@@ -212,8 +212,26 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
   const [recentEmojis, setRecentEmojis] = useState<string[]>(() => getAllFrequentReactionsSync());
 
   useEffect(() => {
+    const warmReactions = (chars: string[]) => {
+      const urls: string[] = [];
+      for (const raw of chars.slice(0, 14)) {
+        const ch = resolveToChar(raw);
+        const src = resolveStaticEmojiSource(undefined, undefined, undefined, ch);
+        if (src) urls.push(toAbsoluteUrl(src));
+      }
+      const topCatalog = getAnimatedEmojis().slice(0, 35);
+      for (const item of topCatalog) {
+        const src = resolveStaticEmojiSource(item.path, item.file, item.id, item.char);
+        if (src) urls.push(toAbsoluteUrl(src));
+      }
+      if (urls.length > 0) {
+        preloadReactionImages(urls);
+      }
+    };
+    warmReactions(getAllFrequentReactionsSync());
     initReactionHistory().then((list) => {
       setRecentEmojis(list);
+      warmReactions(list);
     });
     return subscribeReactionHistory((list) => {
       setRecentEmojis(list);

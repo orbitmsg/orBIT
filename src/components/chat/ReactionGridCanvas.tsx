@@ -27,26 +27,130 @@ export const toAbsoluteUrl = (path: string): string => {
 };
 
 const imageCache = new Map<string, HTMLImageElement>();
-const loadingImages = new Set<string>();
+const imageQueue: string[] = [];
+const imageQueueSet = new Set<string>();
+const activeImageUrls = new Set<string>();
+const pendingCallbacks = new Map<string, Set<() => void>>();
+const silhouetteCache = new Map<string, HTMLCanvasElement>();
+const MAX_CONCURRENT_IMAGES = 6;
+const MAX_SILHOUETTE_CACHE = 320;
+let activeImageLoads = 0;
+
+function drainImageQueue(): void {
+  while (activeImageLoads < MAX_CONCURRENT_IMAGES && imageQueue.length > 0) {
+    const url = imageQueue.shift();
+    if (!url) continue;
+    imageQueueSet.delete(url);
+    if (imageCache.has(url)) {
+      const cbs = pendingCallbacks.get(url);
+      pendingCallbacks.delete(url);
+      if (cbs) cbs.forEach((cb) => cb());
+      continue;
+    }
+    if (activeImageUrls.has(url)) continue;
+    activeImageUrls.add(url);
+    activeImageLoads++;
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+    const finish = () => {
+      activeImageUrls.delete(url);
+      activeImageLoads--;
+      drainImageQueue();
+    };
+    img.onload = () => {
+      const dec = typeof img.decode === 'function' ? img.decode().catch(() => {}) : Promise.resolve();
+      dec.finally(() => {
+        imageCache.set(url, img);
+        const cbs = pendingCallbacks.get(url);
+        pendingCallbacks.delete(url);
+        if (cbs) cbs.forEach((cb) => cb());
+        finish();
+      });
+    };
+    img.onerror = () => {
+      pendingCallbacks.delete(url);
+      finish();
+    };
+  }
+}
+
+export function preloadReactionImages(urls: string[]): void {
+  for (let i = 0; i < urls.length; i++) {
+    const url = urls[i];
+    if (!url || imageCache.has(url) || imageQueueSet.has(url) || activeImageUrls.has(url)) continue;
+    imageQueueSet.add(url);
+    imageQueue.push(url);
+  }
+  drainImageQueue();
+}
 
 function getImage(url: string, onLoaded?: () => void): HTMLImageElement | null {
   if (!url) return null;
   const cached = imageCache.get(url);
   if (cached) return cached;
-  if (!loadingImages.has(url)) {
-    loadingImages.add(url);
-    const img = new Image();
-    img.src = url;
-    img.onload = () => {
-      loadingImages.delete(url);
-      imageCache.set(url, img);
-      onLoaded?.();
-    };
-    img.onerror = () => {
-      loadingImages.delete(url);
-    };
+  if (onLoaded) {
+    let cbs = pendingCallbacks.get(url);
+    if (!cbs) {
+      cbs = new Set();
+      pendingCallbacks.set(url, cbs);
+    }
+    cbs.add(onLoaded);
+  }
+  if (activeImageUrls.has(url)) {
+    return null;
+  }
+  if (imageQueueSet.has(url)) {
+    const idx = imageQueue.indexOf(url);
+    if (idx > 0) {
+      imageQueue.splice(idx, 1);
+      imageQueue.unshift(url);
+    }
+  } else {
+    imageQueueSet.add(url);
+    imageQueue.unshift(url);
+    if (imageQueue.length > 96) {
+      const dropped = imageQueue.pop();
+      if (dropped) {
+        imageQueueSet.delete(dropped);
+        pendingCallbacks.delete(dropped);
+      }
+    }
+    drainImageQueue();
   }
   return null;
+}
+
+function getGlyphSilhouette(char: string, sizePx: number, shadowColor: string): HTMLCanvasElement | null {
+  if (!char || sizePx <= 0 || typeof document === 'undefined') return null;
+  const key = `${char}|${sizePx}|${shadowColor}`;
+  const cached = silhouetteCache.get(key);
+  if (cached) {
+    silhouetteCache.delete(key);
+    silhouetteCache.set(key, cached);
+    return cached;
+  }
+  const offscreen = document.createElement('canvas');
+  offscreen.width = sizePx;
+  offscreen.height = sizePx;
+  const oCtx = offscreen.getContext('2d');
+  if (!oCtx) return null;
+  const fontSize = Math.round(sizePx * 0.82);
+  oCtx.font = `${fontSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif`;
+  oCtx.textAlign = 'center';
+  oCtx.textBaseline = 'middle';
+  oCtx.fillText(char, Math.round(sizePx / 2), Math.round(sizePx / 2));
+  oCtx.globalCompositeOperation = 'source-in';
+  oCtx.fillStyle = shadowColor;
+  oCtx.fillRect(0, 0, sizePx, sizePx);
+  if (silhouetteCache.size >= MAX_SILHOUETTE_CACHE) {
+    const oldestKey = silhouetteCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      silhouetteCache.delete(oldestKey);
+    }
+  }
+  silhouetteCache.set(key, offscreen);
+  return offscreen;
 }
 
 export interface ReactionGridCanvasProps {
@@ -94,6 +198,31 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
 
     let animId: number | null = null;
     let running = true;
+
+    const readThemePalette = () => {
+      const cs = getComputedStyle(canvas);
+      const shadowColor = cs.getPropertyValue('--emoji-shadow-color').trim() || 'rgba(255, 255, 255, 0.16)';
+      const hoverBg = cs.getPropertyValue('--surface-hover').trim() || 'rgba(255, 255, 255, 0.12)';
+      const isLightShadow = shadowColor.startsWith('rgba(0');
+      return {
+        shadowColor,
+        hoverBg,
+        thumbColor: isLightShadow ? 'rgba(0, 0, 0, 0.22)' : 'rgba(255, 255, 255, 0.22)',
+        thumbActiveColor: isLightShadow ? 'rgba(0, 0, 0, 0.42)' : 'rgba(255, 255, 255, 0.45)',
+      };
+    };
+
+    let palette = readThemePalette();
+    const themeObserver = typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(() => {
+          palette = readThemePalette();
+          if (running) scheduleRender();
+        })
+      : null;
+    themeObserver?.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['style', 'class', 'data-theme'],
+    });
 
     const render = () => {
       if (!running) return;
@@ -146,7 +275,7 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
 
         const isHovered = hoveredIdx === i;
         if (isHovered) {
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+          ctx.fillStyle = palette.hoverBg;
           ctx.beginPath();
           ctx.roundRect(
             Math.round((cellX + 2) * dpr),
@@ -182,16 +311,22 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
         }
 
         if (!rendered && item.char) {
-          ctx.fillStyle = '#ffffff';
-          const fontSize = Math.round(drawSize * dpr * 0.82);
-          ctx.font = `${fontSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(
-            item.char,
-            Math.round((drawX + drawSize / 2) * dpr),
-            Math.round((drawY + drawSize / 2) * dpr)
-          );
+          const silSize = Math.max(8, Math.round(drawSize * dpr));
+          const sil = getGlyphSilhouette(item.char, silSize, palette.shadowColor);
+          if (sil) {
+            ctx.drawImage(sil, Math.round(drawX * dpr), Math.round(drawY * dpr));
+          } else {
+            ctx.fillStyle = palette.shadowColor;
+            const fontSize = Math.round(drawSize * dpr * 0.82);
+            ctx.font = `${fontSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(
+              item.char,
+              Math.round((drawX + drawSize / 2) * dpr),
+              Math.round((drawY + drawSize / 2) * dpr)
+            );
+          }
         }
       }
 
@@ -201,7 +336,7 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
         const scrollbarY = 8 + (scrollTopRef.current / maxScroll) * (scrollbarTrackHeight - scrollbarThumbHeight);
         const scrollbarX = w - 6;
 
-        ctx.fillStyle = isDraggingScrollbarRef.current ? 'rgba(255, 255, 255, 0.45)' : 'rgba(255, 255, 255, 0.22)';
+        ctx.fillStyle = isDraggingScrollbarRef.current ? palette.thumbActiveColor : palette.thumbColor;
         ctx.beginPath();
         ctx.roundRect(
           Math.round(scrollbarX * dpr),
@@ -227,6 +362,7 @@ export const ReactionGridCanvas: React.FC<ReactionGridCanvasProps> = ({
 
     return () => {
       running = false;
+      themeObserver?.disconnect();
       if (animId !== null) {
         cancelAnimationFrame(animId);
         animId = null;

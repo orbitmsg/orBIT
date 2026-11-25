@@ -442,6 +442,8 @@ export const resolveThemeVars = (
     '--tg-menu-shadow': menuShadow,
     '--tg-menu-border': menuBorder,
     '--tg-menu-item-hover': surfaceHover,
+    '--emoji-shadow-color': isLight ? 'rgba(0, 0, 0, 0.14)' : 'rgba(255, 255, 255, 0.16)',
+    '--emoji-shadow-filter': isLight ? 'brightness(0) opacity(0.14)' : 'brightness(0) invert(1) opacity(0.16)',
   };
 
   const mdVars: Record<string, string> = {

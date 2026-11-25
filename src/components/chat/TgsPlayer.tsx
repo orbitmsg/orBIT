@@ -285,6 +285,7 @@ export async function loadTgsAnimation(src: string): Promise<any> {
 }
 
 let nextPlayerId = 1;
+const loadedPlaceholderWebp = new Set<string>();
 
 export const TgsPlayer: React.FC<TgsPlayerProps> = ({
   src,
@@ -333,6 +334,13 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
   const cancelInitRef = useRef<(() => void) | null>(null);
 
   const [isInViewport, setIsInViewport] = useState(true);
+  const [webpLoaded, setWebpLoaded] = useState(() =>
+    Boolean(staticWebpSrc && loadedPlaceholderWebp.has(staticWebpSrc))
+  );
+
+  useEffect(() => {
+    setWebpLoaded(Boolean(staticWebpSrc && loadedPlaceholderWebp.has(staticWebpSrc)));
+  }, [staticWebpSrc]);
   const [animData, setAnimData] = useState<any>(() => getPreloadedEmoji(src) || getFromCache(src));
   const [isReady, setIsReady] = useState(false);
   const updatePlayback = useCallback(() => {
@@ -697,45 +705,71 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
       }}
     >
       {!isReady && (
-        staticWebpSrc ? (
-          <img
-            src={staticWebpSrc}
-            alt=""
-            className="select-none pointer-events-none absolute inset-0 w-full h-full object-contain"
-            style={{
-              filter: 'brightness(0) invert(0.48)',
-              opacity: 0.85,
-            }}
-            draggable={false}
-          />
-        ) : placeholderChar ? (
-          <span
-            className="emoji-font select-none pointer-events-none absolute inset-0 flex items-center justify-center leading-none"
-            style={{
-              fontSize: placeholderFontSize,
-              lineHeight: 1,
-              filter: 'brightness(0) invert(0.48)',
-              opacity: 0.85,
-              userSelect: 'none',
-              WebkitUserSelect: 'none',
-              width: '100%',
-              height: '100%',
-            }}
-            aria-hidden="true"
-          >
-            {placeholderChar}
-          </span>
-        ) : (
-          <div
-            className="select-none pointer-events-none absolute rounded-full"
-            style={{
-              width: '64%',
-              height: '64%',
-              backgroundColor: 'var(--surface-hover, rgba(255,255,255,0.06))',
-            }}
-            aria-hidden="true"
-          />
-        )
+        <>
+          {staticWebpSrc && !webpLoaded && (
+            <img
+              src={staticWebpSrc}
+              alt=""
+              decoding="async"
+              aria-hidden="true"
+              onLoad={() => {
+                loadedPlaceholderWebp.add(staticWebpSrc);
+                setWebpLoaded(true);
+              }}
+              style={{
+                position: 'absolute',
+                width: 1,
+                height: 1,
+                opacity: 0,
+                pointerEvents: 'none',
+              }}
+              draggable={false}
+            />
+          )}
+          {staticWebpSrc && webpLoaded ? (
+            <div
+              className="select-none pointer-events-none absolute inset-0"
+              style={{
+                backgroundColor: 'var(--emoji-shadow-color, rgba(255, 255, 255, 0.16))',
+                WebkitMaskImage: `url("${staticWebpSrc}")`,
+                maskImage: `url("${staticWebpSrc}")`,
+                WebkitMaskRepeat: 'no-repeat',
+                maskRepeat: 'no-repeat',
+                WebkitMaskPosition: 'center',
+                maskPosition: 'center',
+                WebkitMaskSize: 'contain',
+                maskSize: 'contain',
+              }}
+              aria-hidden="true"
+            />
+          ) : placeholderChar ? (
+            <span
+              className="emoji-font select-none pointer-events-none absolute inset-0 flex items-center justify-center leading-none"
+              style={{
+                fontSize: placeholderFontSize,
+                lineHeight: 1,
+                filter: 'var(--emoji-shadow-filter, brightness(0) invert(1) opacity(0.16))',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
+                width: '100%',
+                height: '100%',
+              }}
+              aria-hidden="true"
+            >
+              {placeholderChar}
+            </span>
+          ) : (
+            <div
+              className="select-none pointer-events-none absolute rounded-full"
+              style={{
+                width: '64%',
+                height: '64%',
+                backgroundColor: 'var(--emoji-shadow-color, rgba(255, 255, 255, 0.16))',
+              }}
+              aria-hidden="true"
+            />
+          )}
+        </>
       )}
       <div
         ref={containerRef}
@@ -745,6 +779,7 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
           position: 'absolute',
           inset: 0,
           opacity: isReady ? 1 : 0,
+          transition: isReady ? 'opacity 90ms ease-out' : 'none',
           pointerEvents: 'none',
         }}
       />

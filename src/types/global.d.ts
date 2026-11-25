@@ -112,6 +112,7 @@ declare global {
       onAppVisibilityChanged?: (callback: (visible: boolean) => void) => () => void;
       onAppFocusChanged?: (callback: (focused: boolean) => void) => () => void;
       doubleClickTitleBar: () => void;
+      setWindowTitle?: (title: string) => void;
       notificationsEnabled: () => Promise<boolean>;
       onNotificationsChanged: (callback: (enabled: boolean) => void) => () => void;
       startSyncServer: () => Promise<SyncServerResult>;

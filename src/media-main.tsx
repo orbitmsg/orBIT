@@ -7,12 +7,10 @@ import { useAuthStore } from './store/useAuthStore';
 import { sqliteStorage } from './services/sqliteStorage';
 import './App.css';
 import i18n from './i18n';
+import { useTranslation } from 'react-i18next';
 
 export const MediaWindowView: React.FC = () => {
-  const initialMaximized = typeof window !== 'undefined'
-    ? new URLSearchParams(window.location.search).get('maximized') === '1'
-    : false;
-  const [isMaximized, setIsMaximized] = useState(initialMaximized);
+  const { t, i18n: i18nHook } = useTranslation();
   const [payload, setPayload] = useState<{
     items: MediaViewerItem[];
     initialIndex?: number;
@@ -158,22 +156,20 @@ export const MediaWindowView: React.FC = () => {
       bc.postMessage({ type: 'REQUEST_MEDIA_PAYLOAD' });
     } catch {}
 
-    if (orbita?.isWindowMaximized) {
-      orbita.isWindowMaximized().then((max: boolean) => setIsMaximized(Boolean(max))).catch(() => {});
-    }
-    const unsubMax = orbita?.onWindowStateChange?.((max: boolean) => {
-      setIsMaximized(Boolean(max));
-    });
-
     return () => {
       unsubTheme?.();
       unsubFont?.();
       unsubLang?.();
       unsubPayload?.();
-      unsubMax?.();
       bc?.close();
     };
   }, []);
+
+  useEffect(() => {
+    const title = t('mediaViewer.windowTitle', 'Медиаплеер');
+    document.title = title;
+    (window as any).orbita?.setWindowTitle?.(title);
+  }, [t, i18nHook.language]);
 
   useEffect(() => {
     if (payload && payload.items && payload.items.length > 0) {
@@ -229,13 +225,10 @@ export const MediaWindowView: React.FC = () => {
     <div
       className="w-full h-full min-h-screen relative overflow-hidden select-none flex flex-col box-border"
       style={{
-        backgroundColor: 'rgba(33, 37, 41, 0.85)',
-        backdropFilter: 'blur(20px)',
-        WebkitBackdropFilter: 'blur(20px)',
-        borderRadius: isMaximized ? '0px' : '10px',
-        border: isMaximized ? 'none' : '1px solid rgba(255, 255, 255, 0.16)',
-        boxShadow: isMaximized ? 'none' : '0 16px 40px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.4)',
-        transition: 'none',
+        backgroundColor: '#121418',
+        borderRadius: 0,
+        border: 'none',
+        boxShadow: 'none',
       }}
     >
       <div className="absolute top-0 left-0 right-0 z-50 pointer-events-auto">

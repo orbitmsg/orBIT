@@ -121,6 +121,23 @@ export const MainLayout = () => {
     deletedChatSessions: state.deletedChatSessions,
     _hasHydrated: state._hasHydrated,
   })));
+  const windowTitle = useMemo(() => {
+    if (!activeChatId || currentView === 'explore') {
+      return 'orBIT';
+    }
+    if (activeChatId === 'notes') {
+      return t('connectModal.notes', 'Избранное');
+    }
+    const activeChat = chats.find((c) => c.id === activeChatId);
+    const name = activeChat?.name?.trim();
+    return name || 'orBIT';
+  }, [activeChatId, chats, currentView, t]);
+
+  useEffect(() => {
+    document.title = windowTitle;
+    window.orbita?.setWindowTitle?.(windowTitle);
+  }, [windowTitle]);
+
   const hasNotesMessages = useChatStore((s) => (s.messagesByChatId['notes']?.length || 0) > 0);
   const [isNetworkOnline, setIsNetworkOnline] = useState<boolean>(() => {
     return typeof navigator !== 'undefined' ? navigator.onLine : true;

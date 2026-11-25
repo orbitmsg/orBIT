@@ -4829,10 +4829,10 @@ function initOrGetMediaWindow(initialPayload?: any): BrowserWindow {
     minHeight: 360,
     resizable: true,
     frame: false,
-    transparent: true,
-    backgroundColor: '#00000000',
+    backgroundColor: '#121418',
     hasShadow: true,
     titleBarStyle: 'hidden',
+    autoHideMenuBar: true,
     alwaysOnTop: false,
     webPreferences: {
       nodeIntegration: false,
@@ -4842,10 +4842,28 @@ function initOrGetMediaWindow(initialPayload?: any): BrowserWindow {
       backgroundThrottling: false,
       devTools: !app.isPackaged,
     },
-    title: 'orBIT',
+    title: currentLanguage === 'ru' ? 'Медиаплеер' : 'Media Player',
     show: false,
-    icon: icon && !icon.isEmpty() ? icon : undefined,
+    icon: loadNativeAppIcon(currentAppIconName) || (icon && !icon.isEmpty() ? icon : undefined),
   });
+
+  if (process.platform === 'win32') {
+    const icoPath = getValidIcoPath(currentAppIconName);
+    if (icoPath) {
+      if (nativeModule?.rustSetWindowIcon) {
+        try {
+          nativeModule.rustSetWindowIcon(mediaWindow.getNativeWindowHandle(), icoPath);
+        } catch {}
+      }
+      try {
+        mediaWindow.setAppDetails({
+          appId: 'com.saizzi.orbit',
+          appIconPath: icoPath,
+          appIconIndex: 0,
+        });
+      } catch {}
+    }
+  }
 
   if (nativeModule?.rustDisableWindowTransitions) {
     try {
@@ -5161,6 +5179,14 @@ ipcMain.on('window:double-click', (event) => {
   if (win && !win.isDestroyed()) {
     if (win.isMaximized()) win.unmaximize();
     else win.maximize();
+  }
+});
+
+ipcMain.on('window:set-title', (event, rawTitle: string) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (win && !win.isDestroyed()) {
+    const nextTitle = typeof rawTitle === 'string' && rawTitle.trim() ? rawTitle.trim() : 'orBIT';
+    win.setTitle(nextTitle);
   }
 });
 

@@ -682,6 +682,13 @@ function App() {
     };
   }, [myCode, userId, numericId, nickname]);
 
+  useEffect(() => {
+    if (isAppLocked) {
+      document.title = 'orBIT';
+      (window as any).orbita?.setWindowTitle?.('orBIT');
+    }
+  }, [isAppLocked]);
+
   if (!isHydrated) {
     return (
       <ThemeProvider theme={md3Theme}>

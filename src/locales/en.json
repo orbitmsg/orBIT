@@ -1807,6 +1807,7 @@
       "search_chats": "Search chats"
     },
     "mediaViewer": {
+      "windowTitle": "Media Player",
       "video": "Video",
       "photo": "Photo",
       "gif": "GIF",

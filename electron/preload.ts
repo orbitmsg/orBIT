@@ -330,6 +330,7 @@ contextBridge.exposeInMainWorld('orbita', {
   },
 
   doubleClickTitleBar: () => ipcRenderer.send('window:double-click'),
+  setWindowTitle: (title: string) => ipcRenderer.send('window:set-title', title),
 
   startSyncServer: () => ipcRenderer.invoke('sync:start-server'),
   

@@ -1797,6 +1797,7 @@
       "search_chats": "Поиск чатов"
     },
     "mediaViewer": {
+      "windowTitle": "Медиаплеер",
       "video": "Видео",
       "photo": "Фотография",
       "gif": "GIF",

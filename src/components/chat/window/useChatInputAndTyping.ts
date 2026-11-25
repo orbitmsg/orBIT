@@ -377,8 +377,10 @@ export const useChatInputAndTyping = ({
   useEffect(() => {
     if (!headerRef.current) return;
     const observer = new ResizeObserver((entries) => {
+      if (typeof document !== 'undefined' && document.body.classList.contains('tg-resizing-sidebar')) return;
       for (const entry of entries) {
-        setHeaderHeight(entry.contentRect.height);
+        const h = entry.contentRect.height;
+        setHeaderHeight((prev) => (Math.abs(prev - h) >= 1 ? h : prev));
       }
     });
     observer.observe(headerRef.current);

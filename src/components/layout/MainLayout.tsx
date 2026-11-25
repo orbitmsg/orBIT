@@ -991,9 +991,16 @@ export const MainLayout = () => {
   useEffect(() => {
     const el = chatListScrollRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => updateChatThumbDom());
+    const ro = new ResizeObserver(() => {
+      if (typeof document !== 'undefined' && document.body.classList.contains('tg-resizing-sidebar')) return;
+      updateChatThumbDom();
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener('orbita:sidebar-resize-end', updateChatThumbDom);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('orbita:sidebar-resize-end', updateChatThumbDom);
+    };
   }, [updateChatThumbDom]);
 
   const handleChatListScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {

@@ -142,6 +142,7 @@ export const ResizableSidebar: React.FC<ResizableSidebarProps> = ({
     setIsResizing(false);
     onWidthChange?.(finalWidth);
     document.body.classList.remove('tg-resizing-sidebar');
+    window.dispatchEvent(new Event('orbita:sidebar-resize-end'));
     if (resizable && !isMobile && finalWidth >= minWidth) {
       sqliteStorage.set('orbita-sidebar-width', String(finalWidth)).catch(() => {});
     }

@@ -34,6 +34,7 @@ interface AvatarProps {
   alt?: string;
   className?: string;
   style?: React.CSSProperties;
+  size?: number;
 }
 
 export function optimizeAvatarUrl(url: string | null | undefined, size = 128): string | null {
@@ -41,6 +42,9 @@ export function optimizeAvatarUrl(url: string | null | undefined, size = 128): s
   const trimmed = url.trim();
   if (!trimmed || trimmed === 'undefined' || trimmed === 'null' || trimmed.startsWith('undefined') || trimmed.startsWith('null')) {
     return null;
+  }
+  if (size <= 0) {
+    return trimmed;
   }
   if (trimmed.includes('res.cloudinary.com') && trimmed.includes('/image/upload/')) {
     if (trimmed.includes('/f_auto') || trimmed.includes('/w_') || trimmed.includes('/q_auto')) {
@@ -72,13 +76,13 @@ export function optimizeBannerUrl(url: string | null | undefined, width = 800): 
   return trimmed;
 }
 
-export const Avatar = ({ src, alt = '', className = '', style }: AvatarProps) => {
+export const Avatar = ({ src, alt = '', className = '', style, size = 128 }: AvatarProps) => {
   const [videoError, setVideoError] = useState(false);
   const [imageError, setImageError] = useState(false);
 
   const cleanSrc = useMemo(() => {
-    return optimizeAvatarUrl(src, 128);
-  }, [src]);
+    return optimizeAvatarUrl(src, size);
+  }, [src, size]);
 
   const cleanAlt = useMemo(() => {
     if (!alt || typeof alt !== 'string') return '';

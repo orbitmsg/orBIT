@@ -99,7 +99,7 @@ export const useChatScroll = ({
     if (!el) return;
     const { scrollTop, scrollHeight, clientHeight } = el;
     if (scrollHeight <= clientHeight + 1) {
-      setChatThumb(null);
+      setChatThumb((prev) => (prev === null ? prev : null));
       return;
     }
     const topOffset = (headerHeight || 56) + 6;
@@ -109,7 +109,13 @@ export const useChatScroll = ({
     const maxTop = Math.max(0, trackHeight - thumbHeight);
     const scrollableDistance = scrollHeight - clientHeight;
     const ratio = scrollableDistance > 0 ? scrollTop / scrollableDistance : 0;
-    setChatThumb({ top: maxTop * ratio, height: thumbHeight });
+    const nextTop = maxTop * ratio;
+    setChatThumb((prev) => {
+      if (prev && Math.abs(prev.top - nextTop) < 0.5 && Math.abs(prev.height - thumbHeight) < 0.5) {
+        return prev;
+      }
+      return { top: nextTop, height: thumbHeight };
+    });
   }, [messagesContainerRef, headerHeight, inputHeight]);
 
   const triggerChatActive = useCallback(() => {
@@ -137,6 +143,9 @@ export const useChatScroll = ({
     let prevHeight = el.clientHeight;
     let prevContentHeight = content ? (content.scrollHeight || content.offsetHeight) : 0;
     const ro = new ResizeObserver((entries) => {
+      if (typeof document !== 'undefined' && document.body.classList.contains('tg-resizing-sidebar')) {
+        return;
+      }
       updateChatThumb();
       for (const entry of entries) {
         if (entry.target === el) {
@@ -179,7 +188,14 @@ export const useChatScroll = ({
     if (content) {
       ro.observe(content);
     }
-    return () => ro.disconnect();
+    const handleResizeEnd = () => {
+      updateChatThumb();
+    };
+    window.addEventListener('orbita:sidebar-resize-end', handleResizeEnd);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('orbita:sidebar-resize-end', handleResizeEnd);
+    };
   }, [activeChatId, updateChatThumb, messagesContainerRef, messagesContentRef, atBottomRef, lastChatSwitchTimeRef, setShowScrollDown]);
 
   const handleMessagesWheel = useCallback((e: React.WheelEvent<HTMLDivElement>) => {

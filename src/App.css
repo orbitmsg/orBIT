@@ -1460,3 +1460,7 @@ body.tg-resizing-sidebar main,
 body.tg-resizing-sidebar .chat-list-scrollbar {
   pointer-events: none !important;
 }
+
+body.tg-resizing-sidebar .chat-list-scrollbar * {
+  transition: none !important;
+}

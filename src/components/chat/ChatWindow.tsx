@@ -374,9 +374,10 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
   useEffect(() => {
     if (!inputWrapperRef.current) return;
     const ro = new ResizeObserver((entries) => {
+      if (typeof document !== 'undefined' && document.body.classList.contains('tg-resizing-sidebar')) return;
       for (const entry of entries) {
         const h = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
-        if (h > 0) setInputHeight(h);
+        if (h > 0) setInputHeight((prev) => (Math.abs(prev - h) >= 1 ? h : prev));
       }
     });
     ro.observe(inputWrapperRef.current);

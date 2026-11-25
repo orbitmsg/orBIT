@@ -1025,6 +1025,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           <Avatar
             src={chat.id === 'system_support' ? (chat.avatarUrl || SUPPORT_AVATAR_URL) : chat.avatarUrl}
             alt={chat.name}
+            size={0}
             className="w-full h-full"
             style={{ width: '100%', height: '100%', borderRadius: 0, fontSize: isAvatarExpanded ? '72px' : '38px' }}
           />

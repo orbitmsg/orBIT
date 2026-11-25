@@ -293,8 +293,19 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     }
   }, [initialSettingsTab]);
 
-  const pushTab = (tab: TabId) => setTabStack(prev => [...prev, tab]);
-  const popTab = () => setTabStack(prev => prev.length > 1 ? prev.slice(0, -1) : prev);
+  const navDirectionRef = useRef<'forward' | 'back' | 'none'>('none');
+
+  const pushTab = (tab: TabId) => {
+    navDirectionRef.current = 'forward';
+    if (settingsScrollRef.current) {
+      settingsScrollRef.current.scrollTop = 0;
+    }
+    setTabStack(prev => [...prev, tab]);
+  };
+  const popTab = () => {
+    navDirectionRef.current = 'back';
+    setTabStack(prev => prev.length > 1 ? prev.slice(0, -1) : prev);
+  };
 
   const innerContentRef = useRef<HTMLDivElement>(null);
 
@@ -971,12 +982,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     if (tabStack.length > 1) {
       popTab();
     } else if (activeTab !== 'main') {
+      navDirectionRef.current = 'back';
       setTabStack(['main']);
     } else {
       setCurrentView('chats');
     }
   };
   const handleSelectSidebarTab = (tab: TabId) => {
+    navDirectionRef.current = 'forward';
     setTabStack([tab]);
     if (settingsScrollRef.current) {
       settingsScrollRef.current.scrollTop = 0;
@@ -1319,7 +1332,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 )}
               </div>
             ) : (
-              <div key={activeTab} className="settings-tab-enter">
+              <div
+                key={activeTab}
+                className={
+                  navDirectionRef.current === 'forward'
+                    ? 'settings-slide-forward'
+                    : navDirectionRef.current === 'back'
+                    ? 'settings-slide-back'
+                    : ''
+                }
+                style={{ display: 'flex', flexDirection: 'column', width: '100%' }}
+              >
                 {renderContent()}
               </div>
             )}
@@ -1608,7 +1631,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     flexDirection: 'column',
                   }}
                 >
-                  <div key={activeTab} className="settings-tab-enter">
+                  <div
+                    key={activeTab}
+                    className={
+                      navDirectionRef.current === 'forward'
+                        ? 'settings-slide-forward'
+                        : navDirectionRef.current === 'back'
+                        ? 'settings-slide-back'
+                        : ''
+                    }
+                    style={{ display: 'flex', flexDirection: 'column', width: '100%' }}
+                  >
                     {renderContent()}
                   </div>
                 </div>

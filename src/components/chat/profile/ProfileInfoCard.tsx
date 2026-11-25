@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pencil, RefreshCw, Unlock, Lock, Clock } from 'lucide-react';
+import { Pencil, RefreshCw, Unlock, Lock, Clock, Bell } from 'lucide-react';
 import { buildGroupInviteLink } from '../../../lib/groupCrypto';
 import { buildChannelInviteLink } from '../../../utils/inviteLink';
 import { groupService } from '../../../services/groupService';
@@ -19,6 +19,8 @@ interface ProfileInfoCardProps {
   setIsResettingLink: (val: boolean) => void;
   onCopyKey: (text?: string) => void;
   onEditClick: () => void;
+  notificationsMuted?: boolean;
+  onToggleNotifications?: () => void;
   i18nLang: string;
 }
 
@@ -34,11 +36,20 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
   setIsResettingLink,
   onCopyKey,
   onEditClick,
+  notificationsMuted = false,
+  onToggleNotifications,
   i18nLang,
 }) => {
   const { t } = useTranslation();
 
-  const shouldShow = isChannel || isGroup || Boolean(profileId) || Boolean(chat.description) || Boolean(chat.username) || Boolean(chat.birthday);
+  const shouldShow =
+    isChannel ||
+    isGroup ||
+    Boolean(profileId) ||
+    Boolean(chat.description) ||
+    Boolean(chat.username) ||
+    Boolean(chat.birthday) ||
+    Boolean(onToggleNotifications);
   if (!shouldShow) return null;
 
   return (
@@ -46,11 +57,12 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
       style={{
         backgroundColor: 'var(--surface-container-soft, rgba(0, 0, 0, 0.22))',
         width: 'calc(100% - 20px)',
-        margin: '0 10px 16px 10px',
-        borderRadius: '10px',
+        margin: '0 10px 14px 10px',
+        borderRadius: '18px',
         overflow: 'hidden',
         display: 'flex',
         flexDirection: 'column',
+        padding: '4px 0',
         boxSizing: 'border-box',
       }}
     >
@@ -212,10 +224,10 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                     }
                   }}
                   style={{
-                    padding: '6px 10px',
+                    padding: '6px 12px',
                     background: 'rgba(255, 255, 255, 0.06)',
                     border: 'none',
-                    borderRadius: '8px',
+                    borderRadius: '9999px',
                     color: 'var(--text-main, #ffffff)',
                     fontSize: '11.5px',
                     fontWeight: 500,
@@ -244,10 +256,10 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                     useChatStore.getState().updateChat(chat.id, { inviteActive: newActive });
                   }}
                   style={{
-                    padding: '6px 10px',
+                    padding: '6px 12px',
                     background: chat.inviteActive === false ? 'var(--accent-glow-light, rgba(88, 101, 242, 0.15))' : 'rgba(255, 77, 79, 0.1)',
                     border: 'none',
-                    borderRadius: '8px',
+                    borderRadius: '9999px',
                     color: chat.inviteActive === false ? 'var(--accent-color, #9b7dd4)' : '#ff4d4f',
                     fontSize: '11.5px',
                     fontWeight: 500,
@@ -272,10 +284,10 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                     useChatStore.getState().updateChat(chat.id, { inviteExpiresAt: exp });
                   }}
                   style={{
-                    padding: '6px 10px',
+                    padding: '6px 12px',
                     background: 'rgba(255, 255, 255, 0.06)',
                     border: 'none',
-                    borderRadius: '8px',
+                    borderRadius: '9999px',
                     color: 'var(--text-main, #ffffff)',
                     fontSize: '11.5px',
                     fontWeight: 500,
@@ -574,6 +586,80 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
             </div>
           )}
         </>
+      )}
+
+      {onToggleNotifications && (
+        <div style={{ padding: '2px 6px' }}>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={!notificationsMuted}
+            aria-label={t('profile.notifications', 'Уведомления')}
+            onClick={onToggleNotifications}
+            className="tg-btn-menu-item"
+            style={{
+              width: '100%',
+              padding: '9px 10px',
+              background: 'transparent',
+              border: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              cursor: 'pointer',
+              boxSizing: 'border-box',
+              borderRadius: '14px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+              <span
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '9px',
+                  backgroundColor: '#e53935',
+                  color: '#ffffff',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Bell size={15} fill="currentColor" strokeWidth={1.8} />
+              </span>
+              <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-main, #ffffff)' }}>
+                {t('profile.notifications', 'Уведомления')}
+              </span>
+            </div>
+            <span
+              style={{
+                position: 'relative',
+                width: '36px',
+                height: '20px',
+                borderRadius: '9999px',
+                backgroundColor: !notificationsMuted ? 'var(--accent-color, #8774e1)' : 'transparent',
+                border: `2px solid ${!notificationsMuted ? 'var(--accent-color, #8774e1)' : 'rgba(255, 255, 255, 0.45)'}`,
+                transition: 'background-color 0.18s ease, border-color 0.18s ease',
+                flexShrink: 0,
+                boxSizing: 'border-box',
+              }}
+            >
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '50%',
+                  left: !notificationsMuted ? '17px' : '2px',
+                  width: '12px',
+                  height: '12px',
+                  borderRadius: '50%',
+                  backgroundColor: !notificationsMuted ? 'var(--accent-on-color, #ffffff)' : 'rgba(255, 255, 255, 0.55)',
+                  transform: 'translateY(-50%)',
+                  transition: 'left 0.18s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.18s ease',
+                }}
+              />
+            </span>
+          </button>
+        </div>
       )}
     </div>
   );

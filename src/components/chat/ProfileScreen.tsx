@@ -14,17 +14,8 @@ import { AddGroupMemberModal } from './AddGroupMemberModal';
 import { DeleteGroupModal } from './DeleteGroupModal';
 import { formatLastSeen } from '../../utils/messageUtils';
 import { isStaticImageFile, MAX_AVATAR_BANNER_SIZE, getMediaInfoFromDataUrl } from '../../utils/staticImageValidation';
-import {
-  Picture as GravityPictureIcon,
-  Video as GravityVideoIcon,
-  File as GravityFileIcon,
-  Headphones as GravityHeadphonesIcon,
-  Link as GravityLinkIcon,
-  Microphone as GravityMicIcon,
-} from '@gravity-ui/icons';
 import { handleScrollbarThumbMouseDown, handleScrollbarTrackMouseDown } from '../../utils/scrollbarDrag';
 import { useChatStore, type Chat } from '../../store/useChatStore';
-import { useCallStore } from '../../store/useCallStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { MD3CircularSpinner } from '../common/MD3CircularSpinner';
 import { Avatar, optimizeAvatarUrl } from '../common/Avatar';
@@ -36,22 +27,26 @@ import { useShallow } from 'zustand/react/shallow';
 import { TelegramMediaViewer, type MediaViewerItem } from './TelegramMediaViewer';
 import {
   type MediaGridItem,
-  type MediaType,
   type ProfileScreenProps,
-  GravityGifBadgeIcon,
 } from './profile/types';
 import { computeMediaGroups } from './profile/mediaGrouping';
 import { ProfileGroupMembers } from './profile/ProfileGroupMembers';
 import { ProfileEditChannel } from './profile/ProfileEditChannel';
-import { ProfileSubTab } from './profile/ProfileSubTab';
-import { ProfileActionButtons } from './profile/ProfileActionButtons';
+import {
+  ProfileMediaGridTile,
+  ProfileFileListItem,
+  ProfileAudioListItem,
+  ProfileVoiceListItem,
+  ProfileLinkListItem,
+} from './profile/ProfileMediaItems';
 import { ProfileInfoCard } from './profile/ProfileInfoCard';
 import { resolveProfileId } from './profile/resolveProfileId';
 
+type ProfileMediaCapsuleTab = 'media' | 'files' | 'links' | 'audio' | 'gif' | 'voice';
+
 export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDocked = false, onLinkClick }: ProfileScreenProps) => {
   const { t, i18n } = useTranslation();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [subTab, setSubTab] = useState<MediaType | null>(null);
+  const [activeMediaTab, setActiveMediaTab] = useState<ProfileMediaCapsuleTab>('media');
   const [viewerState, setViewerState] = useState<{
     isOpen: boolean;
     items: MediaViewerItem[];
@@ -62,7 +57,6 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     initialIndex: 0,
   });
 
-  const [copiedKey, setCopiedKey] = useState(false);
   const [isResettingLink, setIsResettingLink] = useState(false);
   const [devToastOpen, setDevToastOpen] = useState(false);
 
@@ -70,7 +64,6 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     setDevToastOpen(true);
     setTimeout(() => setDevToastOpen(false), 3000);
   }, []);
-  const [soundAnimTrigger, setSoundAnimTrigger] = useState(0);
   const updateChat = useChatStore((state) => state.updateChat);
   const toggleChatMuted = useChatStore((state) => state.toggleChatMuted);
 
@@ -149,10 +142,8 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
 
   const messages = useChatStore(useShallow((s) => s.messagesByChatId[chatId] || []));
   const setActiveChat = useChatStore((state) => state.setActiveChat);
-  const startCall = useCallStore((state) => state.startCall);
   const myNickname = useAuthStore((state) => state.nickname) || 'YOU';
   const myUserId = useAuthStore((state) => state.userId);
-  const voiceCallsEnabled = useChatStore((state) => state.voiceCallsEnabled);
 
   useEffect(() => {
     if (!chatId || chatId === 'notes' || !chat) return;
@@ -390,8 +381,6 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     const idToCopy = (typeof customId === 'string' && customId) ? customId : chat?.id;
     if (!idToCopy) return;
     navigator.clipboard.writeText(idToCopy);
-    setCopiedKey(true);
-    setTimeout(() => setCopiedKey(false), 2000);
   }, [chat?.id]);
 
   useEffect(() => {
@@ -553,7 +542,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
 
   useEffect(() => {
     const el = profileScrollRef.current;
-    if (!el || subTab !== null || isEditingChannel) return;
+    if (!el || isEditingChannel) return;
     const onWheel = (e: WheelEvent) => {
       if (el.scrollTop > 2) return;
       if (e.deltaY < -4 && !isAvatarExpandedRef.current && hasExpandableAvatar) {
@@ -566,7 +555,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [hasExpandableAvatar, subTab, isEditingChannel, chatId]);
+  }, [hasExpandableAvatar, isEditingChannel, chatId]);
   const [editName, setEditName] = useState(chat?.name || '');
   const [editDescription, setEditDescription] = useState(chat?.description || '');
   const [editUsername, setEditUsername] = useState(chat?.username ? chat.username.replace(/^@+/, '') : '');
@@ -765,7 +754,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
   const [targetHeight, setTargetHeight] = useState<number | null>(null);
 
   useEffect(() => {
-    if (isDocked || isMobileView || isEditingChannel || subTab !== null) {
+    if (isDocked || isMobileView || isEditingChannel) {
       setTargetHeight(null);
       return;
     }
@@ -774,7 +763,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
       if (innerContentRef.current) {
         const measured = innerContentRef.current.offsetHeight || innerContentRef.current.scrollHeight;
         if (measured > 0) {
-          setTargetHeight(measured);
+          setTargetHeight(measured + 52);
         }
       }
     };
@@ -793,66 +782,75 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
       clearTimeout(timer);
       ro?.disconnect();
     };
-  }, [subTab, isMobileView, isEditingChannel, chat?.id]);
+  }, [isMobileView, isEditingChannel, chat?.id, activeMediaTab]);
 
   const mediaGroups = useMemo(() => {
     return computeMediaGroups(chat, messages, i18n.language);
   }, [chat, messages, i18n.language]);
 
-  const availableSections = useMemo(() => {
-    const sections: { id: MediaType; labelKey: string; icon: React.ElementType; count: number }[] = [];
-    const mapping: Record<MediaType, { labelKey: string; icon: React.ElementType }> = {
-      photos: { labelKey: 'photos_count', icon: GravityPictureIcon },
-      videos: { labelKey: 'videos_count', icon: GravityVideoIcon },
-      files: { labelKey: 'files_count', icon: GravityFileIcon },
-      audio: { labelKey: 'audio_files_count', icon: GravityHeadphonesIcon },
-      links: { labelKey: 'links_count', icon: GravityLinkIcon },
-      voice: { labelKey: 'voice_messages_count', icon: GravityMicIcon },
-      gif: { labelKey: 'gif_count', icon: GravityGifBadgeIcon },
-    };
-
-    for (const [key, { labelKey, icon }] of Object.entries(mapping)) {
-      const type = key as MediaType;
-      const count = mediaGroups[type]?.count ?? 0;
-      if (count > 0) {
-        sections.push({
-          id: type,
-          labelKey,
-          icon,
-          count,
-        });
-      }
-    }
-    return sections;
+  const combinedMediaItems = useMemo(() => {
+    return [...(mediaGroups.photos.gridItems || []), ...(mediaGroups.videos.gridItems || [])].sort((a, b) => b.time - a.time);
   }, [mediaGroups]);
 
-  const handleChatClick = useCallback(() => {
-    setActiveChat(chatId);
-    onClose();
-    window.dispatchEvent(new CustomEvent('orbita:scroll-to-bottom', { detail: { chatId } }));
-  }, [chatId, setActiveChat, onClose]);
+  const gifGridItems = useMemo(() => {
+    return [...(mediaGroups.gif.gridItems || [])].sort((a, b) => b.time - a.time);
+  }, [mediaGroups]);
 
-  const handleCallClick = useCallback(() => {
-    if (chatId === 'notes') {
-      alert(t('profile.calls_not_available') || 'Звонки недоступны для заметок');
-      return;
+  const mediaTabs = useMemo(() => {
+    const tabs: { id: ProfileMediaCapsuleTab; label: string; count: number }[] = [];
+    if (combinedMediaItems.length > 0) {
+      tabs.push({ id: 'media', label: t('profile.media', 'Медиа'), count: combinedMediaItems.length });
     }
-    if (!voiceCallsEnabled) {
-      alert(t('settings.voice_calls_disabled') || 'Голосовые звонки отключены в настройках');
-      return;
+    if (mediaGroups.files.count > 0) {
+      tabs.push({ id: 'files', label: t('profile.files', 'Файлы'), count: mediaGroups.files.count });
     }
-    startCall(chatId, 'audio', myNickname);
-  }, [voiceCallsEnabled, chatId, myNickname, startCall, t]);
+    if (mediaGroups.links.count > 0) {
+      tabs.push({ id: 'links', label: t('profile.links', 'Ссылки'), count: mediaGroups.links.count });
+    }
+    if (mediaGroups.audio.count > 0) {
+      tabs.push({ id: 'audio', label: t('profile.music', 'Музыка'), count: mediaGroups.audio.count });
+    }
+    if (mediaGroups.gif.count > 0) {
+      tabs.push({ id: 'gif', label: t('profile.gif', 'GIF'), count: mediaGroups.gif.count });
+    }
+    if (mediaGroups.voice.count > 0) {
+      tabs.push({ id: 'voice', label: t('profile.voice_short', 'Голосовые'), count: mediaGroups.voice.count });
+    }
+    return tabs;
+  }, [combinedMediaItems.length, mediaGroups, t]);
+
+  useEffect(() => {
+    if (mediaTabs.length > 0 && !mediaTabs.some((tab) => tab.id === activeMediaTab)) {
+      setActiveMediaTab(mediaTabs[0].id);
+    }
+  }, [mediaTabs, activeMediaTab]);
 
   const handleSoundClick = useCallback(() => {
-    setSoundAnimTrigger((prev) => prev + 1);
     toggleChatMuted(chatId);
   }, [chatId, toggleChatMuted]);
 
-  const handleMediaClick = useCallback((clickedItem: MediaGridItem) => {
-    if (!subTab) return;
-    const allItems = mediaGroups[subTab]?.gridItems || [];
-    const itemsList = filteredGridItems(allItems);
+  const openViewerItems = useCallback((items: MediaViewerItem[], initialIndex: number) => {
+    const orbita = (window as any).orbita;
+    if (orbita?.openMediaWindow) {
+      orbita.openMediaWindow({
+        items,
+        initialIndex,
+        sharedSecret: chat?.sharedSecret,
+        chatId: chat?.id,
+        usersById: useChatStore.getState().usersById,
+        myUserId: useAuthStore.getState().userId,
+        myNickname: useAuthStore.getState().nickname,
+      });
+      return;
+    }
+    setViewerState({
+      isOpen: true,
+      items,
+      initialIndex,
+    });
+  }, [chat]);
+
+  const handleMediaClick = useCallback((clickedItem: MediaGridItem, itemsList: MediaGridItem[]) => {
     const usersById = useChatStore.getState().usersById || {};
     const viewerItems: MediaViewerItem[] = itemsList.map((it, idx) => {
       const effectiveSecret = it.key || chat?.sharedSecret;
@@ -880,26 +878,8 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
       };
     });
     const index = viewerItems.findIndex((it) => it.id === clickedItem.id || it.url === clickedItem.url);
-    const initialIndex = index !== -1 ? index : 0;
-    const orbita = (window as any).orbita;
-    if (orbita?.openMediaWindow) {
-      orbita.openMediaWindow({
-        items: viewerItems,
-        initialIndex,
-        sharedSecret: chat?.sharedSecret,
-        chatId: chat?.id,
-        usersById: useChatStore.getState().usersById,
-        myUserId: useAuthStore.getState().userId,
-        myNickname: useAuthStore.getState().nickname,
-      });
-      return;
-    }
-    setViewerState({
-      isOpen: true,
-      items: viewerItems,
-      initialIndex,
-    });
-  }, [subTab, mediaGroups, searchQuery, chat, messages, myUserId, myNickname]);
+    openViewerItems(viewerItems, index !== -1 ? index : 0);
+  }, [chat, messages, myUserId, myNickname, openViewerItems]);
 
   if (!chat) {
     return null;
@@ -928,16 +908,6 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           ? t('userStatus.online')
           : formatLastSeen(chat.lastSeen, t);
 
-  const filteredGridItems = (items: MediaGridItem[]) => {
-    if (!searchQuery.trim()) return items;
-    const q = searchQuery.toLowerCase();
-    return items.filter(item =>
-      (item.name && item.name.toLowerCase().includes(q)) ||
-      (item.text && item.text.toLowerCase().includes(q)) ||
-      (item.sender && item.sender.toLowerCase().includes(q))
-    );
-  };
-
   const openAvatarLightbox = () => {
     if (!chat.avatarUrl) return;
     const isNotes = chatId === 'notes';
@@ -962,30 +932,13 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
       blurPreview: avatarBlur,
       isAvatar: true,
     }];
-    const orbita = (window as any).orbita;
-    if (orbita?.openMediaWindow) {
-      orbita.openMediaWindow({
-        items: avatarItems,
-        initialIndex: 0,
-        sharedSecret: chat.sharedSecret,
-        chatId: chat.id,
-        usersById: useChatStore.getState().usersById,
-        myUserId: useAuthStore.getState().userId,
-        myNickname: useAuthStore.getState().nickname,
-      });
-      return;
-    }
-    setViewerState({
-      isOpen: true,
-      items: avatarItems,
-      initialIndex: 0,
-    });
+    openViewerItems(avatarItems, 0);
   };
 
   const renderMainContent = () => (
     <div
       style={{
-        padding: isAvatarExpanded ? '0 0 24px' : '56px 0 24px',
+        padding: isAvatarExpanded ? '0 0 24px' : '12px 0 24px',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -1033,17 +986,6 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
 
         {isAvatarExpanded && (
           <>
-            <div
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                height: '80px',
-                background: 'linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0) 100%)',
-                pointerEvents: 'none',
-              }}
-            />
             <div
               style={{
                 position: 'absolute',
@@ -1172,26 +1114,6 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
         </div>
       )}
 
-      <ProfileActionButtons
-        chat={chat}
-        chatId={chatId}
-        isGroup={isGroup}
-        isGroupAdmin={isGroupAdmin}
-        isGroupOwner={isGroupOwner}
-        isChannel={isChannel}
-        soundAnimTrigger={soundAnimTrigger}
-        voiceCallsEnabled={voiceCallsEnabled}
-        copiedKey={copiedKey}
-        onChatClick={handleChatClick}
-        onSoundClick={handleSoundClick}
-        onCallClick={handleCallClick}
-        onCopyKey={() => handleCopyChannelKey()}
-        onOpenDeleteGroup={(mode) => {
-          setGroupModalMode(mode);
-          setIsDeleteGroupModalOpen(true);
-        }}
-      />
-
       <ProfileInfoCard
         chat={chat}
         isGroup={isGroup}
@@ -1204,6 +1126,8 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
         setIsResettingLink={setIsResettingLink}
         onCopyKey={(text) => handleCopyChannelKey(text)}
         onEditClick={() => setIsEditingChannel(true)}
+        notificationsMuted={Boolean(chat.muted)}
+        onToggleNotifications={chatId !== 'notes' ? handleSoundClick : undefined}
         i18nLang={i18n.language}
       />
 
@@ -1226,53 +1150,116 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
         />
       )}
 
-      {availableSections.length > 0 && (
-        <div style={{
-          backgroundColor: 'var(--surface-container-soft, rgba(0, 0, 0, 0.22))',
-          width: 'calc(100% - 20px)',
-          margin: '0 10px 16px 10px',
-          display: 'flex',
-          flexDirection: 'column',
-          borderRadius: '10px',
-          overflow: 'hidden',
-          padding: '4px 0',
-          boxSizing: 'border-box',
-        }}>
-          {availableSections.map((section) => {
-            const Icon = section.icon;
-            const key = `profile.${section.labelKey}`;
-            const label = t(key, { count: section.count });
-            const countLabel = label === key ? `${section.count} ${section.id}` : label;
+      {mediaTabs.length > 0 && (
+        <div
+          style={{
+            width: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            boxSizing: 'border-box',
+          }}
+        >
+          <div
+            className="tg-profile-capsule-tabs"
+            style={{
+              backgroundColor: 'var(--surface-container-soft, rgba(0, 0, 0, 0.22))',
+              width: 'calc(100% - 20px)',
+              margin: '0 10px 10px 10px',
+              padding: '4px',
+              borderRadius: '9999px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '2px',
+              overflowX: 'auto',
+              boxSizing: 'border-box',
+            }}
+          >
+            {mediaTabs.map((tab) => {
+              const isActive = activeMediaTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveMediaTab(tab.id)}
+                  aria-label={tab.label}
+                  className={`tg-profile-capsule-btn${isActive ? ' is-active' : ''}`}
+                  style={{
+                    padding: '7px 14px',
+                    borderRadius: '9999px',
+                    backgroundColor: isActive ? 'color-mix(in srgb, var(--accent-color, #8774e1) 18%, transparent)' : 'transparent',
+                    border: 'none',
+                    color: isActive ? 'var(--accent-color, #9b7dd4)' : 'var(--text-dim, #9ca3af)',
+                    fontSize: '13.5px',
+                    fontWeight: isActive ? 600 : 500,
+                    lineHeight: 1.25,
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {(activeMediaTab === 'media' || activeMediaTab === 'gif') && (() => {
+            const gridItems = activeMediaTab === 'gif' ? gifGridItems : combinedMediaItems;
+            if (gridItems.length === 0) return null;
             return (
-              <button
-                key={section.id}
-                onClick={() => {
-                  setSearchQuery('');
-                  setSubTab(section.id);
-                }}
-                aria-label={countLabel}
-                className="tg-btn-menu-item"
+              <div
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '16px',
-                  width: 'calc(100% - 20px)',
-                  margin: '2px 10px',
-                  padding: '10px 14px',
-                  borderRadius: '12px',
-                  backgroundColor: 'transparent',
-                  border: 'none',
-                  color: 'var(--text-main)',
-                  cursor: 'pointer',
-                  justifyContent: 'flex-start',
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(3, 1fr)',
+                  gap: '3px',
+                  width: '100%',
+                  padding: '0 10px',
                   boxSizing: 'border-box',
                 }}
               >
-                <Icon width={22} height={22} style={{ color: 'var(--text-dim, #9CA3AF)', flexShrink: 0 }} />
-                <span style={{ fontSize: '14.5px', fontWeight: 400, textAlign: 'left' }}>{countLabel}</span>
-              </button>
+                {gridItems.map((item) => (
+                  <ProfileMediaGridTile
+                    key={item.id}
+                    item={item}
+                    sharedSecret={chat.sharedSecret || ''}
+                    type={activeMediaTab === 'gif' ? 'gif' : (item.type === 'videos' ? 'videos' : 'photos')}
+                    isViewerOpen={viewerState.isOpen}
+                    onMediaClick={(clicked) => handleMediaClick(clicked, gridItems)}
+                  />
+                ))}
+              </div>
             );
-          })}
+          })()}
+
+          {(activeMediaTab === 'files' || activeMediaTab === 'audio' || activeMediaTab === 'voice' || activeMediaTab === 'links') && (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                width: 'calc(100% - 20px)',
+                margin: '0 10px',
+                borderRadius: '18px',
+                overflow: 'hidden',
+                backgroundColor: 'var(--surface-container-soft, rgba(0, 0, 0, 0.22))',
+                boxSizing: 'border-box',
+              }}
+            >
+              {[...mediaGroups[activeMediaTab].messages]
+                .sort((a, b) => b.time - a.time)
+                .map((msg) => {
+                  if (activeMediaTab === 'files') {
+                    return <ProfileFileListItem key={msg.id} msg={msg} sharedSecret={chat.sharedSecret || ''} i18nLang={i18n.language} />;
+                  }
+                  if (activeMediaTab === 'audio') {
+                    return <ProfileAudioListItem key={msg.id} msg={msg} sharedSecret={chat.sharedSecret || ''} i18nLang={i18n.language} />;
+                  }
+                  if (activeMediaTab === 'voice') {
+                    return <ProfileVoiceListItem key={msg.id} msg={msg} sharedSecret={chat.sharedSecret || ''} i18nLang={i18n.language} />;
+                  }
+                  return <ProfileLinkListItem key={msg.id} msg={msg} onLinkClick={onLinkClick} />;
+                })}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -1300,7 +1287,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                   scale: 1,
                   height: isMobileView
                     ? 'calc(100vh - 30px)'
-                    : (isEditingChannel || subTab !== null)
+                    : isEditingChannel
                     ? (typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750)
                     : targetHeight !== null
                     ? Math.min(targetHeight, typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750)
@@ -1323,7 +1310,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
             margin: isDocked || isMobileView ? '0' : '0 16px',
             marginTop: isDocked ? '0' : (isMobileView ? '30px' : '0'),
             backgroundColor: isDocked ? 'var(--bg-secondary, #212121)' : 'var(--settings-surface, #232428)',
-            borderRadius: isDocked || isMobileView ? 0 : 10,
+            borderRadius: isDocked || isMobileView ? 0 : 18,
             boxShadow: isDocked || isMobileView ? 'none' : '0 20px 60px rgba(0,0,0,0.5)',
             color: 'var(--text-main, #fff)',
             overflow: 'hidden',
@@ -1384,77 +1371,61 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           ) : (
             <div
               style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
+                width: '100%',
                 height: 52,
+                flexShrink: 0,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 padding: '0 12px',
                 zIndex: 30,
-                backgroundColor: subTab !== null
-                  ? 'transparent'
-                  : isAvatarExpanded
-                  ? 'transparent'
-                  : scrollOffset > 140
-                  ? 'var(--bg-secondary, #212121)'
-                  : 'transparent',
+                backgroundColor: isDocked ? 'var(--bg-secondary, #212121)' : 'var(--settings-surface, #232428)',
                 borderBottom: 'none',
-                pointerEvents: 'none',
                 boxSizing: 'border-box',
-                transition: 'background-color 0.18s ease',
               }}
             >
-              {subTab === null ? (
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '14px',
-                    minWidth: 0,
-                    flex: 1,
-                    pointerEvents: 'auto',
-                  }}
-                >
-                  {!isMobileView && (
-                    <button
-                      type="button"
-                      onClick={onClose}
-                      aria-label={t('common.close', 'Закрыть')}
-                      className="tg-btn-icon"
-                      style={{
-                        color: isAvatarExpanded ? '#ffffff' : 'var(--text-dim)',
-                        width: '34px',
-                        height: '34px',
-                        padding: 0,
-                        flexShrink: 0,
-                      }}
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22">
-                        <path fill="currentColor" d="M6.225 4.811a1 1 0 0 0-1.414 1.414L10.586 12L4.81 17.775a1 1 0 1 0 1.414 1.414L12 13.414l5.775 5.775a1 1 0 0 0 1.414-1.414L13.414 12l5.775-5.775a1 1 0 0 0-1.414-1.414L12 10.586z" />
-                      </svg>
-                    </button>
-                  )}
-                  <span
-                    className="truncate"
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '14px',
+                  minWidth: 0,
+                  flex: 1,
+                }}
+              >
+                {!isMobileView && (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label={t('common.close', 'Закрыть')}
+                    className="tg-btn-icon"
                     style={{
-                      fontSize: '18px',
-                      fontWeight: 600,
-                      color: isAvatarExpanded ? '#ffffff' : 'var(--text-main)',
-                      textShadow: isAvatarExpanded ? '0 1px 4px rgba(0, 0, 0, 0.45)' : 'none',
-                      lineHeight: 1.2,
+                      color: 'var(--text-dim)',
+                      width: '34px',
+                      height: '34px',
+                      padding: 0,
+                      flexShrink: 0,
                     }}
                   >
-                    {(!isAvatarExpanded && scrollOffset > 140)
-                      ? (chatId === 'notes' ? t('connectModal.notes') : chat.name)
-                      : t('profile.info', 'Информация')}
-                  </span>
-                </div>
-              ) : (
-                <div style={{ flex: 1 }} />
-              )}
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22">
+                      <path fill="currentColor" d="M6.225 4.811a1 1 0 0 0-1.414 1.414L10.586 12L4.81 17.775a1 1 0 1 0 1.414 1.414L12 13.414l5.775 5.775a1 1 0 0 0 1.414-1.414L13.414 12l5.775-5.775a1 1 0 0 0-1.414-1.414L12 10.586z" />
+                    </svg>
+                  </button>
+                )}
+                <span
+                  className="truncate"
+                  style={{
+                    fontSize: '18px',
+                    fontWeight: 600,
+                    color: 'var(--text-main)',
+                    lineHeight: 1.2,
+                  }}
+                >
+                  {(!isAvatarExpanded && scrollOffset > 140)
+                    ? (chatId === 'notes' ? t('connectModal.notes') : chat.name)
+                    : t('profile.info', 'Информация')}
+                </span>
+              </div>
 
               <div
                 style={{
@@ -1463,17 +1434,16 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                   gap: '4px',
                   flexShrink: 0,
                   marginLeft: 'auto',
-                  pointerEvents: 'auto',
                 }}
               >
-                {(isChannelOwner || isGroupAdmin) && subTab === null && (
+                {(isChannelOwner || isGroupAdmin) && (
                   <button
                     type="button"
                     onClick={() => setIsEditingChannel(true)}
                     aria-label={isGroup ? t('groupSettings.edit_group', 'Редактировать лобби') : t('channel.edit_channel', 'Редактировать канал')}
                     className="tg-btn-icon"
                     style={{
-                      color: isAvatarExpanded ? '#ffffff' : 'var(--text-dim)',
+                      color: 'var(--text-dim)',
                       width: '34px',
                       height: '34px',
                       padding: 0,
@@ -1490,7 +1460,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                     aria-label={t('common.close', 'Закрыть')}
                     className="tg-btn-icon"
                     style={{
-                      color: isAvatarExpanded ? '#ffffff' : 'var(--text-dim)',
+                      color: 'var(--text-dim)',
                       width: '34px',
                       height: '34px',
                       padding: 0,
@@ -1530,7 +1500,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                 flexDirection: 'column',
                 minHeight: 0,
                 flex: 1,
-                overflowY: subTab !== null ? 'hidden' : 'auto',
+                overflowY: 'auto',
                 overflowX: 'hidden',
               }}
               className="chat-list-scrollbar"
@@ -1539,11 +1509,11 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                 ref={innerContentRef}
                 style={{
                   width: '100%',
-                  height: subTab !== null ? '100%' : 'auto',
+                  height: 'auto',
                   display: 'flex',
                   flexDirection: 'column',
                   minHeight: 0,
-                  flex: subTab !== null ? 1 : 'none',
+                  flex: 'none',
                 }}
               >
                 {isEditingChannel ? (
@@ -1569,26 +1539,13 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                     cropperImageSrc={cropperImageSrc}
                     setCropperImageSrc={setCropperImageSrc}
                   />
-                ) : subTab !== null ? (
-                  <ProfileSubTab
-                    subTab={subTab}
-                    onBack={() => setSubTab(null)}
-                    searchQuery={searchQuery}
-                    setSearchQuery={setSearchQuery}
-                    mediaGroups={mediaGroups}
-                    chatSharedSecret={chat.sharedSecret!}
-                    viewerOpen={viewerState.isOpen}
-                    onMediaClick={handleMediaClick}
-                    onLinkClick={onLinkClick}
-                    i18nLang={i18n.language}
-                  />
                 ) : (
                   renderMainContent()
                 )}
               </div>
             </div>
 
-            {subTab === null && !isEditingChannel && profileThumb && (
+            {!isEditingChannel && profileThumb && (
               <>
                 <div
                   className="overlay-scroll-track"

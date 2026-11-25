@@ -47,8 +47,8 @@ export const ProfileGroupMembers: React.FC<ProfileGroupMembersProps> = ({
           style={{
             backgroundColor: 'var(--surface-container-soft, rgba(0, 0, 0, 0.22))',
             width: 'calc(100% - 20px)',
-            margin: '0 10px 16px 10px',
-            borderRadius: '10px',
+            margin: '0 10px 14px 10px',
+            borderRadius: '18px',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
@@ -84,8 +84,8 @@ export const ProfileGroupMembers: React.FC<ProfileGroupMembersProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 gap: '4px',
-                padding: '2px 6px',
-                borderRadius: '6px',
+                padding: '4px 10px',
+                borderRadius: '9999px',
               }}
             >
               <UserPlus size={15} />
@@ -403,9 +403,9 @@ export const ProfileGroupMembers: React.FC<ProfileGroupMembersProps> = ({
             style={{
               width: '100%',
               padding: '12px 16px',
-              borderRadius: '10px',
-              backgroundColor: 'rgba(239, 68, 68, 0.1)',
-              border: '1px solid rgba(239, 68, 68, 0.25)',
+              borderRadius: '16px',
+              backgroundColor: 'rgba(239, 68, 68, 0.12)',
+              border: 'none',
               color: '#f87171',
               fontSize: '13.5px',
               fontWeight: 600,

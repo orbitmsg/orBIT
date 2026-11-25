@@ -1464,3 +1464,30 @@ body.tg-resizing-sidebar .chat-list-scrollbar {
 body.tg-resizing-sidebar .chat-list-scrollbar * {
   transition: none !important;
 }
+
+.tg-profile-capsule-tabs {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.tg-profile-capsule-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tg-profile-capsule-btn {
+  border-radius: 9999px;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.tg-profile-capsule-btn:hover:not(.is-active) {
+  background-color: rgba(255, 255, 255, 0.06);
+  color: var(--text-main, #ffffff);
+}
+
+[data-theme-light="true"] .tg-profile-capsule-btn:hover:not(.is-active) {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.tg-profile-capsule-btn:active {
+  transform: scale(0.95);
+}

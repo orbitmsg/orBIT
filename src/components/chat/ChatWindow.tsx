@@ -21,6 +21,7 @@ import { useToastStore } from '../../store/useToastStore';
 import { groupService } from '../../services/groupService';
 import { type ConfirmActionType } from '../common/ActionConfirmModal';
 import { type MediaViewerItem } from './TelegramMediaViewer';
+import { type MediaOriginRect, captureOriginRect, buildMediaMvKey } from './media-viewer/types';
 import { mediaManager } from '../../services/mediaManager';
 import { EmptyChatGreeting } from './EmptyChatGreeting';
 import { ChannelEmptyCard } from './ChannelEmptyCard';
@@ -409,9 +410,11 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     isOpen: boolean;
     initialIndex: number;
     customItems?: MediaViewerItem[];
+    originRect?: MediaOriginRect | null;
   }>({
     isOpen: false,
     initialIndex: 0,
+    originRect: null,
   });
 
   const sharedSecret = useMemo(() => {
@@ -425,7 +428,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     return buildChatMediaViewerItems(messages, sharedSecret, activeChatId, myUserId);
   }, [messages, sharedSecret, activeChatId, myUserId]);
 
-  const openMediaViewer = useCallback((url: string, messageId?: string, customItems?: MediaViewerItem[], explicitIndex?: number) => {
+  const openMediaViewer = useCallback((url: string, messageId?: string, customItems?: MediaViewerItem[], explicitIndex?: number, originEl?: HTMLElement | null) => {
     const items = customItems || chatMediaViewerItems;
     let index = typeof explicitIndex === 'number' && explicitIndex >= 0 && customItems ? explicitIndex : -1;
     if (index === -1) {
@@ -457,37 +460,31 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
       initialIndex = index !== -1 ? index : 0;
     }
 
-    finalItems = finalItems.map((it) => {
+    const originRect = captureOriginRect(originEl, buildMediaMvKey(messageId || finalItems[initialIndex]?.messageId, url || finalItems[initialIndex]?.url));
+
+    finalItems = finalItems.map((it, idx) => {
       const sec = it.sharedSecret || it.key || sharedSecret || '';
-      const cached = mediaManager.getCachedMedia(it.url, sec);
+      const cached = mediaManager.getCachedMedia(it.url, sec) || (it.key ? mediaManager.getCachedMedia(it.url, it.key) : null);
       if (cached?.blobUrl) {
         return {
           ...it,
           directUrl: cached.blobUrl,
         };
       }
+      if (idx === initialIndex && !it.directUrl && originRect?.loadedSrc) {
+        return {
+          ...it,
+          directUrl: originRect.loadedSrc,
+        };
+      }
       return it;
     });
-
-    const orbita = (window as any).orbita;
-
-    if (orbita?.openMediaWindow) {
-      orbita.openMediaWindow({
-        items: finalItems,
-        initialIndex,
-        sharedSecret,
-        chatId: activeChatId,
-        usersById: useChatStore.getState().usersById,
-        myUserId: useAuthStore.getState().userId,
-        myNickname: useAuthStore.getState().nickname,
-      });
-      return;
-    }
 
     setMediaViewerState({
       isOpen: true,
       initialIndex,
       customItems: finalItems,
+      originRect,
     });
   }, [chatMediaViewerItems, messages, sharedSecret, activeChatId, myUserId]);
   const atBottomRef = useRef(true);

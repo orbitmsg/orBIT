@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import {
   Download,
@@ -8,26 +7,93 @@ import {
   MoreVertical,
   ChevronLeft,
   ChevronRight,
+  X,
 } from 'lucide-react';
-import { useDecryptedMedia } from '../../lib/media-utils';
 import { mediaManager } from '../../services/mediaManager';
 import { arrayBufferToBase64 } from '../../utils/messageUtils';
 import { useToastStore } from '../../store/useToastStore';
 import { useChatStore, FONT_MAP, FontFamily } from '../../store/useChatStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import {
+  MediaOriginRect,
   MediaViewerItem,
   TelegramMediaViewerProps,
+  buildMediaMvKey,
+  captureOriginRect,
   formatTelegramDate,
   formatVideoTime,
 } from './media-viewer/types';
 import { CarouselThumbnail } from './media-viewer/CarouselThumbnail';
-import { MediaViewerHeader } from './media-viewer/MediaViewerHeader';
 import { MediaViewerOptionsMenu } from './media-viewer/MediaViewerOptionsMenu';
 import { MediaViewerVideoControls } from './media-viewer/MediaViewerVideoControls';
+import {
+  ActiveResolvedMedia,
+  MediaViewerSlide,
+  resolveViewerItemFlags,
+} from './media-viewer/MediaViewerSlide';
 
-export type { MediaViewerItem, TelegramMediaViewerProps };
+export type { MediaOriginRect, MediaViewerItem, TelegramMediaViewerProps };
 export { formatTelegramDate, formatVideoTime };
+
+const SLIDES_GAP = 36;
+const SLIDE_DURATION_MS = 320;
+const GHOST_OPEN_MS = 230;
+const GHOST_CLOSE_MS = 190;
+
+function computeFallbackTargetRect(
+  viewerRect: DOMRect,
+  hasCarousel: boolean,
+  isAvatar: boolean,
+  aspectRatio?: number
+): { left: number; top: number; width: number; height: number } {
+  const padTop = 54;
+  const padBottom = hasCarousel ? 160 : 100;
+  const padX = 60;
+  const availW = Math.max(120, viewerRect.width - padX * 2);
+  const availH = Math.max(120, viewerRect.height - padTop - padBottom);
+
+  let w: number;
+  let h: number;
+  if (isAvatar) {
+    const s = Math.min(640, viewerRect.width * 0.85, viewerRect.height * 0.85, availW, availH);
+    w = s;
+    h = s;
+  } else {
+    const ratio = aspectRatio && aspectRatio > 0 ? aspectRatio : 1;
+    if (availW / availH > ratio) {
+      h = availH;
+      w = h * ratio;
+    } else {
+      w = availW;
+      h = w / ratio;
+    }
+  }
+
+  return {
+    left: viewerRect.left + padX + (availW - w) / 2,
+    top: viewerRect.top + padTop + (availH - h) / 2,
+    width: w,
+    height: h,
+  };
+}
+
+function buildGhostKeyframeTransform(fromRect: MediaOriginRect, toRect: { left: number; top: number; width: number; height: number }) {
+  const safeToW = Math.max(1, toRect.width);
+  const safeToH = Math.max(1, toRect.height);
+  const uniformScale = Math.max(fromRect.width / safeToW, fromRect.height / safeToH);
+  const dx = (fromRect.left + fromRect.width / 2) - (toRect.left + safeToW / 2);
+  const dy = (fromRect.top + fromRect.height / 2) - (toRect.top + safeToH / 2);
+  const insetX = Math.max(0, (safeToW - fromRect.width / uniformScale) / 2);
+  const insetY = Math.max(0, (safeToH - fromRect.height / uniformScale) / 2);
+  const radiusPx = fromRect.isCircle
+    ? Math.max(safeToW, safeToH) / 2
+    : (parseFloat(fromRect.borderRadius || '0') || 0) / uniformScale;
+
+  return {
+    transform: `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${uniformScale.toFixed(4)})`,
+    clipPath: `inset(${insetY.toFixed(2)}px ${insetX.toFixed(2)}px round ${radiusPx.toFixed(2)}px)`,
+  };
+}
 
 export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
   isOpen,
@@ -36,6 +102,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
   sharedSecret,
   showCarouselAlways = false,
   isWindowMode = false,
+  originRect = null,
   onClose,
   onGoToMessage,
   onForwardMessage,
@@ -43,8 +110,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
   onOpenAllMedia,
 }) => {
   const { t, i18n } = useTranslation();
-  const [currentIndex, setCurrentIndex] = useState(initialIndex);
-  const [slideDirection, setSlideDirection] = useState<1 | -1 | 0>(0);
+  const [currentIndex, setCurrentIndex] = useState(Math.max(0, Math.min(initialIndex, Math.max(0, items.length - 1))));
   const [rotation, setRotation] = useState(0);
   const [zoomScale, setZoomScale] = useState(1);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
@@ -53,38 +119,112 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
 
   const [areControlsVisible, setAreControlsVisible] = useState(true);
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const [showOptionsMenu, setShowOptionsMenu] = useState(false);
 
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(true);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   const [volume, setVolume] = useState(1);
   const [playbackRate, setPlaybackRate] = useState(1);
-  const [isWindowMaximized, setIsWindowMaximized] = useState(false);
   const [isVideoControlsHovered, setIsVideoControlsHovered] = useState(false);
   const videoProgressRef = useRef<HTMLDivElement>(null);
   const videoProgressFillRef = useRef<HTMLDivElement>(null);
   const videoTimeDisplayRef = useRef<HTMLSpanElement>(null);
   const isVideoDraggingRef = useRef(false);
   const [isVideoProgressHovered, setIsVideoProgressHovered] = useState(false);
-  const isRepairingRef = useRef(false);
   const [videoFirstFrame, setVideoFirstFrame] = useState<string | null>(null);
-  const [isMediaLoaded, setIsMediaLoaded] = useState(false);
-  const currentMediaKey = `${items[currentIndex]?.id || ''}_${items[currentIndex]?.url || ''}_${currentIndex}`;
-  const [loadedKey, setLoadedKey] = useState<string | null>(null);
-  const isCurrentMediaLoaded = Boolean(isMediaLoaded && loadedKey === currentMediaKey);
 
-  const handleInstantClose = useCallback(() => {
+  const viewerRootRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const activeSlideWrapperRef = useRef<HTMLDivElement>(null);
+  const activeMediaBoxRef = useRef<HTMLDivElement>(null);
+  const chromeTopRef = useRef<HTMLButtonElement>(null);
+  const chromeBottomRef = useRef<HTMLDivElement>(null);
+  const carouselRef = useRef<HTMLDivElement>(null);
+  const optionsMenuRef = useRef<HTMLDivElement>(null);
+
+  const slideAnimRef = useRef<Animation | null>(null);
+  const ghostAnimRef = useRef<Animation | null>(null);
+  const backdropAnimRef = useRef<Animation | null>(null);
+  const pendingSlideRef = useRef<{ dir: 1 | -1; fromDragX: number } | null>(null);
+  const hasPlayedOpenGhostRef = useRef(false);
+  const isClosingRef = useRef(false);
+  const lastDragEndAtRef = useRef(0);
+
+  const swipeRef = useRef<{
+    active: boolean;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    currentDx: number;
+    lockedAxis: 'x' | 'y' | null;
+    didSwipe: boolean;
+  }>({
+    active: false,
+    pointerId: -1,
+    startX: 0,
+    startY: 0,
+    currentDx: 0,
+    lockedAxis: null,
+    didSwipe: false,
+  });
+
+  const [resolvedActive, setResolvedActive] = useState<ActiveResolvedMedia>(() => {
+    const first = items[Math.max(0, Math.min(initialIndex, Math.max(0, items.length - 1)))];
+    const flags = resolveViewerItemFlags(first);
+    return {
+      displaySrc: first?.directUrl || null,
+      blob: null,
+      effectiveSecret: first?.key || first?.sharedSecret || sharedSecret,
+      mediaDimensions: first?.width && first?.height ? { width: first.width, height: first.height } : null,
+      ...flags,
+    };
+  });
+
+  const [stageWidth, setStageWidth] = useState<number>(() => (typeof window !== 'undefined' ? window.innerWidth : 1200));
+
+  useEffect(() => {
+    const updateWidth = () => {
+      if (stageRef.current) {
+        setStageWidth(stageRef.current.clientWidth || window.innerWidth);
+      } else {
+        setStageWidth(window.innerWidth);
+      }
+    };
+    updateWidth();
+    window.addEventListener('resize', updateWidth);
+    return () => window.removeEventListener('resize', updateWidth);
+  }, [isOpen]);
+
+  const currentItem: MediaViewerItem | undefined = items[currentIndex];
+  const prevItem: MediaViewerItem | undefined = currentIndex > 0 ? items[currentIndex - 1] : undefined;
+  const nextItem: MediaViewerItem | undefined = currentIndex < items.length - 1 ? items[currentIndex + 1] : undefined;
+
+  const currentFlags = useMemo(() => resolveViewerItemFlags(currentItem), [currentItem]);
+  const isGif = currentFlags.isGif;
+  const isVideo = currentFlags.isVideo;
+  const isPhoto = currentFlags.isPhoto;
+  const displaySrc = resolvedActive.displaySrc;
+  const blob = resolvedActive.blob;
+
+  const isAlbumItem = Boolean(currentItem?.isAlbum && currentItem?.albumGroupId);
+  const carouselItems = useMemo(() => {
+    if (showCarouselAlways) return items;
+    if (isAlbumItem && currentItem?.albumGroupId) {
+      return items.filter((it) => it.albumGroupId === currentItem.albumGroupId);
+    }
+    return [];
+  }, [showCarouselAlways, isAlbumItem, currentItem?.albumGroupId, items]);
+
+  const finishClose = useCallback(() => {
     if (videoRef.current) {
       try {
         videoRef.current.pause();
       } catch {}
     }
-    const el = document.getElementById('telegram-media-viewer-root');
-    if (el) el.style.display = 'none';
     if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
       try {
         navigator.mediaSession.playbackState = 'none';
@@ -94,45 +234,224 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
     onClose();
   }, [onClose]);
 
-  const captureVideoFrame = useCallback((force = false) => {
-    if (!videoRef.current) return null;
-    const v = videoRef.current;
-    if (!v.videoWidth || !v.videoHeight || v.readyState < 2) return null;
+  const handleAnimatedClose = useCallback(() => {
+    if (isClosingRef.current) return;
+    isClosingRef.current = true;
+
+    if (videoRef.current) {
+      try {
+        videoRef.current.pause();
+      } catch {}
+    }
+
+    if (isWindowMode || !viewerRootRef.current) {
+      finishClose();
+      return;
+    }
+
+    const rootEl = viewerRootRef.current;
+    const mediaBoxEl = activeMediaBoxRef.current || activeSlideWrapperRef.current;
+
+    const liveTargetRect = currentItem
+      ? captureOriginRect(null, buildMediaMvKey(currentItem.messageId, currentItem.url)) ||
+        captureOriginRect(null, currentItem.id) ||
+        (currentIndex === initialIndex ? originRect : null)
+      : null;
+
+    const canMorphBack = Boolean(
+      liveTargetRect &&
+      mediaBoxEl &&
+      zoomScale === 1 &&
+      rotation === 0 &&
+      liveTargetRect.top + liveTargetRect.height > 0 &&
+      liveTargetRect.top < window.innerHeight &&
+      liveTargetRect.left + liveTargetRect.width > 0 &&
+      liveTargetRect.left < window.innerWidth
+    );
+
     try {
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.min(v.videoWidth, 640);
-      canvas.height = Math.round(canvas.width * (v.videoHeight / v.videoWidth));
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-        if (dataUrl && dataUrl.length > 256) {
-          setVideoFirstFrame((prev) => {
-            if (!prev || force || v.currentTime > 0.05) {
-              return dataUrl;
-            }
-            return prev;
-          });
-          return dataUrl;
-        }
-      }
+      ghostAnimRef.current?.cancel();
+      backdropAnimRef.current?.cancel();
     } catch {}
-    return null;
-  }, []);
 
-  const carouselRef = useRef<HTMLDivElement>(null);
-  const optionsMenuRef = useRef<HTMLDivElement>(null);
+    const baseBg = 'rgba(18, 20, 24, 0.90)';
+    backdropAnimRef.current = rootEl.animate(
+      [{ backgroundColor: baseBg }, { backgroundColor: 'rgba(18, 20, 24, 0)' }],
+      { duration: GHOST_CLOSE_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' }
+    );
 
-  const navigateToIndex = useCallback((nextIdx: number) => {
+    [chromeTopRef.current, chromeBottomRef.current].forEach((el) => {
+      el?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: GHOST_CLOSE_MS * 0.75, easing: 'ease-out', fill: 'forwards' });
+    });
+
+    if (canMorphBack && mediaBoxEl && liveTargetRect) {
+      const boxRect = mediaBoxEl.getBoundingClientRect();
+      if (boxRect.width > 0 && boxRect.height > 0) {
+        const keyframeTarget = buildGhostKeyframeTransform(liveTargetRect, boxRect);
+        const anim = mediaBoxEl.animate(
+          [
+            {
+              transform: 'translate3d(0, 0, 0) scale(1)',
+              clipPath: 'inset(0px 0px round 0px)',
+              opacity: 1,
+            },
+            {
+              transform: keyframeTarget.transform,
+              clipPath: keyframeTarget.clipPath,
+              opacity: 0.92,
+            },
+          ],
+          {
+            duration: GHOST_CLOSE_MS,
+            easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+            fill: 'forwards',
+          }
+        );
+        ghostAnimRef.current = anim;
+        anim.onfinish = finishClose;
+        anim.oncancel = finishClose;
+        return;
+      }
+    }
+
+    if (mediaBoxEl) {
+      const fadeAnim = mediaBoxEl.animate(
+        [
+          { transform: 'scale(1)', opacity: 1 },
+          { transform: 'scale(0.93)', opacity: 0 },
+        ],
+        { duration: 160, easing: 'ease-out', fill: 'forwards' }
+      );
+      fadeAnim.onfinish = finishClose;
+      fadeAnim.oncancel = finishClose;
+      return;
+    }
+
+    finishClose();
+  }, [isWindowMode, currentItem, currentIndex, initialIndex, originRect, zoomScale, rotation, finishClose]);
+
+  useLayoutEffect(() => {
+    if (!isOpen || isWindowMode || hasPlayedOpenGhostRef.current) return;
+    const rootEl = viewerRootRef.current;
+    const mediaBoxEl = activeMediaBoxRef.current || activeSlideWrapperRef.current;
+    if (!rootEl || !mediaBoxEl) return;
+
+    hasPlayedOpenGhostRef.current = true;
+    isClosingRef.current = false;
+
+    const targetBg = 'rgba(18, 20, 24, 0.90)';
+    backdropAnimRef.current = rootEl.animate(
+      [{ backgroundColor: 'rgba(18, 20, 24, 0)' }, { backgroundColor: targetBg }],
+      { duration: GHOST_OPEN_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' }
+    );
+
+    if (originRect) {
+      const renderedBox = mediaBoxEl.getBoundingClientRect();
+      const targetRect =
+        renderedBox.width > 16 && renderedBox.height > 16
+          ? renderedBox
+          : computeFallbackTargetRect(
+              rootEl.getBoundingClientRect(),
+              carouselItems.length > 1,
+              currentFlags.isAvatar,
+              originRect.aspectRatio || (currentItem?.width && currentItem?.height ? currentItem.width / currentItem.height : undefined)
+            );
+
+      const fromFrame = buildGhostKeyframeTransform(originRect, targetRect);
+      ghostAnimRef.current = mediaBoxEl.animate(
+        [
+          {
+            transform: fromFrame.transform,
+            clipPath: fromFrame.clipPath,
+            opacity: 0.92,
+          },
+          {
+            transform: 'translate3d(0, 0, 0) scale(1)',
+            clipPath: 'inset(0px 0px round 0px)',
+            opacity: 1,
+          },
+        ],
+        {
+          duration: GHOST_OPEN_MS,
+          easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+          fill: 'backwards',
+        }
+      );
+      ghostAnimRef.current.onfinish = () => {
+        try { ghostAnimRef.current?.cancel(); } catch {}
+        ghostAnimRef.current = null;
+      };
+    } else {
+      ghostAnimRef.current = mediaBoxEl.animate(
+        [
+          { transform: 'scale(0.92)', opacity: 0 },
+          { transform: 'scale(1)', opacity: 1 },
+        ],
+        { duration: 200, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'backwards' }
+      );
+      ghostAnimRef.current.onfinish = () => {
+        try { ghostAnimRef.current?.cancel(); } catch {}
+        ghostAnimRef.current = null;
+      };
+    }
+  }, [isOpen, isWindowMode, originRect, carouselItems.length, currentFlags.isAvatar, currentItem?.width, currentItem?.height]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      hasPlayedOpenGhostRef.current = false;
+      isClosingRef.current = false;
+    }
+  }, [isOpen]);
+
+  const navigateToIndex = useCallback((nextIdx: number, fromDragX = 0) => {
+    const clamped = Math.max(0, Math.min(nextIdx, items.length - 1));
     setCurrentIndex((prev) => {
-      if (nextIdx === prev) return prev;
-      setSlideDirection(nextIdx > prev ? 1 : -1);
-      return nextIdx;
+      if (clamped === prev) return prev;
+      pendingSlideRef.current = {
+        dir: clamped > prev ? 1 : -1,
+        fromDragX,
+      };
+      return clamped;
     });
     setRotation(0);
     setZoomScale(1);
     setPanOffset({ x: 0, y: 0 });
-  }, []);
+    setVideoFirstFrame(null);
+  }, [items.length]);
+
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+
+    const pending = pendingSlideRef.current;
+    if (pending) {
+      pendingSlideRef.current = null;
+      try { slideAnimRef.current?.cancel(); } catch {}
+      const stepOffset = stageWidth + SLIDES_GAP;
+      const startX = pending.fromDragX + pending.dir * stepOffset;
+      track.style.transform = `translate3d(${startX}px, 0, 0)`;
+      slideAnimRef.current = track.animate(
+        [
+          { transform: `translate3d(${startX}px, 0, 0)` },
+          { transform: 'translate3d(0px, 0, 0)' },
+        ],
+        {
+          duration: SLIDE_DURATION_MS,
+          easing: 'cubic-bezier(0.33, 1, 0.68, 1)',
+          fill: 'forwards',
+        }
+      );
+      slideAnimRef.current.onfinish = () => {
+        if (trackRef.current) {
+          trackRef.current.style.transform = 'translate3d(0px, 0, 0)';
+        }
+        try { slideAnimRef.current?.cancel(); } catch {}
+        slideAnimRef.current = null;
+      };
+    } else {
+      track.style.transform = 'translate3d(0px, 0, 0)';
+    }
+  }, [currentIndex, stageWidth]);
 
   useEffect(() => {
     const container = carouselRef.current;
@@ -154,8 +473,6 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      const el = document.getElementById('telegram-media-viewer-root');
-      if (el) el.style.display = 'flex';
       useChatStore.getState().setMediaViewerOpen(true);
       return () => {
         useChatStore.getState().setMediaViewerOpen(false);
@@ -169,11 +486,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
     if (!isOpen) return;
     setAreControlsVisible(true);
     resetIdleTimer();
-
-    const handleGlobalMouseMove = () => {
-      resetIdleTimer();
-    };
-
+    const handleGlobalMouseMove = () => resetIdleTimer();
     window.addEventListener('mousemove', handleGlobalMouseMove);
     return () => {
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
@@ -181,36 +494,24 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
     };
   }, [isOpen, resetIdleTimer]);
 
-  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
-  const [prevItems, setPrevItems] = useState(items);
-  const [prevInitialIndex, setPrevInitialIndex] = useState(initialIndex);
-
-  if (isOpen && (!prevIsOpen || items !== prevItems || initialIndex !== prevInitialIndex)) {
-    setPrevIsOpen(isOpen);
-    setPrevItems(items);
-    setPrevInitialIndex(initialIndex);
-    setCurrentIndex(Math.max(0, Math.min(initialIndex, items.length - 1)));
+  const [prevSessionSig, setPrevSessionSig] = useState<string>('');
+  const sessionSig = `${isOpen}_${items[0]?.id || ''}_${initialIndex}`;
+  if (isOpen && prevSessionSig !== sessionSig) {
+    setPrevSessionSig(sessionSig);
+    setCurrentIndex(Math.max(0, Math.min(initialIndex, Math.max(0, items.length - 1))));
     setRotation(0);
     setZoomScale(1);
     setPanOffset({ x: 0, y: 0 });
     setIsDragging(false);
     setShowOptionsMenu(false);
-  } else if (!isOpen && prevIsOpen) {
-    setPrevIsOpen(false);
+    hasPlayedOpenGhostRef.current = false;
+    isClosingRef.current = false;
+  } else if (!isOpen && prevSessionSig !== '') {
+    setPrevSessionSig('');
   }
-
-  const [fallbackBlobUrl, setFallbackBlobUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    setZoomScale(1);
-    setPanOffset({ x: 0, y: 0 });
-    setIsDragging(false);
-    setFallbackBlobUrl(null);
-  }, [currentIndex, items[currentIndex]?.id, items[currentIndex]?.url]);
 
   useEffect(() => {
     if (!isOpen) return;
-
     const handleWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
@@ -226,7 +527,6 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
         });
       }
     };
-
     window.addEventListener('wheel', handleWheel, { passive: false });
     return () => window.removeEventListener('wheel', handleWheel);
   }, [isOpen, resetIdleTimer]);
@@ -234,6 +534,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
   const handleImageMouseDown = (e: React.MouseEvent) => {
     if (zoomScale > 1 && e.button === 0) {
       e.preventDefault();
+      e.stopPropagation();
       setIsDragging(true);
       dragStartRef.current = {
         startX: e.clientX,
@@ -245,6 +546,9 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
   };
 
   const handleGlobalMouseUp = useCallback(() => {
+    if (dragStartRef.current) {
+      lastDragEndAtRef.current = performance.now();
+    }
     setIsDragging(false);
     dragStartRef.current = null;
   }, []);
@@ -280,140 +584,90 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
     }
   };
 
-  const currentItem: MediaViewerItem | undefined = items[currentIndex];
-  const isAvatar = Boolean(
-    (currentItem as any)?.isAvatar ||
-    currentItem?.id?.startsWith('avatar') ||
-    currentItem?.id?.startsWith('my_avatar') ||
-    currentItem?.name?.toLowerCase().includes('avatar')
-  );
-  const [mediaDimensions, setMediaDimensions] = useState<{ width: number; height: number } | null>(null);
-  const [activeItemKey, setActiveItemKey] = useState<string | null>(null);
-  const currentItemKey = `${currentItem?.id || ''}_${currentItem?.url || ''}_${currentIndex}`;
+  const handleStagePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (zoomScale > 1 || items.length <= 1 || e.button !== 0) return;
+    if ((e.target as HTMLElement).closest('button, .video-controls-bar')) return;
+    try { slideAnimRef.current?.cancel(); } catch {}
+    swipeRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      currentDx: 0,
+      lockedAxis: null,
+      didSwipe: false,
+    };
+  }, [zoomScale, items.length]);
 
-  if (activeItemKey !== currentItemKey) {
-    setActiveItemKey(currentItemKey);
-    setFallbackBlobUrl(null);
-    setVideoFirstFrame(null);
-    setIsMediaLoaded(false);
-    setLoadedKey(null);
-    if (currentItem?.width && currentItem?.height) {
-      setMediaDimensions({ width: currentItem.width, height: currentItem.height });
-    } else if (isAvatar) {
-      setMediaDimensions({ width: 640, height: 640 });
-    } else {
-      setMediaDimensions(null);
+  const handleStagePointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    const sw = swipeRef.current;
+    if (!sw.active || sw.pointerId !== e.pointerId) return;
+    const dx = e.clientX - sw.startX;
+    const dy = e.clientY - sw.startY;
+
+    if (!sw.lockedAxis) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      sw.lockedAxis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+      if (sw.lockedAxis === 'y') {
+        sw.active = false;
+        return;
+      }
+      sw.didSwipe = true;
     }
-  }
 
-  useEffect(() => {
-    if (currentItem?.width && currentItem?.height) {
-      setMediaDimensions({ width: currentItem.width, height: currentItem.height });
-    } else if (isAvatar) {
-      setMediaDimensions({ width: 640, height: 640 });
-    } else {
-      setMediaDimensions(null);
-    }
-  }, [currentIndex, currentItem?.id, currentItem?.width, currentItem?.height, isAvatar]);
-
-  const effectiveSecret = currentItem?.key || currentItem?.sharedSecret || sharedSecret;
-  const cachedDecrypted = useMemo(() => {
-    if (!currentItem?.url) return null;
-    return mediaManager.getCachedMedia(currentItem.url, effectiveSecret || '');
-  }, [currentItem?.url, effectiveSecret]);
-
-  const validDirectUrl = currentItem?.directUrl || null;
-  const hasDirectReady = Boolean(validDirectUrl && (validDirectUrl.startsWith('blob:') || validDirectUrl.startsWith('data:') || validDirectUrl.startsWith('http')));
-
-  const { blobUrl, blob } = useDecryptedMedia(
-    currentItem?.url || null,
-    effectiveSecret,
-    currentItem?.name,
-    currentItem?.mime,
-    currentItem?.chatId,
-    currentItem?.messageId,
-    !hasDirectReady
-  );
-  const isGif = currentItem?.type === 'gif' || Boolean(
-    (currentItem?.mime === 'image/gif') ||
-    (currentItem?.name && /\.gif(\?.*)?$/i.test(currentItem.name)) ||
-    (currentItem?.url && (/\.gif(\?.*)?$/i.test(currentItem.url) || currentItem.url.includes('tenor.com') || currentItem.url.includes('giphy.com'))) ||
-    (currentItem?.caption && /^\[GIF\]/i.test(currentItem.caption.trim()))
-  );
-  const isVideo = !isGif && Boolean(
-    currentItem?.type === 'video' ||
-    currentItem?.type === 'videos' ||
-    Boolean(currentItem?.mime && currentItem.mime.startsWith('video/')) ||
-    Boolean(currentItem?.name && /\.(mp4|mov|avi|webm|mkv|m4v)$/i.test(currentItem.name)) ||
-    Boolean(currentItem?.url && /\.(mp4|mov|avi|webm|mkv|m4v)(\?.*)?$/i.test(currentItem.url))
-  );
-  const isPhoto = !isVideo && !isGif;
-
-  const isPlaintextUrl = Boolean(currentItem?.url && (currentItem.url.startsWith('blob:') || currentItem.url.startsWith('data:') || currentItem.url.includes('tenor.com') || currentItem.url.includes('giphy.com')));
-  const isBlobUrlForCurrent = Boolean(blobUrl && currentItem?.url);
-  const validBlobUrl = isBlobUrlForCurrent ? blobUrl : null;
-  const validCachedUrl = cachedDecrypted?.blobUrl || null;
-  const displaySrc = (hasDirectReady ? validDirectUrl : null) || validCachedUrl || fallbackBlobUrl || validBlobUrl || (isPlaintextUrl ? currentItem?.url : null) || validDirectUrl;
-  const previewSrc = currentItem?.thumbnail || currentItem?.blurPreview || (currentItem as any)?.preview || videoFirstFrame;
-  const placeholderSrc = previewSrc || (isPhoto ? (hasDirectReady ? validDirectUrl : (isPlaintextUrl ? currentItem?.url : null)) : undefined);
-
-  useEffect(() => {
-    setIsMediaLoaded(false);
-    setLoadedKey(null);
-  }, [currentIndex, displaySrc, currentItem?.id, currentItem?.url]);
-
-  useEffect(() => {
-    if (!isOpen || !isVideo || !displaySrc) return;
-    const video = videoRef.current;
-    if (video) {
-      video.playbackRate = playbackRate;
-      video.muted = isMuted;
-      const playPromise = video.play();
-      if (playPromise !== undefined) {
-        playPromise.then(() => {
-          setIsPlaying(true);
-        }).catch(() => {
-          video.muted = true;
-          setIsMuted(true);
-          video.play().then(() => {
-            setIsPlaying(true);
-          }).catch(() => {
-            setIsPlaying(false);
-          });
-        });
+    if (sw.lockedAxis === 'x') {
+      let resistedDx = dx;
+      if ((currentIndex === 0 && dx > 0) || (currentIndex === items.length - 1 && dx < 0)) {
+        resistedDx = dx * 0.25;
+      }
+      sw.currentDx = resistedDx;
+      if (trackRef.current) {
+        trackRef.current.style.transform = `translate3d(${resistedDx}px, 0, 0)`;
       }
     }
-  }, [isOpen, isVideo, displaySrc, currentIndex, playbackRate, isMuted]);
+  }, [currentIndex, items.length]);
 
-  const isAlbumItem = Boolean(currentItem?.isAlbum && currentItem?.albumGroupId);
-  const carouselItems = useMemo(() => {
-    if (showCarouselAlways) return items;
-    if (isAlbumItem && currentItem?.albumGroupId) {
-      return items.filter((it) => it.albumGroupId === currentItem.albumGroupId);
-    }
-    return [];
-  }, [showCarouselAlways, isAlbumItem, currentItem?.albumGroupId, items]);
+  const finishStageSwipe = useCallback(() => {
+    const sw = swipeRef.current;
+    if (!sw.active) return;
+    const dx = sw.currentDx;
+    sw.active = false;
+    sw.lockedAxis = null;
 
-  useEffect(() => {
-    if (carouselRef.current && carouselItems.length > 0) {
-      const activeItemIndex = carouselItems.findIndex((it) => it === currentItem || it.id === currentItem?.id);
-      if (activeItemIndex !== -1) {
-        const activeChild = carouselRef.current.children[activeItemIndex] as HTMLElement | undefined;
-        if (activeChild) {
-          activeChild.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-        }
-      }
+    if (!sw.didSwipe) return;
+
+    const threshold = Math.min(90, stageWidth * 0.14);
+    if (dx < -threshold && currentIndex < items.length - 1) {
+      navigateToIndex(currentIndex + 1, dx);
+    } else if (dx > threshold && currentIndex > 0) {
+      navigateToIndex(currentIndex - 1, dx);
+    } else if (trackRef.current) {
+      try { slideAnimRef.current?.cancel(); } catch {}
+      slideAnimRef.current = trackRef.current.animate(
+        [
+          { transform: `translate3d(${dx}px, 0, 0)` },
+          { transform: 'translate3d(0px, 0, 0)' },
+        ],
+        { duration: 240, easing: 'cubic-bezier(0.33, 1, 0.68, 1)', fill: 'forwards' }
+      );
+      slideAnimRef.current.onfinish = () => {
+        if (trackRef.current) trackRef.current.style.transform = 'translate3d(0px, 0, 0)';
+        try { slideAnimRef.current?.cancel(); } catch {}
+        slideAnimRef.current = null;
+      };
     }
-  }, [currentIndex, carouselItems, currentItem]);
+
+    setTimeout(() => {
+      swipeRef.current.didSwipe = false;
+    }, 60);
+  }, [currentIndex, items.length, stageWidth, navigateToIndex]);
 
   useEffect(() => {
     if (!isOpen || items.length === 0) return;
-
     const timer = setTimeout(() => {
       const preloadIndices = [
         currentIndex + 1,
         currentIndex + 2,
-        currentIndex + 3,
         currentIndex - 1,
         currentIndex - 2,
       ].filter((idx) => idx >= 0 && idx < items.length);
@@ -425,19 +679,17 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
           mediaManager.getMedia(item.url, itemSecret || '', item.name, undefined, item.messageId).catch(() => {});
         }
       });
-    }, 400);
-
+    }, 250);
     return () => clearTimeout(timer);
   }, [isOpen, currentIndex, items, sharedSecret]);
 
   useEffect(() => {
     if (!isOpen) return;
-
     const handleKeyDown = (e: KeyboardEvent) => {
       resetIdleTimer();
       if (e.key === 'Escape') {
         e.preventDefault();
-        handleInstantClose();
+        handleAnimatedClose();
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         if (isVideo && videoRef.current && !e.shiftKey) {
@@ -457,7 +709,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
       } else if (e.key === ' ' && isVideo && videoRef.current) {
         e.preventDefault();
         if (videoRef.current.paused) {
-          videoRef.current.play().catch(() => { });
+          videoRef.current.play().catch(() => {});
           setIsPlaying(true);
         } else {
           videoRef.current.pause();
@@ -465,10 +717,9 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
         }
       }
     };
-
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, currentIndex, items.length, isVideo, duration, handleInstantClose, resetIdleTimer]);
+  }, [isOpen, currentIndex, items.length, isVideo, duration, handleAnimatedClose, resetIdleTimer, navigateToIndex]);
 
   useEffect(() => {
     if (!showOptionsMenu) return;
@@ -481,38 +732,31 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
     return () => window.removeEventListener('mousedown', handleOutsideClick);
   }, [showOptionsMenu]);
 
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !isVideo) return;
-
-    const onTimeUpdate = () => setCurrentTime(video.currentTime);
-    const onLoadedMetadata = () => {
-      if (video.duration && isFinite(video.duration)) {
-        setDuration(video.duration);
+  const captureVideoFrame = useCallback((force = false) => {
+    if (!videoRef.current) return null;
+    const v = videoRef.current;
+    if (!v.videoWidth || !v.videoHeight || v.readyState < 2) return null;
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.min(v.videoWidth, 640);
+      canvas.height = Math.round(canvas.width * (v.videoHeight / v.videoWidth));
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        if (dataUrl && dataUrl.length > 256) {
+          setVideoFirstFrame((prev) => {
+            if (!prev || force || v.currentTime > 0.05) {
+              return dataUrl;
+            }
+            return prev;
+          });
+          return dataUrl;
+        }
       }
-    };
-    const onEnded = () => setIsPlaying(false);
-    const onPlay = () => setIsPlaying(true);
-    const onPause = () => setIsPlaying(false);
-
-    video.addEventListener('timeupdate', onTimeUpdate);
-    video.addEventListener('loadedmetadata', onLoadedMetadata);
-    video.addEventListener('ended', onEnded);
-    video.addEventListener('play', onPlay);
-    video.addEventListener('pause', onPause);
-
-    return () => {
-      video.removeEventListener('timeupdate', onTimeUpdate);
-      video.removeEventListener('loadedmetadata', onLoadedMetadata);
-      video.removeEventListener('ended', onEnded);
-      video.removeEventListener('play', onPlay);
-      video.removeEventListener('pause', onPause);
-    };
-  }, [isVideo, displaySrc]);
-
-  useEffect(() => {
-    setVideoFirstFrame(null);
-  }, [currentIndex]);
+    } catch {}
+    return null;
+  }, []);
 
   const usersById = useChatStore((s) => s.usersById);
   const myUserId = useAuthStore((s) => s.userId);
@@ -542,55 +786,44 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
   itemsRef.current = items;
   const currentIndexRef = useRef(currentIndex);
   currentIndexRef.current = currentIndex;
-  const handleInstantCloseRef = useRef(handleInstantClose);
-  handleInstantCloseRef.current = handleInstantClose;
+  const handleCloseRef = useRef(handleAnimatedClose);
+  handleCloseRef.current = handleAnimatedClose;
 
   useEffect(() => {
     if (!isOpen || !isVideo || typeof navigator === 'undefined' || !('mediaSession' in navigator)) {
       return;
     }
-
     navigator.mediaSession.setActionHandler('play', () => {
       if (videoRef.current) {
         videoRef.current.play().catch(() => {});
         setIsPlaying(true);
       }
     });
-
     navigator.mediaSession.setActionHandler('pause', () => {
       if (videoRef.current) {
         videoRef.current.pause();
         setIsPlaying(false);
       }
     });
-
     navigator.mediaSession.setActionHandler('previoustrack', () => {
-      if (currentIndexRef.current > 0) {
-        navigateToIndex(currentIndexRef.current - 1);
-      }
+      if (currentIndexRef.current > 0) navigateToIndex(currentIndexRef.current - 1);
     });
-
     navigator.mediaSession.setActionHandler('nexttrack', () => {
-      if (currentIndexRef.current < itemsRef.current.length - 1) {
-        navigateToIndex(currentIndexRef.current + 1);
-      }
+      if (currentIndexRef.current < itemsRef.current.length - 1) navigateToIndex(currentIndexRef.current + 1);
     });
-
     navigator.mediaSession.setActionHandler('seekto', (details) => {
       if (typeof details.seekTime === 'number' && videoRef.current) {
         videoRef.current.currentTime = details.seekTime;
         setCurrentTime(details.seekTime);
       }
     });
-
     navigator.mediaSession.setActionHandler('stop', () => {
       if (videoRef.current) {
         videoRef.current.pause();
         setIsPlaying(false);
       }
-      handleInstantCloseRef.current();
+      handleCloseRef.current();
     });
-
     return () => {
       if ('mediaSession' in navigator) {
         try {
@@ -605,37 +838,25 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
         } catch {}
       }
     };
-  }, [isOpen, isVideo]);
+  }, [isOpen, isVideo, navigateToIndex]);
 
   useEffect(() => {
     if (!isOpen || !isVideo || typeof navigator === 'undefined' || !('mediaSession' in navigator)) {
       return;
     }
-
     const rawArtwork = videoFirstFrame || currentItem?.thumbnail || currentItem?.blurPreview || '/icons/512x512.png';
-    const resolvedArtwork = rawArtwork.startsWith('/')
-      ? new URL(rawArtwork, window.location.href).href
-      : rawArtwork;
-
-    const mime = (resolvedArtwork.startsWith('data:image/png') || resolvedArtwork.endsWith('.png'))
-      ? 'image/png'
-      : 'image/jpeg';
-
-    const artworkList = [
-      { src: resolvedArtwork, sizes: '512x512', type: mime },
-      { src: resolvedArtwork, sizes: '384x384', type: mime },
-      { src: resolvedArtwork, sizes: '256x256', type: mime },
-      { src: resolvedArtwork, sizes: '192x192', type: mime },
-      { src: resolvedArtwork, sizes: '128x128', type: mime },
-      { src: resolvedArtwork, sizes: '96x96', type: mime },
-    ];
-
+    const resolvedArtwork = rawArtwork.startsWith('/') ? new URL(rawArtwork, window.location.href).href : rawArtwork;
+    const mime = (resolvedArtwork.startsWith('data:image/png') || resolvedArtwork.endsWith('.png')) ? 'image/png' : 'image/jpeg';
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: senderNick,
         artist: senderNick,
         album: 'Orbita',
-        artwork: artworkList,
+        artwork: [
+          { src: resolvedArtwork, sizes: '512x512', type: mime },
+          { src: resolvedArtwork, sizes: '256x256', type: mime },
+          { src: resolvedArtwork, sizes: '128x128', type: mime },
+        ],
       });
     } catch {}
   }, [isOpen, isVideo, senderNick, videoFirstFrame, currentItem?.thumbnail, currentItem?.blurPreview]);
@@ -747,16 +968,10 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
     if (!video) return;
     if (video.paused) {
       video.muted = isMuted;
-      video.play().then(() => {
-        setIsPlaying(true);
-      }).catch(() => {
+      video.play().then(() => setIsPlaying(true)).catch(() => {
         video.muted = true;
         setIsMuted(true);
-        video.play().then(() => {
-          setIsPlaying(true);
-        }).catch(() => {
-          setIsPlaying(false);
-        });
+        video.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
       });
     } else {
       video.pause();
@@ -799,7 +1014,6 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
     }
   }, []);
 
-
   const handleCopyFrame = useCallback(async () => {
     if (!videoRef.current) return;
     const v = videoRef.current;
@@ -816,12 +1030,10 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
           const base64 = dataUrl.replace(/^data:image\/png;base64,/, '');
           await window.orbita.copyImage(base64);
         }
-        canvas.toBlob(async (blob) => {
-          if (blob && navigator.clipboard && (window as any).ClipboardItem) {
+        canvas.toBlob(async (b) => {
+          if (b && navigator.clipboard && (window as any).ClipboardItem) {
             try {
-              await navigator.clipboard.write([
-                new (window as any).ClipboardItem({ 'image/png': blob }),
-              ]);
+              await navigator.clipboard.write([new (window as any).ClipboardItem({ 'image/png': b })]);
             } catch {}
           }
         }, 'image/png');
@@ -841,13 +1053,14 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
   const handleOpenAllMedia = useCallback(() => {
     if (onOpenAllMedia) {
       onOpenAllMedia();
+      handleAnimatedClose();
       return;
     }
     if (currentItem?.chatId) {
       useChatStore.getState().setActiveProfileChatId(currentItem.chatId);
-      handleInstantClose();
+      handleAnimatedClose();
     }
-  }, [onOpenAllMedia, currentItem?.chatId, handleInstantClose]);
+  }, [onOpenAllMedia, currentItem?.chatId, handleAnimatedClose]);
 
   useEffect(() => {
     if (!isVideo) return;
@@ -858,12 +1071,8 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
         const cur = v.currentTime;
         const dur = (v.duration && isFinite(v.duration)) ? v.duration : (duration || 0);
         const pct = dur > 0 ? (cur / dur) * 100 : 0;
-        if (videoProgressFillRef.current) {
-          videoProgressFillRef.current.style.width = `${pct}%`;
-        }
-        if (videoTimeDisplayRef.current) {
-          videoTimeDisplayRef.current.textContent = `${formatVideoTime(cur)}/${formatVideoTime(dur)}`;
-        }
+        if (videoProgressFillRef.current) videoProgressFillRef.current.style.width = `${pct}%`;
+        if (videoTimeDisplayRef.current) videoTimeDisplayRef.current.textContent = `${formatVideoTime(cur)}/${formatVideoTime(dur)}`;
       }
       if (videoRef.current && !videoRef.current.paused) {
         animId = requestAnimationFrame(tick);
@@ -876,12 +1085,8 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
       const cur = v ? v.currentTime : currentTime;
       const dur = (v && v.duration && isFinite(v.duration)) ? v.duration : (duration || 0);
       const pct = dur > 0 ? (cur / dur) * 100 : 0;
-      if (videoProgressFillRef.current) {
-        videoProgressFillRef.current.style.width = `${pct}%`;
-      }
-      if (videoTimeDisplayRef.current) {
-        videoTimeDisplayRef.current.textContent = `${formatVideoTime(cur)}/${formatVideoTime(dur)}`;
-      }
+      if (videoProgressFillRef.current) videoProgressFillRef.current.style.width = `${pct}%`;
+      if (videoTimeDisplayRef.current) videoTimeDisplayRef.current.textContent = `${formatVideoTime(cur)}/${formatVideoTime(dur)}`;
     }
     return () => {
       if (animId) cancelAnimationFrame(animId);
@@ -897,13 +1102,8 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
     const rawPercent = (clientX - rect.left) / rect.width;
     const clampedPercent = Math.max(0, Math.min(rawPercent, 1));
     const newTime = clampedPercent * dur;
-
-    if (videoProgressFillRef.current) {
-      videoProgressFillRef.current.style.width = `${clampedPercent * 100}%`;
-    }
-    if (videoTimeDisplayRef.current) {
-      videoTimeDisplayRef.current.textContent = `${formatVideoTime(newTime)}/${formatVideoTime(dur)}`;
-    }
+    if (videoProgressFillRef.current) videoProgressFillRef.current.style.width = `${clampedPercent * 100}%`;
+    if (videoTimeDisplayRef.current) videoTimeDisplayRef.current.textContent = `${formatVideoTime(newTime)}/${formatVideoTime(dur)}`;
     return newTime;
   }, [duration]);
 
@@ -961,61 +1161,26 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-
     document.body.setAttribute('data-media-viewer-open', 'true');
     const pausedVideos = new Set<HTMLVideoElement>();
-
-    const pauseBackgroundVideos = () => {
-      const viewerRoot = document.getElementById('telegram-media-viewer-root');
-      const allVideos = Array.from(document.querySelectorAll('#root video')) as HTMLVideoElement[];
-      allVideos.forEach((v) => {
-        if (viewerRoot && viewerRoot.contains(v)) return;
-        if (!v.paused) {
-          try {
-            v.pause();
-            pausedVideos.add(v);
-          } catch {}
-        }
-      });
-    };
-
-    pauseBackgroundVideos();
-
+    const viewerRoot = viewerRootRef.current;
+    const allVideos = Array.from(document.querySelectorAll('#root video')) as HTMLVideoElement[];
+    allVideos.forEach((v) => {
+      if (viewerRoot && viewerRoot.contains(v)) return;
+      if (!v.paused) {
+        try {
+          v.pause();
+          pausedVideos.add(v);
+        } catch {}
+      }
+    });
     return () => {
       document.body.removeAttribute('data-media-viewer-open');
       pausedVideos.forEach((v) => {
-        try {
-          v.play().catch(() => {});
-        } catch {}
+        try { v.play().catch(() => {}); } catch {}
       });
     };
   }, [isOpen]);
-
-  useEffect(() => {
-    const orbita = (window as any).orbita;
-    const checkMaximized = async () => {
-      try {
-        if (orbita?.isWindowMaximized) {
-          const result = await orbita.isWindowMaximized();
-          setIsWindowMaximized(result);
-        }
-      } catch { }
-    };
-    checkMaximized();
-
-    let unsubscribe: (() => void) | undefined;
-    try {
-      if (orbita?.onWindowStateChange) {
-        unsubscribe = orbita.onWindowStateChange((maximized: boolean) => {
-          setIsWindowMaximized(maximized);
-        });
-      }
-    } catch { }
-
-    return () => {
-      unsubscribe?.();
-    };
-  }, []);
 
   if (!isOpen) return null;
 
@@ -1024,20 +1189,29 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
   const senderStr = dynamicSender;
 
   const userFontFamily = useChatStore((s) => s.fontFamily);
-  const activeFont = (userFontFamily && userFontFamily !== 'system' && FONT_MAP[userFontFamily as FontFamily]) 
-    ? FONT_MAP[userFontFamily as FontFamily] 
+  const activeFont = (userFontFamily && userFontFamily !== 'system' && FONT_MAP[userFontFamily as FontFamily])
+    ? FONT_MAP[userFontFamily as FontFamily]
     : 'var(--main-font, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif)';
+
+  const slidePaddingTop = 54;
+  const slidePaddingBottom = carouselItems.length > 1 ? 160 : 100;
+
+  const slideStepPx = stageWidth + SLIDES_GAP;
 
   const viewerContent = (
     <div
+      ref={viewerRootRef}
       id="telegram-media-viewer-root"
       style={{
         position: isWindowMode ? 'relative' : 'fixed',
-        inset: 0,
+        top: isWindowMode ? 0 : 'var(--titlebar-height, 0px)',
+        left: 0,
+        right: 0,
+        bottom: 0,
         width: '100%',
-        height: '100%',
+        height: isWindowMode ? '100%' : 'calc(100% - var(--titlebar-height, 0px))',
         zIndex: isWindowMode ? 1 : 999999,
-        backgroundColor: isWindowMode ? 'transparent' : 'rgba(33, 37, 41, 0.85)',
+        backgroundColor: isWindowMode ? 'transparent' : 'rgba(18, 20, 24, 0.90)',
         backdropFilter: 'none',
         WebkitBackdropFilter: 'none',
         display: 'flex',
@@ -1049,43 +1223,64 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
         cursor: areControlsVisible ? (zoomScale > 1 ? (isDragging ? 'grabbing' : 'grab') : 'default') : 'none',
         fontFamily: activeFont,
       }}
-      onClick={handleInstantClose}
+      onClick={() => {
+        if (swipeRef.current.didSwipe || performance.now() - lastDragEndAtRef.current < 120) return;
+        handleAnimatedClose();
+      }}
     >
       <style>{`
         #telegram-media-viewer-root,
         #telegram-media-viewer-root * {
           font-family: var(--main-font, inherit) !important;
         }
-        @keyframes tgSpinner {
-          to { transform: rotate(360deg); }
-        }
-        @keyframes spin-ring {
-          0% { transform: rotate(0deg); }
-          100% { transform: rotate(360deg); }
-        }
         body[data-media-viewer-open="true"] #root * {
           animation-play-state: paused !important;
         }
       `}</style>
+
       {!isWindowMode && (
-        <MediaViewerHeader
-          areControlsVisible={areControlsVisible}
-          isWindowMaximized={isWindowMaximized}
-          onClose={handleInstantClose}
-        />
+        <button
+          ref={chromeTopRef}
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleAnimatedClose();
+          }}
+          aria-label={t('common.close', 'Закрыть')}
+          className="hover:bg-white/20 active:scale-95 transition-all"
+          style={{
+            position: 'absolute',
+            top: 14,
+            right: 20,
+            width: 40,
+            height: 40,
+            borderRadius: '50%',
+            border: 'none',
+            backgroundColor: 'rgba(255, 255, 255, 0.10)',
+            color: '#ffffff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            zIndex: 120,
+            opacity: areControlsVisible ? 1 : 0,
+            pointerEvents: areControlsVisible ? 'auto' : 'none',
+          }}
+        >
+          <X size={20} />
+        </button>
       )}
 
       {items.length > 1 && (
         <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
-            if (currentIndex > 0) {
-              navigateToIndex(currentIndex - 1);
-            }
+            if (currentIndex > 0) navigateToIndex(currentIndex - 1);
           }}
           disabled={currentIndex === 0}
           style={{
-            position: isWindowMode ? 'absolute' : 'fixed',
+            position: 'absolute',
             left: 20,
             top: '50%',
             transform: 'translateY(-50%)',
@@ -1099,20 +1294,20 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
             justifyContent: 'center',
             opacity: currentIndex === 0 ? 0 : (isPhoto || areControlsVisible ? 1 : 0),
             pointerEvents: currentIndex > 0 && (isPhoto || areControlsVisible) ? 'auto' : 'none',
-            transition: 'none',
+            transition: 'background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease',
             zIndex: 100,
             backgroundColor: 'transparent',
-            color: 'rgba(255, 255, 255, 0.65)',
+            color: 'rgba(255, 255, 255, 0.72)',
           }}
           onMouseEnter={(e) => {
             if (currentIndex > 0) {
-              e.currentTarget.style.backgroundColor = 'rgba(65, 65, 70, 0.85)';
+              e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.14)';
               e.currentTarget.style.color = '#ffffff';
             }
           }}
           onMouseLeave={(e) => {
             e.currentTarget.style.backgroundColor = 'transparent';
-            e.currentTarget.style.color = 'rgba(255, 255, 255, 0.65)';
+            e.currentTarget.style.color = 'rgba(255, 255, 255, 0.72)';
           }}
           aria-label={t('mediaViewer.previousPhoto', 'Предыдущее')}
         >
@@ -1122,15 +1317,14 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
 
       {items.length > 1 && (
         <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
-            if (currentIndex < items.length - 1) {
-              navigateToIndex(currentIndex + 1);
-            }
+            if (currentIndex < items.length - 1) navigateToIndex(currentIndex + 1);
           }}
           disabled={currentIndex === items.length - 1}
           style={{
-            position: isWindowMode ? 'absolute' : 'fixed',
+            position: 'absolute',
             right: 20,
             top: '50%',
             transform: 'translateY(-50%)',
@@ -1144,20 +1338,20 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
             justifyContent: 'center',
             opacity: currentIndex === items.length - 1 ? 0 : (isPhoto || areControlsVisible ? 1 : 0),
             pointerEvents: currentIndex < items.length - 1 && (isPhoto || areControlsVisible) ? 'auto' : 'none',
-            transition: 'none',
+            transition: 'background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease',
             zIndex: 100,
             backgroundColor: 'transparent',
-            color: 'rgba(255, 255, 255, 0.65)',
+            color: 'rgba(255, 255, 255, 0.72)',
           }}
           onMouseEnter={(e) => {
             if (currentIndex < items.length - 1) {
-              e.currentTarget.style.backgroundColor = 'rgba(65, 65, 70, 0.85)';
+              e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.14)';
               e.currentTarget.style.color = '#ffffff';
             }
           }}
           onMouseLeave={(e) => {
             e.currentTarget.style.backgroundColor = 'transparent';
-            e.currentTarget.style.color = 'rgba(255, 255, 255, 0.65)';
+            e.currentTarget.style.color = 'rgba(255, 255, 255, 0.72)';
           }}
           aria-label={t('mediaViewer.nextPhoto', 'Следующее')}
         >
@@ -1166,484 +1360,179 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
       )}
 
       <div
-        onClick={(e) => e.stopPropagation()}
+        ref={stageRef}
+        onPointerDown={handleStagePointerDown}
+        onPointerMove={handleStagePointerMove}
+        onPointerUp={finishStageSwipe}
+        onPointerCancel={finishStageSwipe}
         style={{
           position: 'relative',
           width: '100%',
           height: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
           overflow: 'hidden',
-          pointerEvents: 'none',
-          paddingTop: 54,
-          paddingBottom: carouselItems.length > 1 ? 160 : 100,
-          paddingLeft: 60,
-          paddingRight: 60,
-          boxSizing: 'border-box',
+          touchAction: 'none',
         }}
       >
-        <AnimatePresence mode="popLayout" initial={false} custom={slideDirection}>
-          <motion.div
-            key={currentIndex}
-            custom={slideDirection}
-            variants={{
-              enter: (dir: number) => ({
-                x: dir === 0 ? 0 : dir > 0 ? 180 : -180,
-                opacity: dir === 0 ? 1 : 0,
-              }),
-              center: {
-                x: 0,
-                opacity: 1,
-              },
-              exit: (dir: number) => ({
-                x: dir === 0 ? 0 : dir > 0 ? -180 : 180,
-                opacity: 0,
-              }),
-            }}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            style={{
-              width: '100%',
-              height: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              pointerEvents: 'none',
-            }}
-          >
-        {displaySrc ? (
-          isVideo ? (
+        <div
+          ref={trackRef}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            willChange: 'transform',
+          }}
+        >
+          {prevItem && zoomScale === 1 && (
             <div
+              key={`prev_${prevItem.id || prevItem.url}_${currentIndex - 1}`}
               style={{
-                position: 'relative',
+                position: 'absolute',
+                inset: 0,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                pointerEvents: 'auto',
-                aspectRatio: mediaDimensions ? `${mediaDimensions.width} / ${mediaDimensions.height}` : undefined,
-                maxWidth: mediaDimensions ? `${mediaDimensions.width}px` : '100%',
-                maxHeight: mediaDimensions ? `${mediaDimensions.height}px` : '100%',
-                width: '100%',
-                height: '100%',
-                overflow: 'hidden',
-                clipPath: 'inset(0)',
+                paddingTop: slidePaddingTop,
+                paddingBottom: slidePaddingBottom,
+                paddingLeft: 60,
+                paddingRight: 60,
+                boxSizing: 'border-box',
+                transform: `translate3d(${-slideStepPx}px, 0, 0)`,
+                pointerEvents: 'none',
               }}
-              onMouseEnter={() => setIsVideoControlsHovered(true)}
-              onMouseLeave={() => setIsVideoControlsHovered(false)}
             >
-              {placeholderSrc && !isCurrentMediaLoaded && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    overflow: 'hidden',
-                    clipPath: 'inset(0)',
-                    pointerEvents: 'none',
-                    zIndex: 1,
-                  }}
-                >
-                  <img
-                    src={placeholderSrc}
-                    alt=""
-                    draggable={false}
-                    style={{
-                      position: 'absolute',
-                      inset: '-20px',
-                      width: 'calc(100% + 40px)',
-                      height: 'calc(100% + 40px)',
-                      objectFit: 'cover',
-                      filter: 'blur(20px)',
-                      transform: 'scale(1.15)',
-                      pointerEvents: 'none',
-                      userSelect: 'none',
-                    }}
-                  />
-                </div>
-              )}
-              <video
-                key={displaySrc || currentItem?.id || String(currentIndex)}
-                ref={videoRef}
-                src={displaySrc}
-                crossOrigin="anonymous"
-                poster={currentItem?.thumbnail && (!currentItem.thumbnail.startsWith('data:') || currentItem.thumbnail.length > 2048) ? currentItem.thumbnail : undefined}
-                playsInline
-                preload="auto"
-                disableRemotePlayback
-                disablePictureInPicture
-                controlsList="nodownload nofullscreen noremoteplayback"
-                onClick={handleTogglePlay}
-                onLoadedMetadata={() => {
-                  if (videoRef.current) {
-                    const vw = videoRef.current.videoWidth;
-                    const vh = videoRef.current.videoHeight;
-                    if (vw && vh) {
-                      setMediaDimensions({ width: vw, height: vh });
-                    }
-                    if (videoRef.current.duration && isFinite(videoRef.current.duration)) {
-                      setDuration(videoRef.current.duration);
-                      setCurrentTime(videoRef.current.currentTime);
-                      videoRef.current.playbackRate = playbackRate;
-                    }
-                  }
-                }}
-                onLoadedData={() => {
-                  setIsMediaLoaded(true);
-                  setLoadedKey(currentMediaKey);
-                  captureVideoFrame();
-                }}
-                onCanPlay={() => {
-                  setIsMediaLoaded(true);
-                  setLoadedKey(currentMediaKey);
-                  captureVideoFrame();
-                  if (videoRef.current && isPlaying && videoRef.current.paused) {
-                    videoRef.current.play().catch(() => {});
-                  }
-                }}
-                onSeeked={() => {
-                  captureVideoFrame(true);
-                }}
-                onTimeUpdate={() => {
-                  if (videoRef.current) {
-                    setCurrentTime(videoRef.current.currentTime);
-                    if (!videoFirstFrame && videoRef.current.currentTime > 0.05) {
-                      captureVideoFrame();
-                    }
-                  }
-                }}
-                onPlay={() => {
-                  setIsPlaying(true);
-                  if (!videoFirstFrame) {
-                    captureVideoFrame();
-                  }
-                }}
-                onPlaying={() => {
-                  setIsPlaying(true);
-                  if (!videoFirstFrame) {
-                    captureVideoFrame();
-                  }
-                }}
-                onPause={() => setIsPlaying(false)}
-                onEnded={() => setIsPlaying(false)}
-                onError={async () => {
-                  if (currentItem?.url && !isRepairingRef.current) {
-                    isRepairingRef.current = true;
-                    try {
-                      if (window.orbita?.repairVideoMedia) {
-                        const res = await window.orbita.repairVideoMedia(currentItem.url);
-                        if (res?.data) {
-                          const repairedBlob = new Blob([res.data], { type: 'video/mp4' });
-                          const repairedBlobUrl = URL.createObjectURL(repairedBlob);
-                          mediaManager.addToMemoryCache(
-                            `${currentItem.url}::${currentItem.key || currentItem.sharedSecret || sharedSecret || 'public'}`,
-                            {
-                              id: currentItem.url,
-                              blobUrl: repairedBlobUrl,
-                              blob: repairedBlob,
-                              imageBitmap: null,
-                              mimeType: 'video/mp4',
-                              size: repairedBlob.size,
-                              lastAccessed: Date.now(),
-                            }
-                          );
-                          setFallbackBlobUrl(repairedBlobUrl);
-                          return;
-                        }
-                      }
-                      if (!fallbackBlobUrl) {
-                        const media = await mediaManager.getMedia(
-                          currentItem.url,
-                          effectiveSecret || '',
-                          currentItem.name,
-                          currentItem.chatId,
-                          currentItem.messageId,
-                          currentItem.mime || 'video/mp4'
-                        );
-                        if (media?.blobUrl) {
-                          setFallbackBlobUrl(media.blobUrl);
-                        }
-                      }
-                    } catch {} finally {
-                      isRepairingRef.current = false;
-                    }
-                  }
-                }}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  maxWidth: '100%',
-                  maxHeight: '100%',
-                  objectFit: 'contain',
-                  borderRadius: 0,
-                  backgroundColor: 'transparent',
-                  cursor: 'pointer',
-                  display: 'block',
-                  transform: (rotation !== 0 || zoomScale > 1 || panOffset.x !== 0 || panOffset.y !== 0)
-                    ? `translate3d(${panOffset.x}px, ${panOffset.y}px, 0) rotate(${rotation}deg) scale(${zoomScale})`
-                    : 'none',
-                  filter: isMediaLoaded ? 'blur(0px)' : 'blur(8px)',
-                  transition: isMediaLoaded ? 'filter 0.15s ease' : 'none',
-                  position: 'relative',
-                  zIndex: 2,
-                }}
+              <MediaViewerSlide
+                item={prevItem}
+                isActive={false}
+                sharedSecret={sharedSecret}
+                zoomScale={1}
+                rotation={0}
+                panOffset={{ x: 0, y: 0 }}
+                isDragging={false}
+                areControlsVisible={false}
+                playbackRate={1}
+                isMuted={true}
+                isPlaying={false}
+                videoFirstFrame={null}
               />
             </div>
-          ) : isGif ? (
-            displaySrc && (
-              displaySrc.toLowerCase().includes('.mp4') ||
-              displaySrc.toLowerCase().includes('.webm') ||
-              displaySrc.startsWith('data:video/') ||
-              (currentItem?.name && /\.(mp4|webm)$/i.test(currentItem.name)) ||
-              (currentItem?.mime && currentItem.mime.startsWith('video/')) ||
-              (currentItem?.url && (currentItem.url.includes('tenor.com') || currentItem.url.includes('giphy.com')))
-            ) ? (
-              <video
-                src={displaySrc}
-                autoPlay
-                loop
-                muted
-                playsInline
-                disableRemotePlayback
-                disablePictureInPicture
-                controlsList="nodownload nofullscreen noremoteplayback"
-                onClick={(e) => e.stopPropagation()}
-                onLoadedMetadata={(e) => {
-                  const v = e.currentTarget;
-                  if (v.videoWidth && v.videoHeight) {
-                    setMediaDimensions({ width: v.videoWidth, height: v.videoHeight });
-                  }
-                }}
-                style={{
-                  aspectRatio: mediaDimensions ? `${mediaDimensions.width} / ${mediaDimensions.height}` : undefined,
-                  maxWidth: mediaDimensions ? `${mediaDimensions.width}px` : '100%',
-                  maxHeight: mediaDimensions ? `${mediaDimensions.height}px` : '100%',
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'contain',
-                  borderRadius: 0,
-                  pointerEvents: 'auto',
-                  display: 'block',
-                }}
-              />
-            ) : (
-              <img
-                src={displaySrc}
-                alt=""
-                onClick={(e) => e.stopPropagation()}
-                onLoad={(e) => {
-                  const img = e.currentTarget;
-                  if (img.naturalWidth && img.naturalHeight) {
-                    setMediaDimensions({ width: img.naturalWidth, height: img.naturalHeight });
-                  }
-                }}
-                style={{
-                  aspectRatio: mediaDimensions ? `${mediaDimensions.width} / ${mediaDimensions.height}` : undefined,
-                  maxWidth: mediaDimensions ? `${mediaDimensions.width}px` : '100%',
-                  maxHeight: mediaDimensions ? `${mediaDimensions.height}px` : '100%',
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'contain',
-                  borderRadius: 0,
-                  pointerEvents: 'auto',
-                  display: 'block',
-                }}
-                draggable={false}
-              />
-            )
-          ) : (
+          )}
+
+          {currentItem && (
             <div
+              ref={activeSlideWrapperRef}
+              key={`active_${currentItem.id || currentItem.url}_${currentIndex}`}
               style={{
-                position: 'relative',
+                position: 'absolute',
+                inset: 0,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                maxWidth: zoomScale > 1 ? 'none' : (isAvatar ? 'min(640px, 85vw, 85vh)' : '100%'),
-                maxHeight: zoomScale > 1 ? 'none' : (isAvatar ? 'min(640px, 85vw, 85vh)' : '100%'),
-                width: zoomScale > 1 ? 'auto' : (isAvatar ? 'min(640px, 85vw, 85vh)' : (mediaDimensions ? (mediaDimensions.width >= mediaDimensions.height ? 'min(100%, 100vw)' : 'auto') : 'auto')),
-                height: zoomScale > 1 ? 'auto' : (isAvatar ? 'min(640px, 85vw, 85vh)' : (mediaDimensions ? (mediaDimensions.height > mediaDimensions.width ? 'min(100%, 100vh)' : 'auto') : 'auto')),
-                aspectRatio: isAvatar ? '1 / 1' : (mediaDimensions ? `${mediaDimensions.width} / ${mediaDimensions.height}` : undefined),
-                overflow: zoomScale > 1 ? 'visible' : 'hidden',
-                clipPath: zoomScale > 1 ? 'none' : 'inset(0)',
+                paddingTop: slidePaddingTop,
+                paddingBottom: slidePaddingBottom,
+                paddingLeft: 60,
+                paddingRight: 60,
+                boxSizing: 'border-box',
+                zIndex: 2,
               }}
             >
-              {placeholderSrc && !isCurrentMediaLoaded && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    overflow: 'hidden',
-                    clipPath: 'inset(0)',
-                    pointerEvents: 'none',
-                    zIndex: 1,
-                  }}
-                >
-                  <img
-                    src={placeholderSrc}
-                    alt=""
-                    draggable={false}
-                    onLoad={(e) => {
-                      const img = e.currentTarget;
-                      if (img.naturalWidth && img.naturalHeight) {
-                        setMediaDimensions((prev) => prev || { width: img.naturalWidth, height: img.naturalHeight });
-                      }
-                    }}
-                    style={{
-                      position: 'absolute',
-                      inset: '-20px',
-                      width: 'calc(100% + 40px)',
-                      height: 'calc(100% + 40px)',
-                      objectFit: 'cover',
-                      filter: 'blur(20px)',
-                      transform: 'scale(1.15)',
-                      pointerEvents: 'none',
-                      userSelect: 'none',
-                    }}
-                  />
-                </div>
-              )}
-              <img
-                key={currentMediaKey}
-                ref={(el) => {
-                  if (el && el.complete && el.naturalWidth > 0 && !isCurrentMediaLoaded) {
-                    setIsMediaLoaded(true);
-                    setLoadedKey(currentMediaKey);
-                    if (el.naturalWidth && el.naturalHeight) {
-                      setMediaDimensions({ width: el.naturalWidth, height: el.naturalHeight });
-                    }
-                  }
+              <MediaViewerSlide
+                item={currentItem}
+                isActive={true}
+                sharedSecret={sharedSecret}
+                zoomScale={zoomScale}
+                rotation={rotation}
+                panOffset={panOffset}
+                isDragging={isDragging}
+                areControlsVisible={areControlsVisible}
+                playbackRate={playbackRate}
+                isMuted={isMuted}
+                isPlaying={isPlaying}
+                videoFirstFrame={videoFirstFrame}
+                videoRef={videoRef}
+                activeMediaBoxRef={activeMediaBoxRef}
+                onActiveMediaResolved={setResolvedActive}
+                onMouseDownMedia={handleImageMouseDown}
+                onDoubleClickMedia={handleImageDoubleClick}
+                onTogglePlay={handleTogglePlay}
+                onVideoHoverChange={setIsVideoControlsHovered}
+                onVideoMeta={(_vw, _vh, dur, cur) => {
+                  setDuration(dur);
+                  setCurrentTime(cur);
                 }}
-                src={displaySrc}
-                alt=""
-                decoding="async"
-                loading="eager"
-                onLoad={(e) => {
-                  setIsMediaLoaded(true);
-                  setLoadedKey(currentMediaKey);
-                  const img = e.currentTarget;
-                  if (img.naturalWidth && img.naturalHeight) {
-                    setMediaDimensions({ width: img.naturalWidth, height: img.naturalHeight });
-                  }
-                }}
-                style={{
-                  maxWidth: zoomScale > 1 ? 'none' : (isAvatar ? 'min(640px, 85vw, 85vh)' : '100%'),
-                  maxHeight: zoomScale > 1 ? 'none' : (isAvatar ? 'min(640px, 85vw, 85vh)' : '100%'),
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'contain',
-                  borderRadius: 0,
-                  transform: (rotation !== 0 || zoomScale > 1 || panOffset.x !== 0 || panOffset.y !== 0)
-                    ? `translate3d(${panOffset.x}px, ${panOffset.y}px, 0) rotate(${rotation}deg) scale(${zoomScale})`
-                    : 'none',
-                  opacity: isCurrentMediaLoaded ? 1 : 0,
-                  cursor: areControlsVisible ? (zoomScale > 1 ? (isDragging ? 'grabbing' : 'grab') : 'default') : 'none',
-                  pointerEvents: 'auto',
-                  display: 'block',
-                  userSelect: 'none',
-                  position: 'relative',
-                  zIndex: 2,
-                }}
-                onClick={(e) => e.stopPropagation()}
-                onMouseDown={handleImageMouseDown}
-                onDoubleClick={handleImageDoubleClick}
-                draggable={false}
+                onVideoPlayState={setIsPlaying}
+                onVideoTime={setCurrentTime}
+                onCaptureVideoFrame={captureVideoFrame}
               />
             </div>
-          )
-        ) : currentItem ? (
-          <div
-            style={{
-              position: 'relative',
-              width: '100%',
-              height: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              pointerEvents: 'auto',
-            }}
-          >
-            {placeholderSrc && (
-              <div
-                style={{
-                  position: 'relative',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  aspectRatio: isAvatar ? '1 / 1' : (mediaDimensions ? `${mediaDimensions.width} / ${mediaDimensions.height}` : undefined),
-                  maxWidth: isAvatar ? 'min(640px, 85vw, 85vh)' : '100%',
-                  maxHeight: isAvatar ? 'min(640px, 85vw, 85vh)' : '100%',
-                  width: isAvatar ? 'min(640px, 85vw, 85vh)' : (mediaDimensions ? (mediaDimensions.width >= mediaDimensions.height ? 'min(100%, 100vw)' : 'auto') : 'auto'),
-                  height: isAvatar ? 'min(640px, 85vw, 85vh)' : (mediaDimensions ? (mediaDimensions.height > mediaDimensions.width ? 'min(100%, 100vh)' : 'auto') : 'auto'),
-                  overflow: 'hidden',
-                  clipPath: 'inset(0)',
-                  pointerEvents: 'none',
-                }}
-              >
-                <img
-                  src={placeholderSrc}
-                  alt=""
-                  onLoad={(e) => {
-                    const img = e.currentTarget;
-                    if (img.naturalWidth && img.naturalHeight) {
-                      setMediaDimensions((prev) => prev || { width: img.naturalWidth, height: img.naturalHeight });
-                    }
-                  }}
-                  style={{
-                    position: 'absolute',
-                    inset: '-20px',
-                    width: 'calc(100% + 40px)',
-                    height: 'calc(100% + 40px)',
-                    objectFit: 'cover',
-                    filter: 'blur(20px)',
-                    transform: 'scale(1.15)',
-                    pointerEvents: 'none',
-                    userSelect: 'none',
-                  }}
-                  draggable={false}
-                />
-              </div>
-            )}
-          </div>
-        ) : null}
-          </motion.div>
-        </AnimatePresence>
+          )}
+
+          {nextItem && zoomScale === 1 && (
+            <div
+              key={`next_${nextItem.id || nextItem.url}_${currentIndex + 1}`}
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingTop: slidePaddingTop,
+                paddingBottom: slidePaddingBottom,
+                paddingLeft: 60,
+                paddingRight: 60,
+                boxSizing: 'border-box',
+                transform: `translate3d(${slideStepPx}px, 0, 0)`,
+                pointerEvents: 'none',
+              }}
+            >
+              <MediaViewerSlide
+                item={nextItem}
+                isActive={false}
+                sharedSecret={sharedSecret}
+                zoomScale={1}
+                rotation={0}
+                panOffset={{ x: 0, y: 0 }}
+                isDragging={false}
+                areControlsVisible={false}
+                playbackRate={1}
+                isMuted={true}
+                isPlaying={false}
+                videoFirstFrame={null}
+              />
+            </div>
+          )}
+        </div>
       </div>
 
       {isVideo && (
-        <MediaViewerVideoControls
-          carouselItemsLength={carouselItems.length}
-          isPlaying={isPlaying}
-          areControlsVisible={areControlsVisible}
-          isVideoControlsHovered={isVideoControlsHovered}
-          isVideoProgressHovered={isVideoProgressHovered}
-          isMuted={isMuted}
-          volume={volume}
-          playbackRate={playbackRate}
-          currentTime={currentTime}
-          duration={duration}
-          videoProgressRef={videoProgressRef}
-          videoProgressFillRef={videoProgressFillRef}
-          videoTimeDisplayRef={videoTimeDisplayRef}
-          onTogglePlay={handleTogglePlay}
-          onToggleMute={handleToggleMute}
-          onVolumeChange={handleVolumeChange}
-          onSelectSpeed={handleSelectSpeed}
-          onProgressMouseDown={handleProgressMouseDown}
-          onProgressTouchStart={handleProgressTouchStart}
-          setIsVideoControlsHovered={setIsVideoControlsHovered}
-          setIsVideoProgressHovered={setIsVideoProgressHovered}
-        />
+        <div className="video-controls-bar" onClick={(e) => e.stopPropagation()}>
+          <MediaViewerVideoControls
+            carouselItemsLength={carouselItems.length}
+            isPlaying={isPlaying}
+            areControlsVisible={areControlsVisible}
+            isVideoControlsHovered={isVideoControlsHovered}
+            isVideoProgressHovered={isVideoProgressHovered}
+            isMuted={isMuted}
+            volume={volume}
+            playbackRate={playbackRate}
+            currentTime={currentTime}
+            duration={duration}
+            videoProgressRef={videoProgressRef}
+            videoProgressFillRef={videoProgressFillRef}
+            videoTimeDisplayRef={videoTimeDisplayRef}
+            onTogglePlay={handleTogglePlay}
+            onToggleMute={handleToggleMute}
+            onVolumeChange={handleVolumeChange}
+            onSelectSpeed={handleSelectSpeed}
+            onProgressMouseDown={handleProgressMouseDown}
+            onProgressTouchStart={handleProgressTouchStart}
+            setIsVideoControlsHovered={setIsVideoControlsHovered}
+            setIsVideoProgressHovered={setIsVideoProgressHovered}
+          />
+        </div>
       )}
 
       {currentItem && (
         <div
+          ref={chromeBottomRef}
           onClick={(e) => e.stopPropagation()}
           style={{
             position: 'absolute',
@@ -1655,10 +1544,10 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            background: 'transparent',
+            background: 'linear-gradient(to top, rgba(0, 0, 0, 0.35) 0%, rgba(0, 0, 0, 0) 100%)',
             opacity: areControlsVisible ? 1 : 0,
             pointerEvents: areControlsVisible ? 'auto' : 'none',
-            transition: 'none',
+            transition: 'opacity 0.15s ease',
             zIndex: 100,
           }}
         >
@@ -1707,6 +1596,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 200, justifyContent: 'flex-end', position: 'relative' }}>
             {isPhoto && (
               <button
+                type="button"
                 onClick={handleRotate}
                 style={{ background: 'none', border: 'none', color: '#ffffff', filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.6))', cursor: 'pointer', padding: 6, borderRadius: '50%' }}
                 className="hover:text-white hover:bg-white/15 transition-colors"
@@ -1717,6 +1607,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
             )}
 
             <button
+              type="button"
               onClick={handleDownload}
               style={{ background: 'none', border: 'none', color: '#ffffff', filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.6))', cursor: 'pointer', padding: 6, borderRadius: '50%' }}
               className="hover:text-white hover:bg-white/15 transition-colors"
@@ -1726,6 +1617,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
             </button>
 
             <button
+              type="button"
               onClick={() => setShowOptionsMenu(!showOptionsMenu)}
               style={{ background: 'none', border: 'none', color: '#ffffff', filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.6))', cursor: 'pointer', padding: 6, borderRadius: '50%' }}
               className="hover:text-white hover:bg-white/15 transition-colors"
@@ -1741,9 +1633,16 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
                 isPhoto={isPhoto}
                 isVideo={isVideo}
                 currentTime={currentTime}
-                onGoToMessage={onGoToMessage}
-                onForwardMessage={onForwardMessage}
-                onDeleteMessage={onDeleteMessage}
+                onGoToMessage={(msgId) => {
+                  if (onGoToMessage) onGoToMessage(msgId);
+                  handleAnimatedClose();
+                }}
+                onForwardMessage={(msgId) => {
+                  if (onForwardMessage) onForwardMessage(msgId);
+                }}
+                onDeleteMessage={(msgId) => {
+                  if (onDeleteMessage) onDeleteMessage(msgId);
+                }}
                 onOpenAllMedia={onOpenAllMedia || handleOpenAllMedia}
                 onClose={() => setShowOptionsMenu(false)}
                 onCopyImage={handleCopyImage}

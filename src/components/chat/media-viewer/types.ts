@@ -1,3 +1,70 @@
+export interface MediaOriginRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  borderRadius?: string;
+  isCircle?: boolean;
+  loadedSrc?: string;
+  aspectRatio?: number;
+}
+
+export const buildMediaMvKey = (messageId?: string, url?: string): string =>
+  `${messageId || ''}::${url || ''}`;
+
+export const captureOriginRect = (
+  el?: HTMLElement | null,
+  fallbackKey?: string
+): MediaOriginRect | null => {
+  if (typeof document === 'undefined') return null;
+  let targetEl = el || null;
+  if (!targetEl && fallbackKey) {
+    const escaped = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(fallbackKey) : fallbackKey.replace(/"/g, '\\"');
+    targetEl = document.querySelector(`[data-mv-key="${escaped}"]`) as HTMLElement | null;
+  }
+  if (!targetEl) return null;
+
+  const mediaEl = (
+    targetEl.matches('img, video')
+      ? targetEl
+      : targetEl.querySelector('img, video')
+  ) as (HTMLImageElement | HTMLVideoElement) | null;
+
+  const boxEl = mediaEl || targetEl;
+  const rect = boxEl.getBoundingClientRect();
+  if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+
+  const cs = window.getComputedStyle(targetEl);
+  const mediaCs = mediaEl ? window.getComputedStyle(mediaEl) : cs;
+  const rawRadius = mediaCs.borderRadius && mediaCs.borderRadius !== '0px' ? mediaCs.borderRadius : cs.borderRadius;
+  const isCircle = rawRadius === '50%' || parseFloat(rawRadius) >= Math.min(rect.width, rect.height) * 0.48;
+
+  let loadedSrc: string | undefined;
+  let aspectRatio: number | undefined;
+  if (mediaEl instanceof HTMLImageElement) {
+    if (mediaEl.complete && mediaEl.naturalWidth > 0) {
+      loadedSrc = mediaEl.currentSrc || mediaEl.src || undefined;
+      aspectRatio = mediaEl.naturalWidth / mediaEl.naturalHeight;
+    }
+  } else if (mediaEl instanceof HTMLVideoElement) {
+    if (mediaEl.videoWidth > 0 && mediaEl.videoHeight > 0) {
+      aspectRatio = mediaEl.videoWidth / mediaEl.videoHeight;
+      loadedSrc = mediaEl.currentSrc || mediaEl.src || undefined;
+    }
+  }
+
+  return {
+    left: rect.left,
+    top: rect.top,
+    width: rect.width,
+    height: rect.height,
+    borderRadius: rawRadius || '0px',
+    isCircle,
+    loadedSrc,
+    aspectRatio,
+  };
+};
+
 export interface MediaViewerItem {
   id: string;
   url: string;
@@ -34,6 +101,7 @@ export interface TelegramMediaViewerProps {
   sharedSecret?: string;
   showCarouselAlways?: boolean;
   isWindowMode?: boolean;
+  originRect?: MediaOriginRect | null;
   onClose: () => void;
   onGoToMessage?: (messageId: string) => void;
   onForwardMessage?: (messageId: string) => void;

@@ -8,6 +8,7 @@ import { cancelActiveMediaUpload } from './window/useChatAudioAndFiles';
 import { orbitFs } from './chatUtils';
 import { AnimatedVideoVolumeIcon } from './ChatIcons';
 import { useAppVisibility } from '../../utils/appVisibility';
+import { buildMediaMvKey } from './media-viewer/types';
 
 interface TelegramAlbumGridProps {
   items: MediaItem[];
@@ -15,7 +16,7 @@ interface TelegramAlbumGridProps {
   msg: Message;
   timeNode?: React.ReactNode;
   isOwn?: boolean;
-  onMediaClick: (index: number) => void;
+  onMediaClick: (index: number, e?: React.MouseEvent<HTMLElement>) => void;
   maxWidth?: number;
   customRadius?: string;
   chatId?: string;
@@ -36,7 +37,7 @@ const AlbumTile = memo(({
   item: MediaItem;
   itemIdx: number;
   sharedSecret: string | undefined;
-  onClick: () => void;
+  onClick: (e?: React.MouseEvent<HTMLElement>) => void;
   style: React.CSSProperties;
   isOwn?: boolean;
   msg: Message;
@@ -363,9 +364,9 @@ const AlbumTile = memo(({
   return (
     <div
       ref={containerRef}
-      onClick={() => {
-        console.log('[AlbumTile] Clicked tile:', { itemIdx, url: item.url, type: item.type, isVideo, hasBlobUrl: Boolean(blobUrl), isUploading });
-        onClick();
+      data-mv-key={item.url ? buildMediaMvKey(msg.id, item.url) : undefined}
+      onClick={(e) => {
+        onClick(e);
       }}
       className={`relative overflow-hidden cursor-pointer group ${isLoaded && mediaSrc ? 'bg-transparent' : 'bg-[var(--surface-muted,rgba(0,0,0,0.2))]'}`}
       style={{
@@ -905,7 +906,7 @@ export const TelegramAlbumGrid = memo(({
                       item={item}
                       itemIdx={itemIdx}
                       sharedSecret={sharedSecret}
-                      onClick={() => onMediaClick(itemIdx)}
+                      onClick={(e) => onMediaClick(itemIdx, e)}
                       style={{ width: '100%', height: '100%', borderRadius: tileRadius }}
                       isOwn={isOwn}
                       msg={msg}

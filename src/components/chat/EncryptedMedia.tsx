@@ -8,6 +8,7 @@ import { SmartGifPlayer } from './SmartGifPlayer';
 import { orbitFs } from './chatUtils';
 import { AnimatedVideoVolumeIcon } from './ChatIcons';
 import { useAppVisibility } from '../../utils/appVisibility';
+import { buildMediaMvKey } from './media-viewer/types';
 
 interface EncryptedMediaProps {
   url: string;
@@ -21,7 +22,7 @@ interface EncryptedMediaProps {
   timeNode?: React.ReactNode;
   isGif?: boolean;
   onContextMenu?: (e: React.MouseEvent, blobUrl: string) => void;
-  onClick?: () => void;
+  onClick?: (e?: React.MouseEvent<HTMLElement>) => void;
   isOwn?: boolean;
   fileSize?: number;
   preview?: string;
@@ -357,6 +358,7 @@ export const EncryptedMedia = memo(({
   return (
     <div
       ref={containerRef}
+      data-mv-key={url ? buildMediaMvKey(messageId, url) : undefined}
       style={{
         width: `min(${mediaSize.width}px, 100%)`,
         maxWidth: '100%',
@@ -486,8 +488,8 @@ export const EncryptedMedia = memo(({
         <div
           className="w-full h-full relative cursor-pointer group"
           style={{ borderRadius: 'inherit', overflow: 'hidden', WebkitMaskImage: '-webkit-radial-gradient(white, black)' }}
-          onClick={() => {
-            onClick?.();
+          onClick={(e) => {
+            onClick?.(e);
           }}
           onContextMenu={(e) => {
             e.preventDefault();

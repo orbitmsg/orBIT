@@ -54,7 +54,7 @@ export interface ChatMessageItemProps {
   memberAvatars: Record<string, string>;
   isMessagePinned: (msgOrId: any) => boolean;
   getDateLabel: (time: number) => string;
-  openMediaViewer: (url: string, msgId?: string, items?: MediaViewerItem[], index?: number) => void;
+  openMediaViewer: (url: string, msgId?: string, items?: MediaViewerItem[], index?: number, originEl?: HTMLElement | null) => void;
   triggerReactionMessage: (id: any, emoji: string) => void;
   triggerEditMessage: (index: number, newText: string) => void | Promise<void>;
   handleMessageClick: (e: React.MouseEvent, id: string) => void;
@@ -413,10 +413,10 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
           timeNode={timeBadge(m, isMessagePinned(m), !cleanGroupCaption)}
           customRadius={cRadius}
           isOwn={mIsOwn}
-          onMediaClick={(tileIdx) => {
+          onMediaClick={(tileIdx, e) => {
             const clicked = viewerItems[tileIdx];
             if (clicked) {
-              openMediaViewer(clicked.url, m.id, viewerItems, tileIdx);
+              openMediaViewer(clicked.url, m.id, viewerItems, tileIdx, e?.currentTarget || null);
             }
           }}
           maxWidth={440}
@@ -1085,7 +1085,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                     cancelActiveMediaUpload((msg as any).chatId || (msg as any).chat_id || activeChatId, msg.id);
                   }}
                   timeNode={!(msg.text?.trim() && msg.text.trim().replace(/^\[(?:Photo|GIF|Sticker|Video)\]\s*https?:\/\/[^\s]+$/i, '').trim()) ? timeBadge(msg, isMessagePinned(msg), true) : undefined}
-                  onClick={() => openMediaViewer(media.url!, msg.id)}
+                  onClick={(e) => openMediaViewer(media.url!, msg.id, undefined, undefined, e?.currentTarget || null)}
                   onContextMenu={(e: React.MouseEvent) => handleContextMenu(e, msg, isOwn)}
                 />
               </div>
@@ -1127,7 +1127,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                     cancelActiveMediaUpload((msg as any).chatId || (msg as any).chat_id || activeChatId, msg.id);
                   }}
                   timeNode={!(msg.text?.trim() && msg.text.trim().replace(/^\[(?:Photo|GIF|Sticker|Video)\]\s*https?:\/\/[^\s]+$/i, '').trim()) ? timeBadge(msg, isMessagePinned(msg), true) : undefined}
-                  onClick={() => openMediaViewer(media.url!, msg.id)}
+                  onClick={(e) => openMediaViewer(media.url!, msg.id, undefined, undefined, e?.currentTarget || null)}
                   onContextMenu={(e: React.MouseEvent) => handleContextMenu(e, msg, isOwn)}
                 />
               </div>

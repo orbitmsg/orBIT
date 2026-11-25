@@ -12,6 +12,7 @@ import { NicknameEditModal } from './SettingsScreen';
 import { EmojiAvatarModal } from '../settings/EmojiAvatarModal';
 import { AvatarCropperModal } from '../settings/AvatarCropperModal';
 import { TelegramMediaViewer } from './TelegramMediaViewer';
+import { type MediaOriginRect, captureOriginRect } from './media-viewer/types';
 import { QrCodeView } from './QrCodeView';
 import { handleScrollbarThumbMouseDown, handleScrollbarTrackMouseDown } from '../../utils/scrollbarDrag';
 import { mediaManager } from '../../services/mediaManager';
@@ -60,6 +61,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
   const [cropperModalOpen, setCropperModalOpen] = useState(false);
   const [cropperImageSrc, setCropperImageSrc] = useState<string | null>(null);
   const [isAvatarViewerOpen, setIsAvatarViewerOpen] = useState(false);
+  const [avatarOriginRect, setAvatarOriginRect] = useState<MediaOriginRect | null>(null);
   const [activeSection, setActiveSection] = useState<'main' | 'qrCode'>('main');
   const cameraBtnRef = useRef<HTMLButtonElement>(null);
   const [menuPos, setMenuPos] = useState({ top: 0, left: 0 });
@@ -634,40 +636,10 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                               boxShadow: 'none',
                               flexShrink: 0,
                             }}
-                            onClick={() => {
+                            onClick={(e) => {
                               if (avatarUrl) {
-                                const orbita = (window as any).orbita;
-                                const myUid = useAuthStore.getState().userId;
-                                const myNick = useAuthStore.getState().nickname || nickname;
-                                const avatarThumb = optimizeAvatarUrl(avatarUrl, 128) || avatarUrl;
-                                const avatarBlur = optimizeAvatarUrl(avatarUrl, 64) || avatarUrl;
-                                if (orbita?.openMediaWindow) {
-                                  orbita.openMediaWindow({
-                                    items: [{
-                                      id: `my_avatar_${avatarUrl || ''}`,
-                                      url: avatarUrl,
-                                      directUrl: avatarUrl,
-                                      type: 'photo',
-                                      width: 600,
-                                      height: 600,
-                                      name: `${myNick || 'Avatar'}.png`,
-                                      sender: myNick || 'Я',
-                                      senderId: myUid,
-                                      isOwn: true,
-                                      time: Date.now(),
-                                      preview: avatarThumb,
-                                      thumbnail: avatarThumb,
-                                      blurPreview: avatarBlur,
-                                      isAvatar: true,
-                                    }],
-                                    initialIndex: 0,
-                                    usersById: useChatStore.getState().usersById,
-                                    myUserId: myUid,
-                                    myNickname: myNick,
-                                  });
-                                } else {
-                                  setIsAvatarViewerOpen(true);
-                                }
+                                setAvatarOriginRect(captureOriginRect(e.currentTarget));
+                                setIsAvatarViewerOpen(true);
                               }
                             }}
                           >
@@ -1146,7 +1118,11 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                 }]}
                 initialIndex={0}
                 showCarouselAlways={false}
-                onClose={() => setIsAvatarViewerOpen(false)}
+                originRect={avatarOriginRect}
+                onClose={() => {
+                  setIsAvatarViewerOpen(false);
+                  setAvatarOriginRect(null);
+                }}
               />
             )}
           </motion.div>

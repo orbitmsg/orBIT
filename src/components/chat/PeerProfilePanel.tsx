@@ -13,6 +13,7 @@ import { OnlineIndicator } from '../common/OnlineIndicator';
 import { VerifiedBadge } from '../common/VerifiedBadge';
 import { DeveloperBadge } from '../ui/DeveloperBadge';
 import { TelegramMediaViewer, type MediaViewerItem } from './TelegramMediaViewer';
+import { type MediaOriginRect, captureOriginRect } from './media-viewer/types';
 import { resolveProfileId } from './profile/resolveProfileId';
 
 export interface PeerProfilePanelProps {
@@ -27,7 +28,8 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
     isOpen: boolean;
     items: MediaViewerItem[];
     initialIndex: number;
-  }>({ isOpen: false, items: [], initialIndex: 0 });
+    originRect?: MediaOriginRect | null;
+  }>({ isOpen: false, items: [], initialIndex: 0, originRect: null });
   const completedFetchKeysRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -195,7 +197,7 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
     [t]
   );
 
-  const handleOpenAvatar = useCallback(() => {
+  const handleOpenAvatar = useCallback((e?: React.MouseEvent<HTMLElement>) => {
     if (!effectiveChat) return;
     const avatarUrl =
       effectiveChat.id === 'system_support'
@@ -238,24 +240,11 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
       },
     ];
 
-    const orbita = (window as any).orbita;
-    if (orbita?.openMediaWindow) {
-      orbita.openMediaWindow({
-        items: avatarItems,
-        initialIndex: 0,
-        sharedSecret: effectiveChat.sharedSecret,
-        chatId: effectiveChat.id,
-        usersById,
-        myUserId,
-        myNickname,
-      });
-      return;
-    }
-
     setAvatarViewerState({
       isOpen: true,
       items: avatarItems,
       initialIndex: 0,
+      originRect: captureOriginRect(e?.currentTarget || null),
     });
   }, [effectiveChat]);
 
@@ -691,7 +680,8 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
         initialIndex={avatarViewerState.initialIndex}
         sharedSecret={effectiveChat.sharedSecret}
         showCarouselAlways={true}
-        onClose={() => setAvatarViewerState({ isOpen: false, items: [], initialIndex: 0 })}
+        originRect={avatarViewerState.originRect}
+        onClose={() => setAvatarViewerState({ isOpen: false, items: [], initialIndex: 0, originRect: null })}
       />
     )}
     </>

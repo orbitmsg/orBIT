@@ -6,6 +6,7 @@ import { useChatStore, type Message } from '../../../store/useChatStore';
 import { mediaManager } from '../../../services/mediaManager';
 import { ActionConfirmModal, type ConfirmActionType } from '../../common/ActionConfirmModal';
 import { type MediaViewerItem } from '../TelegramMediaViewer';
+import { type MediaOriginRect } from '../media-viewer/types';
 import { type AttachedFile } from '../FileAttachmentModal';
 import { MessageContextMenu, type ContextMenuState } from '../MessageContextMenu';
 import { AddGroupMemberModal } from '../AddGroupMemberModal';
@@ -39,11 +40,13 @@ export interface ChatWindowModalsProps {
     isOpen: boolean;
     initialIndex: number;
     customItems?: MediaViewerItem[];
+    originRect?: MediaOriginRect | null;
   };
   setMediaViewerState: React.Dispatch<React.SetStateAction<{
     isOpen: boolean;
     initialIndex: number;
     customItems?: MediaViewerItem[];
+    originRect?: MediaOriginRect | null;
   }>>;
   chatMediaViewerItems: MediaViewerItem[];
   sharedSecret?: string | null;
@@ -202,12 +205,13 @@ export const ChatWindowModals: React.FC<ChatWindowModalsProps> = ({
 
         {mediaViewerState.isOpen && (
           <TelegramMediaViewer
-            key={`${mediaViewerState.customItems?.[0]?.url || chatMediaViewerItems[0]?.url || ''}_${mediaViewerState.initialIndex}`}
+            key="chat-in-window-media-viewer"
             isOpen={mediaViewerState.isOpen}
             items={mediaViewerState.customItems || chatMediaViewerItems}
             initialIndex={mediaViewerState.initialIndex}
             sharedSecret={sharedSecret ?? undefined}
-            onClose={() => setMediaViewerState((prev) => ({ ...prev, isOpen: false, customItems: [] }))}
+            originRect={mediaViewerState.originRect}
+            onClose={() => setMediaViewerState((prev) => ({ ...prev, isOpen: false, customItems: [], originRect: null }))}
             onGoToMessage={handleMediaGoToMessage}
             onForwardMessage={handleMediaForwardMessage}
             onDeleteMessage={handleMediaDeleteMessage}

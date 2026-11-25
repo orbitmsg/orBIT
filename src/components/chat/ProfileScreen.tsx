@@ -26,6 +26,7 @@ import { getOrbitaMediaUrl } from '../../lib/media-utils';
 import { mediaManager } from '../../services/mediaManager';
 import { useShallow } from 'zustand/react/shallow';
 import { TelegramMediaViewer, type MediaViewerItem } from './TelegramMediaViewer';
+import { type MediaOriginRect, captureOriginRect } from './media-viewer/types';
 import {
   type MediaGridItem,
   type ProfileScreenProps,
@@ -52,10 +53,12 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     isOpen: boolean;
     items: MediaViewerItem[];
     initialIndex: number;
+    originRect?: MediaOriginRect | null;
   }>({
     isOpen: false,
     items: [],
     initialIndex: 0,
+    originRect: null,
   });
 
   const [isResettingLink, setIsResettingLink] = useState(false);
@@ -845,26 +848,16 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     toggleChatMuted(chatId);
   }, [chatId, toggleChatMuted]);
 
-  const openViewerItems = useCallback((items: MediaViewerItem[], initialIndex: number) => {
-    const orbita = (window as any).orbita;
-    if (orbita?.openMediaWindow) {
-      orbita.openMediaWindow({
-        items,
-        initialIndex,
-        sharedSecret: chat?.sharedSecret,
-        chatId: chat?.id,
-        usersById: useChatStore.getState().usersById,
-        myUserId: useAuthStore.getState().userId,
-        myNickname: useAuthStore.getState().nickname,
-      });
-      return;
-    }
+  const openViewerItems = useCallback((items: MediaViewerItem[], initialIndex: number, originEl?: HTMLElement | null) => {
+    const activeItem = items[initialIndex];
+    const originRect = captureOriginRect(originEl, activeItem?.id);
     setViewerState({
       isOpen: true,
       items,
       initialIndex,
+      originRect,
     });
-  }, [chat]);
+  }, []);
 
   const handleMediaClick = useCallback((clickedItem: MediaGridItem, itemsList: MediaGridItem[]) => {
     const usersById = useChatStore.getState().usersById || {};
@@ -924,7 +917,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           ? t('userStatus.online')
           : formatLastSeen(chat.lastSeen, t);
 
-  const openAvatarLightbox = () => {
+  const openAvatarLightbox = (originEl?: HTMLElement | null) => {
     if (!chat.avatarUrl) return;
     const isNotes = chatId === 'notes';
     const avatarSenderId = isNotes ? myUserId : (chat.peerCode || (chat.id && chat.id.length === 36 ? chat.id : undefined));
@@ -948,7 +941,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
       blurPreview: avatarBlur,
       isAvatar: true,
     }];
-    openViewerItems(avatarItems, 0);
+    openViewerItems(avatarItems, 0, originEl);
   };
 
   const renderMainContent = () => (
@@ -979,12 +972,12 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           transition: 'width 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.28s cubic-bezier(0.22, 1, 0.36, 1), margin 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
           zIndex: 10,
         }}
-        onClick={() => {
+        onClick={(e) => {
           if (!hasExpandableAvatar) return;
           if (!isAvatarExpanded) {
             setIsAvatarExpanded(true);
           } else {
-            openAvatarLightbox();
+            openAvatarLightbox(e.currentTarget);
           }
         }}
       >
@@ -1008,8 +1001,8 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                 left: 0,
                 right: 0,
                 bottom: 0,
-                height: '120px',
-                background: 'linear-gradient(0deg, rgba(0, 0, 0, 0.65) 0%, rgba(0, 0, 0, 0) 100%)',
+                height: statusText ? '58px' : '44px',
+                background: 'linear-gradient(to top, rgba(0, 0, 0, 0.56) 0%, rgba(0, 0, 0, 0.30) 50%, rgba(0, 0, 0, 0) 100%)',
                 pointerEvents: 'none',
               }}
             />
@@ -1632,7 +1625,8 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           initialIndex={viewerState.initialIndex}
           sharedSecret={chat.sharedSecret}
           showCarouselAlways={true}
-          onClose={() => setViewerState({ isOpen: false, items: [], initialIndex: 0 })}
+          originRect={viewerState.originRect}
+          onClose={() => setViewerState({ isOpen: false, items: [], initialIndex: 0, originRect: null })}
         />
       )}
 

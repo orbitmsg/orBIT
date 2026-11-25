@@ -3,7 +3,7 @@ import { useAudioStore } from '../../store/useAudioStore';
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { AudioQueueMenu } from './AudioQueueMenu';
-import { AudioVolumePopover, AudioOrderPopover, AudioSpeedPopover } from './AudioControlsPopups';
+import { AudioVolumePopover, AudioOrderPopover } from './AudioControlsPopups';
 import { SmoothPlayPauseIcon } from './SmoothPlayPauseIcon';
 import { appVisibility } from '../../utils/appVisibility';
 
@@ -36,7 +36,6 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
   const play = useAudioStore((state) => state.play);
   const next = useAudioStore((state) => state.next);
   const previous = useAudioStore((state) => state.previous);
-  const toggleRepeat = useAudioStore((state) => state.toggleRepeat);
   const clearQueue = useAudioStore((state) => state.clearQueue);
 
   const progressRef = useRef<HTMLDivElement>(null);
@@ -57,11 +56,9 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
 
   const [isVolumeOpen, setIsVolumeOpen] = useState(false);
   const [isOrderOpen, setIsOrderOpen] = useState(false);
-  const [isSpeedOpen, setIsSpeedOpen] = useState(false);
 
   const volumeBtnRef = useRef<HTMLButtonElement>(null);
   const orderBtnRef = useRef<HTMLButtonElement>(null);
-  const speedBtnRef = useRef<HTMLButtonElement>(null);
   const volumeOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const volumeCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -277,7 +274,6 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
       volumeOpenTimerRef.current = setTimeout(() => {
         setIsVolumeOpen(true);
         setIsOrderOpen(false);
-        setIsSpeedOpen(false);
       }, 250);
     }
   }, [isVolumeOpen]);
@@ -335,7 +331,6 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
     setIsMenuOpen(true);
     setIsVolumeOpen(false);
     setIsOrderOpen(false);
-    setIsSpeedOpen(false);
   };
 
   const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -352,10 +347,9 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
     setIsMenuOpen(true);
     setIsVolumeOpen(false);
     setIsOrderOpen(false);
-    setIsSpeedOpen(false);
   };
 
-  const isOrderActive = isReverseOrder || shuffle;
+  const isOrderActive = isReverseOrder || shuffle || repeat !== 'none';
 
   const isVoice = Boolean(
     currentTrack?.mediaType === 'voice' ||
@@ -457,12 +451,9 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
                 if (isPlaying) pause();
                 else play();
               }}
-              className="player-control rounded-full flex items-center justify-center flex-shrink-0 border-none cursor-pointer transition-transform active:scale-95"
+              className="player-control tg-btn-icon w-9 h-9 rounded-full flex-shrink-0"
               style={{
-                width: 34,
-                height: 34,
                 color: 'var(--player-accent)',
-                backgroundColor: 'color-mix(in srgb, var(--accent-color) 16%, transparent)',
               }}
             >
               <SmoothPlayPauseIcon isPlaying={isPlaying} size={20} fill="currentColor" />
@@ -523,9 +514,8 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
                 clearVolumeTimers();
                 setIsVolumeOpen(!isVolumeOpen);
                 setIsOrderOpen(false);
-                setIsSpeedOpen(false);
               }}
-              className="player-control tg-btn-icon w-8 h-8 rounded-full flex-shrink-0"
+              className="player-control tg-btn-icon w-9 h-9 rounded-full flex-shrink-0"
               style={{
                 color: isVolumeOpen ? 'var(--player-accent)' : 'var(--text-dim)',
               }}
@@ -533,18 +523,18 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
               onMouseLeave={handleVolumeMouseLeave}
             >
               {volume === 0 ? (
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
                   <line x1="23" y1="9" x2="17" y2="15"/>
                   <line x1="17" y1="9" x2="23" y2="15"/>
                 </svg>
               ) : volume < 0.5 ? (
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
                   <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
                 </svg>
               ) : (
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
                   <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
                   <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
@@ -555,94 +545,38 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
             <button
               ref={orderBtnRef}
               type="button"
-              aria-label={shuffle ? t('audioPlayer.shuffle', 'Случайный') : t('audioPlayer.playback_order', 'Порядок воспроизведения')}
+              aria-label={t('audioPlayer.playback_order', 'Порядок воспроизведения')}
               onClick={(e) => {
                 e.stopPropagation();
                 setIsOrderOpen(!isOrderOpen);
                 setIsVolumeOpen(false);
-                setIsSpeedOpen(false);
               }}
-              className="player-control tg-btn-icon w-8 h-8 rounded-full flex-shrink-0"
+              className="player-control tg-btn-icon w-9 h-9 rounded-full flex-shrink-0"
               style={{
                 color: isOrderActive || isOrderOpen ? 'var(--player-accent)' : 'var(--text-dim)',
               }}
             >
               {shuffle ? (
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <polyline points="16 3 21 3 21 8"/>
                   <line x1="4" y1="20" x2="21" y2="3"/>
                   <polyline points="21 16 21 21 16 21"/>
                   <line x1="15" y1="15" x2="21" y2="21"/>
                   <line x1="4" y1="4" x2="9" y2="9"/>
                 </svg>
+              ) : repeat !== 'none' ? (
+                <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="17 1 21 5 17 9"/>
+                  <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+                  <polyline points="7 23 3 19 7 15"/>
+                  <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+                </svg>
               ) : (
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="17 3 21 7 17 11"/>
-                  <line x1="21" y1="7" x2="9" y2="7"/>
-                  <polyline points="7 21 3 17 7 13"/>
-                  <line x1="3" y1="17" x2="15" y2="17"/>
+                <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M7 20V4m0 0L3 8m4-4l4 4"/>
+                  <path d="M17 4v16m0 0l4-4m-4 4l-4-4"/>
                 </svg>
               )}
-            </button>
-
-            <button
-              type="button"
-              aria-label={
-                repeat === 'one'
-                  ? t('audioPlayer.repeat_one', 'Повторять один трек')
-                  : repeat === 'all'
-                    ? t('audioPlayer.repeat_all', 'Повторять список')
-                    : t('audioPlayer.repeat_none', 'Без повтора')
-              }
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleRepeat();
-              }}
-              className="player-control tg-btn-icon w-8 h-8 rounded-full flex-shrink-0 relative"
-              style={{
-                color: repeat !== 'none' ? 'var(--player-accent)' : 'var(--text-dim)',
-              }}
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="17 1 21 5 17 9"/>
-                <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
-                <polyline points="7 23 3 19 7 15"/>
-                <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
-              </svg>
-              {repeat === 'one' && (
-                <span
-                  style={{
-                    position: 'absolute',
-                    top: '4px',
-                    right: '4px',
-                    fontSize: '9px',
-                    fontWeight: 700,
-                    lineHeight: 1,
-                    color: 'var(--player-accent)',
-                  }}
-                >
-                  1
-                </span>
-              )}
-            </button>
-
-            <button
-              ref={speedBtnRef}
-              type="button"
-              aria-label={t('audioPlayer.playback_speed', 'Скорость воспроизведения')}
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsSpeedOpen(!isSpeedOpen);
-                setIsVolumeOpen(false);
-                setIsOrderOpen(false);
-              }}
-              className="player-control tg-btn-icon h-8 px-2 rounded-full flex-shrink-0 text-[12px] font-bold tabular-nums"
-              style={{
-                minWidth: 32,
-                color: playbackRate !== 1 || isSpeedOpen ? 'var(--player-accent)' : 'var(--text-dim)',
-              }}
-            >
-              {playbackRate === 1 ? '1X' : `${playbackRate.toFixed(1)}X`}
             </button>
 
             <button
@@ -652,12 +586,12 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
                 e.stopPropagation();
                 clearQueue();
               }}
-              className="player-control tg-btn-icon w-8 h-8 rounded-full flex-shrink-0"
+              className="player-control tg-btn-icon w-9 h-9 rounded-full flex-shrink-0"
               style={{
                 color: 'var(--text-dim)',
               }}
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24">
+              <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24">
                 <path fill="currentColor" d="M6.4 19L5 17.6l5.6-5.6L5 6.4L6.4 5l5.6 5.6L17.6 5L19 6.4L13.4 12l5.6 5.6l-1.4 1.4l-5.6-5.6z"/>
               </svg>
             </button>
@@ -729,13 +663,6 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
         <AudioOrderPopover
           anchorRect={orderBtnRef.current?.getBoundingClientRect() || null}
           onClose={() => setIsOrderOpen(false)}
-        />
-      )}
-
-      {isSpeedOpen && (
-        <AudioSpeedPopover
-          anchorRect={speedBtnRef.current?.getBoundingClientRect() || null}
-          onClose={() => setIsSpeedOpen(false)}
         />
       )}
 

@@ -110,10 +110,12 @@ export const AudioVolumePopover: React.FC<AudioVolumePopoverProps> = ({ anchorRe
         top: `${top}px`,
         width: '32px',
         height: '110px',
-        backgroundColor: 'var(--md-surface, var(--bg-secondary))',
-        borderRadius: '8px',
-        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.22)',
-        border: '1px solid var(--border-color)',
+        backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+        backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+        WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+        borderRadius: '14px',
+        boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.35))',
+        border: 'none',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -181,8 +183,10 @@ export const AudioOrderPopover: React.FC<PopupProps> = ({ anchorRect, onClose })
   const { t } = useTranslation();
   const isReverseOrder = useAudioStore((s) => s.isReverseOrder);
   const shuffle = useAudioStore((s) => s.shuffle);
+  const repeat = useAudioStore((s) => s.repeat);
   const toggleReverseOrder = useAudioStore((s) => s.toggleReverseOrder);
   const toggleShuffle = useAudioStore((s) => s.toggleShuffle);
+  const setRepeat = useAudioStore((s) => s.setRepeat);
 
   const popoverRef = useRef<HTMLDivElement>(null);
 
@@ -198,11 +202,11 @@ export const AudioOrderPopover: React.FC<PopupProps> = ({ anchorRect, onClose })
 
   if (!anchorRect) return null;
 
-  const width = 150;
+  const width = 200;
   let left = anchorRect.left + anchorRect.width / 2 - width / 2;
   if (left + width > window.innerWidth - 10) left = window.innerWidth - width - 10;
   if (left < 10) left = 10;
-  const top = anchorRect.bottom + 6;
+  const top = anchorRect.bottom + 8;
 
   return createPortal(
     <div
@@ -213,47 +217,62 @@ export const AudioOrderPopover: React.FC<PopupProps> = ({ anchorRect, onClose })
         left: `${left}px`,
         top: `${top}px`,
         width: `${width}px`,
-        backgroundColor: 'var(--md-surface, var(--bg-secondary))',
-        borderRadius: '10px',
-        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.22)',
-        border: '1px solid var(--border-color)',
-        padding: '4px 0',
+        backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+        backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+        WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+        borderRadius: '14px',
+        boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.35))',
+        border: 'none',
+        padding: '4px',
         zIndex: 1000,
         overflow: 'hidden',
         userSelect: 'none',
         WebkitUserSelect: 'none',
         display: 'flex',
         flexDirection: 'column',
+        gap: '2px',
       }}
       onClick={(e) => e.stopPropagation()}
     >
+      <button
+        type="button"
+        aria-label={t('audioPlayer.shuffle', 'Случайный')}
+        onClick={() => {
+          toggleShuffle();
+        }}
+        className="tg-btn-menu-item flex items-center gap-2.5 px-2.5 h-8 rounded-[10px] text-[13px] w-full text-left"
+        style={{
+          backgroundColor: shuffle ? 'color-mix(in srgb, var(--accent-color) 14%, transparent)' : 'transparent',
+          color: shuffle ? 'var(--accent-text, var(--accent-color))' : 'var(--text-main)',
+        }}
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+          <polyline points="16 3 21 3 21 8"/>
+          <line x1="4" y1="20" x2="21" y2="3"/>
+          <polyline points="21 16 21 21 16 21"/>
+          <line x1="15" y1="15" x2="21" y2="21"/>
+          <line x1="4" y1="4" x2="9" y2="9"/>
+        </svg>
+        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {t('audioPlayer.shuffle', 'Случайный')}
+        </span>
+        {shuffle && (
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+        )}
+      </button>
+
       <button
         type="button"
         aria-label={t('audioPlayer.reverse_order', 'Обратный')}
         onClick={() => {
           toggleReverseOrder();
         }}
+        className="tg-btn-menu-item flex items-center gap-2.5 px-2.5 h-8 rounded-[10px] text-[13px] w-full text-left"
         style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '10px',
-          padding: '7px 12px',
-          borderRadius: 0,
           backgroundColor: isReverseOrder ? 'color-mix(in srgb, var(--accent-color) 14%, transparent)' : 'transparent',
-          border: 'none',
           color: isReverseOrder ? 'var(--accent-text, var(--accent-color))' : 'var(--text-main)',
-          fontSize: '13px',
-          cursor: 'pointer',
-          textAlign: 'left',
-          width: '100%',
-          transition: 'background 0.15s',
-          whiteSpace: 'nowrap',
-        }}
-        onMouseEnter={(e) => {
-          if (!isReverseOrder) e.currentTarget.style.backgroundColor = 'var(--surface-hover, var(--surface-container-soft))';
-        }}
-        onMouseLeave={(e) => {
-          if (!isReverseOrder) e.currentTarget.style.backgroundColor = 'transparent';
         }}
       >
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
@@ -272,46 +291,58 @@ export const AudioOrderPopover: React.FC<PopupProps> = ({ anchorRect, onClose })
         )}
       </button>
 
+      <div style={{ height: '1px', backgroundColor: 'var(--border-color, rgba(255, 255, 255, 0.08))', margin: '2px 6px' }} />
+
       <button
         type="button"
-        aria-label={t('audioPlayer.shuffle', 'Случайный')}
+        aria-label={t('audioPlayer.repeat_all', 'Повторять список')}
         onClick={() => {
-          toggleShuffle();
+          setRepeat(repeat === 'all' ? 'none' : 'all');
         }}
+        className="tg-btn-menu-item flex items-center gap-2.5 px-2.5 h-8 rounded-[10px] text-[13px] w-full text-left"
         style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '10px',
-          padding: '7px 12px',
-          borderRadius: 0,
-          backgroundColor: shuffle ? 'color-mix(in srgb, var(--accent-color) 14%, transparent)' : 'transparent',
-          border: 'none',
-          color: shuffle ? 'var(--accent-text, var(--accent-color))' : 'var(--text-main)',
-          fontSize: '13px',
-          cursor: 'pointer',
-          textAlign: 'left',
-          width: '100%',
-          transition: 'background 0.15s',
-          whiteSpace: 'nowrap',
-        }}
-        onMouseEnter={(e) => {
-          if (!shuffle) e.currentTarget.style.backgroundColor = 'var(--surface-hover, var(--surface-container-soft))';
-        }}
-        onMouseLeave={(e) => {
-          if (!shuffle) e.currentTarget.style.backgroundColor = 'transparent';
+          backgroundColor: repeat === 'all' ? 'color-mix(in srgb, var(--accent-color) 14%, transparent)' : 'transparent',
+          color: repeat === 'all' ? 'var(--accent-text, var(--accent-color))' : 'var(--text-main)',
         }}
       >
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-          <polyline points="16 3 21 3 21 8"/>
-          <line x1="4" y1="20" x2="21" y2="3"/>
-          <polyline points="21 16 21 21 16 21"/>
-          <line x1="15" y1="15" x2="21" y2="21"/>
-          <line x1="4" y1="4" x2="9" y2="9"/>
+          <polyline points="17 1 21 5 17 9"/>
+          <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+          <polyline points="7 23 3 19 7 15"/>
+          <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
         </svg>
         <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {t('audioPlayer.shuffle', 'Случайный')}
+          {t('audioPlayer.repeat_all', 'Повторять список')}
         </span>
-        {shuffle && (
+        {repeat === 'all' && (
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+        )}
+      </button>
+
+      <button
+        type="button"
+        aria-label={t('audioPlayer.repeat_one', 'Повторять один трек')}
+        onClick={() => {
+          setRepeat(repeat === 'one' ? 'none' : 'one');
+        }}
+        className="tg-btn-menu-item flex items-center gap-2.5 px-2.5 h-8 rounded-[10px] text-[13px] w-full text-left"
+        style={{
+          backgroundColor: repeat === 'one' ? 'color-mix(in srgb, var(--accent-color) 14%, transparent)' : 'transparent',
+          color: repeat === 'one' ? 'var(--accent-text, var(--accent-color))' : 'var(--text-main)',
+        }}
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+          <polyline points="17 1 21 5 17 9"/>
+          <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+          <polyline points="7 23 3 19 7 15"/>
+          <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+        </svg>
+        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {t('audioPlayer.repeat_one', 'Повторять один трек')}
+        </span>
+        {repeat === 'one' && (
           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
             <polyline points="20 6 9 17 4 12"/>
           </svg>

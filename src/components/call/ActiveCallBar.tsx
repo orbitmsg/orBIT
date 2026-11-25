@@ -39,14 +39,17 @@ export const ActiveCallBar: React.FC<ActiveCallBarProps> = ({ className = '', st
 
   return (
     <div
-      className={`active-call-header-bar flex items-center justify-between select-none cursor-pointer relative flex-shrink-0 ${className}`}
+      className={`active-call-header-bar flex items-center justify-between select-none cursor-pointer relative flex-shrink-0 pointer-events-auto ${className}`}
       style={{
-        height: '42px',
-        width: 'calc(100% - 20px)',
-        margin: '0 10px 8px 10px',
+        height: '48px',
+        minHeight: '48px',
+        maxWidth: '720px',
+        width: '100%',
+        margin: '6px auto 0 auto',
         background: 'transparent',
         border: 'none',
-        borderRadius: '10px',
+        borderRadius: '9999px',
+        boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.35))',
         overflow: 'hidden',
         ...style,
       }}
@@ -61,9 +64,10 @@ export const ActiveCallBar: React.FC<ActiveCallBarProps> = ({ className = '', st
         className="w-full h-full flex items-center justify-between relative"
         style={{
           background: gradientBackground,
-          borderRadius: '10px',
+          borderRadius: 'inherit',
           overflow: 'hidden',
           position: 'relative',
+          padding: '0 6px',
           transition: 'background 0.3s ease',
         }}
       >

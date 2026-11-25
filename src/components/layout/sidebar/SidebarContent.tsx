@@ -187,7 +187,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
 
   return (
     <div className={isMobileView ? 'flex flex-col h-full gap-2 p-2' : 'flex flex-col h-full'}>
-      {isMobileView && !activeChatId && (isCallMinimized ? <CallMiniPlayer /> : <GlobalAudioPlayer />)}
+      {isMobileView && !activeChatId && (isCallMinimized ? <CallMiniPlayer isMobileView={true} /> : <GlobalAudioPlayer isMobileView={true} />)}
 
       {isViewingArchive && (
         <div

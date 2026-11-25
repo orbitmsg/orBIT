@@ -336,7 +336,8 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           style={{
             maxWidth: isMobileView ? '100%' : '720px',
             width: '100%',
-            margin: '4px auto 8px auto',
+            margin: isMobileView ? '0 auto' : '6px auto 0 auto',
+            ...(isMobileView ? { borderRadius: 0 } : {}),
           }}
         />
       )}

@@ -1346,8 +1346,6 @@ export const MainLayout = () => {
         className="flex flex-1 min-w-0 relative z-10 flex-col"
         style={{ backgroundColor: 'transparent', gap: 0, padding: 0, margin: 0 }}
       >
-        {!(isMobileView && !activeChatId) && (isCallMinimized ? <CallMiniPlayer /> : <GlobalAudioPlayer />)}
-
         {(!isMobileView || activeChatId) && (
           <div
             className="flex-1 flex min-h-0 min-w-0 flex-row overflow-hidden relative"
@@ -1368,7 +1366,8 @@ export const MainLayout = () => {
                 willChange: 'transform',
               }}
             >
-              <div className="flex flex-col h-full relative">
+              {!(isMobileView && !activeChatId) && (isCallMinimized ? <CallMiniPlayer isMobileView={isMobileView} /> : <GlobalAudioPlayer isMobileView={isMobileView} />)}
+              <div className="flex flex-col flex-1 min-h-0 relative">
                 <div className="relative flex flex-col flex-1 min-h-0">
                   {currentView === 'explore' ? (
                     <ExploreLobbiesView />
@@ -1379,7 +1378,9 @@ export const MainLayout = () => {
                     />
                   ) : (
                     <>
-                      <ActiveCallBar />
+                      <div style={{ padding: isMobileView ? 0 : '8px 16px 0 16px', boxSizing: 'border-box', width: '100%' }}>
+                        <ActiveCallBar style={{ margin: '0 auto', ...(isMobileView ? { borderRadius: 0 } : {}) }} />
+                      </div>
                       <ChatPlaceholder
                         onConnectRequest={handleConnectRequest}
                         onAcceptFriendRequest={handleAcceptFriendRequest}

@@ -14,7 +14,11 @@ const formatTime = (seconds: number) => {
   return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 };
 
-export const GlobalAudioPlayer = () => {
+interface GlobalAudioPlayerProps {
+  isMobileView?: boolean;
+}
+
+export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerProps) => {
   const { t } = useTranslation();
   const currentTrack = useAudioStore((state) => state.currentTrack);
   const isPlaying = useAudioStore((state) => state.isPlaying);
@@ -374,48 +378,59 @@ export const GlobalAudioPlayer = () => {
 
   return (
     <div
-      ref={playerRef}
-      className="global-audio-player flex-shrink-0 flex flex-col select-none"
-      onClick={handleOpenMenu}
-      onContextMenu={handleContextMenu}
+      className="w-full flex-shrink-0 pointer-events-none select-none"
       style={{
-        height: '38px',
-        backgroundColor: 'var(--player-bg)',
-        borderRadius: '18px',
-        borderBottom: 'none',
-        overflow: 'hidden',
-        position: 'relative',
-        zIndex: 10,
-        willChange: 'transform',
-        transform: 'translateZ(0)',
-        userSelect: 'none',
-        WebkitUserSelect: 'none',
+        padding: isMobileView ? 0 : '8px 16px 0 16px',
+        boxSizing: 'border-box',
       }}
     >
-      <style>{`
-        .global-audio-player {
-          --player-bg: var(--chat-list-bg, var(--bg-secondary, #2b2d31));
-          --player-accent: var(--accent-text, var(--accent-light, var(--accent-color)));
-          --player-progress: var(--accent-color);
-          --player-track-bg: color-mix(in srgb, var(--text-dim, #949ba4) 28%, transparent);
-        }
-        [data-theme="light"] .global-audio-player,
-        [data-theme-light="true"] .global-audio-player {
-          --player-bg: var(--chat-list-bg, var(--bg-secondary));
-          --player-accent: var(--accent-text, var(--accent-color));
-          --player-progress: var(--accent-color);
-          --player-track-bg: color-mix(in srgb, var(--text-dim, #6e6e73) 28%, transparent);
-        }
-        .global-audio-player,
-        .global-audio-player * {
-          -webkit-user-select: none !important;
-          -moz-user-select: none !important;
-          -ms-user-select: none !important;
-          user-select: none !important;
-          -webkit-user-drag: none !important;
-        }
-      `}</style>
-      <div className="flex items-center gap-1.5" style={{ height: '34px', padding: '0 14px' }}>
+      <div
+        ref={playerRef}
+        className="global-audio-player flex items-center w-full select-none pointer-events-auto relative"
+        onClick={handleOpenMenu}
+        onContextMenu={handleContextMenu}
+        style={{
+          maxWidth: isMobileView ? '100%' : '720px',
+          width: '100%',
+          margin: '0 auto',
+          height: '48px',
+          minHeight: '48px',
+          backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+          backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+          WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+          boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.35))',
+          borderRadius: isMobileView ? '16px' : '9999px',
+          border: 'none',
+          overflow: 'hidden',
+          position: 'relative',
+          zIndex: 10,
+          boxSizing: 'border-box',
+          userSelect: 'none',
+          WebkitUserSelect: 'none',
+        }}
+      >
+        <style>{`
+          .global-audio-player {
+            --player-accent: var(--accent-text, var(--accent-light, var(--accent-color)));
+            --player-progress: var(--accent-color);
+            --player-track-bg: color-mix(in srgb, var(--text-dim, #949ba4) 28%, transparent);
+          }
+          [data-theme="light"] .global-audio-player,
+          [data-theme-light="true"] .global-audio-player {
+            --player-accent: var(--accent-text, var(--accent-color));
+            --player-progress: var(--accent-color);
+            --player-track-bg: color-mix(in srgb, var(--text-dim, #6e6e73) 28%, transparent);
+          }
+          .global-audio-player,
+          .global-audio-player * {
+            -webkit-user-select: none !important;
+            -moz-user-select: none !important;
+            -ms-user-select: none !important;
+            user-select: none !important;
+            -webkit-user-drag: none !important;
+          }
+        `}</style>
+        <div className="flex items-center gap-1.5 w-full h-full" style={{ padding: '0 18px' }}>
         <button
           type="button"
           aria-label={t('audioPlayer.previous_track', 'Предыдущий трек')}
@@ -742,8 +757,8 @@ export const GlobalAudioPlayer = () => {
         style={{
           position: 'absolute',
           bottom: 0,
-          left: '18px',
-          right: '18px',
+          left: '22px',
+          right: '22px',
           height: '8px',
           paddingBottom: '2px',
           display: 'flex',
@@ -817,6 +832,7 @@ export const GlobalAudioPlayer = () => {
         />,
         document.body
       )}
+      </div>
     </div>
   );
 };

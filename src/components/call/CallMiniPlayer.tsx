@@ -3,7 +3,11 @@ import { useChatStore } from '../../store/useChatStore';
 import { useTranslation } from 'react-i18next';
 import { Mic, MicOff } from 'lucide-react';
 
-export const CallMiniPlayer = () => {
+interface CallMiniPlayerProps {
+  isMobileView?: boolean;
+}
+
+export const CallMiniPlayer = ({ isMobileView = false }: CallMiniPlayerProps) => {
   const { t } = useTranslation();
   const activeCall = useCallStore((state) => state.activeCall);
   const callState = useCallStore((state) => state.callState);
@@ -35,49 +39,57 @@ export const CallMiniPlayer = () => {
 
   return (
     <div
-      onClick={() => setMinimized(false)}
-      className="global-call-mini-player flex-shrink-0 flex items-center select-none cursor-pointer"
+      className="w-full flex-shrink-0 pointer-events-none select-none"
       style={{
-        height: '36px',
-        borderRadius: '18px',
-        overflow: 'hidden',
-        borderBottom: 'none',
-        paddingLeft: '14px',
-        paddingRight: '10px',
-        position: 'relative',
-        zIndex: 10,
-        willChange: 'transform',
-        transform: 'translateZ(0)',
-        transition: 'background-color 0.15s ease',
+        padding: isMobileView ? 0 : '8px 16px 0 16px',
+        boxSizing: 'border-box',
       }}
     >
-      <style>{`
-        .global-call-mini-player {
-          --call-mini-accent: var(--accent-color, #a995ec);
-          --call-mini-btn-hover: rgba(255, 255, 255, 0.08);
-          background-color: var(--chat-list-bg, #2b2d31);
-        }
-        .global-call-mini-player:hover {
-          background-color: color-mix(in srgb, var(--chat-list-bg, #2b2d31) 94%, #ffffff);
-        }
-        [data-theme="light"] .global-call-mini-player,
-        [data-theme-light="true"] .global-call-mini-player {
-          --call-mini-accent: var(--accent-color, #2c6bed);
-          --call-mini-btn-hover: rgba(0, 0, 0, 0.06);
-          background-color: var(--chat-list-bg, #f5f5f5);
-        }
-        [data-theme="light"] .global-call-mini-player:hover,
-        [data-theme-light="true"] .global-call-mini-player:hover {
-          background-color: color-mix(in srgb, var(--chat-list-bg, #f5f5f5) 95%, #000000);
-        }
-        .global-call-mini-btn {
-          background: transparent;
-          transition: background-color 0.15s ease;
-        }
-        .global-call-mini-btn:hover {
-          background-color: var(--call-mini-btn-hover);
-        }
-      `}</style>
+      <div
+        onClick={() => setMinimized(false)}
+        className="global-call-mini-player flex items-center select-none cursor-pointer pointer-events-auto"
+        style={{
+          maxWidth: isMobileView ? '100%' : '720px',
+          width: '100%',
+          margin: '0 auto',
+          height: '48px',
+          minHeight: '48px',
+          borderRadius: isMobileView ? '16px' : '9999px',
+          backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+          backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+          WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+          boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.35))',
+          overflow: 'hidden',
+          border: 'none',
+          paddingLeft: '18px',
+          paddingRight: '14px',
+          position: 'relative',
+          zIndex: 10,
+          boxSizing: 'border-box',
+          transition: 'filter 0.15s ease',
+        }}
+      >
+        <style>{`
+          .global-call-mini-player {
+            --call-mini-accent: var(--accent-color, #a995ec);
+            --call-mini-btn-hover: var(--surface-hover, rgba(255, 255, 255, 0.08));
+          }
+          .global-call-mini-player:hover {
+            filter: brightness(1.04);
+          }
+          [data-theme="light"] .global-call-mini-player,
+          [data-theme-light="true"] .global-call-mini-player {
+            --call-mini-accent: var(--accent-color, #2c6bed);
+            --call-mini-btn-hover: var(--surface-hover, rgba(0, 0, 0, 0.06));
+          }
+          .global-call-mini-btn {
+            background: transparent;
+            transition: background-color 0.15s ease;
+          }
+          .global-call-mini-btn:hover {
+            background-color: var(--call-mini-btn-hover);
+          }
+        `}</style>
       <div className="flex items-center gap-2.5 z-10">
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -175,6 +187,7 @@ export const CallMiniPlayer = () => {
             </svg>
           </button>
         )}
+      </div>
       </div>
     </div>
   );

@@ -8,6 +8,7 @@ import {
   WifiOff,
   Menu,
   Search,
+  Settings,
   User,
   UserPlus,
   Users,
@@ -91,7 +92,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
   onOpenCreateGroup: _onOpenCreateGroup,
   onOpenCreateChannel: _onOpenCreateChannel,
   onOpenAddFriend,
-  onOpenSettings: _onOpenSettings,
+  onOpenSettings,
   onOpenProfile,
   hideDock: _hideDock,
 }) => {
@@ -360,6 +361,20 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                   >
                     <Bookmark size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
                     <span className="truncate">{t('mainMenu.saved_messages', 'Избранное')}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsBurgerMenuOpen(false);
+                      onOpenSettings?.();
+                    }}
+                    aria-label={t('mainMenu.settings', 'Настройки')}
+                    className="tg-btn-menu-item w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium rounded-[12px] text-left select-none text-[var(--text-main,#ffffff)]"
+                    style={{ background: 'transparent' }}
+                  >
+                    <Settings size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
+                    <span className="truncate">{t('mainMenu.settings', 'Настройки')}</span>
                   </button>
                 </motion.div>
               )}

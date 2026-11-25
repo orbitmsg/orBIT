@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useCallback } from 'react';
 import {
   drawEmojiCell,
   pauseSpriteBakingDuringScroll,
-  prioritizeVisibleSprites,
   subscribeSpriteTick,
 } from '../../services/tgsSpriteCache';
 
@@ -196,6 +195,10 @@ export const EmojiSpriteCanvasGrid: React.FC<EmojiSpriteCanvasGridProps> = React
       }
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
 
       const maxScroll = Math.max(0, totalHeight - h);
       if (scrollTopRef.current > maxScroll) {
@@ -206,7 +209,6 @@ export const EmojiSpriteCanvasGrid: React.FC<EmojiSpriteCanvasGridProps> = React
       const usableWidth = Math.max(cols * baseIconSize, w - padX * 2 - 4);
       const cellWidth = usableWidth / cols;
       const hovered = hoveredCellRef.current;
-      const visibleTgsToPrioritize: string[] = [];
 
       let lo = 0;
       let hi = items.length - 1;
@@ -270,10 +272,6 @@ export const EmojiSpriteCanvasGrid: React.FC<EmojiSpriteCanvasGridProps> = React
           const drawX = cellX + (cellWidth - drawSize) / 2;
           const drawY = topY + (rowH - drawSize) / 2;
 
-          if (shouldAnimate && cellItem.tgsUrl && topY + rowH >= 0 && topY <= h) {
-            visibleTgsToPrioritize.push(cellItem.tgsUrl);
-          }
-
           drawEmojiCell(
             ctx,
             cellItem,
@@ -286,10 +284,6 @@ export const EmojiSpriteCanvasGrid: React.FC<EmojiSpriteCanvasGridProps> = React
             scheduleRender
           );
         }
-      }
-
-      if (shouldAnimate && visibleTgsToPrioritize.length > 0) {
-        prioritizeVisibleSprites(visibleTgsToPrioritize, scheduleRender);
       }
 
       if (maxScroll > 0) {
@@ -326,6 +320,10 @@ export const EmojiSpriteCanvasGrid: React.FC<EmojiSpriteCanvasGridProps> = React
     if (animate) {
       unsubscribeTick = subscribeSpriteTick((nowMs) => {
         if (!running) return;
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
         renderFrame(nowMs);
       });
     }
@@ -536,6 +534,8 @@ export const SpriteEmojiCanvasIcon: React.FC<{
         canvas.height = expected;
       }
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       drawEmojiCell(
         ctx,
         { tgsUrl: tUrl, webpUrl: wUrl, char: c },
@@ -563,6 +563,10 @@ export const SpriteEmojiCanvasIcon: React.FC<{
     if (animate) {
       unsubscribeTick = subscribeSpriteTick((nowMs) => {
         if (!running) return;
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
         renderFrame(nowMs);
       });
     }

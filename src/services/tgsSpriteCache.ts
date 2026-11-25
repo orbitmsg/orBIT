@@ -3,18 +3,20 @@ import { loadAnimatedEmoji, getPreloadedEmoji } from './animatedEmojiManager';
 import { appVisibility } from '../utils/appVisibility';
 
 export const SPRITE_CELL_PX = 44;
-const MAX_SPRITE_FRAMES = 28;
-const MAX_SPRITE_ENTRIES = 520;
+const ATLAS_COLS = 12;
+const MAX_FALLBACK_FRAMES = 60;
+const MAX_SPRITE_ENTRIES = 260;
 const MAX_WEBP_ENTRIES = 1200;
 const MAX_SILHOUETTE_ENTRIES = 900;
 const MAX_CONCURRENT_WEBP = 8;
-const MAX_BAKE_QUEUE = 80;
-const BAKE_BUDGET_MS = 3.5;
-const TICK_INTERVAL_MS = 40;
+const MAX_BAKE_QUEUE = 96;
+const BAKE_BUDGET_MS = 4.0;
+const WORKER_POOL_SIZE = 2;
 
 export interface BakedSprite {
-  canvas: HTMLCanvasElement;
+  image: ImageBitmap | HTMLCanvasElement;
   cellPx: number;
+  atlasCols: number;
   frameCount: number;
   frameDurationMs: number;
 }
@@ -24,11 +26,11 @@ const spriteWaiters = new Map<string, Set<() => void>>();
 
 const bakeQueue: string[] = [];
 const bakeQueueSet = new Set<string>();
-let activeBakingUrl: string | null = null;
-let isBaking = false;
+const activeBakingUrls = new Set<string>();
 let isScrollPaused = false;
 let scrollResumeTimer: ReturnType<typeof setTimeout> | null = null;
 let offscreenHost: HTMLDivElement | null = null;
+let fallbackBaking = false;
 
 const webpCache = new Map<string, HTMLImageElement>();
 const webpQueue: string[] = [];
@@ -41,7 +43,6 @@ const silhouetteCache = new Map<string, HTMLCanvasElement>();
 
 const tickSubscribers = new Set<(nowMs: number) => void>();
 let tickRafId: number | null = null;
-let lastTickMs = 0;
 
 function ensureTickLoop(): void {
   if (tickRafId !== null || tickSubscribers.size === 0) return;
@@ -52,10 +53,7 @@ function ensureTickLoop(): void {
       tickRafId = null;
       return;
     }
-    if (now - lastTickMs >= TICK_INTERVAL_MS) {
-      lastTickMs = now;
-      tickSubscribers.forEach((cb) => cb(now));
-    }
+    tickSubscribers.forEach((cb) => cb(now));
     tickRafId = requestAnimationFrame(step);
   };
   tickRafId = requestAnimationFrame(step);
@@ -96,6 +94,149 @@ export function subscribeSpriteTick(cb: (nowMs: number) => void): () => void {
   };
 }
 
+interface WorkerSlot {
+  worker: Worker;
+  ready: boolean;
+  busy: boolean;
+  currentTaskId: number;
+  currentUrl: string | null;
+}
+
+const workerPool: WorkerSlot[] = [];
+let wasmInitPromise: Promise<boolean> | null = null;
+let wasmUnavailable = false;
+let nextWorkerTaskId = 1;
+
+async function fetchWasmBytes(): Promise<ArrayBuffer> {
+  const url = new URL('./wasm/tlottie.wasm', window.location.href).href;
+  try {
+    const res = await fetch(url);
+    if (res && (res.ok || res.status === 0)) {
+      const buf = await res.arrayBuffer();
+      if (buf.byteLength > 0) return buf;
+    }
+  } catch {}
+
+  try {
+    const buf = await new Promise<ArrayBuffer>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', url, true);
+      xhr.responseType = 'arraybuffer';
+      xhr.onload = () => {
+        if ((xhr.status === 200 || xhr.status === 0) && xhr.response) {
+          resolve(xhr.response as ArrayBuffer);
+        } else {
+          reject(new Error('XHR failed'));
+        }
+      };
+      xhr.onerror = () => reject(new Error('XHR error'));
+      xhr.send();
+    });
+    if (buf.byteLength > 0) return buf;
+  } catch {}
+
+  if (typeof window !== 'undefined' && (window as any).require) {
+    try {
+      const fs = (window as any).require('fs');
+      const path = (window as any).require('path');
+      const candidates = [
+        path.join(process.cwd(), 'public', 'wasm', 'tlottie.wasm'),
+        path.join(process.cwd(), 'dist', 'wasm', 'tlottie.wasm'),
+      ];
+      for (const p of candidates) {
+        if (fs.existsSync(p)) {
+          const b = fs.readFileSync(p);
+          return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+        }
+      }
+    } catch {}
+  }
+
+  throw new Error('tlottie.wasm not found');
+}
+
+function handleWorkerMessage(slot: WorkerSlot, event: MessageEvent): void {
+  const msg = event.data;
+  if (!msg) return;
+
+  if (msg.type === 'ready') {
+    slot.ready = true;
+    drainBakeQueue();
+    return;
+  }
+
+  if (msg.type === 'init_error') {
+    slot.ready = false;
+    wasmUnavailable = true;
+    drainBakeQueue();
+    return;
+  }
+
+  if (msg.type === 'baked' || msg.type === 'failed') {
+    const url = msg.url || slot.currentUrl;
+    slot.busy = false;
+    slot.currentUrl = null;
+    if (url) {
+      activeBakingUrls.delete(url);
+      if (msg.type === 'baked' && msg.bitmap) {
+        setSpriteCache(url, {
+          image: msg.bitmap as ImageBitmap,
+          cellPx: msg.cellPx || SPRITE_CELL_PX,
+          atlasCols: msg.atlasCols || ATLAS_COLS,
+          frameCount: msg.frameCount || 1,
+          frameDurationMs: msg.frameDurationMs || 16.67,
+        });
+        notifySpriteWaiters(url);
+      }
+    }
+    drainBakeQueue();
+  }
+}
+
+function ensureWorkerPool(): Promise<boolean> {
+  if (wasmUnavailable || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') {
+    wasmUnavailable = true;
+    return Promise.resolve(false);
+  }
+  if (wasmInitPromise) return wasmInitPromise;
+
+  wasmInitPromise = fetchWasmBytes()
+    .then((buf) => WebAssembly.compile(buf))
+    .then((compiledModule) => {
+      for (let i = 0; i < WORKER_POOL_SIZE; i++) {
+        const w = new Worker(new URL('../workers/tlottieSprite.worker.ts', import.meta.url), {
+          type: 'module',
+        });
+        const slot: WorkerSlot = {
+          worker: w,
+          ready: false,
+          busy: false,
+          currentTaskId: 0,
+          currentUrl: null,
+        };
+        w.onmessage = (e) => handleWorkerMessage(slot, e);
+        w.onerror = () => {
+          if (slot.currentUrl) {
+            activeBakingUrls.delete(slot.currentUrl);
+          }
+          slot.busy = false;
+          slot.currentUrl = null;
+          wasmUnavailable = true;
+          drainBakeQueue();
+        };
+        workerPool.push(slot);
+        w.postMessage({ type: 'init', wasmModule: compiledModule });
+      }
+      return true;
+    })
+    .catch(() => {
+      wasmUnavailable = true;
+      return false;
+    });
+
+  return wasmInitPromise;
+}
+
 function getOffscreenHost(): HTMLDivElement | null {
   if (typeof document === 'undefined' || !document.body) return null;
   if (!offscreenHost) {
@@ -115,10 +256,22 @@ function getOffscreenHost(): HTMLDivElement | null {
 
 function setSpriteCache(url: string, sprite: BakedSprite): void {
   if (spriteCache.has(url)) {
+    const prev = spriteCache.get(url);
+    if (prev && prev.image !== sprite.image && typeof (prev.image as ImageBitmap).close === 'function') {
+      try {
+        (prev.image as ImageBitmap).close();
+      } catch {}
+    }
     spriteCache.delete(url);
   } else if (spriteCache.size >= MAX_SPRITE_ENTRIES) {
     const oldestKey = spriteCache.keys().next().value;
     if (oldestKey !== undefined) {
+      const evicted = spriteCache.get(oldestKey);
+      if (evicted && typeof (evicted.image as ImageBitmap).close === 'function') {
+        try {
+          (evicted.image as ImageBitmap).close();
+        } catch {}
+      }
       spriteCache.delete(oldestKey);
     }
   }
@@ -134,7 +287,7 @@ export function getBakedSprite(url: string): BakedSprite | null {
   return hit;
 }
 
-export function pauseSpriteBakingDuringScroll(durationMs = 85): void {
+export function pauseSpriteBakingDuringScroll(durationMs = 75): void {
   isScrollPaused = true;
   if (scrollResumeTimer !== null) {
     clearTimeout(scrollResumeTimer);
@@ -154,10 +307,7 @@ function notifySpriteWaiters(url: string): void {
 }
 
 export function requestBakeSprite(url: string, onReady?: () => void, highPriority = false): void {
-  if (!url) return;
-  if (spriteCache.has(url)) {
-    return;
-  }
+  if (!url || spriteCache.has(url)) return;
   if (onReady) {
     let set = spriteWaiters.get(url);
     if (!set) {
@@ -166,7 +316,7 @@ export function requestBakeSprite(url: string, onReady?: () => void, highPriorit
     }
     set.add(onReady);
   }
-  if (activeBakingUrl === url) return;
+  if (activeBakingUrls.has(url)) return;
   if (bakeQueueSet.has(url)) {
     if (highPriority) {
       const idx = bakeQueue.indexOf(url);
@@ -209,7 +359,7 @@ export function prioritizeVisibleSprites(urls: string[], onReady?: () => void): 
   }
 }
 
-async function bakeSingleSprite(url: string): Promise<BakedSprite | null> {
+async function bakeFallbackWithLottieWeb(url: string): Promise<BakedSprite | null> {
   const host = getOffscreenHost();
   if (!host) return null;
 
@@ -265,17 +415,19 @@ async function bakeSingleSprite(url: string): Promise<BakedSprite | null> {
       }
 
       const firstFrame = Number((anim as any).firstFrame) || 0;
-      const totalFrames = Math.max(1, Number((anim as any).totalFrames) || 30);
-      const frameRate = Math.max(10, Number((anim as any).frameRate) || 30);
-      const durationMs = Math.max(350, Math.round((totalFrames / frameRate) * 1000));
-      const frameCount = Math.min(MAX_SPRITE_FRAMES, Math.max(12, Math.round((durationMs / 1000) * 25)));
-      const frameDurationMs = durationMs / frameCount;
+      const totalFrames = Math.max(1, Number((anim as any).totalFrames) || 60);
+      const frameRate = Math.max(15, Number((anim as any).frameRate) || 60);
+      const durationMs = Math.max(250, Math.round((totalFrames / frameRate) * 1000));
+      const frameCount = Math.min(MAX_FALLBACK_FRAMES, Math.max(1, totalFrames));
+      const frameDurationMs = frameCount > 1 ? durationMs / frameCount : 1000;
 
-      const strip = document.createElement('canvas');
-      strip.width = SPRITE_CELL_PX * frameCount;
-      strip.height = SPRITE_CELL_PX;
-      const sCtx = strip.getContext('2d');
-      if (!sCtx) {
+      const cols = Math.min(ATLAS_COLS, frameCount);
+      const rows = Math.ceil(frameCount / cols);
+      const atlas = document.createElement('canvas');
+      atlas.width = cols * SPRITE_CELL_PX;
+      atlas.height = rows * SPRITE_CELL_PX;
+      const aCtx = atlas.getContext('2d');
+      if (!aCtx) {
         finish(null);
         return;
       }
@@ -294,14 +446,16 @@ async function bakeSingleSprite(url: string): Promise<BakedSprite | null> {
             anim.goToAndStop(srcFrame, true);
           } catch {}
           if (sourceCanvas.width > 0 && sourceCanvas.height > 0) {
-            sCtx.drawImage(
+            const col = currentIdx % cols;
+            const row = (currentIdx / cols) | 0;
+            aCtx.drawImage(
               sourceCanvas,
               0,
               0,
               sourceCanvas.width,
               sourceCanvas.height,
-              currentIdx * SPRITE_CELL_PX,
-              0,
+              col * SPRITE_CELL_PX,
+              row * SPRITE_CELL_PX,
               SPRITE_CELL_PX,
               SPRITE_CELL_PX
             );
@@ -316,8 +470,9 @@ async function bakeSingleSprite(url: string): Promise<BakedSprite | null> {
           requestAnimationFrame(captureSlice);
         } else {
           finish({
-            canvas: strip,
+            image: atlas,
             cellPx: SPRITE_CELL_PX,
+            atlasCols: cols,
             frameCount,
             frameDurationMs,
           });
@@ -340,22 +495,84 @@ async function bakeSingleSprite(url: string): Promise<BakedSprite | null> {
   });
 }
 
+function dispatchToWorker(slot: WorkerSlot, url: string): void {
+  activeBakingUrls.add(url);
+  slot.busy = true;
+  slot.currentUrl = url;
+  const taskId = nextWorkerTaskId++;
+  slot.currentTaskId = taskId;
+
+  const cached = getPreloadedEmoji(url);
+  const promise = cached ? Promise.resolve(cached) : loadAnimatedEmoji(url);
+  promise
+    .then((animData) => {
+      if (!animData || wasmUnavailable) {
+        slot.busy = false;
+        slot.currentUrl = null;
+        activeBakingUrls.delete(url);
+        drainBakeQueue();
+        return;
+      }
+      const jsonString = typeof animData === 'string' ? animData : JSON.stringify(animData);
+      slot.worker.postMessage({
+        type: 'bake',
+        taskId,
+        url,
+        jsonString,
+        cellPx: SPRITE_CELL_PX,
+      });
+    })
+    .catch(() => {
+      slot.busy = false;
+      slot.currentUrl = null;
+      activeBakingUrls.delete(url);
+      drainBakeQueue();
+    });
+}
+
 function drainBakeQueue(): void {
-  if (isBaking || isScrollPaused || bakeQueue.length === 0) return;
+  if (isScrollPaused || bakeQueue.length === 0) return;
+
+  if (!wasmUnavailable) {
+    if (workerPool.length === 0) {
+      ensureWorkerPool().then((ok) => {
+        if (ok) drainBakeQueue();
+        else drainBakeQueue();
+      });
+      return;
+    }
+
+    for (let i = 0; i < workerPool.length; i++) {
+      const slot = workerPool[i];
+      if (!slot.ready || slot.busy) continue;
+      while (bakeQueue.length > 0) {
+        const nextUrl = bakeQueue.shift();
+        if (!nextUrl) continue;
+        bakeQueueSet.delete(nextUrl);
+        if (spriteCache.has(nextUrl)) {
+          notifySpriteWaiters(nextUrl);
+          continue;
+        }
+        if (activeBakingUrls.has(nextUrl)) continue;
+        dispatchToWorker(slot, nextUrl);
+        break;
+      }
+    }
+    return;
+  }
+
+  if (fallbackBaking) return;
   const nextUrl = bakeQueue.shift();
   if (!nextUrl) return;
   bakeQueueSet.delete(nextUrl);
-
   if (spriteCache.has(nextUrl)) {
     notifySpriteWaiters(nextUrl);
     drainBakeQueue();
     return;
   }
-
-  isBaking = true;
-  activeBakingUrl = nextUrl;
-
-  bakeSingleSprite(nextUrl)
+  fallbackBaking = true;
+  activeBakingUrls.add(nextUrl);
+  bakeFallbackWithLottieWeb(nextUrl)
     .then((sprite) => {
       if (sprite) {
         setSpriteCache(nextUrl, sprite);
@@ -363,8 +580,8 @@ function drainBakeQueue(): void {
       }
     })
     .finally(() => {
-      activeBakingUrl = null;
-      isBaking = false;
+      activeBakingUrls.delete(nextUrl);
+      fallbackBaking = false;
       if (!isScrollPaused && bakeQueue.length > 0) {
         requestAnimationFrame(drainBakeQueue);
       }
@@ -515,10 +732,12 @@ export function drawEmojiCell(
     const sprite = getBakedSprite(item.tgsUrl);
     if (sprite && sprite.frameCount > 0) {
       const frameIdx = Math.floor(nowMs / sprite.frameDurationMs) % sprite.frameCount;
+      const col = frameIdx % sprite.atlasCols;
+      const row = (frameIdx / sprite.atlasCols) | 0;
       ctx.drawImage(
-        sprite.canvas,
-        frameIdx * sprite.cellPx,
-        0,
+        sprite.image,
+        col * sprite.cellPx,
+        row * sprite.cellPx,
         sprite.cellPx,
         sprite.cellPx,
         dx,

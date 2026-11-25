@@ -559,7 +559,7 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
               },
         });
 
-        anim.setSubframe(renderer !== 'canvas');
+        anim.setSubframe(true);
 
         const handleReady = () => {
           if (isReadyRef.current) return;

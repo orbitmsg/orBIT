@@ -292,6 +292,7 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
     <>
       <aside
         aria-label={t('common.profile', 'Профиль')}
+        className="tg-glass-surface"
         style={{
           width: '320px',
           flexShrink: 0,
@@ -299,11 +300,13 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
           maxHeight: 'calc(100% - 24px)',
           alignSelf: 'flex-start',
           margin: '12px 12px 12px 0',
-          borderRadius: '10px',
-          backgroundColor: '#232428',
-          border: 'none',
+          borderRadius: '22px',
+          backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+          backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+          WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+          border: '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
           outline: 'none',
-          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.3)',
+          boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.35))',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
@@ -657,14 +660,15 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                 type="button"
                 onClick={onOpenFullProfile}
                 aria-label={t('profile.show_full', 'Показать полностью')}
+                className="tg-btn-menu-item"
                 style={{
                   width: '100%',
                   marginTop: '4px',
                   padding: '9px 14px',
-                  borderRadius: '10px',
+                  borderRadius: '12px',
                   border: 'none',
                   outline: 'none',
-                  backgroundColor: 'var(--surface-container-soft, rgba(255, 255, 255, 0.05))',
+                  backgroundColor: 'var(--surface-container-soft, rgba(255, 255, 255, 0.06))',
                   color: 'var(--text-main)',
                   fontSize: '13px',
                   fontWeight: 600,
@@ -673,13 +677,6 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  transition: 'background-color 0.15s ease',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = 'var(--surface-active, color-mix(in srgb, var(--accent-color, #5865F2) 16%, var(--surface-container-strong)))';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'var(--surface-container-soft, rgba(255, 255, 255, 0.05))';
                 }}
               >
                 {t('profile.show_full', 'Показать полностью')}

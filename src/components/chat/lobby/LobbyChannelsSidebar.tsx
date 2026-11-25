@@ -355,21 +355,21 @@ export const LobbyChannelsSidebar: React.FC<LobbyChannelsSidebarProps> = ({
               <div
                 key={ch.id}
                 onClick={() => onSelectChannel({ ...ch, name: displayName })}
-                className="group relative flex items-center justify-between px-2.5 py-1.5 rounded-md cursor-pointer transition-colors"
+                className="rp group relative flex items-center justify-between px-2.5 py-1.5 rounded-md cursor-pointer transition-colors"
                 style={{
-                  backgroundColor: isActive ? '#404249' : 'transparent',
-                  color: isActive ? '#ffffff' : '#949ba4',
+                  backgroundColor: isActive ? 'var(--surface-active, rgba(255,255,255,0.12))' : 'transparent',
+                  color: isActive ? 'var(--text-main, #ffffff)' : 'var(--text-dim, #949ba4)',
                 }}
                 onMouseEnter={(e) => {
                   if (!isActive) {
-                    e.currentTarget.style.backgroundColor = '#35373c';
-                    e.currentTarget.style.color = '#dbdee1';
+                    e.currentTarget.style.backgroundColor = 'var(--surface-hover, rgba(255,255,255,0.08))';
+                    e.currentTarget.style.color = 'var(--text-main, #dbdee1)';
                   }
                 }}
                 onMouseLeave={(e) => {
                   if (!isActive) {
                     e.currentTarget.style.backgroundColor = 'transparent';
-                    e.currentTarget.style.color = '#949ba4';
+                    e.currentTarget.style.color = 'var(--text-dim, #949ba4)';
                   }
                 }}
               >

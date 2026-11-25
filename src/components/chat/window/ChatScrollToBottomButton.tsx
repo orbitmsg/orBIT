@@ -20,7 +20,7 @@ export const ChatScrollToBottomButton: React.FC<ChatScrollToBottomButtonProps> =
 
   return (
     <button
-      className={`scroll-btn ${show ? 'visible' : ''}`}
+      className={`scroll-btn tg-btn-circle tg-glass-surface ${show ? 'visible' : ''}`}
       onClick={onClick}
       aria-label={t('chatWindow.scroll_down', 'Прокрутить вниз')}
       style={{
@@ -30,10 +30,12 @@ export const ChatScrollToBottomButton: React.FC<ChatScrollToBottomButtonProps> =
         width: '48px',
         height: '48px',
         borderRadius: '50%',
-        backgroundColor: '#212121',
+        backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+        backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+        WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
         color: 'var(--text-main)',
-        boxShadow: '0 4px 14px rgba(0, 0, 0, 0.28)',
-        border: 'none',
+        boxShadow: 'var(--tg-menu-shadow, 0 4px 18px rgba(0, 0, 0, 0.32))',
+        border: '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
         outline: 'none',
         cursor: 'pointer',
         display: 'flex',

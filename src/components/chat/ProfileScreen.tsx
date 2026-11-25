@@ -1147,6 +1147,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                   setSubTab(section.id);
                 }}
                 aria-label={countLabel}
+                className="tg-btn-menu-item"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -1159,15 +1160,8 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                   border: 'none',
                   color: 'var(--text-main)',
                   cursor: 'pointer',
-                  transition: 'background 0.15s',
                   justifyContent: 'flex-start',
                   boxSizing: 'border-box',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'transparent';
                 }}
               >
                 <Icon width={22} height={22} style={{ color: 'var(--text-dim, #9CA3AF)', flexShrink: 0 }} />
@@ -1224,13 +1218,15 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
             flexDirection: 'column',
             margin: isDocked || isMobileView ? '0' : '0 16px',
             marginTop: isDocked ? '0' : (isMobileView ? '30px' : '0'),
-            backgroundColor: isDocked ? 'var(--bg-secondary, #212121)' : 'var(--settings-surface, #232428)',
-            borderRadius: isDocked || isMobileView ? 0 : 10,
-            boxShadow: isDocked || isMobileView ? 'none' : '0 20px 60px rgba(0,0,0,0.5)',
+            backgroundColor: isDocked ? 'transparent' : 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+            backdropFilter: isDocked ? 'none' : 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+            WebkitBackdropFilter: isDocked ? 'none' : 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+            borderRadius: isDocked || isMobileView ? 0 : 22,
+            boxShadow: isDocked || isMobileView ? 'none' : 'var(--tg-menu-shadow, 0 20px 60px rgba(0, 0, 0, 0.5))',
             color: 'var(--text-main, #fff)',
             overflow: 'hidden',
             userSelect: 'none',
-            border: 'none',
+            border: isDocked || isMobileView ? 'none' : '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
             outline: 'none',
           }}
         >
@@ -1253,26 +1249,11 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                 type="button"
                 onClick={() => setIsEditingChannel(false)}
                 aria-label={t('common.back', 'Назад')}
+                className="tg-btn-icon"
                 style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--text-dim)',
-                  cursor: 'pointer',
-                  padding: '6px',
-                  borderRadius: '50%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  outline: 'none',
-                  transition: 'color 150ms, background 150ms',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
-                  e.currentTarget.style.color = 'var(--text-main)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'transparent';
-                  e.currentTarget.style.color = 'var(--text-dim)';
+                  width: '34px',
+                  height: '34px',
+                  padding: 0,
                 }}
               >
                 <ArrowLeft size={20} />
@@ -1287,27 +1268,12 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                 onClick={handleSaveChannel}
                 disabled={isSavingChannel || !editName.trim()}
                 aria-label={t('channel.save', 'Сохранить')}
+                className="tg-btn-icon"
                 style={{
-                  background: 'none',
-                  border: 'none',
                   color: 'var(--accent-color, #7C3AED)',
-                  cursor: (isSavingChannel || !editName.trim()) ? 'not-allowed' : 'pointer',
-                  opacity: (isSavingChannel || !editName.trim()) ? 0.5 : 1,
-                  padding: '6px',
-                  borderRadius: '50%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  outline: 'none',
-                  transition: 'background 150ms',
-                }}
-                onMouseEnter={(e) => {
-                  if (!isSavingChannel && editName.trim()) {
-                    e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'transparent';
+                  width: '34px',
+                  height: '34px',
+                  padding: 0,
                 }}
               >
                 {isSavingChannel ? <MD3CircularSpinner size="small" /> : <Check size={20} />}
@@ -1328,7 +1294,9 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                 zIndex: 30,
                 backgroundColor: subTab !== null
                   ? 'transparent'
-                  : `color-mix(in srgb, var(--bg-secondary, #232428) ${Math.min(100, Math.round((Math.max(0, scrollOffset - (effectiveBannerUrl ? 160 : 90)) / 22) * 100))}%, transparent)`,
+                  : `color-mix(in srgb, var(--tg-menu-bg, rgba(33, 33, 33, 0.72)) ${Math.min(100, Math.round((Math.max(0, scrollOffset - (effectiveBannerUrl ? 160 : 90)) / 22) * 100))}%, transparent)`,
+                backdropFilter: (subTab === null && scrollOffset > (effectiveBannerUrl ? 160 : 90)) ? 'blur(20px)' : 'none',
+                WebkitBackdropFilter: (subTab === null && scrollOffset > (effectiveBannerUrl ? 160 : 90)) ? 'blur(20px)' : 'none',
                 borderBottom: 'none',
                 pointerEvents: 'none',
                 boxSizing: 'border-box',
@@ -1442,28 +1410,15 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                     type="button"
                     onClick={() => setIsEditingChannel(true)}
                     aria-label={isGroup ? t('groupSettings.edit_group', 'Редактировать лобби') : t('channel.edit_channel', 'Редактировать канал')}
+                    className="tg-btn-icon"
                     style={{
-                      background: (effectiveBannerUrl && scrollOffset < 160) ? 'rgba(0, 0, 0, 0.45)' : 'none',
+                      background: (effectiveBannerUrl && scrollOffset < 160) ? 'rgba(0, 0, 0, 0.45)' : 'transparent',
                       backdropFilter: (effectiveBannerUrl && scrollOffset < 160) ? 'blur(8px)' : 'none',
                       WebkitBackdropFilter: (effectiveBannerUrl && scrollOffset < 160) ? 'blur(8px)' : 'none',
-                      border: 'none',
                       color: (effectiveBannerUrl && scrollOffset < 160) ? '#ffffff' : 'var(--text-dim)',
-                      cursor: 'pointer',
-                      padding: '6px',
-                      borderRadius: '50%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      outline: 'none',
-                      transition: 'color 150ms, background 150ms',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = (effectiveBannerUrl && scrollOffset < 160) ? 'rgba(0, 0, 0, 0.65)' : 'var(--surface-hover)';
-                      e.currentTarget.style.color = 'var(--text-main)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = (effectiveBannerUrl && scrollOffset < 160) ? 'rgba(0, 0, 0, 0.45)' : 'transparent';
-                      e.currentTarget.style.color = (effectiveBannerUrl && scrollOffset < 160) ? '#ffffff' : 'var(--text-dim)';
+                      width: '34px',
+                      height: '34px',
+                      padding: 0,
                     }}
                   >
                     <Pencil size={18} />
@@ -1475,27 +1430,15 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                     type="button"
                     onClick={onClose}
                     aria-label={t('common.close', 'Закрыть')}
+                    className="tg-btn-icon"
                     style={{
-                      background: (effectiveBannerUrl && scrollOffset < 160) ? 'rgba(0, 0, 0, 0.45)' : 'none',
+                      background: (effectiveBannerUrl && scrollOffset < 160) ? 'rgba(0, 0, 0, 0.45)' : 'transparent',
                       backdropFilter: (effectiveBannerUrl && scrollOffset < 160) ? 'blur(8px)' : 'none',
                       WebkitBackdropFilter: (effectiveBannerUrl && scrollOffset < 160) ? 'blur(8px)' : 'none',
-                      border: 'none',
                       color: (effectiveBannerUrl && scrollOffset < 160) ? '#ffffff' : 'var(--text-dim)',
-                      cursor: 'pointer',
-                      padding: '6px',
-                      borderRadius: '50%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      transition: 'color 150ms, background 150ms',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = (effectiveBannerUrl && scrollOffset < 160) ? 'rgba(0, 0, 0, 0.65)' : 'var(--surface-hover)';
-                      e.currentTarget.style.color = 'var(--text-main)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = (effectiveBannerUrl && scrollOffset < 160) ? 'rgba(0, 0, 0, 0.45)' : 'transparent';
-                      e.currentTarget.style.color = (effectiveBannerUrl && scrollOffset < 160) ? '#ffffff' : 'var(--text-dim)';
+                      width: '34px',
+                      height: '34px',
+                      padding: 0,
                     }}
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22">

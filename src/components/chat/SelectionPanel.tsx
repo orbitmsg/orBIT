@@ -21,6 +21,7 @@ export const SelectionPanel: React.FC<SelectionPanelProps> = ({
 
   return (
     <div
+      className="tg-glass-surface"
       style={{
         position: 'absolute',
         top: 0,
@@ -32,8 +33,10 @@ export const SelectionPanel: React.FC<SelectionPanelProps> = ({
         alignItems: 'center',
         justifyContent: 'center',
         padding: '0 16px',
-        backgroundColor: 'var(--settings-bg, var(--bg-secondary))',
-        borderBottom: 'none',
+        backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+        backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+        WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+        borderBottom: '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
         pointerEvents: 'auto',
       }}
     >
@@ -51,22 +54,15 @@ export const SelectionPanel: React.FC<SelectionPanelProps> = ({
             <button
               onClick={onDelete}
               aria-label={t('common.delete')}
+              className="tg-btn-primary"
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px',
-                background: 'var(--accent-color)',
-                color: '#fff',
-                border: 'none',
                 borderRadius: '10px',
                 padding: '6px 14px',
                 fontSize: '13px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                transition: 'opacity 0.15s',
               }}
-              onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.85')}
-              onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
             >
               <Trash size={16} />
               {t('common.delete')} {selectedCount > 0 ? selectedCount : ''}
@@ -77,11 +73,12 @@ export const SelectionPanel: React.FC<SelectionPanelProps> = ({
             <button
               onClick={onForward}
               aria-label={t('common.forward')}
+              className="tg-btn-menu-item"
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px',
-                background: 'var(--surface-container-strong)',
+                backgroundColor: 'var(--surface-container-soft, rgba(255, 255, 255, 0.1))',
                 color: 'var(--text-main)',
                 border: 'none',
                 borderRadius: '10px',
@@ -89,10 +86,7 @@ export const SelectionPanel: React.FC<SelectionPanelProps> = ({
                 fontSize: '13px',
                 fontWeight: 600,
                 cursor: 'pointer',
-                transition: 'background 0.15s',
               }}
-              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.18)')}
-              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.1)')}
             >
               <Forward size={16} />
               {t('common.forward')} {selectedCount > 0 ? selectedCount : ''}
@@ -107,23 +101,17 @@ export const SelectionPanel: React.FC<SelectionPanelProps> = ({
 
         <button
           onClick={onCancel}
+          className="tg-btn-menu-item"
           style={{
-            background: 'none',
+            backgroundColor: 'transparent',
             border: 'none',
             color: 'var(--text-main)',
             fontSize: '14px',
             fontWeight: 500,
             cursor: 'pointer',
             padding: '8px 12px',
-            borderRadius: '8px',
-            transition: 'background 0.15s',
+            borderRadius: '10px',
           }}
-          onMouseEnter={(e) =>
-            (e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.05)')
-          }
-          onMouseLeave={(e) =>
-            (e.currentTarget.style.backgroundColor = 'transparent')
-          }
         >
           {t('common.cancel')}
         </button>

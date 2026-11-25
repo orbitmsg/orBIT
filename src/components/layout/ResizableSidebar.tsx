@@ -89,8 +89,7 @@ export const ResizableSidebar: React.FC<ResizableSidebarProps> = ({
     setIsResizing(true);
     startXRef.current = e.clientX;
     startWidthRef.current = width;
-    document.body.style.userSelect = 'none';
-    document.body.style.cursor = 'col-resize';
+    document.body.classList.add('tg-resizing-sidebar');
   }, [resizable, isMobile, width]);
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
@@ -104,8 +103,7 @@ export const ResizableSidebar: React.FC<ResizableSidebarProps> = ({
   const handleMouseUp = useCallback(() => {
     if (isResizing) {
       setIsResizing(false);
-      document.body.style.userSelect = '';
-      document.body.style.cursor = '';
+      document.body.classList.remove('tg-resizing-sidebar');
       if (resizable && !isMobile && width >= minWidth) {
         sqliteStorage.set('orbita-sidebar-width', String(width)).catch(() => {});
       }
@@ -119,12 +117,12 @@ export const ResizableSidebar: React.FC<ResizableSidebarProps> = ({
     } else {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
-      document.body.style.cursor = '';
+      document.body.classList.remove('tg-resizing-sidebar');
     }
     return () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
-      document.body.style.cursor = '';
+      document.body.classList.remove('tg-resizing-sidebar');
     };
   }, [isResizing, handleMouseMove, handleMouseUp]);
 
@@ -150,14 +148,7 @@ export const ResizableSidebar: React.FC<ResizableSidebarProps> = ({
       {children}
       {!isMobile && resizable && (
         <div
-          className="absolute top-0 right-0 h-full z-20 cursor-col-resize select-none"
-          style={{
-            width: '12px',
-            transform: 'translateX(50%)',
-            background: 'transparent',
-            border: 'none',
-            outline: 'none',
-          }}
+          className={`tg-sidebar-resize-handle ${isResizing ? 'is-active' : ''}`}
           onMouseDown={handleMouseDown}
         />
       )}

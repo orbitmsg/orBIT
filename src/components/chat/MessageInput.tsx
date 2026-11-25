@@ -1041,6 +1041,7 @@ export const MessageInput = memo<MessageInputProps>(({
               tabIndex={-1}
               onClick={onOpenTxtModal}
               aria-label={t('chatWindow.send_as_file', 'Отправить как файл')}
+              className="tg-btn-circle tg-glass-surface"
               style={{
                 position: 'absolute',
                 bottom: '100%',
@@ -1049,7 +1050,7 @@ export const MessageInput = memo<MessageInputProps>(({
                 backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
                 backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
                 WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-                border: 'none',
+                border: '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
                 outline: 'none',
                 boxShadow: 'var(--tg-menu-shadow, 0 4px 16px rgba(0, 0, 0, 0.35))',
                 color: 'var(--accent-color, #7C3AED)',
@@ -1060,11 +1061,8 @@ export const MessageInput = memo<MessageInputProps>(({
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                transition: 'transform 0.15s ease, background-color 0.15s ease',
                 zIndex: 20,
               }}
-              onMouseEnter={(e) => { e.currentTarget.style.transform = 'scale(1.1)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
             >
               <FileWithArrowIcon />
             </button>
@@ -1079,24 +1077,12 @@ export const MessageInput = memo<MessageInputProps>(({
             aria-label={t('chatWindow.attach_file', 'Прикрепить файл')}
             onMouseEnter={() => isRatchetReady && setHoverAttach(true)}
             onMouseLeave={() => setHoverAttach(false)}
+            className="tg-btn-icon"
             style={{
-              background: 'transparent',
               backgroundColor: hoverAttach ? 'var(--surface-hover, rgba(255, 255, 255, 0.08))' : 'transparent',
-              border: 'none',
-              outline: 'none',
-              boxShadow: 'none',
               color: attachColor,
-              cursor: isRatchetReady ? 'pointer' : 'not-allowed',
-              opacity: isRatchetReady ? 1 : 0.35,
               width: '38px',
               height: '38px',
-              borderRadius: '9999px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'color 0.2s, background-color 0.2s, opacity 0.2s',
-              userSelect: 'none',
-              WebkitUserSelect: 'none',
               flexShrink: 0,
             }}
           >
@@ -1172,22 +1158,12 @@ export const MessageInput = memo<MessageInputProps>(({
               setHoverEmoji(false);
               if (onEmojiMouseLeave) onEmojiMouseLeave();
             }}
+            className="tg-btn-icon"
             style={{
-              background: 'transparent',
               backgroundColor: (hoverEmoji || isEmojiOpen) ? 'var(--surface-hover, rgba(255, 255, 255, 0.08))' : 'transparent',
-              border: 'none',
-              outline: 'none',
-              boxShadow: 'none',
               color: emojiColor,
-              cursor: isRatchetReady ? 'pointer' : 'not-allowed',
-              opacity: isRatchetReady ? 1 : 0.35,
               width: '38px',
               height: '38px',
-              borderRadius: '9999px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'color 0.2s, background-color 0.2s, opacity 0.2s',
               flexShrink: 0,
             }}
           >
@@ -1213,8 +1189,8 @@ export const MessageInput = memo<MessageInputProps>(({
             aria-label={editingIndex !== null ? t('chatWindow.confirm_edit', 'Сохранить') : isHasContent ? t('chatWindow.send', 'Отправить') : t('chatWindow.voice_message', 'Голосовое сообщение')}
             onMouseEnter={() => isRatchetReady && setHoverMic(true)}
             onMouseLeave={() => setHoverMic(false)}
+            className="tg-btn-circle"
             style={{
-              background: 'var(--accent-color, #7C3AED)',
               backgroundColor: hoverMic ? 'color-mix(in srgb, var(--accent-color, #7C3AED) 88%, #ffffff)' : 'var(--accent-color, #7C3AED)',
               border: 'none',
               outline: 'none',
@@ -1225,19 +1201,7 @@ export const MessageInput = memo<MessageInputProps>(({
               width: '38px',
               height: '38px',
               minWidth: '38px',
-              borderRadius: '9999px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'transform 0.15s ease, background-color 0.15s ease, opacity 0.2s',
-              transform: hoverMic ? 'scale(1.04)' : 'scale(1)',
               flexShrink: 0,
-            }}
-            onMouseDownCapture={(e: React.MouseEvent<HTMLButtonElement>) => {
-              if (isRatchetReady) e.currentTarget.style.transform = 'scale(0.95)';
-            }}
-            onMouseUpCapture={(e: React.MouseEvent<HTMLButtonElement>) => {
-              e.currentTarget.style.transform = 'scale(1)';
             }}
           >
             {editingIndex !== null ? (

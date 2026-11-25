@@ -1214,13 +1214,15 @@ export const MainLayout = () => {
         >
           <div className="flex h-full w-full select-none">
             <div
-              className="flex-1 min-w-0 h-full flex flex-col"
+              className={`flex-1 min-w-0 h-full flex flex-col ${isMobileView ? '' : 'tg-glass-surface'}`}
               style={{
                 borderRadius: isMobileView ? 0 : '22px',
                 overflow: 'hidden',
-                backgroundColor: 'var(--bg-secondary, #212121)',
-                boxShadow: isMobileView ? 'none' : '0 4px 24px rgba(0, 0, 0, 0.25)',
-                border: 'none',
+                backgroundColor: isMobileView ? 'var(--bg-secondary, #212121)' : 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+                backdropFilter: isMobileView ? 'none' : 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+                WebkitBackdropFilter: isMobileView ? 'none' : 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+                boxShadow: isMobileView ? 'none' : 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.35))',
+                border: isMobileView ? 'none' : '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
                 isolation: 'isolate',
                 transform: 'translateZ(0)',
               }}
@@ -1286,7 +1288,7 @@ export const MainLayout = () => {
                         exit={{ x: '100%' }}
                         transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
                         className="absolute inset-0 z-30 flex flex-col overflow-hidden"
-                        style={{ willChange: 'transform', backgroundColor: 'var(--settings-bg, #181818)' }}
+                        style={{ willChange: 'transform', backgroundColor: 'transparent' }}
                       >
                         <SettingsScreen isInsideSidebar={true} />
                       </motion.div>
@@ -1362,13 +1364,16 @@ export const MainLayout = () => {
                     }}
                   >
                     <div
-                      className="h-full flex flex-col"
+                      className="h-full flex flex-col tg-glass-surface"
                       style={{
                         width: 320,
                         borderRadius: '22px',
                         overflow: 'hidden',
-                        backgroundColor: 'var(--bg-secondary, #212121)',
-                        boxShadow: '0 4px 24px rgba(0, 0, 0, 0.25)',
+                        backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+                        backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+                        WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+                        boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.35))',
+                        border: '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
                         isolation: 'isolate',
                       }}
                     >

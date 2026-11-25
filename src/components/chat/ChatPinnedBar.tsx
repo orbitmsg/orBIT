@@ -82,7 +82,7 @@ export const ChatPinnedBar: React.FC<ChatPinnedBarProps> = ({
             e.stopPropagation();
             onUnpin();
           }}
-          className="p-1.5 rounded-full text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-white/10 transition-colors flex-shrink-0 cursor-pointer border-none bg-transparent"
+          className="tg-btn-icon w-8 h-8 flex-shrink-0"
           aria-label={t('common.unpin')}
         >
           <X size={18} />

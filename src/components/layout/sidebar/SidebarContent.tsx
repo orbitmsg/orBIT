@@ -188,13 +188,10 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
             type="button"
             onClick={() => setIsViewingArchive(false)}
             aria-label={t('common.back', 'Назад')}
-            className="flex items-center justify-center cursor-pointer transition-all active:scale-95 text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[var(--surface-container)] rounded-full shrink-0"
+            className="tg-btn-icon shrink-0"
             style={{
               width: '36px',
               height: '36px',
-              border: 'none',
-              background: 'transparent',
-              outline: 'none',
               padding: 0,
             }}
           >
@@ -227,13 +224,11 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                 ref={burgerBtnRef}
                 onClick={() => setIsBurgerMenuOpen((prev) => !prev)}
                 aria-label={t('mainMenu.open_menu', 'Открыть меню')}
-                className="flex items-center justify-center cursor-pointer transition-all active:scale-95 text-[var(--text-dim,#aaaaaa)] hover:text-[var(--text-main,#ffffff)] hover:bg-[var(--surface-hover,rgba(255,255,255,0.08))] rounded-full shrink-0"
+                className="tg-btn-icon shrink-0"
                 style={{
                   width: '38px',
                   height: '38px',
-                  border: 'none',
                   background: isBurgerMenuOpen ? 'var(--surface-active, rgba(255, 255, 255, 0.1))' : 'transparent',
-                  outline: 'none',
                   padding: 0,
                 }}
               >
@@ -266,7 +261,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                     type="button"
                     onClick={() => setSearchQuery('')}
                     aria-label={t('common.clear', 'Очистить')}
-                    className="flex items-center justify-center text-[#8e8e93] hover:text-[#ffffff] cursor-pointer bg-transparent border-none outline-none p-0.5 rounded-full"
+                    className="tg-btn-icon w-6 h-6 text-[#8e8e93] hover:text-[#ffffff]"
                   >
                     <X size={14} />
                   </button>
@@ -332,7 +327,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                       onOpenProfile?.();
                     }}
                     aria-label={t('mainMenu.my_profile', 'Мой профиль')}
-                    className="w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium transition-colors hover:bg-[var(--tg-menu-item-hover,rgba(255,255,255,0.08))] active:scale-[0.98] rounded-[12px] text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
+                    className="tg-btn-menu-item w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium rounded-[12px] text-left select-none text-[var(--text-main,#ffffff)]"
                     style={{ background: 'transparent' }}
                   >
                     <User size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
@@ -346,7 +341,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                       handleOpenSavedMessages();
                     }}
                     aria-label={t('mainMenu.saved_messages', 'Избранное')}
-                    className="w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium transition-colors hover:bg-[var(--tg-menu-item-hover,rgba(255,255,255,0.08))] active:scale-[0.98] rounded-[12px] text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
+                    className="tg-btn-menu-item w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium rounded-[12px] text-left select-none text-[var(--text-main,#ffffff)]"
                     style={{ background: 'transparent' }}
                   >
                     <Bookmark size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
@@ -360,7 +355,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                       onOpenSettings?.();
                     }}
                     aria-label={t('mainMenu.settings', 'Настройки')}
-                    className="w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium transition-colors hover:bg-[var(--tg-menu-item-hover,rgba(255,255,255,0.08))] active:scale-[0.98] rounded-[12px] text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
+                    className="tg-btn-menu-item w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium rounded-[12px] text-left select-none text-[var(--text-main,#ffffff)]"
                     style={{ background: 'transparent' }}
                   >
                     <Settings size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
@@ -376,7 +371,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                       onOpenAddFriend?.();
                     }}
                     aria-label={t('mainMenu.add_friend', 'Добавить друга')}
-                    className="w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium transition-colors hover:bg-[var(--tg-menu-item-hover,rgba(255,255,255,0.08))] active:scale-[0.98] rounded-[12px] text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
+                    className="tg-btn-menu-item w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium rounded-[12px] text-left select-none text-[var(--text-main,#ffffff)]"
                     style={{ background: 'transparent' }}
                   >
                     <UserPlus size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
@@ -390,7 +385,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                       _onOpenCreateGroup?.();
                     }}
                     aria-label={t('mainMenu.create_group', 'Создать группу')}
-                    className="w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium transition-colors hover:bg-[var(--tg-menu-item-hover,rgba(255,255,255,0.08))] active:scale-[0.98] rounded-[12px] text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
+                    className="tg-btn-menu-item w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium rounded-[12px] text-left select-none text-[var(--text-main,#ffffff)]"
                     style={{ background: 'transparent' }}
                   >
                     <Users size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
@@ -405,7 +400,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                         _onOpenCreateChannel();
                       }}
                       aria-label={t('mainMenu.create_channel', 'Создать канал')}
-                      className="w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium transition-colors hover:bg-[var(--tg-menu-item-hover,rgba(255,255,255,0.08))] active:scale-[0.98] rounded-[12px] text-left select-none cursor-pointer outline-none border-none text-[var(--text-main,#ffffff)]"
+                      className="tg-btn-menu-item w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium rounded-[12px] text-left select-none text-[var(--text-main,#ffffff)]"
                       style={{ background: 'transparent' }}
                     >
                       <Radio size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
@@ -695,8 +690,8 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                         handleSelectFoundChannel(searchChannelResult);
                       }}
                       aria-label={chats.some(c => c.id === searchChannelResult.id) ? t('common.open', 'Открыть') : t('common.join', 'Вступить')}
-                      className="px-3 py-1.5 rounded-xl bg-[var(--accent-color)] text-xs font-semibold hover:opacity-90 transition-opacity border-none outline-none cursor-pointer flex-shrink-0"
-                      style={{ borderRadius: '12px', border: 'none', color: 'var(--accent-on-color, #ffffff)' }}
+                      className="tg-btn-primary px-3 py-1.5 text-xs flex-shrink-0"
+                      style={{ borderRadius: '12px' }}
                     >
                       {chats.some(c => c.id === searchChannelResult.id)
                         ? t('common.open', 'Открыть')

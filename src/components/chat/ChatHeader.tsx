@@ -130,7 +130,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                   onBack();
                 }}
                 aria-label={t('chatWindow.back')}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-main)] transition-colors hover:bg-[var(--surface-hover)] border-none outline-none bg-transparent cursor-pointer"
+                className="tg-btn-icon h-8 w-8"
               >
                 <ArrowLeft size={18} />
               </button>
@@ -289,7 +289,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           <div className="flex items-center gap-0.5">
             <button
               type="button"
-              className="p-1.5 rounded-full transition-colors duration-200 text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[var(--surface-hover)] cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
+              className="tg-btn-icon w-9 h-9"
               onClick={(e) => {
                 e.stopPropagation();
                 useChatStore.getState().openInChatSearch('this_chat');
@@ -303,7 +303,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             {activeChatId !== 'notes' && activeChat?.type !== 'channel' && voiceCallsEnabled && (
               <button
                 type="button"
-                className="p-1.5 rounded-full transition-colors duration-200 text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[var(--surface-hover)] cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
+                className="tg-btn-icon w-9 h-9"
                 onClick={(e) => {
                   e.stopPropagation();
                   onAudioCallPress();
@@ -317,7 +317,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             )}
             <button
               type="button"
-              className="p-1.5 rounded-full transition-colors duration-200 text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[var(--surface-hover)] cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
+              className="tg-btn-icon w-9 h-9"
               onClick={(e) => {
                 e.stopPropagation();
                 if (onProfileClick) onProfileClick();

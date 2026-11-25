@@ -43,26 +43,15 @@ export const ProfileActionButtons: React.FC<ProfileActionButtonsProps> = ({
     flex: '1 1 0',
     minWidth: '64px',
     maxWidth: '86px',
-    height: '56px',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '4px',
-    background: 'var(--surface-container, #282828)',
-    border: 'none',
-    borderRadius: '10px',
-    padding: '0',
-    color: 'var(--text-main)',
-    cursor: 'pointer',
-    outline: 'none',
+    height: '58px',
   };
 
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', marginBottom: '20px', padding: '0 12px', width: '100%', boxSizing: 'border-box', flexWrap: 'wrap' }}>
+    <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '20px', padding: '0 12px', width: '100%', boxSizing: 'border-box', flexWrap: 'wrap' }}>
       <button
         onClick={onChatClick}
         aria-label={t('profile.chat')}
+        className="tg-btn-tile"
         style={btnStyle}
       >
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22">
@@ -74,6 +63,7 @@ export const ProfileActionButtons: React.FC<ProfileActionButtonsProps> = ({
       <button
         onClick={onSoundClick}
         aria-label={t('profile.sound')}
+        className="tg-btn-tile"
         style={btnStyle}
       >
         <motion.div
@@ -142,6 +132,7 @@ export const ProfileActionButtons: React.FC<ProfileActionButtonsProps> = ({
             <button
               onClick={() => onOpenDeleteGroup(isGroupOwner ? 'delete' : 'leave')}
               aria-label={t('common.delete', 'Удалить')}
+              className="tg-btn-tile"
               style={btnStyle}
             >
               <Trash2 size={20} style={{ color: 'var(--text-dim, #8e8e93)' }} />
@@ -152,10 +143,10 @@ export const ProfileActionButtons: React.FC<ProfileActionButtonsProps> = ({
               onClick={onCallClick}
               disabled={!voiceCallsEnabled}
               aria-label={t('profile.call')}
+              className="tg-btn-tile"
               style={{
                 ...btnStyle,
                 cursor: !voiceCallsEnabled ? 'not-allowed' : 'pointer',
-                opacity: !voiceCallsEnabled ? 0.4 : 1,
               }}
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 42 42" fill="var(--text-dim, #8e8e93)">
@@ -168,6 +159,7 @@ export const ProfileActionButtons: React.FC<ProfileActionButtonsProps> = ({
           <button
             onClick={() => onOpenDeleteGroup('leave')}
             aria-label={t('groupSettings.leave', 'Покинуть')}
+            className="tg-btn-tile"
             style={btnStyle}
           >
             <LogOut size={20} style={{ color: 'var(--text-dim, #8e8e93)' }} />
@@ -178,6 +170,7 @@ export const ProfileActionButtons: React.FC<ProfileActionButtonsProps> = ({
         <button
           onClick={onCopyKey}
           aria-label={copiedKey ? 'Скопирован' : 'Ключ'}
+          className="tg-btn-tile"
           style={btnStyle}
         >
           {copiedKey ? (
@@ -192,10 +185,10 @@ export const ProfileActionButtons: React.FC<ProfileActionButtonsProps> = ({
           onClick={onCallClick}
           disabled={!voiceCallsEnabled || chatId === 'notes'}
           aria-label={t('profile.call')}
+          className="tg-btn-tile"
           style={{
             ...btnStyle,
             cursor: (!voiceCallsEnabled || chatId === 'notes') ? 'not-allowed' : 'pointer',
-            opacity: (!voiceCallsEnabled || chatId === 'notes') ? 0.4 : 1,
           }}
         >
           <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 42 42" fill="var(--text-dim, #8e8e93)">

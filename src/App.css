@@ -1237,3 +1237,239 @@ video::-webkit-media-controls-cast-button {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+:root {
+  --ripple-duration: .65s;
+  --ripple-start-scale: 0;
+  --ripple-end-scale: 2;
+  --ripple-max-opacity: 1;
+  --ripple-color: rgba(255, 255, 255, 0.12);
+  --tg-col-resize-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M9 5V19M15 5V19M5 12H1.5M1.5 12L4.5 9M1.5 12L4.5 15M19 12H22.5M22.5 12L19.5 9M22.5 12L19.5 15' stroke='%23000000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Cpath d='M9 5V19M15 5V19M5 12H1.5M1.5 12L4.5 9M1.5 12L4.5 15M19 12H22.5M22.5 12L19.5 9M22.5 12L19.5 15' stroke='%23ffffff' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E") 12 12, col-resize;
+}
+
+[data-theme-light="true"] {
+  --ripple-color: rgba(0, 0, 0, 0.08);
+}
+
+.rp {
+  position: relative;
+}
+
+.c-ripple {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.c-ripple__circle {
+  opacity: var(--ripple-max-opacity, 1);
+  background-color: var(--ripple-color);
+  display: block;
+  position: absolute;
+  transform: scale(0);
+  border-radius: 50%;
+  animation-name: ripple-effect;
+  animation-fill-mode: forwards;
+  animation-duration: var(--ripple-duration);
+  transition: calc(var(--ripple-duration) / 2) opacity, calc(var(--ripple-duration) / 2) background-color;
+  pointer-events: none;
+}
+
+.c-ripple__circle.hiding {
+  opacity: 0;
+}
+
+@keyframes ripple-effect {
+  from {
+    transform: scale(var(--ripple-start-scale));
+  }
+  to {
+    transform: scale(var(--ripple-end-scale));
+  }
+}
+
+.tg-btn,
+.tg-btn-icon,
+.tg-btn-tile,
+.tg-btn-primary,
+.tg-btn-menu-item,
+.tg-btn-circle {
+  position: relative;
+  overflow: hidden;
+  border: none;
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tg-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50% !important;
+  background-color: transparent;
+  color: var(--text-dim, #aaaaaa);
+  transition: color .15s ease-in-out, background-color .15s ease-in-out, opacity .15s ease-in-out, transform .1s cubic-bezier(.4, 0, .2, 1);
+}
+
+.tg-btn-icon:hover:not(:disabled) {
+  background-color: var(--surface-hover, rgba(255, 255, 255, 0.08));
+  color: var(--text-main, #ffffff);
+}
+
+.tg-btn-icon:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.tg-btn-icon.is-active {
+  color: var(--accent-color);
+}
+
+.tg-btn-icon:disabled {
+  pointer-events: none;
+  opacity: 0.35;
+}
+
+.tg-btn-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50% !important;
+  transition: background-color .15s ease-in-out, transform .16s cubic-bezier(.34, 1.56, .64, 1), opacity .15s ease-in-out;
+}
+
+.tg-btn-circle:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.tg-btn-circle:active:not(:disabled) {
+  transform: scale(0.93);
+}
+
+.tg-btn-tile {
+  --ripple-color: rgba(255, 255, 255, 0.14);
+  flex: 1 1 0;
+  min-width: 0;
+  height: 58px;
+  padding: 0 4px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  background-color: var(--surface-container-soft, rgba(255, 255, 255, 0.07));
+  color: var(--text-main);
+  transition: background-color .15s ease-in-out, transform .12s cubic-bezier(.4, 0, .2, 1), opacity .15s ease-in-out;
+}
+
+[data-theme-light="true"] .tg-btn-tile {
+  --ripple-color: rgba(0, 0, 0, 0.08);
+}
+
+.tg-btn-tile:hover:not(:disabled) {
+  background-color: var(--surface-active, rgba(255, 255, 255, 0.12));
+}
+
+.tg-btn-tile:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.tg-btn-tile:disabled {
+  pointer-events: none;
+  opacity: 0.4;
+}
+
+.tg-btn-primary {
+  --ripple-color: rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
+  font-weight: 600;
+  background-color: var(--accent-color, #7C3AED);
+  color: var(--accent-on-color, #ffffff);
+  transition: background-color .18s ease-out, opacity .18s ease-out, transform .1s cubic-bezier(.4, 0, .2, 1);
+}
+
+.tg-btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-dark, var(--accent-hover, var(--accent-color)));
+}
+
+.tg-btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.tg-btn-primary:disabled {
+  pointer-events: none;
+  opacity: 0.45;
+}
+
+.tg-btn-menu-item {
+  border-radius: 10px;
+  transition: background-color .15s ease-in-out, transform .1s cubic-bezier(.4, 0, .2, 1);
+}
+
+.tg-btn-menu-item:hover:not(:disabled) {
+  background-color: var(--tg-menu-item-hover, rgba(255, 255, 255, 0.08));
+}
+
+.tg-btn-menu-item:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.tg-glass-surface {
+  background-color: var(--tg-menu-bg, rgba(33, 33, 33, 0.72));
+  backdrop-filter: var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4);
+  -webkit-backdrop-filter: var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4);
+  box-shadow: var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.35));
+}
+
+.tg-sidebar-resize-handle {
+  position: absolute;
+  top: 14px;
+  bottom: 18px;
+  right: 1px;
+  width: 7px;
+  z-index: 30;
+  cursor: var(--tg-col-resize-cursor);
+  user-select: none;
+  -webkit-user-select: none;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.tg-sidebar-resize-handle::after {
+  content: '';
+  display: block;
+  width: 4px;
+  height: 100%;
+  border-radius: 9999px;
+  background-color: var(--accent-color, #917bbd);
+  box-shadow: 0 0 2px 0.5px rgba(255, 255, 255, 0.6);
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.15s ease;
+  transform: scaleX(0.85);
+}
+
+[data-theme-light="false"] .tg-sidebar-resize-handle::after {
+  box-shadow: 0 0 2px 0.5px rgba(128, 128, 128, 0.7);
+}
+
+.tg-sidebar-resize-handle:hover::after,
+.tg-sidebar-resize-handle.is-active::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+body.tg-resizing-sidebar,
+body.tg-resizing-sidebar * {
+  cursor: var(--tg-col-resize-cursor) !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}

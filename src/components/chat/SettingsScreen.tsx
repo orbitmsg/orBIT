@@ -1026,7 +1026,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <div
           className="flex flex-col w-full h-full select-none relative overflow-hidden"
           style={{
-            backgroundColor: 'var(--settings-bg, #181818)',
+            backgroundColor: 'transparent',
             color: MD3.onSurface,
           }}
         >
@@ -1034,7 +1034,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             style={{
               height: '52px',
               padding: '0 10px',
-              backgroundColor: 'var(--settings-surface, #212121)',
+              backgroundColor: 'var(--surface-container-soft, rgba(255, 255, 255, 0.04))',
               flexShrink: 0,
               display: 'flex',
               alignItems: 'center',
@@ -1118,27 +1118,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     type="button"
                     onClick={handleBack}
                     aria-label={t('common.back', 'Назад')}
+                    className="tg-btn-icon"
                     style={{
-                      background: 'none',
-                      border: 'none',
-                      borderRadius: '50%',
-                      color: MD3.onSurfaceVar,
-                      cursor: 'pointer',
                       width: '36px',
                       height: '36px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      outline: 'none',
-                      transition: 'background-color 150ms, color 150ms',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
-                      e.currentTarget.style.color = MD3.onSurface;
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = 'transparent';
-                      e.currentTarget.style.color = MD3.onSurfaceVar;
+                      padding: 0,
                     }}
                   >
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
@@ -1165,27 +1149,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       type="button"
                       onClick={() => setIsSearchOpen(true)}
                       aria-label={t('search.placeholder', 'Поиск')}
+                      className="tg-btn-icon"
                       style={{
-                        background: 'none',
-                        border: 'none',
-                        borderRadius: '50%',
-                        color: MD3.onSurfaceVar,
-                        cursor: 'pointer',
                         width: '36px',
                         height: '36px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        outline: 'none',
-                        transition: 'background-color 150ms, color 150ms',
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
-                        e.currentTarget.style.color = MD3.onSurface;
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.backgroundColor = 'transparent';
-                        e.currentTarget.style.color = MD3.onSurfaceVar;
+                        padding: 0,
                       }}
                     >
                       <Search size={18} />
@@ -1196,27 +1164,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       type="button"
                       onClick={() => (isOnMain ? pushTab('myAccount') : setNicknameEditOpen(true))}
                       aria-label={t('settings.edit_profile', 'Редактировать профиль')}
+                      className="tg-btn-icon"
                       style={{
-                        background: 'none',
-                        border: 'none',
-                        borderRadius: '50%',
-                        color: MD3.onSurfaceVar,
-                        cursor: 'pointer',
                         width: '36px',
                         height: '36px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        outline: 'none',
-                        transition: 'background-color 150ms, color 150ms',
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
-                        e.currentTarget.style.color = MD3.onSurface;
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.backgroundColor = 'transparent';
-                        e.currentTarget.style.color = MD3.onSurfaceVar;
+                        padding: 0,
                       }}
                     >
                       <Pencil size={18} />
@@ -1228,27 +1180,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         type="button"
                         onClick={() => setMoreMenuOpen((v) => !v)}
                         aria-label={t('common.more', 'Ещё')}
+                        className="tg-btn-icon"
                         style={{
-                          background: 'none',
-                          border: 'none',
-                          borderRadius: '50%',
-                          color: MD3.onSurfaceVar,
-                          cursor: 'pointer',
                           width: '36px',
                           height: '36px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          outline: 'none',
-                          transition: 'background-color 150ms, color 150ms',
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
-                          e.currentTarget.style.color = MD3.onSurface;
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.backgroundColor = 'transparent';
-                          e.currentTarget.style.color = MD3.onSurfaceVar;
+                          padding: 0,
                         }}
                       >
                         <MoreVertical size={18} />
@@ -1284,7 +1220,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                 pushTab('myAccount');
                               }}
                               aria-label={t('settings.edit_profile', 'Редактировать профиль')}
-                              className="flex items-center gap-3 px-3 h-[38px] text-[13.5px] font-medium rounded-[12px] text-left cursor-pointer border-none outline-none transition-colors hover:bg-[var(--tg-menu-item-hover)]"
+                              className="tg-btn-menu-item flex items-center gap-3 px-3 h-[38px] text-[13.5px] font-medium rounded-[12px] text-left"
                               style={{ background: 'transparent', color: MD3.onSurface }}
                             >
                               <Pencil size={16} style={{ color: MD3.onSurfaceVar }} />
@@ -1297,7 +1233,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                 pushTab('qrCode');
                               }}
                               aria-label={t('qrModal.title', 'Получить QR-код')}
-                              className="flex items-center gap-3 px-3 h-[38px] text-[13.5px] font-medium rounded-[12px] text-left cursor-pointer border-none outline-none transition-colors hover:bg-[var(--tg-menu-item-hover)]"
+                              className="tg-btn-menu-item flex items-center gap-3 px-3 h-[38px] text-[13.5px] font-medium rounded-[12px] text-left"
                               style={{ background: 'transparent', color: MD3.onSurface }}
                             >
                               <QrCode size={16} style={{ color: MD3.onSurfaceVar }} />
@@ -1310,7 +1246,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                 setDeleteModalOpen(true);
                               }}
                               aria-label={t('common.clear_identity', 'Удалить аккаунт')}
-                              className="flex items-center gap-3 px-3 h-[38px] text-[13.5px] font-medium rounded-[12px] text-left cursor-pointer border-none outline-none transition-colors hover:bg-[rgba(255,89,90,0.12)]"
+                              className="tg-btn-menu-item flex items-center gap-3 px-3 h-[38px] text-[13.5px] font-medium rounded-[12px] text-left hover:bg-[rgba(255,89,90,0.12)]"
                               style={{ background: 'transparent', color: MD3.error }}
                             >
                               <Trash2 size={16} />

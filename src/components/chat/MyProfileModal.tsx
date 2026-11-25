@@ -440,13 +440,15 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
               flexDirection: 'column',
               margin: isMobileView ? '0' : '0 16px',
               marginTop: isMobileView ? '30px' : '0',
-              backgroundColor: 'color-mix(in srgb, var(--bg-secondary, #1e1b2e) 96%, #000)',
-              borderRadius: isMobileView ? 0 : 10,
-              boxShadow: isMobileView ? 'none' : '0 20px 60px rgba(0,0,0,0.5)',
+              backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+              backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+              WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+              borderRadius: isMobileView ? 0 : 22,
+              boxShadow: isMobileView ? 'none' : 'var(--tg-menu-shadow, 0 20px 60px rgba(0, 0, 0, 0.5))',
               color: 'var(--text-main, #fff)',
               overflow: 'hidden',
               userSelect: 'none',
-              border: 'none',
+              border: isMobileView ? 'none' : '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
               outline: 'none',
             }}
           >
@@ -533,29 +535,11 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                     useChatStore.getState().openSettings('myAccount');
                   }}
                   aria-label={t('common.edit')}
+                  className="tg-btn-icon"
                   style={{
-                    background: 'none',
-                    backdropFilter: 'none',
-                    WebkitBackdropFilter: 'none',
-                    border: 'none',
-                    color: 'var(--text-dim)',
-                    cursor: 'pointer',
                     width: '32px',
                     height: '32px',
-                    borderRadius: '50%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    outline: 'none',
-                    transition: 'color 150ms, background 150ms',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
-                    e.currentTarget.style.color = 'var(--text-main)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'transparent';
-                    e.currentTarget.style.color = 'var(--text-dim)';
+                    padding: 0,
                   }}
                 >
                   <Pencil size={18} />
@@ -564,29 +548,11 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                   type="button"
                   onClick={onClose}
                   aria-label={t('common.close')}
+                  className="tg-btn-icon"
                   style={{
-                    background: 'none',
-                    backdropFilter: 'none',
-                    WebkitBackdropFilter: 'none',
-                    border: 'none',
-                    color: 'var(--text-dim)',
-                    cursor: 'pointer',
                     width: '32px',
                     height: '32px',
-                    borderRadius: '50%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    outline: 'none',
-                    transition: 'color 150ms, background 150ms',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
-                    e.currentTarget.style.color = 'var(--text-main)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'transparent';
-                    e.currentTarget.style.color = 'var(--text-dim)';
+                    padding: 0,
                   }}
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20">
@@ -768,14 +734,17 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                               />
                               <div
                                 onClick={(e) => e.stopPropagation()}
+                                className="tg-glass-surface"
                                 style={{
                                   position: 'fixed',
                                   top: `${menuPos.top}px`,
                                   left: `${menuPos.left}px`,
-                                  backgroundColor: 'var(--settings-bg, var(--bg-secondary))',
+                                  backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.78))',
+                                  backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+                                  WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
                                   borderRadius: '16px',
-                                  border: 'none',
-                                  boxShadow: '0 10px 30px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3)',
+                                  border: '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
+                                  boxShadow: 'var(--tg-menu-shadow, 0 10px 30px rgba(0, 0, 0, 0.5))',
                                   padding: '6px',
                                   overflow: 'hidden',
                                   minWidth: '145px',
@@ -794,6 +763,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                                     e.stopPropagation();
                                     handlePickFile();
                                   }}
+                                  className="tg-btn-menu-item"
                                   style={{
                                     width: '100%',
                                     display: 'flex',
@@ -810,10 +780,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                                     textAlign: 'left',
                                     whiteSpace: 'nowrap',
                                     boxSizing: 'border-box',
-                                    transition: 'background-color 0.12s ease',
                                   }}
-                                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--surface-container-strong, rgba(255, 255, 255, 0.08))')}
-                                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                                 >
                                   <div style={{ width: '24px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" style={{ color: 'var(--text-main, rgba(255, 255, 255, 0.85))' }}>
@@ -833,6 +800,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                                     e.stopPropagation();
                                     handlePasteClipboard();
                                   }}
+                                  className="tg-btn-menu-item"
                                   style={{
                                     width: '100%',
                                     display: 'flex',
@@ -849,10 +817,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                                     textAlign: 'left',
                                     whiteSpace: 'nowrap',
                                     boxSizing: 'border-box',
-                                    transition: 'background-color 0.12s ease',
                                   }}
-                                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--surface-container-strong, rgba(255, 255, 255, 0.08))')}
-                                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                                 >
                                   <div style={{ width: '24px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" style={{ color: 'var(--text-main, rgba(255, 255, 255, 0.85))' }}>
@@ -869,6 +834,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                                     e.stopPropagation();
                                     handleOpenEmojiAvatar();
                                   }}
+                                  className="tg-btn-menu-item"
                                   style={{
                                     width: '100%',
                                     display: 'flex',
@@ -885,10 +851,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                                     textAlign: 'left',
                                     whiteSpace: 'nowrap',
                                     boxSizing: 'border-box',
-                                    transition: 'background-color 0.12s ease',
                                   }}
-                                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--surface-container-strong, rgba(255, 255, 255, 0.08))')}
-                                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                                 >
                                   <div
                                     style={{
@@ -975,7 +938,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                       {(username || bio || (myCode || userId) || birthday) && (
                         <div
                           style={{
-                            backgroundColor: 'var(--md-surface, #211c2e)',
+                            backgroundColor: 'var(--surface-container-soft, rgba(255, 255, 255, 0.06))',
                             width: 'calc(100% - 20px)',
                             margin: '0 10px',
                             borderRadius: '16px',

@@ -380,11 +380,12 @@ export const useChatStore = create<ChatState>()(
 
         const isDifferentChat = id !== previousActiveId;
         const channelReset = isDifferentChat ? { activeChannelId: null, activeChannelName: null, activeChannelType: null } : {};
+        const profileSync = isDifferentChat && state.activeProfileChatId ? { activeProfileChatId: id || null } : {};
 
         if (chatsChanged) {
-          set({ activeChatId: id, chats: nextChats, ...channelReset });
+          set({ activeChatId: id, chats: nextChats, ...channelReset, ...profileSync });
         } else {
-          set({ activeChatId: id, ...channelReset });
+          set({ activeChatId: id, ...channelReset, ...profileSync });
         }
       },
       setActiveProfileChatId: (id) => set({ activeProfileChatId: id }),

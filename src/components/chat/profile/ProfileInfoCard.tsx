@@ -612,21 +612,7 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-              <span
-                style={{
-                  width: '28px',
-                  height: '28px',
-                  borderRadius: '9px',
-                  backgroundColor: '#e53935',
-                  color: '#ffffff',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <Bell size={15} fill="currentColor" strokeWidth={1.8} />
-              </span>
+              <Bell size={18} style={{ color: 'var(--text-dim, #9ca3af)', flexShrink: 0 }} />
               <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-main, #ffffff)' }}>
                 {t('profile.notifications', 'Уведомления')}
               </span>

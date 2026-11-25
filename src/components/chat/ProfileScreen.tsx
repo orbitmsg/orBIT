@@ -70,6 +70,14 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
   const chat = useChatStore((state) => state.chats.find(c => c.id === chatId));
 
   const profileScrollRef = useRef<HTMLDivElement>(null);
+  const capsuleTabsRef = useRef<HTMLDivElement>(null);
+  const capsuleDragRef = useRef<{ active: boolean; startX: number; startScrollLeft: number; moved: boolean }>({
+    active: false,
+    startX: 0,
+    startScrollLeft: 0,
+    moved: false,
+  });
+  const [isDeferredMediaReady, setIsDeferredMediaReady] = useState(false);
   const [profileThumb, setProfileThumb] = useState<{ top: number; height: number } | null>(null);
   const [isProfileActive, setIsProfileActive] = useState(false);
   const [scrollOffset, setScrollOffset] = useState(0);
@@ -81,10 +89,22 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
   const hasExpandableAvatar = Boolean(chat?.avatarUrl && chatId !== 'notes');
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsDeferredMediaReady(true);
+    }, 260);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
     setIsAvatarExpanded(false);
     setScrollOffset(0);
+    setIsEditingChannel(false);
+    setActiveMediaTab('media');
     if (profileScrollRef.current) {
       profileScrollRef.current.scrollTop = 0;
+    }
+    if (capsuleTabsRef.current) {
+      capsuleTabsRef.current.scrollLeft = 0;
     }
   }, [chatId]);
 
@@ -825,6 +845,47 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     }
   }, [mediaTabs, activeMediaTab]);
 
+  useEffect(() => {
+    const el = capsuleTabsRef.current;
+    if (!el) return;
+    const onCapsuleWheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth) return;
+      const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (delta === 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      el.scrollLeft += delta;
+    };
+    const onWindowMouseMove = (e: MouseEvent) => {
+      const drag = capsuleDragRef.current;
+      if (!drag.active) return;
+      const dx = e.clientX - drag.startX;
+      if (Math.abs(dx) > 4) {
+        drag.moved = true;
+      }
+      if (drag.moved) {
+        el.scrollLeft = drag.startScrollLeft - dx;
+      }
+    };
+    const onWindowMouseUp = () => {
+      if (!capsuleDragRef.current.active) return;
+      capsuleDragRef.current.active = false;
+      if (capsuleDragRef.current.moved) {
+        setTimeout(() => {
+          capsuleDragRef.current.moved = false;
+        }, 0);
+      }
+    };
+    el.addEventListener('wheel', onCapsuleWheel, { passive: false });
+    window.addEventListener('mousemove', onWindowMouseMove);
+    window.addEventListener('mouseup', onWindowMouseUp);
+    return () => {
+      el.removeEventListener('wheel', onCapsuleWheel);
+      window.removeEventListener('mousemove', onWindowMouseMove);
+      window.removeEventListener('mouseup', onWindowMouseUp);
+    };
+  }, [chatId, mediaTabs.length, isEditingChannel]);
+
   const handleSoundClick = useCallback(() => {
     toggleChatMuted(chatId);
   }, [chatId, toggleChatMuted]);
@@ -1160,7 +1221,24 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           }}
         >
           <div
+            ref={capsuleTabsRef}
             className="tg-profile-capsule-tabs"
+            onMouseDown={(e) => {
+              if (e.button !== 0 || !capsuleTabsRef.current) return;
+              capsuleDragRef.current = {
+                active: true,
+                startX: e.clientX,
+                startScrollLeft: capsuleTabsRef.current.scrollLeft,
+                moved: false,
+              };
+            }}
+            onClickCapture={(e) => {
+              if (capsuleDragRef.current.moved) {
+                e.preventDefault();
+                e.stopPropagation();
+                capsuleDragRef.current.moved = false;
+              }
+            }}
             style={{
               backgroundColor: 'var(--surface-container-soft, rgba(0, 0, 0, 0.22))',
               width: 'calc(100% - 20px)',
@@ -1171,6 +1249,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
               alignItems: 'center',
               gap: '2px',
               overflowX: 'auto',
+              touchAction: 'pan-x',
               boxSizing: 'border-box',
             }}
           >
@@ -1206,6 +1285,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           {(activeMediaTab === 'media' || activeMediaTab === 'gif') && (() => {
             const gridItems = activeMediaTab === 'gif' ? gifGridItems : combinedMediaItems;
             if (gridItems.length === 0) return null;
+            const visibleGridItems = isDeferredMediaReady ? gridItems : gridItems.slice(0, 9);
             return (
               <div
                 style={{
@@ -1217,7 +1297,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                   boxSizing: 'border-box',
                 }}
               >
-                {gridItems.map((item) => (
+                {visibleGridItems.map((item) => (
                   <ProfileMediaGridTile
                     key={item.id}
                     item={item}
@@ -1244,9 +1324,10 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                 boxSizing: 'border-box',
               }}
             >
-              {[...mediaGroups[activeMediaTab].messages]
-                .sort((a, b) => b.time - a.time)
-                .map((msg) => {
+              {(isDeferredMediaReady
+                ? [...mediaGroups[activeMediaTab].messages].sort((a, b) => b.time - a.time)
+                : [...mediaGroups[activeMediaTab].messages].sort((a, b) => b.time - a.time).slice(0, 8)
+              ).map((msg) => {
                   if (activeMediaTab === 'files') {
                     return <ProfileFileListItem key={msg.id} msg={msg} sharedSecret={chat.sharedSecret || ''} i18nLang={i18n.language} />;
                   }
@@ -1267,58 +1348,28 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
 
 
 
-  const profileCardContent = (
-        <motion.div
-          onClick={(e) => e.stopPropagation()}
-          initial={
-            isDocked
-              ? { opacity: 1 }
-              : {
-                  opacity: 1,
-                  scale: 1,
-                  height: isMobileView ? 'calc(100vh - 30px)' : (typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750),
-                }
-          }
-          animate={
-            isDocked
-              ? { opacity: 1 }
-              : {
-                  opacity: 1,
-                  scale: 1,
-                  height: isMobileView
-                    ? 'calc(100vh - 30px)'
-                    : isEditingChannel
-                    ? (typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750)
-                    : targetHeight !== null
-                    ? Math.min(targetHeight, typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750)
-                    : (typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750),
-                }
-          }
-          transition={{
-            height: { duration: 0.25, ease: [0.16, 1, 0.3, 1] },
-            opacity: { duration: 0 },
-            scale: { duration: 0 },
-          }}
-          style={{
-            position: 'relative',
-            width: '100%',
-            height: isDocked ? '100%' : undefined,
-            maxWidth: isDocked ? '100%' : (isMobileView ? '100vw' : '420px'),
-            maxHeight: isDocked ? '100%' : (isMobileView ? 'calc(100vh - 30px)' : 'min(85vh, 750px)'),
-            display: 'flex',
-            flexDirection: 'column',
-            margin: isDocked || isMobileView ? '0' : '0 16px',
-            marginTop: isDocked ? '0' : (isMobileView ? '30px' : '0'),
-            backgroundColor: isDocked ? 'var(--bg-secondary, #212121)' : 'var(--settings-surface, #232428)',
-            borderRadius: isDocked || isMobileView ? 0 : 18,
-            boxShadow: isDocked || isMobileView ? 'none' : '0 20px 60px rgba(0,0,0,0.5)',
-            color: 'var(--text-main, #fff)',
-            overflow: 'hidden',
-            userSelect: 'none',
-            border: 'none',
-            outline: 'none',
-          }}
-        >
+  const profileCardStyle: React.CSSProperties = {
+    position: 'relative',
+    width: '100%',
+    height: isDocked ? '100%' : undefined,
+    maxWidth: isDocked ? '100%' : (isMobileView ? '100vw' : '420px'),
+    maxHeight: isDocked ? '100%' : (isMobileView ? 'calc(100vh - 30px)' : 'min(85vh, 750px)'),
+    display: 'flex',
+    flexDirection: 'column',
+    margin: isDocked || isMobileView ? '0' : '0 16px',
+    marginTop: isDocked ? '0' : (isMobileView ? '30px' : '0'),
+    backgroundColor: isDocked ? 'var(--bg-secondary, #212121)' : 'var(--settings-surface, #232428)',
+    borderRadius: isDocked || isMobileView ? 0 : 18,
+    boxShadow: isDocked || isMobileView ? 'none' : '0 20px 60px rgba(0,0,0,0.5)',
+    color: 'var(--text-main, #fff)',
+    overflow: 'hidden',
+    userSelect: 'none',
+    border: 'none',
+    outline: 'none',
+  };
+
+  const profileCardInner = (
+    <>
           {isEditingChannel ? (
             <div
               style={{
@@ -1570,7 +1621,41 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           </div>
 
           <DeveloperToast isOpen={devToastOpen} nickname={chat?.name} />
-        </motion.div>
+    </>
+  );
+
+  const profileCardContent = isDocked ? (
+    <div onClick={(e) => e.stopPropagation()} style={profileCardStyle}>
+      {profileCardInner}
+    </div>
+  ) : (
+    <motion.div
+      onClick={(e) => e.stopPropagation()}
+      initial={{
+        opacity: 1,
+        scale: 1,
+        height: isMobileView ? 'calc(100vh - 30px)' : (typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750),
+      }}
+      animate={{
+        opacity: 1,
+        scale: 1,
+        height: isMobileView
+          ? 'calc(100vh - 30px)'
+          : isEditingChannel
+          ? (typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750)
+          : targetHeight !== null
+          ? Math.min(targetHeight, typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750)
+          : (typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750),
+      }}
+      transition={{
+        height: { duration: 0.25, ease: [0.16, 1, 0.3, 1] },
+        opacity: { duration: 0 },
+        scale: { duration: 0 },
+      }}
+      style={profileCardStyle}
+    >
+      {profileCardInner}
+    </motion.div>
   );
 
   return (

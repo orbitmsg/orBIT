@@ -41,7 +41,7 @@ const lazyRetry = <T,>(fn: () => Promise<T>, retries = 2, interval = 500): Promi
 };
 
 const SettingsScreen = lazy(() => lazyRetry(() => import('../chat/SettingsScreen')).then(m => ({ default: m.SettingsScreen })));
-const ProfileScreen = lazy(() => lazyRetry(() => import('../chat/ProfileScreen')).then(m => ({ default: m.ProfileScreen })));
+import { ProfileScreen } from '../chat/ProfileScreen';
 import { MainLayoutModals } from './MainLayoutModals';
 import { useAccountStore } from '../../services/accountManager';
 import { ChatListItem } from './sidebar/ChatListItems';
@@ -153,7 +153,6 @@ export const MainLayout = () => {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      import('../chat/ProfileScreen');
       import('../chat/SettingsScreen');
     }, 150);
     return () => clearTimeout(timer);
@@ -1040,12 +1039,17 @@ export const MainLayout = () => {
     const startOffset = isProfilePanelOpen ? shiftPx : -shiftPx;
     mainEl.style.transition = 'none';
     mainEl.style.transform = `translate3d(${startOffset}px, 0, 0)`;
-    void mainEl.offsetWidth;
-    const rafId = requestAnimationFrame(() => {
-      mainEl.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)';
-      mainEl.style.transform = 'translate3d(0, 0, 0)';
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        mainEl.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)';
+        mainEl.style.transform = 'translate3d(0, 0, 0)';
+      });
     });
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
   }, [isProfilePanelOpen, isMobileView]);
 
   const isCallMinimized = useCallStore((state) => state.isMinimized && !!state.activeCall);
@@ -1387,68 +1391,64 @@ export const MainLayout = () => {
               </div>
             </main>
 
-            <Suspense fallback={null}>
-              <AnimatePresence initial={false}>
-                {!isMobileView && activeProfileChatId && (
-                  <motion.aside
-                    key="docked-right-profile-panel"
-                    initial={{ x: '100%' }}
-                    animate={{ x: 0 }}
-                    exit={{ x: '100%' }}
-                    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                    className="h-full overflow-hidden select-none"
+            <AnimatePresence initial={false}>
+              {!isMobileView && activeProfileChatId && (
+                <motion.aside
+                  key="docked-right-profile-panel"
+                  initial={{ x: '100%' }}
+                  animate={{ x: 0 }}
+                  exit={{ x: '100%' }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="h-full overflow-hidden select-none"
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    right: 0,
+                    bottom: 0,
+                    width: 450,
+                    zIndex: 25,
+                    padding: '4px 20px 8px 8px',
+                    boxSizing: 'border-box',
+                    willChange: 'transform',
+                  }}
+                >
+                  <div
+                    className="h-full flex flex-col"
                     style={{
-                      position: 'absolute',
-                      top: 0,
-                      right: 0,
-                      bottom: 0,
-                      width: 450,
-                      zIndex: 25,
-                      padding: '4px 20px 8px 8px',
-                      boxSizing: 'border-box',
-                      willChange: 'transform',
+                      width: 422,
+                      borderRadius: '22px',
+                      overflow: 'hidden',
+                      backgroundColor: 'var(--bg-secondary, #212121)',
+                      boxShadow: '0 4px 24px rgba(0, 0, 0, 0.25)',
+                      border: 'none',
+                      isolation: 'isolate',
                     }}
                   >
-                    <div
-                      className="h-full flex flex-col"
-                      style={{
-                        width: 422,
-                        borderRadius: '22px',
-                        overflow: 'hidden',
-                        backgroundColor: 'var(--bg-secondary, #212121)',
-                        boxShadow: '0 4px 24px rgba(0, 0, 0, 0.25)',
-                        border: 'none',
-                        isolation: 'isolate',
-                      }}
-                    >
-                      <ProfileScreen
-                        chatId={activeProfileChatId}
-                        isDocked={true}
-                        onClose={() => setActiveProfileChatId(null)}
-                        isMobileView={false}
-                        onLinkClick={handleProfileLinkClick}
-                      />
-                    </div>
-                  </motion.aside>
-                )}
-              </AnimatePresence>
-            </Suspense>
+                    <ProfileScreen
+                      chatId={activeProfileChatId}
+                      isDocked={true}
+                      onClose={() => setActiveProfileChatId(null)}
+                      isMobileView={false}
+                      onLinkClick={handleProfileLinkClick}
+                    />
+                  </div>
+                </motion.aside>
+              )}
+            </AnimatePresence>
           </div>
         )}
       </div>
 
-        <Suspense fallback={null}>
-          <AnimatePresence>
-            {isMobileView && activeProfileChatId && (
-              <ProfileScreen
-                chatId={activeProfileChatId}
-                onClose={() => setActiveProfileChatId(null)}
-                isMobileView={isMobileView}
-                onLinkClick={handleProfileLinkClick}
-              />
-            )}
-          </AnimatePresence>
-        </Suspense>
+        <AnimatePresence>
+          {isMobileView && activeProfileChatId && (
+            <ProfileScreen
+              chatId={activeProfileChatId}
+              onClose={() => setActiveProfileChatId(null)}
+              isMobileView={isMobileView}
+              onLinkClick={handleProfileLinkClick}
+            />
+          )}
+        </AnimatePresence>
         <AnimatePresence>
           {isMobileView && inChatSearch?.isOpen && (
             <motion.div

@@ -42,14 +42,13 @@ export const ProfileActionButtons: React.FC<ProfileActionButtonsProps> = ({
   const btnStyle: React.CSSProperties = {
     flex: '1 1 0',
     minWidth: '64px',
-    maxWidth: '86px',
-    height: '56px',
-    backgroundColor: 'var(--surface-container, #282828)',
-    borderRadius: '10px',
+    maxWidth: '96px',
+    height: '58px',
+    borderRadius: '12px',
   };
 
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', marginBottom: '20px', padding: '0 12px', width: '100%', boxSizing: 'border-box', flexWrap: 'wrap' }}>
+    <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '16px', padding: '0 10px', width: '100%', boxSizing: 'border-box', flexWrap: 'wrap' }}>
       <button
         onClick={onChatClick}
         aria-label={t('profile.chat')}
@@ -96,7 +95,7 @@ export const ProfileActionButtons: React.FC<ProfileActionButtonsProps> = ({
                 d="M14.39 20.312l-.043.01a9.714 9.714 0 01-4.67-.01"
               />
               <path
-                stroke="var(--surface-container, #282828)"
+                stroke="var(--bg-secondary, #212121)"
                 strokeLinecap="round"
                 strokeWidth="3.5"
                 d="M19 5L5 19"

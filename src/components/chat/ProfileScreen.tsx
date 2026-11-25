@@ -80,13 +80,29 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
   const [profileThumb, setProfileThumb] = useState<{ top: number; height: number } | null>(null);
   const [isProfileActive, setIsProfileActive] = useState(false);
   const [scrollOffset, setScrollOffset] = useState(0);
+  const [isAvatarExpanded, setIsAvatarExpanded] = useState(false);
+  const isAvatarExpandedRef = useRef(false);
+  isAvatarExpandedRef.current = isAvatarExpanded;
   const profileActiveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const hasExpandableAvatar = Boolean(chat?.avatarUrl && chatId !== 'notes');
+
+  useEffect(() => {
+    setIsAvatarExpanded(false);
+    setScrollOffset(0);
+    if (profileScrollRef.current) {
+      profileScrollRef.current.scrollTop = 0;
+    }
+  }, [chatId]);
 
   const updateProfileThumb = useCallback(() => {
     const el = profileScrollRef.current;
     if (!el) return;
     const { scrollTop, scrollHeight, clientHeight } = el;
     setScrollOffset(scrollTop);
+    if (scrollTop > 8 && isAvatarExpandedRef.current) {
+      setIsAvatarExpanded(false);
+    }
     if (scrollHeight <= clientHeight + 8) {
       setProfileThumb(null);
       return;
@@ -130,25 +146,15 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     return () => ro.disconnect();
   }, [updateProfileThumb]);
 
-  const titleBlockRef = useRef<HTMLDivElement>(null);
-  const titleRowRef = useRef<HTMLDivElement>(null);
-  const statusSpanRef = useRef<HTMLSpanElement>(null);
-  const [rowShiftX, setRowShiftX] = useState(80);
-  const [statusShiftX, setStatusShiftX] = useState(110);
-
 
   const messages = useChatStore(useShallow((s) => s.messagesByChatId[chatId] || []));
   const setActiveChat = useChatStore((state) => state.setActiveChat);
   const startCall = useCallStore((state) => state.startCall);
   const myNickname = useAuthStore((state) => state.nickname) || 'YOU';
   const myUserId = useAuthStore((state) => state.userId);
-  const myBannerUrl = useAuthStore((state) => state.bannerUrl);
-  const [loadedBannerUrl, setLoadedBannerUrl] = useState<string | null>(null);
-  const effectiveBannerUrl = chatId === 'notes' ? myBannerUrl : (chat?.bannerUrl || loadedBannerUrl);
   const voiceCallsEnabled = useChatStore((state) => state.voiceCallsEnabled);
 
   useEffect(() => {
-    setLoadedBannerUrl(null);
     if (!chatId || chatId === 'notes' || !chat) return;
     let cancelled = false;
     const myCode = useChatStore.getState().myCode;
@@ -156,7 +162,6 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     const peer = resolved && resolved !== myCode ? resolved : null;
     const updateFriendBanner = (url?: string | null) => {
       if (cancelled || !url) return;
-      setLoadedBannerUrl(url);
       if (url !== chat.bannerUrl) {
         useChatStore.getState().updateChat(chatId, { bannerUrl: url });
       }
@@ -530,11 +535,8 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
         if (updateBio && updateBio !== chat.description) {
           chatUpdates.description = updateBio;
         }
-        if (updateBanner) {
-          setLoadedBannerUrl(updateBanner);
-          if (updateBanner !== chat.bannerUrl) {
-            chatUpdates.bannerUrl = updateBanner;
-          }
+        if (updateBanner && updateBanner !== chat.bannerUrl) {
+          chatUpdates.bannerUrl = updateBanner;
         }
         if (Object.keys(chatUpdates).length > 0) {
           updateChat(chat.id, chatUpdates);
@@ -548,6 +550,23 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
   }, [chat?.id, chat?.type, chat?.peerCode, chat?.originalPeerCode, chat?.username, updateChat]);
 
   const [isEditingChannel, setIsEditingChannel] = useState(false);
+
+  useEffect(() => {
+    const el = profileScrollRef.current;
+    if (!el || subTab !== null || isEditingChannel) return;
+    const onWheel = (e: WheelEvent) => {
+      if (el.scrollTop > 2) return;
+      if (e.deltaY < -4 && !isAvatarExpandedRef.current && hasExpandableAvatar) {
+        e.preventDefault();
+        setIsAvatarExpanded(true);
+      } else if (e.deltaY > 4 && isAvatarExpandedRef.current) {
+        e.preventDefault();
+        setIsAvatarExpanded(false);
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [hasExpandableAvatar, subTab, isEditingChannel, chatId]);
   const [editName, setEditName] = useState(chat?.name || '');
   const [editDescription, setEditDescription] = useState(chat?.description || '');
   const [editUsername, setEditUsername] = useState(chat?.username ? chat.username.replace(/^@+/, '') : '');
@@ -909,33 +928,6 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           ? t('userStatus.online')
           : formatLastSeen(chat.lastSeen, t);
 
-  useEffect(() => {
-    const updateAlign = () => {
-      const parentW = profileScrollRef.current?.clientWidth || 420;
-      const modalCenterX = Math.max(0, parentW / 2 - 20);
-      const rowEl = titleRowRef.current;
-      const statusEl = statusSpanRef.current;
-      const rowW = rowEl ? Math.ceil(rowEl.offsetWidth) : 0;
-      const statusW = statusEl ? Math.ceil(statusEl.offsetWidth || statusEl.scrollWidth) : 0;
-      if (rowW > 0) {
-        setRowShiftX(Math.max(0, Math.round(modalCenterX - rowW / 2)));
-      }
-      if (statusW > 0) {
-        setStatusShiftX(Math.max(0, Math.round(modalCenterX - statusW / 2)));
-      }
-    };
-    updateAlign();
-    const timer = setTimeout(updateAlign, 50);
-    if (typeof document !== 'undefined' && document.fonts?.ready) {
-      document.fonts.ready.then(updateAlign).catch(() => {});
-    }
-    window.addEventListener('resize', updateAlign);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('resize', updateAlign);
-    };
-  }, [chat?.name, chat?.members?.length, chat?.onlineCount, chat?.online, statusText]);
-
   const filteredGridItems = (items: MediaGridItem[]) => {
     if (!searchQuery.trim()) return items;
     const q = searchQuery.toLowerCase();
@@ -946,10 +938,54 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     );
   };
 
+  const openAvatarLightbox = () => {
+    if (!chat.avatarUrl) return;
+    const isNotes = chatId === 'notes';
+    const avatarSenderId = isNotes ? myUserId : (chat.peerCode || (chat.id && chat.id.length === 36 ? chat.id : undefined));
+    const usersById = useChatStore.getState().usersById || {};
+    const actualSender = (avatarSenderId ? (avatarSenderId === myUserId ? myNickname : usersById[avatarSenderId]?.nickname) : undefined) || chat.name;
+    const avatarThumb = optimizeAvatarUrl(chat.avatarUrl, 128) || chat.avatarUrl;
+    const avatarBlur = optimizeAvatarUrl(chat.avatarUrl, 64) || chat.avatarUrl;
+    const avatarItems = [{
+      id: `avatar_${chat.id || ''}_${chat.avatarUrl || ''}`,
+      url: chat.avatarUrl,
+      directUrl: chat.avatarUrl,
+      type: 'photo' as const,
+      width: 600,
+      height: 600,
+      name: `${chat.name || 'Avatar'}.jpg`,
+      sender: actualSender,
+      senderId: avatarSenderId,
+      time: Date.now(),
+      preview: avatarThumb,
+      thumbnail: avatarThumb,
+      blurPreview: avatarBlur,
+      isAvatar: true,
+    }];
+    const orbita = (window as any).orbita;
+    if (orbita?.openMediaWindow) {
+      orbita.openMediaWindow({
+        items: avatarItems,
+        initialIndex: 0,
+        sharedSecret: chat.sharedSecret,
+        chatId: chat.id,
+        usersById: useChatStore.getState().usersById,
+        myUserId: useAuthStore.getState().userId,
+        myNickname: useAuthStore.getState().nickname,
+      });
+      return;
+    }
+    setViewerState({
+      isOpen: true,
+      items: avatarItems,
+      initialIndex: 0,
+    });
+  };
+
   const renderMainContent = () => (
     <div
       style={{
-        padding: effectiveBannerUrl ? '0 0 24px' : '16px 0 24px',
+        padding: isAvatarExpanded ? '0 0 24px' : '56px 0 24px',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -957,116 +993,183 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
         boxSizing: 'border-box',
         width: '100%',
         flexShrink: 0,
+        transition: 'padding-top 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
       }}
     >
-            <div
+      <div
         style={{
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          width: '100%',
-          opacity: Math.max(0, 1 - (scrollOffset / 85)),
-          transform: `translateY(-${scrollOffset * 0.4}px) scale(${Math.max(0.35, 1 - (scrollOffset / 105))})`,
-          transformOrigin: 'top center',
-          pointerEvents: scrollOffset > 60 ? 'none' : 'auto',
-          transition: 'none',
-          marginTop: 0,
-          zIndex: 10,
+          position: 'relative',
+          width: isAvatarExpanded ? '100%' : '104px',
+          height: isAvatarExpanded ? (isDocked ? '380px' : '360px') : '104px',
+          marginBottom: isAvatarExpanded ? '14px' : '12px',
+          borderRadius: isAvatarExpanded ? '0px' : '50%',
+          overflow: 'hidden',
           flexShrink: 0,
+          cursor: chat.avatarUrl ? 'pointer' : 'default',
+          backgroundColor: 'var(--surface-container-strong, #2a2b30)',
+          transition: 'width 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.28s cubic-bezier(0.22, 1, 0.36, 1), margin 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
+          zIndex: 10,
+        }}
+        onClick={() => {
+          if (!hasExpandableAvatar) return;
+          if (!isAvatarExpanded) {
+            setIsAvatarExpanded(true);
+          } else {
+            openAvatarLightbox();
+          }
         }}
       >
-        <div
-          style={{
-            width: 96,
-            height: 96,
-            marginBottom: 10,
-            marginTop: 0,
-            borderRadius: '20px',
-            backgroundColor: '#232428',
-            boxShadow: effectiveBannerUrl ? '0 0 0 6px #232428' : 'none',
-            position: 'relative',
-            flexShrink: 0,
-          }}
-        >
-          <div
-            style={{
-              width: 96,
-              height: 96,
-              cursor: chat.avatarUrl ? 'pointer' : 'default',
-              borderRadius: '20px',
-              overflow: 'hidden',
-              flexShrink: 0,
-              backgroundColor: '#232428',
-            }}
-            onClick={() => {
-              if (chat.avatarUrl) {
-                const isNotes = chatId === 'notes';
-                const avatarSenderId = isNotes ? myUserId : (chat.peerCode || (chat.id && chat.id.length === 36 ? chat.id : undefined));
-                const usersById = useChatStore.getState().usersById || {};
-                const actualSender = (avatarSenderId ? (avatarSenderId === myUserId ? myNickname : usersById[avatarSenderId]?.nickname) : undefined) || chat.name;
-                const avatarThumb = optimizeAvatarUrl(chat.avatarUrl, 128) || chat.avatarUrl;
-                const avatarBlur = optimizeAvatarUrl(chat.avatarUrl, 64) || chat.avatarUrl;
-                const avatarItems = [{
-                  id: `avatar_${chat.id || ''}_${chat.avatarUrl || ''}`,
-                  url: chat.avatarUrl,
-                  directUrl: chat.avatarUrl,
-                  type: 'photo' as const,
-                  width: 600,
-                  height: 600,
-                  name: `${chat.name || 'Avatar'}.jpg`,
-                  sender: actualSender,
-                  senderId: avatarSenderId,
-                  time: Date.now(),
-                  preview: avatarThumb,
-                  thumbnail: avatarThumb,
-                  blurPreview: avatarBlur,
-                  isAvatar: true,
-                }];
-                const orbita = (window as any).orbita;
-                if (orbita?.openMediaWindow) {
-                  orbita.openMediaWindow({
-                    items: avatarItems,
-                    initialIndex: 0,
-                    sharedSecret: chat.sharedSecret,
-                    chatId: chat.id,
-                    usersById: useChatStore.getState().usersById,
-                    myUserId: useAuthStore.getState().userId,
-                    myNickname: useAuthStore.getState().nickname,
-                  });
-                  return;
-                }
-                setViewerState({
-                  isOpen: true,
-                  items: avatarItems,
-                  initialIndex: 0,
-                });
-              }
-            }}
-          >
-            {chatId === 'notes' ? (
-              <NotesAvatar className="w-24 h-24" style={{ borderRadius: '20px' }} />
-            ) : (
-              <Avatar
-                src={chat.id === 'system_support' ? (chat.avatarUrl || SUPPORT_AVATAR_URL) : chat.avatarUrl}
-                alt={chat.name}
-                className="w-24 h-24 rounded-[20px]"
-                style={{ borderRadius: '20px' }}
-              />
-            )}
-          </div>
-          {chat.type === 'private' && chatId !== 'notes' && chat.id !== 'system_support' && (
-            <OnlineIndicator
-              online={chat.online}
-              showOffline={false}
-              size="lg"
-              ringColor="#232428"
-              ariaLabel={t('userStatus.online', 'В сети')}
+        {chatId === 'notes' ? (
+          <NotesAvatar className="w-full h-full" style={{ width: '100%', height: '100%', borderRadius: 0 }} />
+        ) : (
+          <Avatar
+            src={chat.id === 'system_support' ? (chat.avatarUrl || SUPPORT_AVATAR_URL) : chat.avatarUrl}
+            alt={chat.name}
+            className="w-full h-full"
+            style={{ width: '100%', height: '100%', borderRadius: 0, fontSize: isAvatarExpanded ? '72px' : '38px' }}
+          />
+        )}
+
+        {isAvatarExpanded && (
+          <>
+            <div
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: '80px',
+                background: 'linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0) 100%)',
+                pointerEvents: 'none',
+              }}
             />
-          )}
-        </div>
+            <div
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: '120px',
+                background: 'linear-gradient(0deg, rgba(0, 0, 0, 0.65) 0%, rgba(0, 0, 0, 0) 100%)',
+                pointerEvents: 'none',
+              }}
+            />
+            <div
+              style={{
+                position: 'absolute',
+                left: '16px',
+                right: '16px',
+                bottom: '12px',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                pointerEvents: 'none',
+              }}
+            >
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', maxWidth: '100%' }}>
+                <span
+                  className="truncate"
+                  style={{
+                    fontSize: '20px',
+                    fontWeight: 700,
+                    color: '#ffffff',
+                    lineHeight: 1.25,
+                    textShadow: '0 1px 4px rgba(0,0,0,0.45)',
+                  }}
+                >
+                  {chatId === 'notes' ? t('connectModal.notes') : chat.name}
+                </span>
+                {(chat.isOfficial || chat.id === 'system_support') && (
+                  <VerifiedBadge size={18} className="flex-shrink-0" />
+                )}
+                <DeveloperBadge
+                  userId={chat.peerCode || (chat.name && chat.name.length === 36 ? chat.name : undefined) || (chatId !== 'notes' ? chatId : undefined)}
+                  nickname={chat.name}
+                  size={28}
+                  onClick={triggerDevToast}
+                />
+              </div>
+              {statusText && (
+                <span
+                  className="truncate"
+                  style={{
+                    fontSize: '13px',
+                    color: 'rgba(255, 255, 255, 0.85)',
+                    fontWeight: 400,
+                    lineHeight: 1.25,
+                    marginTop: '2px',
+                    textShadow: '0 1px 4px rgba(0,0,0,0.45)',
+                  }}
+                >
+                  {statusText}
+                </span>
+              )}
+            </div>
+          </>
+        )}
+
+        {!isAvatarExpanded && chat.type === 'private' && chatId !== 'notes' && chat.id !== 'system_support' && (
+          <OnlineIndicator
+            online={chat.online}
+            showOffline={false}
+            size="lg"
+            ringColor="#212121"
+            ariaLabel={t('userStatus.online', 'В сети')}
+          />
+        )}
       </div>
 
-      <div style={{ height: statusText ? 52 : 32, marginBottom: 16, width: '100%', flexShrink: 0 }} />
+      {!isAvatarExpanded && (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '0 20px',
+            marginBottom: '16px',
+            width: '100%',
+            boxSizing: 'border-box',
+          }}
+        >
+          <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', maxWidth: '100%' }}>
+            <span
+              className="truncate"
+              style={{
+                fontSize: '20px',
+                fontWeight: 700,
+                color: 'var(--text-main)',
+                lineHeight: 1.25,
+              }}
+            >
+              {chatId === 'notes' ? t('connectModal.notes') : chat.name}
+            </span>
+            {(chat.isOfficial || chat.id === 'system_support') && (
+              <VerifiedBadge size={18} className="flex-shrink-0" />
+            )}
+            <DeveloperBadge
+              userId={chat.peerCode || (chat.name && chat.name.length === 36 ? chat.name : undefined) || (chatId !== 'notes' ? chatId : undefined)}
+              nickname={chat.name}
+              size={30}
+              onClick={triggerDevToast}
+            />
+          </div>
+          {statusText && (
+            <span
+              className="truncate"
+              style={{
+                fontSize: '13px',
+                color: (!isChannel && chatId !== 'notes' && chat.online) ? 'var(--accent-color)' : 'var(--text-dim)',
+                fontWeight: (!isChannel && chatId !== 'notes' && chat.online) ? 600 : 400,
+                lineHeight: 1.25,
+                marginTop: '3px',
+              }}
+            >
+              {statusText}
+            </span>
+          )}
+        </div>
+      )}
 
       <ProfileActionButtons
         chat={chat}
@@ -1288,104 +1391,65 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                padding: '0 12px 0 20px',
+                padding: '0 12px',
                 zIndex: 30,
                 backgroundColor: subTab !== null
                   ? 'transparent'
-                  : `color-mix(in srgb, var(--bg-secondary, #232428) ${Math.min(100, Math.round((Math.max(0, scrollOffset - (effectiveBannerUrl ? 160 : 90)) / 22) * 100))}%, transparent)`,
+                  : isAvatarExpanded
+                  ? 'transparent'
+                  : scrollOffset > 140
+                  ? 'var(--bg-secondary, #212121)'
+                  : 'transparent',
                 borderBottom: 'none',
                 pointerEvents: 'none',
                 boxSizing: 'border-box',
-                transition: 'none',
+                transition: 'background-color 0.18s ease',
               }}
             >
               {subTab === null ? (
                 <div
-                  ref={titleBlockRef}
                   style={{
-                    position: 'absolute',
-                    left: 20,
-                    top: 10,
                     display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'center',
-                    alignItems: 'flex-start',
+                    alignItems: 'center',
+                    gap: '14px',
                     minWidth: 0,
-                    width: 'calc(100% - 40px)',
-                    maxWidth: scrollOffset >= (effectiveBannerUrl ? 180 : 110) ? 'calc(100% - 90px)' : 'calc(100% - 40px)',
-                    transform: `translateY(${Math.max(0, (effectiveBannerUrl ? 190 : 112) - scrollOffset)}px) scale(${1 - Math.min(1, Math.max(0, scrollOffset / (effectiveBannerUrl ? 190 : 112))) * 0.18})`,
-                    transformOrigin: 'left top',
-                    pointerEvents: scrollOffset >= (effectiveBannerUrl ? 180 : 110) ? 'auto' : 'none',
-                    transition: 'none',
+                    flex: 1,
+                    pointerEvents: 'auto',
                   }}
                 >
-                  <div
-                    ref={titleRowRef}
+                  {!isMobileView && (
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      aria-label={t('common.close', 'Закрыть')}
+                      className="tg-btn-icon"
+                      style={{
+                        color: isAvatarExpanded ? '#ffffff' : 'var(--text-dim)',
+                        width: '34px',
+                        height: '34px',
+                        padding: 0,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22">
+                        <path fill="currentColor" d="M6.225 4.811a1 1 0 0 0-1.414 1.414L10.586 12L4.81 17.775a1 1 0 1 0 1.414 1.414L12 13.414l5.775 5.775a1 1 0 0 0 1.414-1.414L13.414 12l5.775-5.775a1 1 0 0 0-1.414-1.414L12 10.586z" />
+                      </svg>
+                    </button>
+                  )}
+                  <span
+                    className="truncate"
                     style={{
-                      position: 'relative',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      width: 'fit-content',
-                      maxWidth: '100%',
-                      minWidth: 0,
-                      pointerEvents: 'auto',
-                      transform: `translateX(${Math.round((1 - Math.min(1, Math.max(0, scrollOffset / (effectiveBannerUrl ? 190 : 112)))) * rowShiftX)}px)`,
-                      transition: 'none',
+                      fontSize: '18px',
+                      fontWeight: 600,
+                      color: isAvatarExpanded ? '#ffffff' : 'var(--text-main)',
+                      textShadow: isAvatarExpanded ? '0 1px 4px rgba(0, 0, 0, 0.45)' : 'none',
+                      lineHeight: 1.2,
                     }}
                   >
-                    <span
-                      className="truncate"
-                      style={{
-                        fontSize: '20px',
-                        fontWeight: 700,
-                        color: 'var(--text-main)',
-                        lineHeight: 1.2,
-                      }}
-                    >
-                      {chatId === 'notes' ? t('connectModal.notes') : chat.name}
-                    </span>
-                    {(chat.isOfficial || chat.id === 'system_support') && (
-                      <VerifiedBadge size={18} className="flex-shrink-0" />
-                    )}
-                    <div
-                      style={{
-                        position: 'absolute',
-                        left: 'calc(100% + 5px)',
-                        top: '50%',
-                        transform: 'translateY(-50%)',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                      }}
-                    >
-                      <DeveloperBadge
-                        userId={chat.peerCode || (chat.name && chat.name.length === 36 ? chat.name : undefined) || (chatId !== 'notes' ? chatId : undefined)}
-                        nickname={chat.name}
-                        size={34}
-                        onClick={triggerDevToast}
-                      />
-                    </div>
-                  </div>
-                  {statusText && (
-                    <span
-                      ref={statusSpanRef}
-                      className="truncate"
-                      style={{
-                        display: 'inline-block',
-                        width: 'fit-content',
-                        maxWidth: '100%',
-                        fontSize: '13px',
-                        color: (!isChannel && chatId !== 'notes' && chat.online) ? 'var(--accent-color)' : 'var(--text-dim)',
-                        fontWeight: (!isChannel && chatId !== 'notes' && chat.online) ? 600 : 400,
-                        lineHeight: 1.2,
-                        marginTop: '3px',
-                        transform: `translateX(${Math.round((1 - Math.min(1, Math.max(0, scrollOffset / (effectiveBannerUrl ? 190 : 112)))) * statusShiftX)}px)`,
-                        transition: 'none',
-                      }}
-                    >
-                      {statusText}
-                    </span>
-                  )}
+                    {(!isAvatarExpanded && scrollOffset > 140)
+                      ? (chatId === 'notes' ? t('connectModal.notes') : chat.name)
+                      : t('profile.info', 'Информация')}
+                  </span>
                 </div>
               ) : (
                 <div style={{ flex: 1 }} />
@@ -1408,10 +1472,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                     aria-label={isGroup ? t('groupSettings.edit_group', 'Редактировать лобби') : t('channel.edit_channel', 'Редактировать канал')}
                     className="tg-btn-icon"
                     style={{
-                      background: (effectiveBannerUrl && scrollOffset < 160) ? 'rgba(0, 0, 0, 0.45)' : 'transparent',
-                      backdropFilter: (effectiveBannerUrl && scrollOffset < 160) ? 'blur(8px)' : 'none',
-                      WebkitBackdropFilter: (effectiveBannerUrl && scrollOffset < 160) ? 'blur(8px)' : 'none',
-                      color: (effectiveBannerUrl && scrollOffset < 160) ? '#ffffff' : 'var(--text-dim)',
+                      color: isAvatarExpanded ? '#ffffff' : 'var(--text-dim)',
                       width: '34px',
                       height: '34px',
                       padding: 0,
@@ -1421,17 +1482,14 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                   </button>
                 )}
 
-                {!isMobileView && (
+                {isMobileView && (
                   <button
                     type="button"
                     onClick={onClose}
                     aria-label={t('common.close', 'Закрыть')}
                     className="tg-btn-icon"
                     style={{
-                      background: (effectiveBannerUrl && scrollOffset < 160) ? 'rgba(0, 0, 0, 0.45)' : 'transparent',
-                      backdropFilter: (effectiveBannerUrl && scrollOffset < 160) ? 'blur(8px)' : 'none',
-                      WebkitBackdropFilter: (effectiveBannerUrl && scrollOffset < 160) ? 'blur(8px)' : 'none',
-                      color: (effectiveBannerUrl && scrollOffset < 160) ? '#ffffff' : 'var(--text-dim)',
+                      color: isAvatarExpanded ? '#ffffff' : 'var(--text-dim)',
                       width: '34px',
                       height: '34px',
                       padding: 0,

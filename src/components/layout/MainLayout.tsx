@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback, useMemo, Suspense, lazy } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo, Suspense, lazy } from 'react';
 import { useChatStore, type Chat } from '../../store/useChatStore';
 import { useAuthStore, getInitialNumericId } from '../../store/useAuthStore';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -1011,6 +1011,35 @@ export const MainLayout = () => {
   }, [searchedChats.length, showChatScrollbar]);
 
   const CHAT_MIN_WIDTH = 300;
+  const mainChatRef = useRef<HTMLElement>(null);
+  const isProfilePanelOpen = !isMobileView && Boolean(activeProfileChatId);
+  const prevProfileOpenRef = useRef<boolean>(false);
+
+  useLayoutEffect(() => {
+    const mainEl = mainChatRef.current;
+    const wsEl = workspaceRef.current;
+    const wasOpen = prevProfileOpenRef.current;
+    prevProfileOpenRef.current = isProfilePanelOpen;
+    if (!mainEl || !wsEl || wasOpen === isProfilePanelOpen || isMobileView) return;
+
+    const wsW = wsEl.clientWidth || window.innerWidth;
+    const chatCap = 720;
+    const closedCenterLeft = Math.max(0, (wsW - Math.min(wsW, chatCap)) / 2);
+    const openAvail = Math.max(0, wsW - 450);
+    const openCenterLeft = Math.max(0, (openAvail - Math.min(openAvail, chatCap)) / 2);
+    const shiftPx = Math.round(closedCenterLeft - openCenterLeft);
+    if (shiftPx === 0) return;
+
+    const startOffset = isProfilePanelOpen ? shiftPx : -shiftPx;
+    mainEl.style.transition = 'none';
+    mainEl.style.transform = `translate3d(${startOffset}px, 0, 0)`;
+    void mainEl.offsetWidth;
+    const rafId = requestAnimationFrame(() => {
+      mainEl.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)';
+      mainEl.style.transform = 'translate3d(0, 0, 0)';
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [isProfilePanelOpen, isMobileView]);
 
   const isCallMinimized = useCallStore((state) => state.isMinimized && !!state.activeCall);
   const isVoiceActive = useCallStore((state) => Boolean(state.activeCall && state.callState !== 'idle'));
@@ -1318,11 +1347,14 @@ export const MainLayout = () => {
             }}
           >
             <main
+              ref={mainChatRef}
               className="flex-1 flex flex-col min-w-0 overflow-hidden"
               style={{
                 backgroundColor: 'transparent',
                 borderRadius: 0,
                 minWidth: isMobileView ? 0 : CHAT_MIN_WIDTH,
+                paddingRight: isProfilePanelOpen ? '450px' : '0px',
+                willChange: 'transform',
               }}
             >
               <div className="flex flex-col h-full relative">

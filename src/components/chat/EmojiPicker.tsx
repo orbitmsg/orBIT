@@ -560,12 +560,17 @@ export const EmojiPicker = ({
       className="fixed z-[350] select-none"
       style={{
         ...positionStyle,
-        backgroundColor: 'transparent',
-        boxShadow: 'none',
+        borderRadius: isMobile ? 12 : 20,
+        backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+        backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+        WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+        boxShadow: 'var(--tg-menu-shadow, 0 8px 32px rgba(0, 0, 0, 0.45))',
+        color: 'var(--text-main)',
+        border: 'none',
+        overflow: 'hidden',
         outline: 'none',
         userSelect: 'none',
         WebkitUserSelect: 'none',
-        willChange: 'opacity, transform',
       }}
       onMouseDown={(e) => {
         if ((e.target as HTMLElement).tagName !== 'INPUT') {
@@ -576,18 +581,7 @@ export const EmojiPicker = ({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
-      <div
-        className="w-full h-full border-none overflow-hidden flex flex-col"
-        style={{
-          borderRadius: isMobile ? 12 : 20,
-          backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
-          backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-          WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-          boxShadow: 'var(--tg-menu-shadow, 0 8px 32px rgba(0, 0, 0, 0.45))',
-          color: 'var(--text-main)',
-          border: 'none',
-        }}
-      >
+      <div className="w-full h-full border-none overflow-hidden flex flex-col">
         <div className="pt-3 px-3.5 pb-2 flex-shrink-0" style={{ backgroundColor: 'transparent' }}>
           <div
             className="relative flex items-center rounded-full px-3"

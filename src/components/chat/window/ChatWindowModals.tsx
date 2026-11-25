@@ -373,32 +373,6 @@ export const ChatWindowModals: React.FC<ChatWindowModalsProps> = ({
         .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
         .input-textarea::placeholder { color: var(--text-dim); }
 
-        .scroll-btn {
-          background-color: #212121 !important;
-          border: none !important;
-          outline: none !important;
-          opacity: 0;
-          transform: translateY(20px);
-          pointer-events: none;
-          will-change: transform, opacity;
-          transition: transform 0.16s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.14s ease-in, filter 0.15s ease, box-shadow 0.15s ease;
-        }
-        .scroll-btn.visible {
-          opacity: 1;
-          transform: translateY(0);
-          pointer-events: auto;
-          transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease-out, filter 0.15s ease, box-shadow 0.15s ease;
-        }
-        .scroll-btn.visible:hover {
-          background-color: #212121 !important;
-          filter: brightness(1.15);
-          box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35) !important;
-        }
-        .scroll-btn.visible:active {
-          transform: translateY(0) scale(0.96) !important;
-          filter: brightness(0.96);
-        }
-
         .input-container {
           position: relative;
           border-radius: 9999px;

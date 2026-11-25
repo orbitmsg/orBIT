@@ -50,15 +50,19 @@ export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, i
     const renderFallback = (content: React.ReactNode, isAccent = false) => {
       if (!fallbackSenderPrefix) {
         return isAccent ? (
-          <span className="truncate" style={accentStyle}>{content}</span>
+          <span className="truncate block w-full" style={accentStyle}>{content}</span>
         ) : (
-          <span className="truncate">{content}</span>
+          <span className="truncate block w-full">{content}</span>
         );
       }
-      return (
-        <span className="truncate">
+      return isAccent ? (
+        <span className="truncate block w-full" style={accentStyle}>
+          {fallbackSenderPrefix}: {content}
+        </span>
+      ) : (
+        <span className="truncate block w-full">
           <span style={accentStyle}>{fallbackSenderPrefix}: </span>
-          {isAccent ? <span style={accentStyle}>{content}</span> : content}
+          {content}
         </span>
       );
     };
@@ -138,7 +142,7 @@ export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, i
   }
 
   if (lastMsg.mediaType === 'system' || lastMsg.sender === 'system' || (lastMsg as any).systemType) {
-    return <span className="truncate">{lastMsg.text}</span>;
+    return <span className="truncate block w-full">{lastMsg.text}</span>;
   }
 
   const senderMember = chat.members?.find((m) =>
@@ -156,15 +160,19 @@ export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, i
   const renderWithPrefix = (content: React.ReactNode, isAccent = false) => {
     if (!hasSenderPrefix) {
       return isAccent ? (
-        <span className="truncate" style={accentStyle}>{content}</span>
+        <span className="truncate block w-full" style={accentStyle}>{content}</span>
       ) : (
-        <span className="truncate">{content}</span>
+        <span className="truncate block w-full">{content}</span>
       );
     }
-    return (
-      <span className="truncate">
+    return isAccent ? (
+      <span className="truncate block w-full" style={accentStyle}>
+        {senderName}: {content}
+      </span>
+    ) : (
+      <span className="truncate block w-full">
         <span style={accentStyle}>{senderName}: </span>
-        {isAccent ? <span style={accentStyle}>{content}</span> : content}
+        {content}
       </span>
     );
   };
@@ -193,7 +201,7 @@ export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, i
       }
     }
     return (
-      <span className="truncate" style={accentStyle}>{text}</span>
+      <span className="truncate block w-full" style={accentStyle}>{text}</span>
     );
   }
 

@@ -293,7 +293,7 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
       <aside
         aria-label={t('common.profile', 'Профиль')}
         style={{
-          width: '200px',
+          width: '422px',
           flexShrink: 0,
           height: 'fit-content',
           maxHeight: 'calc(100% - 24px)',

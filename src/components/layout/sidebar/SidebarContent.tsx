@@ -421,7 +421,18 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
         <div
           className="relative flex-1 min-h-0 flex flex-col overflow-hidden"
           style={{ isolation: 'isolate', transform: 'translateZ(0)' }}
-          onMouseEnter={showChatScrollbar}
+          onMouseEnter={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            if (rect.right - e.clientX > 8) {
+              showChatScrollbar();
+            }
+          }}
+          onMouseMove={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            if (rect.right - e.clientX <= 8) {
+              handleChatListMouseLeave();
+            }
+          }}
           onMouseLeave={handleChatListMouseLeave}
         >
           <div

@@ -967,6 +967,7 @@ export const MainLayout = () => {
   }, []);
 
   const showChatScrollbar = useCallback(() => {
+    if (typeof document !== 'undefined' && document.body.classList.contains('tg-resizing-sidebar')) return;
     updateChatThumbDom();
     if (chatThumbRef.current) chatThumbRef.current.style.opacity = '1';
     if (chatTrackRef.current) chatTrackRef.current.style.opacity = '1';
@@ -1207,6 +1208,7 @@ export const MainLayout = () => {
           maxWidth={520}
           className="flex-none relative z-10"
           resizable={!isMobileView}
+          onResizeEdgeEnter={handleChatListMouseLeave}
           style={{
             padding: isMobileView ? 0 : '4px 8px 8px 20px',
             boxSizing: 'border-box',
@@ -1361,7 +1363,7 @@ export const MainLayout = () => {
                       top: 0,
                       right: 0,
                       bottom: 0,
-                      width: 228,
+                      width: 450,
                       zIndex: 25,
                       padding: '4px 20px 8px 8px',
                       boxSizing: 'border-box',
@@ -1371,7 +1373,7 @@ export const MainLayout = () => {
                     <div
                       className="h-full flex flex-col"
                       style={{
-                        width: 200,
+                        width: 422,
                         borderRadius: '22px',
                         overflow: 'hidden',
                         backgroundColor: 'var(--bg-secondary, #212121)',

@@ -8,6 +8,7 @@ interface ResizableSidebarProps {
   maxWidth?: number;
   className?: string;
   onWidthChange?: (width: number) => void;
+  onResizeEdgeEnter?: () => void;
   resizable?: boolean;
   style?: React.CSSProperties;
 }
@@ -24,6 +25,7 @@ export const ResizableSidebar: React.FC<ResizableSidebarProps> = ({
   maxWidth: propMaxWidth,
   className = '',
   onWidthChange,
+  onResizeEdgeEnter,
   resizable = false,
   style,
 }) => {
@@ -42,6 +44,12 @@ export const ResizableSidebar: React.FC<ResizableSidebarProps> = ({
   const sidebarRef = useRef<HTMLDivElement>(null);
   const startXRef = useRef<number>(0);
   const startWidthRef = useRef<number>(0);
+  const currentWidthRef = useRef<number>(defaultWidth);
+  const rafIdRef = useRef<number | null>(null);
+  const pendingWidthRef = useRef<number | null>(null);
+  const isResizingRef = useRef<boolean>(false);
+
+  currentWidthRef.current = width;
 
   useEffect(() => {
     if (!resizable) {
@@ -86,42 +94,73 @@ export const ResizableSidebar: React.FC<ResizableSidebarProps> = ({
   const handleMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (!resizable || isMobile) return;
     e.preventDefault();
+    isResizingRef.current = true;
     setIsResizing(true);
     startXRef.current = e.clientX;
-    startWidthRef.current = width;
+    startWidthRef.current = currentWidthRef.current;
+    onResizeEdgeEnter?.();
     document.body.classList.add('tg-resizing-sidebar');
-  }, [resizable, isMobile, width]);
+  }, [resizable, isMobile, onResizeEdgeEnter]);
+
+  const applyWidthDom = useCallback((newWidth: number) => {
+    currentWidthRef.current = newWidth;
+    const el = sidebarRef.current;
+    if (el) {
+      const px = `${newWidth}px`;
+      el.style.width = px;
+      el.style.minWidth = px;
+    }
+  }, []);
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
-    if (!isResizing) return;
+    if (!isResizingRef.current) return;
     const diff = e.clientX - startXRef.current;
-    const newWidth = Math.min(maxWidth, Math.max(minWidth, startWidthRef.current + diff));
-    setWidth(newWidth);
-    onWidthChange?.(newWidth);
-  }, [isResizing, minWidth, maxWidth, onWidthChange]);
+    const newWidth = Math.min(maxWidth, Math.max(minWidth, Math.round(startWidthRef.current + diff)));
+    pendingWidthRef.current = newWidth;
+    if (rafIdRef.current === null) {
+      rafIdRef.current = requestAnimationFrame(() => {
+        rafIdRef.current = null;
+        if (pendingWidthRef.current !== null && isResizingRef.current) {
+          applyWidthDom(pendingWidthRef.current);
+          onWidthChange?.(pendingWidthRef.current);
+        }
+      });
+    }
+  }, [minWidth, maxWidth, applyWidthDom, onWidthChange]);
 
   const handleMouseUp = useCallback(() => {
-    if (isResizing) {
-      setIsResizing(false);
-      document.body.classList.remove('tg-resizing-sidebar');
-      if (resizable && !isMobile && width >= minWidth) {
-        sqliteStorage.set('orbita-sidebar-width', String(width)).catch(() => {});
-      }
+    if (!isResizingRef.current) return;
+    isResizingRef.current = false;
+    if (rafIdRef.current !== null) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
     }
-  }, [isResizing, resizable, isMobile, width, minWidth]);
+    const finalWidth = pendingWidthRef.current ?? currentWidthRef.current;
+    pendingWidthRef.current = null;
+    applyWidthDom(finalWidth);
+    setWidth(finalWidth);
+    setIsResizing(false);
+    onWidthChange?.(finalWidth);
+    document.body.classList.remove('tg-resizing-sidebar');
+    if (resizable && !isMobile && finalWidth >= minWidth) {
+      sqliteStorage.set('orbita-sidebar-width', String(finalWidth)).catch(() => {});
+    }
+  }, [resizable, isMobile, minWidth, applyWidthDom, onWidthChange]);
 
   useEffect(() => {
     if (isResizing) {
-      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mousemove', handleMouseMove, { passive: true });
       window.addEventListener('mouseup', handleMouseUp);
-    } else {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-      document.body.classList.remove('tg-resizing-sidebar');
+      window.addEventListener('blur', handleMouseUp);
     }
     return () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('blur', handleMouseUp);
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
       document.body.classList.remove('tg-resizing-sidebar');
     };
   }, [isResizing, handleMouseMove, handleMouseUp]);
@@ -149,6 +188,7 @@ export const ResizableSidebar: React.FC<ResizableSidebarProps> = ({
       {!isMobile && resizable && (
         <div
           className={`tg-sidebar-resize-handle ${isResizing ? 'is-active' : ''}`}
+          onMouseEnter={onResizeEdgeEnter}
           onMouseDown={handleMouseDown}
         />
       )}

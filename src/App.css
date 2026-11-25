@@ -1431,12 +1431,11 @@ video::-webkit-media-controls-cast-button {
 
 .tg-sidebar-resize-handle {
   position: absolute;
-  top: 0;
-  right: 0;
-  width: 12px;
-  height: 100%;
-  transform: translateX(50%);
-  z-index: 20;
+  top: 12px;
+  bottom: 16px;
+  right: 4px;
+  width: 8px;
+  z-index: 40;
   cursor: var(--tg-col-resize-cursor);
   user-select: none;
   -webkit-user-select: none;
@@ -1450,4 +1449,9 @@ body.tg-resizing-sidebar * {
   cursor: var(--tg-col-resize-cursor) !important;
   user-select: none !important;
   -webkit-user-select: none !important;
+}
+
+body.tg-resizing-sidebar main,
+body.tg-resizing-sidebar .chat-list-scrollbar {
+  pointer-events: none !important;
 }

@@ -1026,7 +1026,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <div
           className="flex flex-col w-full h-full select-none relative overflow-hidden"
           style={{
-            backgroundColor: 'transparent',
+            backgroundColor: 'var(--settings-bg, #181818)',
             color: MD3.onSurface,
           }}
         >
@@ -1034,7 +1034,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             style={{
               height: '52px',
               padding: '0 10px',
-              backgroundColor: 'var(--surface-container-soft, rgba(255, 255, 255, 0.04))',
+              backgroundColor: 'var(--settings-surface, #212121)',
               flexShrink: 0,
               display: 'flex',
               alignItems: 'center',

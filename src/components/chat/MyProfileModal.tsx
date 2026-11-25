@@ -440,15 +440,13 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
               flexDirection: 'column',
               margin: isMobileView ? '0' : '0 16px',
               marginTop: isMobileView ? '30px' : '0',
-              backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
-              backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-              WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-              borderRadius: isMobileView ? 0 : 22,
-              boxShadow: isMobileView ? 'none' : 'var(--tg-menu-shadow, 0 20px 60px rgba(0, 0, 0, 0.5))',
+              backgroundColor: 'color-mix(in srgb, var(--bg-secondary, #1e1b2e) 96%, #000)',
+              borderRadius: isMobileView ? 0 : 10,
+              boxShadow: isMobileView ? 'none' : '0 20px 60px rgba(0,0,0,0.5)',
               color: 'var(--text-main, #fff)',
               overflow: 'hidden',
               userSelect: 'none',
-              border: isMobileView ? 'none' : '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
+              border: 'none',
               outline: 'none',
             }}
           >
@@ -734,17 +732,14 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                               />
                               <div
                                 onClick={(e) => e.stopPropagation()}
-                                className="tg-glass-surface"
                                 style={{
                                   position: 'fixed',
                                   top: `${menuPos.top}px`,
                                   left: `${menuPos.left}px`,
-                                  backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.78))',
-                                  backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-                                  WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+                                  backgroundColor: 'var(--settings-bg, var(--bg-secondary))',
                                   borderRadius: '16px',
-                                  border: '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
-                                  boxShadow: 'var(--tg-menu-shadow, 0 10px 30px rgba(0, 0, 0, 0.5))',
+                                  border: 'none',
+                                  boxShadow: '0 10px 30px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3)',
                                   padding: '6px',
                                   overflow: 'hidden',
                                   minWidth: '145px',
@@ -938,7 +933,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                       {(username || bio || (myCode || userId) || birthday) && (
                         <div
                           style={{
-                            backgroundColor: 'var(--surface-container-soft, rgba(255, 255, 255, 0.06))',
+                            backgroundColor: 'var(--md-surface, #211c2e)',
                             width: 'calc(100% - 20px)',
                             margin: '0 10px',
                             borderRadius: '16px',

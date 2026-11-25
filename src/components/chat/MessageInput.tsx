@@ -1033,6 +1033,8 @@ export const MessageInput = memo<MessageInputProps>(({
             boxSizing: 'border-box',
             position: 'relative',
             boxShadow: 'var(--tg-menu-shadow, 0 4px 20px rgba(0, 0, 0, 0.25))',
+            transform: 'translateZ(0)',
+            willChange: 'transform',
           }}
         >
           {currentText.length > 256 && onOpenTxtModal && (

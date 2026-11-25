@@ -1244,7 +1244,7 @@ video::-webkit-media-controls-cast-button {
   --ripple-end-scale: 2;
   --ripple-max-opacity: 1;
   --ripple-color: rgba(255, 255, 255, 0.12);
-  --tg-col-resize-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M9 5V19M15 5V19M5 12H1.5M1.5 12L4.5 9M1.5 12L4.5 15M19 12H22.5M22.5 12L19.5 9M22.5 12L19.5 15' stroke='%23000000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Cpath d='M9 5V19M15 5V19M5 12H1.5M1.5 12L4.5 9M1.5 12L4.5 15M19 12H22.5M22.5 12L19.5 9M22.5 12L19.5 15' stroke='%23ffffff' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E") 12 12, col-resize;
+  --tg-col-resize-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3.5 12H20.5M7 8L2.5 12L7 16M17 8L21.5 12L17 16' stroke='%23000000' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Cpath d='M3.5 12H20.5M7 8L2.5 12L7 16M17 8L21.5 12L17 16' stroke='%23ffffff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E") 12 12, ew-resize;
 }
 
 [data-theme-light="true"] {
@@ -1431,40 +1431,18 @@ video::-webkit-media-controls-cast-button {
 
 .tg-sidebar-resize-handle {
   position: absolute;
-  top: 14px;
-  bottom: 18px;
-  right: 1px;
-  width: 7px;
-  z-index: 30;
+  top: 0;
+  right: 0;
+  width: 12px;
+  height: 100%;
+  transform: translateX(50%);
+  z-index: 20;
   cursor: var(--tg-col-resize-cursor);
   user-select: none;
   -webkit-user-select: none;
-  display: flex;
-  align-items: stretch;
-  justify-content: center;
-}
-
-.tg-sidebar-resize-handle::after {
-  content: '';
-  display: block;
-  width: 4px;
-  height: 100%;
-  border-radius: 9999px;
-  background-color: var(--accent-color, #917bbd);
-  box-shadow: 0 0 2px 0.5px rgba(255, 255, 255, 0.6);
-  opacity: 0;
-  transition: opacity 0.2s ease, transform 0.15s ease;
-  transform: scaleX(0.85);
-}
-
-[data-theme-light="false"] .tg-sidebar-resize-handle::after {
-  box-shadow: 0 0 2px 0.5px rgba(128, 128, 128, 0.7);
-}
-
-.tg-sidebar-resize-handle:hover::after,
-.tg-sidebar-resize-handle.is-active::after {
-  opacity: 1;
-  transform: scaleX(1);
+  background: transparent;
+  border: none;
+  outline: none;
 }
 
 body.tg-resizing-sidebar,

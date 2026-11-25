@@ -1214,15 +1214,13 @@ export const MainLayout = () => {
         >
           <div className="flex h-full w-full select-none">
             <div
-              className={`flex-1 min-w-0 h-full flex flex-col ${isMobileView ? '' : 'tg-glass-surface'}`}
+              className="flex-1 min-w-0 h-full flex flex-col"
               style={{
                 borderRadius: isMobileView ? 0 : '22px',
                 overflow: 'hidden',
-                backgroundColor: isMobileView ? 'var(--bg-secondary, #212121)' : 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
-                backdropFilter: isMobileView ? 'none' : 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-                WebkitBackdropFilter: isMobileView ? 'none' : 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-                boxShadow: isMobileView ? 'none' : 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.35))',
-                border: isMobileView ? 'none' : '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
+                backgroundColor: 'var(--bg-secondary, #212121)',
+                boxShadow: isMobileView ? 'none' : '0 4px 24px rgba(0, 0, 0, 0.25)',
+                border: 'none',
                 isolation: 'isolate',
                 transform: 'translateZ(0)',
               }}
@@ -1288,7 +1286,7 @@ export const MainLayout = () => {
                         exit={{ x: '100%' }}
                         transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
                         className="absolute inset-0 z-30 flex flex-col overflow-hidden"
-                        style={{ willChange: 'transform', backgroundColor: 'transparent' }}
+                        style={{ willChange: 'transform', backgroundColor: 'var(--settings-bg, #181818)' }}
                       >
                         <SettingsScreen isInsideSidebar={true} />
                       </motion.div>
@@ -1310,7 +1308,7 @@ export const MainLayout = () => {
 
         {(!isMobileView || activeChatId) && (
           <div
-            className="flex-1 flex min-h-0 min-w-0 flex-row overflow-hidden"
+            className="flex-1 flex min-h-0 min-w-0 flex-row overflow-hidden relative"
             style={{
               gap: 0,
               backgroundColor: 'transparent',
@@ -1353,27 +1351,32 @@ export const MainLayout = () => {
                 {!isMobileView && activeProfileChatId && (
                   <motion.aside
                     key="docked-right-profile-panel"
-                    initial={{ width: 0, opacity: 0 }}
-                    animate={{ width: 348, opacity: 1 }}
-                    exit={{ width: 0, opacity: 0 }}
-                    transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex-none h-full overflow-hidden select-none"
+                    initial={{ x: '100%' }}
+                    animate={{ x: 0 }}
+                    exit={{ x: '100%' }}
+                    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                    className="h-full overflow-hidden select-none"
                     style={{
+                      position: 'absolute',
+                      top: 0,
+                      right: 0,
+                      bottom: 0,
+                      width: 228,
+                      zIndex: 25,
                       padding: '4px 20px 8px 8px',
                       boxSizing: 'border-box',
+                      willChange: 'transform',
                     }}
                   >
                     <div
-                      className="h-full flex flex-col tg-glass-surface"
+                      className="h-full flex flex-col"
                       style={{
-                        width: 320,
+                        width: 200,
                         borderRadius: '22px',
                         overflow: 'hidden',
-                        backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
-                        backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-                        WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-                        boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.35))',
-                        border: '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
+                        backgroundColor: 'var(--bg-secondary, #212121)',
+                        boxShadow: '0 4px 24px rgba(0, 0, 0, 0.25)',
+                        border: 'none',
                         isolation: 'isolate',
                       }}
                     >

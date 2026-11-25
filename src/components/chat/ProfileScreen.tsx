@@ -746,7 +746,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
   const [targetHeight, setTargetHeight] = useState<number | null>(null);
 
   useEffect(() => {
-    if (isMobileView || isEditingChannel || subTab !== null) {
+    if (isDocked || isMobileView || isEditingChannel || subTab !== null) {
       setTargetHeight(null);
       return;
     }
@@ -1218,15 +1218,13 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
             flexDirection: 'column',
             margin: isDocked || isMobileView ? '0' : '0 16px',
             marginTop: isDocked ? '0' : (isMobileView ? '30px' : '0'),
-            backgroundColor: isDocked ? 'transparent' : 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
-            backdropFilter: isDocked ? 'none' : 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-            WebkitBackdropFilter: isDocked ? 'none' : 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-            borderRadius: isDocked || isMobileView ? 0 : 22,
-            boxShadow: isDocked || isMobileView ? 'none' : 'var(--tg-menu-shadow, 0 20px 60px rgba(0, 0, 0, 0.5))',
+            backgroundColor: isDocked ? 'var(--bg-secondary, #212121)' : 'var(--settings-surface, #232428)',
+            borderRadius: isDocked || isMobileView ? 0 : 10,
+            boxShadow: isDocked || isMobileView ? 'none' : '0 20px 60px rgba(0,0,0,0.5)',
             color: 'var(--text-main, #fff)',
             overflow: 'hidden',
             userSelect: 'none',
-            border: isDocked || isMobileView ? 'none' : '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
+            border: 'none',
             outline: 'none',
           }}
         >
@@ -1294,9 +1292,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                 zIndex: 30,
                 backgroundColor: subTab !== null
                   ? 'transparent'
-                  : `color-mix(in srgb, var(--tg-menu-bg, rgba(33, 33, 33, 0.72)) ${Math.min(100, Math.round((Math.max(0, scrollOffset - (effectiveBannerUrl ? 160 : 90)) / 22) * 100))}%, transparent)`,
-                backdropFilter: (subTab === null && scrollOffset > (effectiveBannerUrl ? 160 : 90)) ? 'blur(20px)' : 'none',
-                WebkitBackdropFilter: (subTab === null && scrollOffset > (effectiveBannerUrl ? 160 : 90)) ? 'blur(20px)' : 'none',
+                  : `color-mix(in srgb, var(--bg-secondary, #232428) ${Math.min(100, Math.round((Math.max(0, scrollOffset - (effectiveBannerUrl ? 160 : 90)) / 22) * 100))}%, transparent)`,
                 borderBottom: 'none',
                 pointerEvents: 'none',
                 boxSizing: 'border-box',

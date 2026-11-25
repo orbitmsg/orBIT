@@ -93,16 +93,16 @@ export const ChatListItem = React.memo(({
 
   const rowBg = isLightTheme
     ? isActive
-      ? 'rgba(0, 0, 0, 0.09)'
+      ? '#dcdcdc'
       : isHovered
-      ? 'rgba(0, 0, 0, 0.05)'
+      ? '#e8e8e8'
       : 'transparent'
     : isActive
     ? isHovered
-      ? 'rgba(255, 255, 255, 0.13)'
-      : 'rgba(255, 255, 255, 0.09)'
+      ? 'rgba(255, 255, 255, 0.12)'
+      : 'rgba(255, 255, 255, 0.07)'
     : isHovered
-    ? 'rgba(255, 255, 255, 0.08)'
+    ? 'rgba(255, 255, 255, 0.10)'
     : 'transparent';
   const ringColor = isActive || isHovered ? (isLightTheme ? '#dcdcdc' : '#2d2d2d') : (isLightTheme ? '#f5f5f5' : '#212121');
 
@@ -233,9 +233,9 @@ export const ChatListItem = React.memo(({
                 </span>
               )}
             </div>
-            <div className="ml-auto flex items-center flex-shrink-0" style={{ marginRight: '5px' }}>
+            <div className="ml-auto flex items-center flex-shrink-0" style={{ marginRight: '0px' }}>
               {status && (
-                <div style={{ display: 'flex', alignItems: 'center', marginRight: '5px', transform: 'translateY(-1.5px)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', marginRight: '2px', transform: 'translateY(-1.5px)' }}>
                   <MessageStatus
                     status={status}
                     isOwn={true}

@@ -292,21 +292,18 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
     <>
       <aside
         aria-label={t('common.profile', 'Профиль')}
-        className="tg-glass-surface"
         style={{
-          width: '320px',
+          width: '200px',
           flexShrink: 0,
           height: 'fit-content',
           maxHeight: 'calc(100% - 24px)',
           alignSelf: 'flex-start',
           margin: '12px 12px 12px 0',
-          borderRadius: '22px',
-          backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
-          backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-          WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-          border: '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
+          borderRadius: '10px',
+          backgroundColor: '#232428',
+          border: 'none',
           outline: 'none',
-          boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.35))',
+          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.3)',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',

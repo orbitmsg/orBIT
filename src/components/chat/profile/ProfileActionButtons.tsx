@@ -41,13 +41,15 @@ export const ProfileActionButtons: React.FC<ProfileActionButtonsProps> = ({
 
   const btnStyle: React.CSSProperties = {
     flex: '1 1 0',
-    minWidth: '64px',
+    minWidth: '52px',
     maxWidth: '86px',
-    height: '58px',
+    height: '56px',
+    backgroundColor: 'var(--surface-container, #282828)',
+    borderRadius: '10px',
   };
 
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '20px', padding: '0 12px', width: '100%', boxSizing: 'border-box', flexWrap: 'wrap' }}>
+    <div style={{ display: 'flex', justifyContent: 'center', gap: '6px', marginBottom: '20px', padding: '0 8px', width: '100%', boxSizing: 'border-box', flexWrap: 'wrap' }}>
       <button
         onClick={onChatClick}
         aria-label={t('profile.chat')}

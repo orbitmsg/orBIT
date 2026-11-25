@@ -115,6 +115,8 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             height: isMobileView ? undefined : '48px',
             margin: '0 auto',
             boxSizing: 'border-box',
+            transform: 'translateZ(0)',
+            willChange: 'transform',
           }}
         >
           <div

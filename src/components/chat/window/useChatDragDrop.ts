@@ -170,7 +170,7 @@ export const useChatDragDrop = ({
 
       if (!tempPath) {
         try {
-          tempPath = (await window.orbita?.writeTempFile(base64)) || null;
+          tempPath = (await window.orbita?.writeTempFile(base64, ext)) || null;
         } catch {}
       }
 

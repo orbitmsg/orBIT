@@ -293,13 +293,16 @@ export const useChatInputAndTyping = ({
   }, [editingIndex, inputRef, setEditText, setInputText]);
 
   const handleSendGif = (gifOrUrl: any) => {
-    const url = typeof gifOrUrl === 'string' ? gifOrUrl : gifOrUrl?.url;
+    let url = typeof gifOrUrl === 'string' ? gifOrUrl : gifOrUrl?.url;
+    if (url && url.includes('giphy.com') && /\.gif(\?.*)?$/i.test(url)) {
+      url = url.replace(/\/giphy\.gif/i, '/giphy.mp4').replace(/\.gif(\?.*)?$/i, '.mp4$1');
+    }
     const rawTitle = typeof gifOrUrl === 'object' && gifOrUrl?.title ? gifOrUrl.title : 'animation';
     const cleanTitle = rawTitle.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').slice(0, 40) || 'animation';
     const fileName = `${cleanTitle}.mp4`;
 
     triggerMessage?.(`[GIF] ${url}`, {
-      type: 'video',
+      type: 'gif' as any,
       url: url,
       name: fileName,
       mime: 'video/mp4',

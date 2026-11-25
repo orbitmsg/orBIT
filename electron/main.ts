@@ -3432,6 +3432,26 @@ ipcMain.handle('orbita:prepareVideoForUpload', async (_event, filePath: string) 
     const tempDir = app.getPath('temp');
     const outPath = path.join(tempDir, `orbita_upload_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.mp4`);
 
+    if (ext === '.gif' || codecName === 'gif') {
+      const gifConv = await runProcessCapture('ffmpeg', [
+        '-i', filePath,
+        '-an',
+        '-c:v', 'libx264',
+        '-preset', 'veryfast',
+        '-crf', '24',
+        '-threads', '0',
+        '-vf', 'scale=min(640\\,iw):min(640\\,ih):force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2',
+        '-pix_fmt', 'yuv420p',
+        '-movflags', '+faststart',
+        '-y',
+        outPath,
+      ], 60000);
+      if (gifConv.code === 0 && fs.existsSync(outPath) && fs.statSync(outPath).size > 0) {
+        return { preparedPath: outPath, transcoded: true, mime: 'video/mp4' };
+      }
+      try { fs.unlinkSync(outPath); } catch {}
+    }
+
     const targetBits = 7.8 * 8 * 1024 * 1024;
     const targetVideoKbps = Math.max(250, Math.min(2200, Math.floor((targetBits / durationSec - 96000) / 1000)));
 

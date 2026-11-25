@@ -579,12 +579,15 @@ export const useChatAudioAndFiles = ({
     useChatStore.getState().setIsUploadingMedia(true);
     setInputText('');
 
+    const isGifName = (fileName?: string) => Boolean(fileName && /\.gif$/i.test(fileName));
+
     const resolveItemType = (ft: string, fileName?: string): 'photo' | 'video' | 'audio' | 'file' | 'gif' => {
       if (asFile) return 'file';
+      if (isGifName(fileName)) return 'gif';
       if (ft === 'photo') return 'photo';
       if (ft === 'video') return 'video';
       if (ft === 'audio') return 'audio';
-      if (fileName && /\.(jpg|jpeg|png|webp|avif|bmp|heic|gif)$/i.test(fileName)) return 'photo';
+      if (fileName && /\.(jpg|jpeg|png|webp|avif|bmp|heic)$/i.test(fileName)) return 'photo';
       if (fileName && /\.(mp4|mov|avi|webm|mkv|m4v)$/i.test(fileName)) return 'video';
       if (fileName && /\.(mp3|wav|flac|aac|ogg|m4a|opus)$/i.test(fileName)) return 'audio';
       return 'file';
@@ -645,7 +648,8 @@ export const useChatAudioAndFiles = ({
       try {
         let effectiveFilePath = file.filePath;
         let isTranscodedTemp = false;
-        if (!asFile && file.fileType === 'video' && window.orbita?.prepareVideoForUpload) {
+        const shouldConvertGif = !asFile && isGifName(file.name);
+        if (!asFile && (file.fileType === 'video' || shouldConvertGif) && window.orbita?.prepareVideoForUpload && file.filePath) {
           try {
             const prep = await window.orbita.prepareVideoForUpload(file.filePath);
             if (prep && prep.preparedPath) {
@@ -663,7 +667,7 @@ export const useChatAudioAndFiles = ({
             const binary = await window.orbita.rustReadFileFast(effectiveFilePath);
             if (binary) {
               let processBinary = binary;
-              if (!asFile && file.fileType === 'photo') {
+              if (!asFile && !isTranscodedTemp && file.fileType === 'photo') {
                 const isUnderThreshold = binary.byteLength <= 1.2 * 1024 * 1024;
                 if (!isUnderThreshold) {
                   if (window.orbita?.compressImageNative) {
@@ -729,7 +733,7 @@ export const useChatAudioAndFiles = ({
           return null;
         }
 
-        const cleanedBuffer = stripExifMetadata(fileArrayBuffer, file.fileType || file.name);
+        const cleanedBuffer = stripExifMetadata(fileArrayBuffer, isTranscodedTemp ? 'video' : (file.fileType || file.name));
         let fileKey: string | undefined = undefined;
         let tempPath: string | null = null;
         let uploadTotalBytes = cleanedBuffer.byteLength;
@@ -790,6 +794,10 @@ export const useChatAudioAndFiles = ({
         }
 
         const itemMime = isTranscodedTemp ? 'video/mp4' : resolveMime(file.fileType, file.name);
+        const finalType = resolveItemType(file.fileType, file.name);
+        const finalName = (finalType === 'gif' && isTranscodedTemp)
+          ? file.name.replace(/\.gif$/i, '.mp4')
+          : file.name;
         const localBlob = new Blob([cleanedBuffer], { type: itemMime });
         mediaManager.setDirectDecryptedMedia(result.secure_url, fileKey || '', localBlob, itemMime, activeChatId);
         if (file.filePath) {
@@ -800,8 +808,8 @@ export const useChatAudioAndFiles = ({
         return {
           url: result.secure_url,
           key: fileKey,
-          type: resolveItemType(file.fileType, file.name),
-          name: file.name,
+          type: finalType,
+          name: finalName,
           mime: itemMime,
           audioMetadata: file.audioMetadata,
           size: uploadTotalBytes || cleanedBuffer.byteLength || (file.sizeMb ? Math.round(file.sizeMb * 1024 * 1024) : file.audioMetadata?.size),

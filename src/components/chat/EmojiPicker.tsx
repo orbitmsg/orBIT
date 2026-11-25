@@ -717,22 +717,38 @@ export const EmojiPicker = ({
               >
                 {visibleGifRows.map((row, idx) => (
                   <div key={`gif-row-${idx}`} className="flex gap-2 mb-2">
-                    {row.items.map((gif: GifItem) => (
-                      <button
-                        key={gif.id}
-                        type="button"
-                        onClick={() => handleSelectGifItem(gif)}
-                        className="relative flex-1 rounded-lg overflow-hidden bg-[var(--surface-container)] active:opacity-70 cursor-pointer"
-                        style={{ minHeight: '100px', maxHeight: '140px' }}
-                      >
-                        <img
-                          src={gif.previewUrl}
-                          alt=""
-                          className="w-full h-full object-cover"
-                          loading="lazy"
-                        />
-                      </button>
-                    ))}
+                    {row.items.map((gif: GifItem) => {
+                      const isVideoPreview = /\.(mp4|webm)(\?.*)?$/i.test(gif.previewUrl || '');
+                      return (
+                        <button
+                          key={gif.id}
+                          type="button"
+                          onClick={() => handleSelectGifItem(gif)}
+                          className="relative flex-1 rounded-lg overflow-hidden bg-[var(--surface-container)] active:opacity-70 cursor-pointer"
+                          style={{ minHeight: '100px', maxHeight: '140px' }}
+                        >
+                          {isVideoPreview ? (
+                            <video
+                              src={gif.previewUrl}
+                              autoPlay
+                              loop
+                              muted
+                              playsInline
+                              preload="metadata"
+                              className="w-full h-full object-cover"
+                              style={{ display: 'block', pointerEvents: 'none' }}
+                            />
+                          ) : (
+                            <img
+                              src={gif.previewUrl}
+                              alt=""
+                              className="w-full h-full object-cover"
+                              loading="lazy"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 ))}
                 {virtualGifBottomHeight > 0 && (

@@ -8,12 +8,10 @@ import {
   WifiOff,
   Menu,
   Search,
-  Settings,
   User,
   UserPlus,
   Users,
   Bookmark,
-  Radio,
 } from 'lucide-react';
 import { Avatar } from '../../common/Avatar';
 import { ArchiveListItem } from './ChatListItems';
@@ -93,7 +91,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
   onOpenCreateGroup: _onOpenCreateGroup,
   onOpenCreateChannel: _onOpenCreateChannel,
   onOpenAddFriend,
-  onOpenSettings,
+  onOpenSettings: _onOpenSettings,
   onOpenProfile,
   hideDock: _hideDock,
 }) => {
@@ -113,24 +111,40 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
   const surfaceTint = 'var(--surface-container, #212121)';
 
   const [isBurgerMenuOpen, setIsBurgerMenuOpen] = useState(false);
+  const [isNewChatMenuOpen, setIsNewChatMenuOpen] = useState(false);
+  const [isChatListHovered, setIsChatListHovered] = useState(false);
   const burgerMenuRef = useRef<HTMLDivElement>(null);
   const burgerBtnRef = useRef<HTMLButtonElement>(null);
+  const newChatMenuRef = useRef<HTMLDivElement>(null);
+  const newChatBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!isBurgerMenuOpen) return;
+    if (!isBurgerMenuOpen && !isNewChatMenuOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
       if (
+        isBurgerMenuOpen &&
         burgerMenuRef.current &&
-        !burgerMenuRef.current.contains(e.target as Node) &&
+        !burgerMenuRef.current.contains(target) &&
         burgerBtnRef.current &&
-        !burgerBtnRef.current.contains(e.target as Node)
+        !burgerBtnRef.current.contains(target)
       ) {
         setIsBurgerMenuOpen(false);
+      }
+      if (
+        isNewChatMenuOpen &&
+        newChatMenuRef.current &&
+        !newChatMenuRef.current.contains(target) &&
+        newChatBtnRef.current &&
+        !newChatBtnRef.current.contains(target)
+      ) {
+        setIsNewChatMenuOpen(false);
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsBurgerMenuOpen(false);
+        setIsNewChatMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -139,7 +153,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isBurgerMenuOpen]);
+  }, [isBurgerMenuOpen, isNewChatMenuOpen]);
 
   const handleOpenSavedMessages = () => {
     const { chats: currentChats, addChat, setActiveChat } = useChatStore.getState();
@@ -347,71 +361,6 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                     <Bookmark size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
                     <span className="truncate">{t('mainMenu.saved_messages', 'Избранное')}</span>
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsBurgerMenuOpen(false);
-                      onOpenSettings?.();
-                    }}
-                    aria-label={t('mainMenu.settings', 'Настройки')}
-                    className="tg-btn-menu-item w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium rounded-[12px] text-left select-none text-[var(--text-main,#ffffff)]"
-                    style={{ background: 'transparent' }}
-                  >
-                    <Settings size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
-                    <span className="truncate">{t('mainMenu.settings', 'Настройки')}</span>
-                  </button>
-
-                  <div className="w-full my-1" style={{ height: '1px', backgroundColor: 'var(--border-color, rgba(255, 255, 255, 0.08))' }} />
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsBurgerMenuOpen(false);
-                      onOpenAddFriend?.();
-                    }}
-                    aria-label={t('mainMenu.add_friend', 'Добавить друга')}
-                    className="tg-btn-menu-item w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium rounded-[12px] text-left select-none text-[var(--text-main,#ffffff)]"
-                    style={{ background: 'transparent' }}
-                  >
-                    <UserPlus size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
-                    <span className="truncate">{t('mainMenu.add_friend', 'Добавить друга')}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsBurgerMenuOpen(false);
-                      _onOpenCreateGroup?.();
-                    }}
-                    aria-label={t('mainMenu.create_group', 'Создать группу')}
-                    className="tg-btn-menu-item w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium rounded-[12px] text-left select-none text-[var(--text-main,#ffffff)]"
-                    style={{ background: 'transparent' }}
-                  >
-                    <Users size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
-                    <span className="truncate">{t('mainMenu.create_group', 'Создать группу')}</span>
-                  </button>
-
-                  {_onOpenCreateChannel && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsBurgerMenuOpen(false);
-                        _onOpenCreateChannel();
-                      }}
-                      aria-label={t('mainMenu.create_channel', 'Создать канал')}
-                      className="tg-btn-menu-item w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium rounded-[12px] text-left select-none text-[var(--text-main,#ffffff)]"
-                      style={{ background: 'transparent' }}
-                    >
-                      <Radio size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
-                      <span className="truncate">{t('mainMenu.create_channel', 'Создать канал')}</span>
-                    </button>
-                  )}
-
-                  <div className="w-full my-1" style={{ height: '1px', backgroundColor: 'var(--border-color, rgba(255, 255, 255, 0.08))' }} />
-                  <div className="w-full py-1 text-center text-[11px] text-[var(--text-dim,#707579)] select-none pointer-events-none">
-                    orBIT Desktop
-                  </div>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -423,6 +372,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
           style={{ isolation: 'isolate', transform: 'translateZ(0)' }}
           onMouseEnter={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
+            setIsChatListHovered(true);
             if (rect.right - e.clientX > 8) {
               showChatScrollbar();
             }
@@ -433,7 +383,10 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
               handleChatListMouseLeave();
             }
           }}
-          onMouseLeave={handleChatListMouseLeave}
+          onMouseLeave={() => {
+            setIsChatListHovered(false);
+            handleChatListMouseLeave();
+          }}
         >
           <div
             ref={chatListScrollRef}
@@ -833,6 +786,78 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
             pointerEvents: 'auto',
           }}
         />
+        {!isViewingArchive && !searchQuery.trim() && (
+          <>
+            <AnimatePresence>
+              {isNewChatMenuOpen && (
+                <motion.div
+                  ref={newChatMenuRef}
+                  initial={{ opacity: 0, scale: 0.88, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.88, y: 8 }}
+                  transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+                  className="absolute bottom-[84px] right-[20px] z-[300] select-none overflow-hidden flex flex-col"
+                  style={{
+                    minWidth: '216px',
+                    backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.78))',
+                    backdropFilter: 'blur(50px) saturate(1.4)',
+                    WebkitBackdropFilter: 'blur(50px) saturate(1.4)',
+                    borderRadius: '16px',
+                    border: 'none',
+                    boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.44))',
+                    padding: '6px',
+                    transformOrigin: 'bottom right',
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsNewChatMenuOpen(false);
+                      onOpenAddFriend?.();
+                    }}
+                    aria-label={t('mainMenu.add_friend', 'Добавить друга')}
+                    className="tg-btn-menu-item w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium rounded-[12px] text-left select-none text-[var(--text-main,#ffffff)]"
+                    style={{ background: 'transparent' }}
+                  >
+                    <UserPlus size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
+                    <span className="truncate">{t('mainMenu.add_friend', 'Добавить друга')}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsNewChatMenuOpen(false);
+                      _onOpenCreateGroup?.();
+                    }}
+                    aria-label={t('mainMenu.create_group', 'Создать лобби')}
+                    className="tg-btn-menu-item w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium rounded-[12px] text-left select-none text-[var(--text-main,#ffffff)]"
+                    style={{ background: 'transparent' }}
+                  >
+                    <Users size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
+                    <span className="truncate">{t('mainMenu.create_group', 'Создать лобби')}</span>
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <button
+              ref={newChatBtnRef}
+              type="button"
+              onClick={() => setIsNewChatMenuOpen((prev) => !prev)}
+              aria-label={t('mainMenu.add_friend', 'Добавить людей')}
+              aria-expanded={isNewChatMenuOpen}
+              className={`tg-sidebar-corner-btn${isChatListHovered || isNewChatMenuOpen || isMobileView ? ' is-visible' : ''}`}
+            >
+              <span className={`tg-sidebar-corner-icon${isNewChatMenuOpen ? ' is-hidden' : ' is-shown'}`}>
+                <UserPlus size={22} />
+              </span>
+              <span className={`tg-sidebar-corner-icon${isNewChatMenuOpen ? ' is-shown' : ' is-hidden'}`}>
+                <X size={22} />
+              </span>
+            </button>
+          </>
+        )}
         </div>
       </div>
     </div>

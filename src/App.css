@@ -1491,3 +1491,57 @@ body.tg-resizing-sidebar .chat-list-scrollbar * {
 .tg-profile-capsule-btn:active {
   transform: scale(0.95);
 }
+
+.tg-sidebar-corner-btn {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: none;
+  outline: none;
+  padding: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--accent-color, #8774E1);
+  color: var(--accent-on-color, #ffffff);
+  cursor: pointer;
+  transform: translate3d(0, 78px, 0);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease;
+  pointer-events: none;
+}
+
+.tg-sidebar-corner-btn.is-visible {
+  transform: translate3d(0, 0, 0);
+  pointer-events: auto;
+}
+
+.tg-sidebar-corner-btn:hover {
+  filter: brightness(1.06);
+}
+
+.tg-sidebar-corner-btn:active {
+  transform: translate3d(0, 0, 0) scale(0.94);
+}
+
+.tg-sidebar-corner-icon {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+}
+
+.tg-sidebar-corner-icon.is-hidden {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.6);
+  pointer-events: none;
+}
+
+.tg-sidebar-corner-icon.is-shown {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}

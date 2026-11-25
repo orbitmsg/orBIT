@@ -44,8 +44,8 @@ export const GIF_REACTIONS = [
 export const GIF_ITEMS: GifItem[] = [
   {
     id: 'rock_eyebrow',
-    url: 'https://media.giphy.com/media/26AHONQ79FdWZhAI0/giphy.gif',
-    previewUrl: 'https://media.giphy.com/media/26AHONQ79FdWZhAI0/giphy.gif',
+    url: 'https://media.giphy.com/media/26AHONQ79FdWZhAI0/giphy.mp4',
+    previewUrl: 'https://media.giphy.com/media/26AHONQ79FdWZhAI0/200w.mp4',
     title: 'The Rock Eyebrow',
     tags: ['rock', 'скала', 'бровь', 'eyebrow', 'meme', 'мем', 'shock', 'шок', 'взгляд'],
     reaction: '😮',
@@ -53,8 +53,8 @@ export const GIF_ITEMS: GifItem[] = [
   },
   {
     id: 'rock_cool',
-    url: 'https://media.giphy.com/media/artj92V8o75VPL7AeQ/giphy.gif',
-    previewUrl: 'https://media.giphy.com/media/artj92V8o75VPL7AeQ/giphy.gif',
+    url: 'https://media.giphy.com/media/artj92V8o75VPL7AeQ/giphy.mp4',
+    previewUrl: 'https://media.giphy.com/media/artj92V8o75VPL7AeQ/200w.mp4',
     title: 'The Rock Sigma',
     tags: ['rock', 'скала', 'sigma', 'сигма', 'face', 'лицо', 'cool', 'крутой', 'meme'],
     reaction: '😎',
@@ -62,8 +62,8 @@ export const GIF_ITEMS: GifItem[] = [
   },
   {
     id: 'leo_cheers',
-    url: 'https://media.giphy.com/media/g9582DNuQppxC/giphy.gif',
-    previewUrl: 'https://media.giphy.com/media/g9582DNuQppxC/giphy.gif',
+    url: 'https://media.giphy.com/media/g9582DNuQppxC/giphy.mp4',
+    previewUrl: 'https://media.giphy.com/media/g9582DNuQppxC/200w.mp4',
     title: 'Leonardo Cheers',
     tags: ['leo', 'дикаприо', 'бокал', 'cheers', 'пиво', 'тост', 'за вас', 'drink', 'beer', 'лайк'],
     reaction: '👍',
@@ -71,8 +71,8 @@ export const GIF_ITEMS: GifItem[] = [
   },
   {
     id: 'laugh_lol',
-    url: 'https://media.giphy.com/media/3o72F8t9TDi2xVnxOE/giphy.gif',
-    previewUrl: 'https://media.giphy.com/media/3o72F8t9TDi2xVnxOE/giphy.gif',
+    url: 'https://media.giphy.com/media/3o72F8t9TDi2xVnxOE/giphy.mp4',
+    previewUrl: 'https://media.giphy.com/media/3o72F8t9TDi2xVnxOE/200w.mp4',
     title: 'Laughing Man',
     tags: ['laugh', 'смех', 'ржу', 'lol', 'haha', 'хаха', 'ахах', 'funny', 'смешно', 'угарает'],
     reaction: '😂',
@@ -80,8 +80,8 @@ export const GIF_ITEMS: GifItem[] = [
   },
   {
     id: 'crying_sad',
-    url: 'https://media.giphy.com/media/OPU6wzx8JrHna/giphy.gif',
-    previewUrl: 'https://media.giphy.com/media/OPU6wzx8JrHna/giphy.gif',
+    url: 'https://media.giphy.com/media/OPU6wzx8JrHna/giphy.mp4',
+    previewUrl: 'https://media.giphy.com/media/OPU6wzx8JrHna/200w.mp4',
     title: 'Crying Boy',
     tags: ['cry', 'плачет', 'слезы', 'sad', 'грусть', 'печаль', 'tears', 'обидно', 'жалко'],
     reaction: '😭',
@@ -89,8 +89,8 @@ export const GIF_ITEMS: GifItem[] = [
   },
   {
     id: 'party_dance',
-    url: 'https://media.giphy.com/media/xT9IgG50Fb7Mi0prBC/giphy.gif',
-    previewUrl: 'https://media.giphy.com/media/xT9IgG50Fb7Mi0prBC/giphy.gif',
+    url: 'https://media.giphy.com/media/xT9IgG50Fb7Mi0prBC/giphy.mp4',
+    previewUrl: 'https://media.giphy.com/media/xT9IgG50Fb7Mi0prBC/200w.mp4',
     title: 'Party Dance',
     tags: ['party', 'вечеринка', 'туса', 'пляс', 'dance', 'танец', 'ура', 'celebrate', 'праздник'],
     reaction: '🥳',
@@ -98,8 +98,8 @@ export const GIF_ITEMS: GifItem[] = [
   },
   {
     id: 'kermit_tea',
-    url: 'https://media.giphy.com/media/3oKIPnAiaMCws8nOsE/giphy.gif',
-    previewUrl: 'https://media.giphy.com/media/3oKIPnAiaMCws8nOsE/giphy.gif',
+    url: 'https://media.giphy.com/media/3oKIPnAiaMCws8nOsE/giphy.mp4',
+    previewUrl: 'https://media.giphy.com/media/3oKIPnAiaMCws8nOsE/200w.mp4',
     title: 'Kermit Tea',
     tags: ['tea', 'чай', 'кермит', 'kermit', 'thinking', 'думаю', 'хм', 'подозрительно', 'judge'],
     reaction: '🤔',
@@ -107,8 +107,8 @@ export const GIF_ITEMS: GifItem[] = [
   },
   {
     id: 'shocked_blink',
-    url: 'https://media.giphy.com/media/l3q2K5jinAlChoCLS/giphy.gif',
-    previewUrl: 'https://media.giphy.com/media/l3q2K5jinAlChoCLS/giphy.gif',
+    url: 'https://media.giphy.com/media/l3q2K5jinAlChoCLS/giphy.mp4',
+    previewUrl: 'https://media.giphy.com/media/l3q2K5jinAlChoCLS/200w.mp4',
     title: 'Blinking Guy',
     tags: ['shock', 'шок', 'моргает', 'blink', 'what', 'что', 'confused', 'непонял', 'офигел'],
     reaction: '😮',
@@ -116,8 +116,8 @@ export const GIF_ITEMS: GifItem[] = [
   },
   {
     id: 'cat_cute_love',
-    url: 'https://media.giphy.com/media/mlvseq9yvZhba/giphy.gif',
-    previewUrl: 'https://media.giphy.com/media/mlvseq9yvZhba/giphy.gif',
+    url: 'https://media.giphy.com/media/mlvseq9yvZhba/giphy.mp4',
+    previewUrl: 'https://media.giphy.com/media/mlvseq9yvZhba/200w.mp4',
     title: 'Cute Cat Love',
     tags: ['cat', 'кот', 'котик', 'cute', 'милый', 'love', 'любовь', 'няшка', 'сердечки', 'kitty'],
     reaction: '😍',
@@ -125,8 +125,8 @@ export const GIF_ITEMS: GifItem[] = [
   },
   {
     id: 'doge_cool',
-    url: 'https://media.giphy.com/media/13HgwGsXF0aiGY/giphy.gif',
-    previewUrl: 'https://media.giphy.com/media/13HgwGsXF0aiGY/giphy.gif',
+    url: 'https://media.giphy.com/media/13HgwGsXF0aiGY/giphy.mp4',
+    previewUrl: 'https://media.giphy.com/media/13HgwGsXF0aiGY/200w.mp4',
     title: 'Doge Cool',
     tags: ['doge', 'доге', 'собака', 'dog', 'cool', 'очки', 'glasses', 'мем', 'крутой'],
     reaction: '😎',
@@ -134,8 +134,8 @@ export const GIF_ITEMS: GifItem[] = [
   },
   {
     id: 'ronaldo_drink',
-    url: 'https://media.giphy.com/media/9Y5BbDSkSTiY8/giphy.gif',
-    previewUrl: 'https://media.giphy.com/media/9Y5BbDSkSTiY8/giphy.gif',
+    url: 'https://media.giphy.com/media/9Y5BbDSkSTiY8/giphy.mp4',
+    previewUrl: 'https://media.giphy.com/media/9Y5BbDSkSTiY8/200w.mp4',
     title: 'Ronaldo Drink',
     tags: ['ronaldo', 'роналду', 'вода', 'drink', 'water', 'siu', 'криштиану', 'одобрение', 'лайк'],
     reaction: '👍',
@@ -143,8 +143,8 @@ export const GIF_ITEMS: GifItem[] = [
   },
   {
     id: 'thumbs_down_no',
-    url: 'https://media.giphy.com/media/ISOckXUybVfQ4/giphy.gif',
-    previewUrl: 'https://media.giphy.com/media/ISOckXUybVfQ4/giphy.gif',
+    url: 'https://media.giphy.com/media/ISOckXUybVfQ4/giphy.mp4',
+    previewUrl: 'https://media.giphy.com/media/ISOckXUybVfQ4/200w.mp4',
     title: 'Dislike No',
     tags: ['dislike', 'дизлайк', 'нет', 'no', 'nope', 'фу', 'отстой', 'минус', 'thumbs down'],
     reaction: '👎',
@@ -152,8 +152,8 @@ export const GIF_ITEMS: GifItem[] = [
   },
   {
     id: 'cat_crying_sad',
-    url: 'https://media.giphy.com/media/MDJ9IbxxvDUQM/giphy.gif',
-    previewUrl: 'https://media.giphy.com/media/MDJ9IbxxvDUQM/giphy.gif',
+    url: 'https://media.giphy.com/media/MDJ9IbxxvDUQM/giphy.mp4',
+    previewUrl: 'https://media.giphy.com/media/MDJ9IbxxvDUQM/200w.mp4',
     title: 'Crying Kitten',
     tags: ['cat', 'кот', 'плачет', 'crying', 'котёнок', 'слезки', 'sad', 'грустно', 'жалко'],
     reaction: '😭',
@@ -161,8 +161,8 @@ export const GIF_ITEMS: GifItem[] = [
   },
   {
     id: 'trump_laugh',
-    url: 'https://media.giphy.com/media/JIX9t2j0ZTN9S/giphy.gif',
-    previewUrl: 'https://media.giphy.com/media/JIX9t2j0ZTN9S/giphy.gif',
+    url: 'https://media.giphy.com/media/JIX9t2j0ZTN9S/giphy.mp4',
+    previewUrl: 'https://media.giphy.com/media/JIX9t2j0ZTN9S/200w.mp4',
     title: 'Trump Laughing',
     tags: ['trump', 'трамп', 'laugh', 'смех', 'lol', 'ржач', 'smile', 'улыбка', 'funny'],
     reaction: '😂',
@@ -170,8 +170,8 @@ export const GIF_ITEMS: GifItem[] = [
   },
   {
     id: 'cat_vibing',
-    url: 'https://media.giphy.com/media/13CoXDiaCcCoyk/giphy.gif',
-    previewUrl: 'https://media.giphy.com/media/13CoXDiaCcCoyk/giphy.gif',
+    url: 'https://media.giphy.com/media/13CoXDiaCcCoyk/giphy.mp4',
+    previewUrl: 'https://media.giphy.com/media/13CoXDiaCcCoyk/200w.mp4',
     title: 'Cat Vibing',
     tags: ['cat', 'кот', 'качает', 'музыка', 'vibe', 'vibing', 'танец', 'круто', 'кайф'],
     reaction: '😎',
@@ -179,8 +179,8 @@ export const GIF_ITEMS: GifItem[] = [
   },
   {
     id: 'travolta_confused',
-    url: 'https://media.giphy.com/media/3o7btPCcdNniyf0ArS/giphy.gif',
-    previewUrl: 'https://media.giphy.com/media/3o7btPCcdNniyf0ArS/giphy.gif',
+    url: 'https://media.giphy.com/media/3o7btPCcdNniyf0ArS/giphy.mp4',
+    previewUrl: 'https://media.giphy.com/media/3o7btPCcdNniyf0ArS/200w.mp4',
     title: 'Confused Travolta',
     tags: ['travolta', 'траволта', 'где', 'непонял', 'confused', 'что', 'потерялся', 'мем'],
     reaction: '🙄',
@@ -188,8 +188,8 @@ export const GIF_ITEMS: GifItem[] = [
   },
   {
     id: 'rickroll_dance',
-    url: 'https://media.giphy.com/media/Ju7l5y9osyymQ/giphy.gif',
-    previewUrl: 'https://media.giphy.com/media/Ju7l5y9osyymQ/giphy.gif',
+    url: 'https://media.giphy.com/media/Ju7l5y9osyymQ/giphy.mp4',
+    previewUrl: 'https://media.giphy.com/media/Ju7l5y9osyymQ/200w.mp4',
     title: 'Rickroll',
     tags: ['rick', 'rickroll', 'рик', 'рикролл', 'never gonna give you up', 'dance', 'танец'],
     reaction: '🥳',
@@ -197,8 +197,8 @@ export const GIF_ITEMS: GifItem[] = [
   },
   {
     id: 'cat_zoom',
-    url: 'https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/giphy.gif',
-    previewUrl: 'https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/giphy.gif',
+    url: 'https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/giphy.mp4',
+    previewUrl: 'https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/200w.mp4',
     title: 'Cat Zoom',
     tags: ['cat', 'кот', 'zoom', 'взгляд', 'шок', 'смотрит', 'thinking', 'подозрение'],
     reaction: '🤔',
@@ -637,14 +637,15 @@ export async function fetchGifsOnline(query: string, reactionKey?: string, limit
         const items: GifItem[] = json.results.map((item: any) => {
           const formats = item.media_formats || {};
           const mp4Obj = formats.mp4 || formats.tinymp4 || formats.nanomp4 || {};
-          const webpObj = formats.tinywebp || formats.webp || formats.tinygif || formats.gif || {};
+          const previewMp4Obj = formats.nanomp4 || formats.tinymp4 || mp4Obj;
+          const fallbackObj = formats.tinywebp || formats.webp || formats.tinygif || formats.gif || {};
 
-          const dims = mp4Obj.dims || webpObj.dims || [200, 200];
+          const dims = mp4Obj.dims || previewMp4Obj.dims || fallbackObj.dims || [200, 200];
           const width = Number(dims[0]) || 200;
           const height = Number(dims[1]) || 200;
 
-          const bestUrl = mp4Obj.url || webpObj.url || formats.gif?.url || '';
-          const bestPreview = webpObj.url || formats.tinygif?.url || formats.gif?.url || bestUrl;
+          const bestUrl = mp4Obj.url || previewMp4Obj.url || fallbackObj.url || '';
+          const bestPreview = previewMp4Obj.url || mp4Obj.url || fallbackObj.url || bestUrl;
 
           return {
             id: String(item.id),
@@ -677,16 +678,20 @@ export async function fetchGifsOnline(query: string, reactionKey?: string, limit
     const json = await res.json();
     if (json && Array.isArray(json.data) && json.data.length > 0) {
       const items: GifItem[] = json.data.map((item: any) => {
+        const small = item.images?.fixed_height_small || item.images?.fixed_width_small || {};
         const fixed = item.images?.fixed_height || item.images?.fixed_width || item.images?.downsized || {};
         const original = item.images?.original || item.images?.downsized_medium || fixed;
         const width = Number(fixed.width) || 200;
         const height = Number(fixed.height) || 200;
 
-        let bestUrl = original.mp4 || original.webp || fixed.mp4 || fixed.webp || original.url;
+        let bestUrl = fixed.mp4 || original.mp4 || original.webp || original.url;
         if (bestUrl && bestUrl.includes('giphy.com') && bestUrl.endsWith('.gif')) {
           bestUrl = bestUrl.replace(/\/giphy\.gif$/i, '/giphy.mp4').replace(/\.gif$/i, '.mp4');
         }
-        const bestPreview = fixed.webp || fixed.url || original.webp || original.url || fixed.mp4 || original.mp4;
+        let bestPreview = small.mp4 || fixed.mp4 || original.mp4 || fixed.webp || fixed.url || bestUrl;
+        if (bestPreview && bestPreview.includes('giphy.com') && bestPreview.endsWith('.gif')) {
+          bestPreview = bestPreview.replace(/\/giphy\.gif$/i, '/200w.mp4').replace(/\.gif$/i, '.mp4');
+        }
 
         return {
           id: String(item.id),

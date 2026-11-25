@@ -5,6 +5,7 @@ import { Check, ChevronRight, Contrast, Image as ImageIcon, Palette, X, Zap } fr
 import { TelegramWallpaperLayer } from '../common/TelegramWallpaperLayer';
 import { AnimatedEmoji } from '../chat/AnimatedEmoji';
 import { emojiSyncManager } from '../../services/emojiSyncManager';
+import { useHorizontalScroll } from '../../utils/horizontalScroll';
 import { useShallow } from 'zustand/react/shallow';
 import {
   useChatStore,
@@ -843,6 +844,8 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
   );
 
   const colorInputRef = useRef<HTMLInputElement>(null);
+  const themeStripRef = useRef<HTMLDivElement>(null);
+  const themeStripScrollHandlers = useHorizontalScroll(themeStripRef, []);
   const resolvedBase = resolveTgBaseTheme(currentTheme);
   const presetVariantKey: 'day' | 'night' =
     resolvedBase === 'day' || resolvedBase === 'light' ? 'day' : 'night';
@@ -1083,16 +1086,14 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
         <SectionHeader title={t('settings.color_theme_section', 'Цветовая тема')} />
         <Block style={{ padding: '12px 0 8px', gap: 8 }}>
           <div
+            ref={themeStripRef}
             className="no-scrollbar"
-            onWheel={(e) => {
-              if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-                e.currentTarget.scrollLeft += e.deltaY;
-              }
-            }}
+            {...themeStripScrollHandlers}
             style={{
               display: 'flex',
               gap: 10,
               overflowX: 'auto',
+              touchAction: 'pan-x',
               padding: '4px 16px 8px',
             }}
           >

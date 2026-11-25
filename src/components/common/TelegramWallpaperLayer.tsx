@@ -1,9 +1,92 @@
 import React, { memo, useMemo } from 'react';
 import { useChatStore, type ChatBackgroundConfig } from '../../store/useChatStore';
 import { resolveTgBaseTheme, type ThemeId } from '../../theme';
-import { TG_CHAT_THEMES } from '../../themes/tgWebKPresets';
+import { TG_CHAT_THEMES, hexToRgbTuple } from '../../themes/tgWebKPresets';
 
 const PATTERN_SVG_URL = './assets/tg-pattern.svg';
+
+const TWALLPAPER_POSITIONS = [
+  { x: 0.8, y: 0.1 },
+  { x: 0.35, y: 0.25 },
+  { x: 0.2, y: 0.9 },
+  { x: 0.65, y: 0.75 },
+];
+
+const gradientCache = new Map<string, string>();
+
+function buildSwirlGradientDataUrl(colors: string[]): string | null {
+  if (typeof document === 'undefined' || !colors || colors.length < 2) {
+    return null;
+  }
+  const normalized = colors.slice(0, 4);
+  const key = normalized.join(',');
+  const cached = gradientCache.get(key);
+  if (cached) return cached;
+
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const rgb = normalized.map((hex) => hexToRgbTuple(hex));
+  const imgData = ctx.createImageData(size, size);
+  const pixels = imgData.data;
+  let offset = 0;
+
+  for (let y = 0; y < size; y++) {
+    const directPixelY = y / size;
+    const centerDistanceY = directPixelY - 0.5;
+    const centerDistanceY2 = centerDistanceY * centerDistanceY;
+
+    for (let x = 0; x < size; x++) {
+      const directPixelX = x / size;
+      const centerDistanceX = directPixelX - 0.5;
+      const centerDistance = Math.sqrt(centerDistanceX * centerDistanceX + centerDistanceY2);
+
+      const swirlFactor = 0.35 * centerDistance;
+      const theta = swirlFactor * swirlFactor * 0.8 * 8;
+      const sinTheta = Math.sin(theta);
+      const cosTheta = Math.cos(theta);
+
+      const pixelX = Math.max(0, Math.min(1, 0.5 + centerDistanceX * cosTheta - centerDistanceY * sinTheta));
+      const pixelY = Math.max(0, Math.min(1, 0.5 + centerDistanceX * sinTheta + centerDistanceY * cosTheta));
+
+      let distanceSum = 0;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+
+      for (let i = 0; i < rgb.length; i++) {
+        const dx = pixelX - TWALLPAPER_POSITIONS[i].x;
+        const dy = pixelY - TWALLPAPER_POSITIONS[i].y;
+        let distance = Math.max(0, 0.9 - Math.sqrt(dx * dx + dy * dy));
+        distance = distance * distance * distance * distance;
+        distanceSum += distance;
+        r += (distance * rgb[i][0]) / 255;
+        g += (distance * rgb[i][1]) / 255;
+        b += (distance * rgb[i][2]) / 255;
+      }
+
+      if (distanceSum > 0) {
+        pixels[offset++] = Math.round((r / distanceSum) * 255);
+        pixels[offset++] = Math.round((g / distanceSum) * 255);
+        pixels[offset++] = Math.round((b / distanceSum) * 255);
+      } else {
+        pixels[offset++] = rgb[0][0];
+        pixels[offset++] = rgb[0][1];
+        pixels[offset++] = rgb[0][2];
+      }
+      pixels[offset++] = 255;
+    }
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+  const url = canvas.toDataURL('image/png');
+  gradientCache.set(key, url);
+  return url;
+}
 
 function buildMeshGradient(colors: string[], angle = 135): string {
   if (!colors || colors.length === 0) {
@@ -12,20 +95,11 @@ function buildMeshGradient(colors: string[], angle = 135): string {
   if (colors.length === 1) {
     return colors[0];
   }
-  if (colors.length === 2) {
-    return `linear-gradient(${angle}deg, ${colors[0]} 0%, ${colors[1]} 100%)`;
+  const swirlUrl = buildSwirlGradientDataUrl(colors);
+  if (swirlUrl) {
+    return `url("${swirlUrl}") center / cover no-repeat`;
   }
-  const c0 = colors[0];
-  const c1 = colors[1];
-  const c2 = colors[2] || colors[0];
-  const c3 = colors[3] || colors[1];
-  return [
-    `radial-gradient(at 15% 15%, ${c0} 0%, transparent 65%)`,
-    `radial-gradient(at 85% 20%, ${c1} 0%, transparent 65%)`,
-    `radial-gradient(at 80% 85%, ${c2} 0%, transparent 65%)`,
-    `radial-gradient(at 18% 82%, ${c3} 0%, transparent 65%)`,
-    `linear-gradient(${angle}deg, ${c0} 0%, ${c1} 50%, ${c3} 100%)`,
-  ].join(', ');
+  return `linear-gradient(${angle}deg, ${colors.join(', ')})`;
 }
 
 export interface TelegramWallpaperLayerProps {
@@ -156,13 +230,7 @@ export const TelegramWallpaperLayer: React.FC<TelegramWallpaperLayerProps> = mem
     const normalizedOpacity = Math.max(0, Math.min(1, resolvedLayer.intensity / 100));
     const effectivePatternUrl =
       resolvedLayer.mode === 'image' ? PATTERN_SVG_URL : resolvedLayer.patternUrl;
-    const isCustomPattern = effectivePatternUrl !== PATTERN_SVG_URL;
-    const resolvedPatternSize = (() => {
-      if (!isCustomPattern) return patternSize;
-      const numeric = parseFloat(patternSize);
-      if (!Number.isFinite(numeric)) return '260px auto';
-      return `${Math.round(numeric * 0.58)}px auto`;
-    })();
+    const resolvedPatternSize = patternSize;
 
     if (resolvedLayer.mode === 'image') {
       return (

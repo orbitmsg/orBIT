@@ -15,6 +15,7 @@ import { DeleteGroupModal } from './DeleteGroupModal';
 import { formatLastSeen } from '../../utils/messageUtils';
 import { isStaticImageFile, MAX_AVATAR_BANNER_SIZE, getMediaInfoFromDataUrl } from '../../utils/staticImageValidation';
 import { handleScrollbarThumbMouseDown, handleScrollbarTrackMouseDown } from '../../utils/scrollbarDrag';
+import { useHorizontalScroll } from '../../utils/horizontalScroll';
 import { useChatStore, type Chat } from '../../store/useChatStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { MD3CircularSpinner } from '../common/MD3CircularSpinner';
@@ -71,12 +72,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
 
   const profileScrollRef = useRef<HTMLDivElement>(null);
   const capsuleTabsRef = useRef<HTMLDivElement>(null);
-  const capsuleDragRef = useRef<{ active: boolean; startX: number; startScrollLeft: number; moved: boolean }>({
-    active: false,
-    startX: 0,
-    startScrollLeft: 0,
-    moved: false,
-  });
+  const capsuleScrollHandlers = useHorizontalScroll(capsuleTabsRef, [chatId, activeMediaTab]);
   const [isDeferredMediaReady, setIsDeferredMediaReady] = useState(false);
   const [profileThumb, setProfileThumb] = useState<{ top: number; height: number } | null>(null);
   const [isProfileActive, setIsProfileActive] = useState(false);
@@ -845,47 +841,6 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     }
   }, [mediaTabs, activeMediaTab]);
 
-  useEffect(() => {
-    const el = capsuleTabsRef.current;
-    if (!el) return;
-    const onCapsuleWheel = (e: WheelEvent) => {
-      if (el.scrollWidth <= el.clientWidth) return;
-      const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-      if (delta === 0) return;
-      e.preventDefault();
-      e.stopPropagation();
-      el.scrollLeft += delta;
-    };
-    const onWindowMouseMove = (e: MouseEvent) => {
-      const drag = capsuleDragRef.current;
-      if (!drag.active) return;
-      const dx = e.clientX - drag.startX;
-      if (Math.abs(dx) > 4) {
-        drag.moved = true;
-      }
-      if (drag.moved) {
-        el.scrollLeft = drag.startScrollLeft - dx;
-      }
-    };
-    const onWindowMouseUp = () => {
-      if (!capsuleDragRef.current.active) return;
-      capsuleDragRef.current.active = false;
-      if (capsuleDragRef.current.moved) {
-        setTimeout(() => {
-          capsuleDragRef.current.moved = false;
-        }, 0);
-      }
-    };
-    el.addEventListener('wheel', onCapsuleWheel, { passive: false });
-    window.addEventListener('mousemove', onWindowMouseMove);
-    window.addEventListener('mouseup', onWindowMouseUp);
-    return () => {
-      el.removeEventListener('wheel', onCapsuleWheel);
-      window.removeEventListener('mousemove', onWindowMouseMove);
-      window.removeEventListener('mouseup', onWindowMouseUp);
-    };
-  }, [chatId, mediaTabs.length, isEditingChannel]);
-
   const handleSoundClick = useCallback(() => {
     toggleChatMuted(chatId);
   }, [chatId, toggleChatMuted]);
@@ -1223,22 +1178,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           <div
             ref={capsuleTabsRef}
             className="tg-profile-capsule-tabs"
-            onMouseDown={(e) => {
-              if (e.button !== 0 || !capsuleTabsRef.current) return;
-              capsuleDragRef.current = {
-                active: true,
-                startX: e.clientX,
-                startScrollLeft: capsuleTabsRef.current.scrollLeft,
-                moved: false,
-              };
-            }}
-            onClickCapture={(e) => {
-              if (capsuleDragRef.current.moved) {
-                e.preventDefault();
-                e.stopPropagation();
-                capsuleDragRef.current.moved = false;
-              }
-            }}
+            {...capsuleScrollHandlers}
             style={{
               backgroundColor: 'var(--surface-container-soft, rgba(0, 0, 0, 0.22))',
               width: 'calc(100% - 20px)',

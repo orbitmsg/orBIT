@@ -7,12 +7,15 @@ import { resolveTgBaseTheme } from '../../theme';
 import {
   TG_SOLID_COLORS,
   TG_WALLPAPER_PRESETS,
+  TG_PATTERN_OPTIONS,
+  TG_IMAGE_WALLPAPERS,
   blendHexColors,
   getTintedWallpaperColorsForAccent,
 } from '../../themes/tgWebKPresets';
 import { MD3, Block, M3Switch, SectionHeader } from './SettingsShared';
 import { BubbleSlider } from './AppearanceSettings';
 import { TelegramWallpaperLayer } from '../common/TelegramWallpaperLayer';
+import { useHorizontalScroll } from '../../utils/horizontalScroll';
 
 const PATTERN_PREVIEW_POSITIONS = [
   '12% 18%',
@@ -30,7 +33,8 @@ const PATTERN_PREVIEW_POSITIONS = [
 ];
 
 export const ChatBackgroundSettings: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isRu = (i18n.language || '').toLowerCase().startsWith('ru');
   const chatBackground = useChatStore((s) => s.chatBackground);
   const setChatBackground = useChatStore((s) => s.setChatBackground);
   const currentTheme = useChatStore((s) => s.currentTheme);
@@ -39,6 +43,8 @@ export const ChatBackgroundSettings: React.FC = () => {
   const setTgThemePresetId = useChatStore((s) => s.setTgThemePresetId);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const colorInputRef = useRef<HTMLInputElement>(null);
+  const patternStripRef = useRef<HTMLDivElement>(null);
+  const patternScrollHandlers = useHorizontalScroll(patternStripRef, []);
   const [showColorPicker, setShowColorPicker] = useState(false);
 
   const baseTheme = resolveTgBaseTheme(currentTheme);
@@ -51,6 +57,36 @@ export const ChatBackgroundSettings: React.FC = () => {
       : isLightBase
       ? 45
       : 72;
+
+  const activePatternUrl = chatBackground?.patternUrl || './assets/tg-pattern.svg';
+
+  const applyPatternUrl = (url: string) => {
+    if (chatBackground && chatBackground.type !== 'image') {
+      setChatBackground({
+        ...chatBackground,
+        pattern: true,
+        patternUrl: url,
+      });
+      return;
+    }
+    const colors = isLightBase
+      ? ['#dbddbb', '#6ba587', '#d5d88d', '#88b884']
+      : isTinted
+      ? getTintedWallpaperColorsForAccent(chatColor || '#3685FA')
+      : ['#4f5bd5', '#962fbf', '#dd6cb9', '#fec496'];
+    const gradientValue = `linear-gradient(135deg, ${colors.join(', ')})`;
+    setChatBackground({
+      type: 'gradient',
+      value: gradientValue,
+      colors,
+      pattern: true,
+      patternUrl: url,
+      dark: !isLightBase,
+      intensity: currentIntensity,
+      blur: false,
+      angle: 135,
+    });
+  };
 
   const applySolidColor = (hex: string) => {
     let finalHex = hex;
@@ -335,6 +371,187 @@ export const ChatBackgroundSettings: React.FC = () => {
           </Block>
         </div>
       )}
+
+      <div>
+        <SectionHeader title={t('settings.patterns_section_title', 'Узор Telegram')} />
+        <Block style={{ padding: '10px 0 8px' }}>
+          <div
+            ref={patternStripRef}
+            className="no-scrollbar"
+            {...patternScrollHandlers}
+            style={{
+              display: 'flex',
+              gap: 8,
+              overflowX: 'auto',
+              touchAction: 'pan-x',
+              padding: '2px 14px 4px',
+            }}
+          >
+            {TG_PATTERN_OPTIONS.map((pat) => {
+              const isSelected = activePatternUrl === pat.url && chatBackground?.type !== 'image';
+              const label = isRu ? pat.labelRu : pat.labelEn;
+              const previewColors = isLightBase
+                ? ['#dbddbb', '#6ba587', '#d5d88d', '#88b884']
+                : ['#4f5bd5', '#962fbf', '#dd6cb9', '#fec496'];
+              return (
+                <button
+                  key={pat.id}
+                  type="button"
+                  onClick={() => applyPatternUrl(pat.url)}
+                  aria-label={label}
+                  aria-pressed={isSelected}
+                  style={{
+                    all: 'unset',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: 5,
+                    flexShrink: 0,
+                  }}
+                >
+                  <div
+                    style={{
+                      position: 'relative',
+                      width: 68,
+                      height: 82,
+                      borderRadius: 12,
+                      overflow: 'hidden',
+                      border: isSelected
+                        ? '2.5px solid var(--accent-color, #8774E1)'
+                        : '1px solid var(--border-color)',
+                      backgroundColor: '#09090b',
+                    }}
+                  >
+                    <TelegramWallpaperLayer
+                      overrideBackground={{
+                        type: 'gradient',
+                        value: `linear-gradient(135deg, ${previewColors.join(', ')})`,
+                        colors: previewColors,
+                        pattern: true,
+                        patternUrl: pat.url,
+                        dark: !isLightBase,
+                        intensity: currentIntensity,
+                        blur: false,
+                        angle: 135,
+                      }}
+                      patternSize="160px auto"
+                    />
+                    {isSelected && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: 5,
+                          right: 5,
+                          zIndex: 2,
+                          width: 18,
+                          height: 18,
+                          borderRadius: '50%',
+                          backgroundColor: 'var(--accent-color, #8774E1)',
+                          color: '#ffffff',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Check size={11} strokeWidth={3} />
+                      </div>
+                    )}
+                  </div>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: isSelected ? 600 : 500,
+                      color: isSelected ? 'var(--accent-text, var(--accent-color, #8774E1))' : MD3.onSurfaceVar,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </Block>
+      </div>
+
+      <div>
+        <SectionHeader title={t('settings.photo_wallpapers_section_title', 'Обои Telegram')} />
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 1fr)',
+            gap: 6,
+            padding: '0 8px',
+            marginBottom: 4,
+          }}
+        >
+          {TG_IMAGE_WALLPAPERS.map((imgWp) => {
+            const isSelected = chatBackground?.type === 'image' && chatBackground.value === imgWp.url;
+            const label = isRu ? imgWp.labelRu : imgWp.labelEn;
+            return (
+              <button
+                key={imgWp.id}
+                type="button"
+                onClick={() =>
+                  setChatBackground({
+                    type: 'image',
+                    value: imgWp.url,
+                    intensity: currentIntensity,
+                    blur: Boolean(chatBackground?.blur),
+                  })
+                }
+                aria-label={label}
+                aria-pressed={isSelected}
+                style={{
+                  position: 'relative',
+                  width: '100%',
+                  aspectRatio: '3 / 4',
+                  borderRadius: 10,
+                  border: isSelected
+                    ? '2.5px solid var(--accent-color, #8774E1)'
+                    : '1px solid var(--border-color)',
+                  cursor: 'pointer',
+                  overflow: 'hidden',
+                  outline: 'none',
+                  padding: 0,
+                  backgroundColor: '#09090b',
+                }}
+              >
+                <TelegramWallpaperLayer
+                  overrideBackground={{
+                    type: 'image',
+                    value: imgWp.url,
+                    intensity: currentIntensity,
+                    blur: isSelected ? Boolean(chatBackground?.blur) : false,
+                  }}
+                />
+                {isSelected && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 8,
+                      right: 8,
+                      zIndex: 2,
+                      width: 24,
+                      height: 24,
+                      borderRadius: '50%',
+                      backgroundColor: 'var(--accent-color, #8774E1)',
+                      color: '#ffffff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      boxShadow: '0 2px 6px rgba(0,0,0,0.4)',
+                    }}
+                  >
+                    <Check size={14} strokeWidth={3} />
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       <div>
         <SectionHeader title={t('settings.wallpapers_section_title', 'Цвета, градиенты и узоры')} />

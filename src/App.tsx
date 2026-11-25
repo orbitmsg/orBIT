@@ -27,6 +27,8 @@ import { appVisibility } from './utils/appVisibility';
 import { initializeIdentityKeys } from './lib/identityKeys';
 import { optimizeAvatarUrl } from './components/common/Avatar';
 import { supabaseService } from './services/supabaseService';
+import { prewarmTgsAnimations } from './components/chat/TgsPlayer';
+import { getAnimatedEmojis } from './lib/animated-emojis';
 
 appVisibility.init();
 
@@ -220,6 +222,15 @@ function App() {
       if (orbita?.notifyAppReady) {
         orbita.notifyAppReady();
       }
+
+      try {
+        const topEmojiUrls = getAnimatedEmojis()
+          .slice(0, 24)
+          .map((item) => item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`);
+        if (topEmojiUrls.length > 0) {
+          prewarmTgsAnimations(topEmojiUrls);
+        }
+      } catch {}
     };
 
     preloadAvatarsAndReady();

@@ -204,7 +204,7 @@
       "orbita": "orBIT",
       "online": "В сети",
       "offline": "был(а) недавно",
-      "connecting": "СОЕДИНЕНИЕ",
+      "connecting": "Соединение",
       "network_offline_title": "Не в сети",
       "network_offline_desc": "Проверьте ваше сетевое соединение. Нажмите, чтобы подключиться.",
       "network_connecting_title": "Соединение...",

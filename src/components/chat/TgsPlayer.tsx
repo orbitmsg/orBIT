@@ -101,7 +101,7 @@ function getSharedObserver(): IntersectionObserver | null {
           }
         }
       },
-      { rootMargin: '20px', threshold: 0.01 }
+      { rootMargin: '220px', threshold: 0.01 }
     );
   }
   return sharedObserver;
@@ -125,7 +125,7 @@ const lottieInitQueue: Array<() => void> = [];
 let lottieInitScheduled = false;
 
 function processLottieQueue() {
-  const batch = lottieInitQueue.splice(0, 32);
+  const batch = lottieInitQueue.splice(0, 4);
   for (let i = 0; i < batch.length; i++) {
     batch[i]();
   }
@@ -322,6 +322,8 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
   const playOnHoverRef = useRef(playOnHover);
   playOnHoverRef.current = playOnHover;
 
+  const syncIdRef = useRef(syncId);
+  syncIdRef.current = syncId;
   const isHoveredRef = useRef(false);
   const isIntersectingRef = useRef(false);
   const isReadyRef = useRef(false);
@@ -442,7 +444,7 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
       setIsInViewport(isIntersecting);
 
       if (isIntersecting) {
-        if (animRef.current) {
+        if (animRef.current && (!syncIdRef.current || hasStartedPlayingRef.current)) {
           updatePlayback();
         }
       } else {
@@ -583,7 +585,9 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
   }, [animData, isInViewport, loop, renderer, syncId, updatePlayback, staticOnly]);
 
   useEffect(() => {
-    updatePlayback();
+    if (!syncIdRef.current || hasStartedPlayingRef.current || isPlaying !== undefined) {
+      updatePlayback();
+    }
   }, [isPlaying, autoplay, playOnHover, loop, updatePlayback]);
 
   useEffect(() => {

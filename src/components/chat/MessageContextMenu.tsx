@@ -333,9 +333,11 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
         transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
         className="overflow-hidden flex flex-col w-full relative z-[2]"
         style={{
-          backgroundColor: '#212121',
+          backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+          backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+          WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
           border: 'none',
-          boxShadow: isExpanded ? '0 8px 32px rgba(0, 0, 0, 0.5)' : '0 4px 16px rgba(0, 0, 0, 0.4)',
+          boxShadow: isExpanded ? 'var(--tg-menu-shadow, 0 8px 32px rgba(0, 0, 0, 0.45))' : 'var(--tg-menu-shadow, 0 4px 16px rgba(0, 0, 0, 0.35))',
           willChange: 'height, border-radius',
         }}
       >
@@ -399,12 +401,12 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                 transition={{ duration: 0.2 }}
                 className="relative flex-1 flex items-center rounded-full px-2.5"
                 style={{
-                  backgroundColor: 'rgba(0, 0, 0, 0.28)',
+                  backgroundColor: 'var(--surface-container-soft, rgba(0, 0, 0, 0.22))',
                   border: 'none',
                   height: '32px',
                 }}
               >
-                <SearchIcon size={16} style={{ color: '#8e8e93', marginRight: '6px', flexShrink: 0 }} />
+                <SearchIcon size={16} style={{ color: 'var(--text-dim, #8e8e93)', marginRight: '6px', flexShrink: 0 }} />
                 <input
                   ref={searchInputRef}
                   type="text"
@@ -413,7 +415,7 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                   placeholder={t('common.search', 'Поиск')}
                   className="w-full bg-transparent border-none outline-none text-[13px]"
                   style={{
-                    color: '#ffffff',
+                    color: 'var(--text-main, #ffffff)',
                     userSelect: 'text',
                     WebkitUserSelect: 'text',
                   }}
@@ -432,15 +434,15 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
           aria-label={isExpanded ? t('common.collapse', 'Свернуть') : t('common.expand', 'Развернуть')}
           className="w-8 h-8 rounded-full transition-colors flex items-center justify-center flex-shrink-0 cursor-pointer ml-1"
           style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.08)',
-            color: '#ffffff',
+            backgroundColor: 'var(--surface-container-soft, rgba(255, 255, 255, 0.08))',
+            color: 'var(--text-main, #ffffff)',
             border: 'none',
           }}
           onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.16)';
+            e.currentTarget.style.backgroundColor = 'var(--surface-hover, rgba(255, 255, 255, 0.16))';
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)';
+            e.currentTarget.style.backgroundColor = 'var(--surface-container-soft, rgba(255, 255, 255, 0.08))';
           }}
         >
           <motion.div
@@ -489,10 +491,12 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                 width: '14px',
                 height: '14px',
                 borderRadius: '50%',
-                backgroundColor: '#212121',
+                backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+                backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+                WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
                 bottom: '-7px',
                 ...(isOwn ? { right: '22px' } : { left: '22px' }),
-                boxShadow: '0 2px 6px rgba(0, 0, 0, 0.35)',
+                boxShadow: 'var(--tg-menu-shadow, 0 2px 6px rgba(0, 0, 0, 0.35))',
                 zIndex: 1,
               }}
             />
@@ -502,10 +506,12 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                 width: '7px',
                 height: '7px',
                 borderRadius: '50%',
-                backgroundColor: '#212121',
+                backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+                backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+                WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
                 bottom: '-18px',
                 ...(isOwn ? { right: '14px' } : { left: '14px' }),
-                boxShadow: '0 2px 4px rgba(0, 0, 0, 0.3)',
+                boxShadow: 'var(--tg-menu-shadow, 0 2px 4px rgba(0, 0, 0, 0.3))',
                 zIndex: 1,
               }}
             />
@@ -702,12 +708,12 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
           right: menu.isOwn ? 'auto' : 0,
           minWidth: '180px',
           width: 'max-content',
-          backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.78))',
+          backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
           backdropFilter: 'blur(50px) saturate(1.4)',
           WebkitBackdropFilter: 'blur(50px) saturate(1.4)',
           borderRadius: '16px',
-          border: 'var(--tg-menu-border, 1px solid rgba(255, 255, 255, 0.08))',
-          boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.42), 0 0 1px rgba(255, 255, 255, 0.08))',
+          border: 'none',
+          boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.44))',
           padding: '4px 0',
           display: 'flex',
           flexDirection: 'column',
@@ -735,7 +741,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
             onMouseEnter={(e) => {
               e.currentTarget.style.backgroundColor = item.isDanger
                 ? 'rgba(255, 89, 90, 0.12)'
-                : 'rgba(255, 255, 255, 0.08)';
+                : 'var(--tg-menu-item-hover, var(--surface-hover, rgba(255, 255, 255, 0.08)))';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.backgroundColor = 'transparent';

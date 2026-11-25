@@ -104,7 +104,11 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           className="flex items-center justify-between w-full select-none"
           style={{
             maxWidth: isMobileView ? '100%' : '720px',
-            backgroundColor: '#212121',
+            backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+            backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+            WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+            boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.35))',
+            border: 'none',
             borderRadius: isMobileView ? '0' : '9999px',
             padding: isMobileView ? '6px 12px' : '4px 14px 4px 5px',
             minHeight: '48px',
@@ -126,7 +130,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                   onBack();
                 }}
                 aria-label={t('chatWindow.back')}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-main)] transition-colors hover:bg-[rgba(255,255,255,0.08)] border-none outline-none bg-transparent cursor-pointer"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-main)] transition-colors hover:bg-[var(--surface-hover)] border-none outline-none bg-transparent cursor-pointer"
               >
                 <ArrowLeft size={18} />
               </button>
@@ -145,7 +149,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                 <OnlineIndicator
                   online={isOnline}
                   size="xs"
-                  ringColor="#212121"
+                  ringColor="var(--bg-secondary, #212121)"
                   ariaLabel={t('chatWindow.online')}
                 />
               )}
@@ -249,14 +253,18 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                     </span>
                   ) : null
                 ) : !isServerConnected ? (
-                  <span className="text-[12.5px] font-medium text-[var(--accent-text,var(--accent-color))] animate-pulse">
-                    {t('common.connecting') || 'соединение...'}
+                  <span
+                    className="text-[12.5px] font-medium inline-flex items-center gap-1.5"
+                    style={{ color: 'var(--accent-text, var(--accent-color))' }}
+                  >
+                    <span>{t('common.connecting', 'Соединение')}</span>
+                    <TypingDots />
                   </span>
                 ) : (
                   <span
                     className="text-[12.5px] font-normal"
                     style={{
-                      color: isOnline ? '#917bbd' : 'var(--text-dim, #aaaaaa)',
+                      color: isOnline ? 'var(--accent-text, var(--accent-color))' : 'var(--text-dim, #aaaaaa)',
                     }}
                   >
                     {otherUserTyping && activeChatId !== 'notes' ? (
@@ -281,7 +289,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           <div className="flex items-center gap-0.5">
             <button
               type="button"
-              className="p-1.5 rounded-full transition-colors duration-200 text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[rgba(255,255,255,0.08)] cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
+              className="p-1.5 rounded-full transition-colors duration-200 text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[var(--surface-hover)] cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
               onClick={(e) => {
                 e.stopPropagation();
                 useChatStore.getState().openInChatSearch('this_chat');
@@ -295,7 +303,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             {activeChatId !== 'notes' && activeChat?.type !== 'channel' && voiceCallsEnabled && (
               <button
                 type="button"
-                className="p-1.5 rounded-full transition-colors duration-200 text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[rgba(255,255,255,0.08)] cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
+                className="p-1.5 rounded-full transition-colors duration-200 text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[var(--surface-hover)] cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
                 onClick={(e) => {
                   e.stopPropagation();
                   onAudioCallPress();
@@ -309,7 +317,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             )}
             <button
               type="button"
-              className="p-1.5 rounded-full transition-colors duration-200 text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[rgba(255,255,255,0.08)] cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
+              className="p-1.5 rounded-full transition-colors duration-200 text-[var(--text-dim)] hover:text-[var(--text-main)] hover:bg-[var(--surface-hover)] cursor-pointer bg-transparent border-none outline-none flex items-center justify-center"
               onClick={(e) => {
                 e.stopPropagation();
                 if (onProfileClick) onProfileClick();

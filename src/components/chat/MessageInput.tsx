@@ -1023,13 +1023,16 @@ export const MessageInput = memo<MessageInputProps>(({
             width: '100%',
             maxWidth: isMobileView ? '100%' : '720px',
             minHeight: '48px',
-            backgroundColor: '#212121',
+            backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+            backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+            WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+            border: 'none',
             borderRadius: isMobileView ? '0' : '9999px',
             padding: '5px',
             margin: '0 auto',
             boxSizing: 'border-box',
             position: 'relative',
-            boxShadow: '0 2px 10px rgba(0, 0, 0, 0.2)',
+            boxShadow: 'var(--tg-menu-shadow, 0 4px 20px rgba(0, 0, 0, 0.25))',
           }}
         >
           {currentText.length > 256 && onOpenTxtModal && (
@@ -1043,10 +1046,12 @@ export const MessageInput = memo<MessageInputProps>(({
                 bottom: '100%',
                 left: '12px',
                 marginBottom: '8px',
-                backgroundColor: '#212121',
+                backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+                backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+                WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
                 border: 'none',
                 outline: 'none',
-                boxShadow: '0 4px 16px rgba(0, 0, 0, 0.35)',
+                boxShadow: 'var(--tg-menu-shadow, 0 4px 16px rgba(0, 0, 0, 0.35))',
                 color: 'var(--accent-color, #7C3AED)',
                 borderRadius: '9999px',
                 width: '36px',
@@ -1076,7 +1081,7 @@ export const MessageInput = memo<MessageInputProps>(({
             onMouseLeave={() => setHoverAttach(false)}
             style={{
               background: 'transparent',
-              backgroundColor: hoverAttach ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
+              backgroundColor: hoverAttach ? 'var(--surface-hover, rgba(255, 255, 255, 0.08))' : 'transparent',
               border: 'none',
               outline: 'none',
               boxShadow: 'none',
@@ -1169,7 +1174,7 @@ export const MessageInput = memo<MessageInputProps>(({
             }}
             style={{
               background: 'transparent',
-              backgroundColor: (hoverEmoji || isEmojiOpen) ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
+              backgroundColor: (hoverEmoji || isEmojiOpen) ? 'var(--surface-hover, rgba(255, 255, 255, 0.08))' : 'transparent',
               border: 'none',
               outline: 'none',
               boxShadow: 'none',

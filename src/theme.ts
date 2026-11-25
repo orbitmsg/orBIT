@@ -378,14 +378,12 @@ export const resolveThemeVars = (
   const mdOutlineMed = isLight ? 'rgba(0, 0, 0, 0.18)' : 'rgba(255, 255, 255, 0.16)';
 
   const menuBg = isLight
-    ? `rgba(${sR}, ${sG}, ${sB}, 0.85)`
-    : `rgba(${sR}, ${sG}, ${sB}, 0.78)`;
-  const menuBorder = isLight
-    ? '1px solid rgba(0, 0, 0, 0.08)'
-    : '1px solid rgba(255, 255, 255, 0.08)';
+    ? `rgba(${sR}, ${sG}, ${sB}, 0.76)`
+    : `rgba(${sR}, ${sG}, ${sB}, 0.72)`;
+  const menuBorder = 'none';
   const menuShadow = isLight
-    ? '0 4px 20px rgba(0, 0, 0, 0.14), 0 0 1px rgba(0, 0, 0, 0.08)'
-    : '0 8px 28px rgba(0, 0, 0, 0.42), 0 0 1px rgba(255, 255, 255, 0.08)';
+    ? '0 6px 24px rgba(0, 0, 0, 0.14)'
+    : '0 8px 28px rgba(0, 0, 0, 0.44)';
 
   const vars: Record<string, string> = {
     ...buildBaseThemeVars(baseName),

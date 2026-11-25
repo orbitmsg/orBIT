@@ -30,13 +30,15 @@ export const ChatPinnedBar: React.FC<ChatPinnedBarProps> = ({
       onClick={onScrollToPinned}
       className="flex-shrink-0 flex items-center justify-between cursor-pointer transition-colors select-none rounded-2xl"
       style={{
-        backgroundColor: 'var(--surface-container, var(--settings-bg, var(--bg-secondary)))',
+        backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+        backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+        WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
         padding: '8px 14px',
         maxWidth: '720px',
         width: '100%',
         margin: '6px auto 2px auto',
         border: 'none',
-        boxShadow: '0 2px 12px rgba(0, 0, 0, 0.14)',
+        boxShadow: 'var(--tg-menu-shadow, 0 4px 18px rgba(0, 0, 0, 0.18))',
         gap: '12px',
         boxSizing: 'border-box',
         pointerEvents: 'auto',

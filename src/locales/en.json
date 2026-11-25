@@ -204,7 +204,7 @@
       "orbita": "orBIT",
       "online": "Online",
       "offline": "last seen recently",
-      "connecting": "CONNECTING",
+      "connecting": "Connecting",
       "network_offline_title": "Offline",
       "network_offline_desc": "Check your network connection. Click to reconnect.",
       "network_connecting_title": "Connecting...",

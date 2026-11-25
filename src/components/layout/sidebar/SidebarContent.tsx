@@ -319,8 +319,8 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                     backdropFilter: 'blur(50px) saturate(1.4)',
                     WebkitBackdropFilter: 'blur(50px) saturate(1.4)',
                     borderRadius: '16px',
-                    border: 'var(--tg-menu-border, 1px solid rgba(255, 255, 255, 0.08))',
-                    boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.42), 0 0 1px rgba(255, 255, 255, 0.08))',
+                    border: 'none',
+                    boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.44))',
                     padding: '6px',
                   }}
                   onClick={(e) => e.stopPropagation()}

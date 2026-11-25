@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import {
   Search,
@@ -17,14 +17,15 @@ import {
 import { useTranslation } from 'react-i18next';
 import { sqliteStorage } from '../../services/sqliteStorage';
 import {
-  getAnimatedEmojis,
   getAnimatedEmojisByCategory,
   searchAnimatedEmojis,
   getAnimatedEmojiByChar,
   getAnimatedEmojiById,
   AnimatedEmojiItem,
 } from '../../lib/animated-emojis';
-import { AnimatedEmoji, preloadStaticEmojiImages, resolveStaticEmojiSource } from './AnimatedEmoji';
+import { resolveStaticEmojiSource } from './AnimatedEmoji';
+import { EmojiSpriteCanvasGrid, type SpriteEmojiItem, type SpriteGridEntry } from './EmojiSpriteCanvasGrid';
+import { prewarmSpriteAndWebp } from '../../services/tgsSpriteCache';
 import {
   GIF_REACTIONS,
   fetchGifsOnline,
@@ -33,9 +34,8 @@ import {
   StickerItem,
   searchStickers,
 } from '../../lib/stickers-and-gifs';
-import { TgsPlayer, tgsMasterTicker, clearTgsCache } from './TgsPlayer';
+import { TgsPlayer } from './TgsPlayer';
 import { useChatStore } from '../../store/useChatStore';
-import { batchPreloadAnimatedEmojis } from '../../services/animatedEmojiManager';
 
 interface EmojiPickerProps {
   onSelect: (emoji: string) => void;
@@ -74,47 +74,6 @@ const EMOJI_CATEGORY_CONFIG = [
   { id: 'symbols', icon: Heart, labelKey: 'cat_symbols', fallback: 'Символы' },
   { id: 'flags', icon: Flag, labelKey: 'cat_flags', fallback: 'Флаги' },
 ] as const;
-
-type EmojiVirtualItem =
-  | { type: 'header'; id: string; title: string; labelKey?: string; height: number }
-  | { type: 'row'; id: string; catId: string; items: AnimatedEmojiItem[]; height: number }
-  | { type: 'spacer'; id: string; height: number };
-
-interface EmojiItemWithOffset {
-  item: EmojiVirtualItem;
-  offset: number;
-  height: number;
-}
-
-const EmojiGridButton = memo<{
-  item: AnimatedEmojiItem;
-  onSelect: (item: AnimatedEmojiItem) => void;
-}>(({ item, onSelect }) => {
-  return (
-    <button
-      type="button"
-      onClick={() => onSelect(item)}
-      onMouseDown={(e) => e.preventDefault()}
-      className="w-full h-full flex items-center justify-center p-0.5 rounded-lg hover:bg-[rgba(255,255,255,0.08)] active:scale-90 transition-transform cursor-pointer bg-transparent border-0 select-none"
-      aria-label={item.name}
-    >
-      <div className="w-full h-full flex items-center justify-center pointer-events-none select-none">
-        <AnimatedEmoji
-          src={item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`}
-          file={item.file}
-          char={item.char}
-          id={item.id}
-          size={32}
-          autoplay={false}
-          loop={false}
-          playOnHover={false}
-          staticOnly={true}
-        />
-      </div>
-    </button>
-  );
-});
-EmojiGridButton.displayName = 'EmojiGridButton';
 
 const StickerGridButton: React.FC<{
   sticker: StickerItem;
@@ -169,6 +128,9 @@ export const EmojiPicker = ({
   onTabChange,
 }: EmojiPickerProps) => {
   const { t } = useTranslation();
+  const emojiAutoplayPicker = useChatStore((s) => s.emojiAutoplayPicker);
+  const chatElementAnimations = useChatStore((s) => s.chatElementAnimations);
+  const isEmojiPickerAnimated = Boolean(emojiAutoplayPicker && chatElementAnimations !== false);
   const [activeTab, setActiveTab] = useState<TabType>('emoji');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeGifReaction, setActiveGifReaction] = useState('trending');
@@ -192,30 +154,14 @@ export const EmojiPicker = ({
   }, []);
 
   useEffect(() => {
-    const people = getAnimatedEmojisByCategory('people');
-    const peopleWebps = people
-      .map((it) => resolveStaticEmojiSource(it.path, it.file, it.id, it.char))
-      .filter((u): u is string => Boolean(u));
-    if (peopleWebps.length > 0) {
-      preloadStaticEmojiImages(peopleWebps);
-    }
-
-    const topTgs = people
-      .slice(0, 24)
-      .map((it) => it.path || `/stickers/RestrictedEmoji_tgs/${it.file}`);
-    batchPreloadAnimatedEmojis(topTgs);
-
-    if (typeof requestIdleCallback !== 'undefined') {
-      const handle = requestIdleCallback(() => {
-        const all = getAnimatedEmojis();
-        const allWebps = all
-          .map((it) => resolveStaticEmojiSource(it.path, it.file, it.id, it.char))
-          .filter((u): u is string => Boolean(u));
-        if (allWebps.length > 0) {
-          preloadStaticEmojiImages(allWebps);
-        }
-      });
-      return () => cancelIdleCallback(handle);
+    const people = getAnimatedEmojisByCategory('people').slice(0, 48);
+    const items = people.map((it) => {
+      const tgsUrl = it.path || `/stickers/RestrictedEmoji_tgs/${it.file}`;
+      const webpUrl = resolveStaticEmojiSource(tgsUrl, it.file, it.id, it.char) || '';
+      return { tgsUrl, webpUrl };
+    });
+    if (items.length > 0) {
+      prewarmSpriteAndWebp(items);
     }
   }, []);
 
@@ -432,182 +378,104 @@ export const EmojiPicker = ({
     }
   }, [activeTab]);
 
-  const emojiScrollRef = useRef<HTMLDivElement>(null);
-  const scrollRafRef = useRef<number | null>(null);
-  const scrollStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [emojiScrollTop, setEmojiScrollTop] = useState(0);
-
-  const handleEmojiScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
-    const top = e.currentTarget.scrollTop;
-    tgsMasterTicker.pause();
-    if (scrollStopTimerRef.current !== null) {
-      clearTimeout(scrollStopTimerRef.current);
-    }
-    scrollStopTimerRef.current = setTimeout(() => {
-      scrollStopTimerRef.current = null;
-      tgsMasterTicker.resume();
-    }, 70);
-
-    if (scrollRafRef.current === null) {
-      scrollRafRef.current = requestAnimationFrame(() => {
-        scrollRafRef.current = null;
-        setEmojiScrollTop(top);
-      });
-    }
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (scrollRafRef.current !== null) {
-        cancelAnimationFrame(scrollRafRef.current);
-        scrollRafRef.current = null;
-      }
-      if (scrollStopTimerRef.current !== null) {
-        clearTimeout(scrollStopTimerRef.current);
-        scrollStopTimerRef.current = null;
-      }
-      tgsMasterTicker.resume();
-      clearTgsCache();
+  const emojiGridEntries: SpriteGridEntry[] = useMemo(() => {
+    const toSpriteItem = (it: AnimatedEmojiItem): SpriteEmojiItem => {
+      const tgsUrl = it.path || `/stickers/RestrictedEmoji_tgs/${it.file}`;
+      const webpUrl = resolveStaticEmojiSource(tgsUrl, it.file, it.id, it.char) || '';
+      return {
+        id: it.id,
+        char: it.char,
+        tgsUrl,
+        webpUrl,
+        name: it.name,
+      };
     };
-  }, []);
 
-  useEffect(() => {
-    setEmojiScrollTop(0);
-    if (emojiScrollRef.current) {
-      emojiScrollRef.current.scrollTop = 0;
+    const q = searchQuery.trim();
+    if (q) {
+      const found = searchAnimatedEmojis(q);
+      const entries: SpriteGridEntry[] = [
+        { type: 'spacer', id: 'search-top', height: 4 },
+      ];
+      for (let i = 0; i < found.length; i += EMOJI_COLUMNS) {
+        entries.push({
+          type: 'row',
+          id: `search-r-${i}`,
+          items: found.slice(i, i + EMOJI_COLUMNS).map(toSpriteItem),
+          height: EMOJI_ROW_HEIGHT,
+        });
+      }
+      return entries;
     }
-  }, [activeTab, searchQuery]);
 
-  const { totalEmojiHeight, emojiItemsWithOffset } = useMemo(() => {
-    const items: EmojiVirtualItem[] = [];
-    let currentOffset = 0;
+    const entries: SpriteGridEntry[] = [];
 
     if (recentAnimatedList.length > 0) {
-      items.push({
+      entries.push({
         type: 'header',
         id: 'recent',
         title: t('emojiPicker.recent', 'Недавние'),
         height: EMOJI_HEADER_HEIGHT,
       });
-      currentOffset += EMOJI_HEADER_HEIGHT;
-
       for (let i = 0; i < recentAnimatedList.length; i += EMOJI_COLUMNS) {
-        items.push({
+        entries.push({
           type: 'row',
           id: `recent-r-${i}`,
           catId: 'recent',
-          items: recentAnimatedList.slice(i, i + EMOJI_COLUMNS),
+          items: recentAnimatedList.slice(i, i + EMOJI_COLUMNS).map(toSpriteItem),
           height: EMOJI_ROW_HEIGHT,
         });
-        currentOffset += EMOJI_ROW_HEIGHT;
       }
-
-      items.push({ type: 'spacer', id: 'recent-spacer', height: EMOJI_SPACER_HEIGHT });
-      currentOffset += EMOJI_SPACER_HEIGHT;
+      entries.push({ type: 'spacer', id: 'recent-spacer', height: EMOJI_SPACER_HEIGHT });
     }
 
     for (const cat of EMOJI_CATEGORY_CONFIG) {
       const catEmojis = getAnimatedEmojisByCategory(cat.id);
       if (catEmojis.length === 0) continue;
 
-      items.push({
+      entries.push({
         type: 'header',
         id: cat.id,
-        title: cat.fallback,
-        labelKey: cat.labelKey,
+        catId: cat.id,
+        title: t(`emojiPicker.${cat.labelKey}`, cat.fallback),
         height: EMOJI_HEADER_HEIGHT,
       });
-      currentOffset += EMOJI_HEADER_HEIGHT;
 
       for (let i = 0; i < catEmojis.length; i += EMOJI_COLUMNS) {
-        items.push({
+        entries.push({
           type: 'row',
           id: `${cat.id}-r-${i}`,
           catId: cat.id,
-          items: catEmojis.slice(i, i + EMOJI_COLUMNS),
+          items: catEmojis.slice(i, i + EMOJI_COLUMNS).map(toSpriteItem),
           height: EMOJI_ROW_HEIGHT,
         });
-        currentOffset += EMOJI_ROW_HEIGHT;
       }
 
-      items.push({ type: 'spacer', id: `${cat.id}-spacer`, height: EMOJI_SPACER_HEIGHT });
-      currentOffset += EMOJI_SPACER_HEIGHT;
+      entries.push({ type: 'spacer', id: `${cat.id}-spacer`, height: EMOJI_SPACER_HEIGHT });
     }
 
-    const itemsWithOffset: EmojiItemWithOffset[] = [];
-    let running = 0;
-    for (let i = 0; i < items.length; i++) {
-      itemsWithOffset.push({
-        item: items[i],
-        offset: running,
-        height: items[i].height,
-      });
-      running += items[i].height;
-    }
+    return entries;
+  }, [recentAnimatedList, searchQuery, t]);
 
-    return {
-      emojiVirtualItems: items,
-      totalEmojiHeight: running,
-      emojiItemsWithOffset: itemsWithOffset,
-    };
-  }, [recentAnimatedList, t]);
-
-  const { visibleEmojiItems, emojiTopSpacer, emojiBottomSpacer } = useMemo(() => {
-    if (emojiItemsWithOffset.length === 0) {
-      return { visibleEmojiItems: [], emojiTopSpacer: 0, emojiBottomSpacer: 0 };
-    }
-
-    const minOffset = Math.max(0, emojiScrollTop - 450);
-    const maxOffset = emojiScrollTop + 650 + 600;
-
-    let start = 0;
-    let end = emojiItemsWithOffset.length;
-
-    for (let i = 0; i < emojiItemsWithOffset.length; i++) {
-      const it = emojiItemsWithOffset[i];
-      if (it.offset + it.height >= minOffset) {
-        start = i;
-        break;
+  const handleSelectSpriteEmoji = useCallback(
+    (spriteItem: SpriteEmojiItem) => {
+      const fullItem = getAnimatedEmojiById(spriteItem.id) || getAnimatedEmojiByChar(spriteItem.char);
+      if (fullItem) {
+        handleSelectEmoji(fullItem);
+      } else {
+        handleSelectEmoji({
+          id: spriteItem.id,
+          char: spriteItem.char,
+          file: '',
+          path: spriteItem.tgsUrl,
+          name: spriteItem.name || spriteItem.char,
+          category: 'people',
+          keywords: [],
+        });
       }
-    }
-
-    for (let i = start; i < emojiItemsWithOffset.length; i++) {
-      const it = emojiItemsWithOffset[i];
-      if (it.offset > maxOffset) {
-        end = i;
-        break;
-      }
-    }
-
-    const firstItem = emojiItemsWithOffset[start];
-    const lastItem = emojiItemsWithOffset[end - 1] || firstItem;
-
-    const topSpacer = firstItem ? firstItem.offset : 0;
-    const bottomSpacer = lastItem
-      ? Math.max(0, totalEmojiHeight - (lastItem.offset + lastItem.height))
-      : 0;
-
-    return {
-      visibleEmojiItems: emojiItemsWithOffset.slice(start, end),
-      emojiTopSpacer: topSpacer,
-      emojiBottomSpacer: bottomSpacer,
-    };
-  }, [emojiItemsWithOffset, emojiScrollTop, totalEmojiHeight]);
-
-  const searchedAnimatedEmojis = useMemo(() => {
-    if (activeTab !== 'emoji') return [];
-    const q = searchQuery.trim();
-    if (!q) return [];
-    return searchAnimatedEmojis(q);
-  }, [activeTab, searchQuery]);
-
-  const searchedEmojiRows = useMemo(() => {
-    const rows: AnimatedEmojiItem[][] = [];
-    for (let i = 0; i < searchedAnimatedEmojis.length; i += EMOJI_COLUMNS) {
-      rows.push(searchedAnimatedEmojis.slice(i, i + EMOJI_COLUMNS));
-    }
-    return rows;
-  }, [searchedAnimatedEmojis]);
+    },
+    [handleSelectEmoji]
+  );
 
   const [gifs, setGifs] = useState<GifItem[]>([]);
   const [isGifLoading, setIsGifLoading] = useState(false);
@@ -879,78 +747,22 @@ export const EmojiPicker = ({
 
         <div className="flex-1 overflow-hidden relative">
           {activeTab === 'emoji' && (
-            <div
-              ref={emojiScrollRef}
-              onScroll={handleEmojiScroll}
-              className="custom-chat-scrollbar h-full overflow-y-auto overflow-x-hidden"
-              style={{
-                padding: '0 10px 10px 10px',
-                overscrollBehaviorY: 'contain',
-              }}
-            >
-              {searchQuery.trim() ? (
-                searchedAnimatedEmojis.length === 0 ? (
-                  <div className="flex flex-col flex-1 h-full items-center justify-center gap-2 pt-16">
-                    <div className="text-[var(--text-dim)] text-sm">{t('emojiPicker.no_emojis_found', 'Эмодзи не найдены')}</div>
-                  </div>
-                ) : (
-                  <div className="pt-1">
-                    {searchedEmojiRows.map((row, rIdx) => (
-                      <div
-                        key={`searched-emoji-row-${rIdx}`}
-                        className="grid grid-cols-8 gap-1 items-center justify-items-center mb-1"
-                        style={{ height: `${EMOJI_ROW_HEIGHT}px`, boxSizing: 'border-box' }}
-                      >
-                        {row.map((item) => (
-                          <EmojiGridButton
-                            key={item.id}
-                            item={item}
-                            onSelect={handleSelectEmoji}
-                          />
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                )
-              ) : (
-                <div>
-                  {emojiTopSpacer > 0 && <div style={{ height: `${emojiTopSpacer}px`, width: '100%' }} />}
-                  {visibleEmojiItems.map(({ item }) => {
-                    if (item.type === 'header') {
-                      return (
-                        <div
-                          key={`emoji-header-${item.id}`}
-                          id={`emoji-cat-header-${item.id}`}
-                          className="px-1 text-[13.5px] font-medium text-[#8a8a8a] select-none flex items-center"
-                          style={{ height: `${item.height}px`, boxSizing: 'border-box' }}
-                        >
-                          {item.labelKey ? t(`emojiPicker.${item.labelKey}`, item.title) : item.title}
-                        </div>
-                      );
-                    }
-                    if (item.type === 'row') {
-                      return (
-                        <div
-                          key={item.id}
-                          className="grid grid-cols-8 gap-1 items-center justify-items-center"
-                          style={{ height: `${item.height}px`, boxSizing: 'border-box' }}
-                        >
-                          {item.items.map((emojiItem) => (
-                            <EmojiGridButton
-                              key={emojiItem.id}
-                              item={emojiItem}
-                              onSelect={handleSelectEmoji}
-                            />
-                          ))}
-                        </div>
-                      );
-                    }
-                    return <div key={item.id} style={{ height: `${item.height}px`, boxSizing: 'border-box' }} />;
-                  })}
-                  {emojiBottomSpacer > 0 && <div style={{ height: `${emojiBottomSpacer}px`, width: '100%' }} />}
-                </div>
-              )}
-            </div>
+            searchQuery.trim() && emojiGridEntries.length <= 1 ? (
+              <div className="flex flex-col flex-1 h-full items-center justify-center gap-2">
+                <div className="text-[var(--text-dim)] text-sm">{t('emojiPicker.no_emojis_found', 'Эмодзи не найдены')}</div>
+              </div>
+            ) : (
+              <EmojiSpriteCanvasGrid
+                entries={emojiGridEntries}
+                columns={EMOJI_COLUMNS}
+                iconSize={32}
+                paddingX={10}
+                animate={isEmojiPickerAnimated}
+                resetScrollKey={searchQuery}
+                onSelectItem={handleSelectSpriteEmoji}
+                className="w-full h-full"
+              />
+            )
           )}
 
           {activeTab === 'stickers' && (

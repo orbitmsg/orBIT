@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { AnimatedEmoji, preloadStaticEmojiImages, resolveStaticEmojiSource } from './AnimatedEmoji';
+import { resolveStaticEmojiSource } from './AnimatedEmoji';
+import { EmojiSpriteCanvasGrid, SpriteEmojiCanvasIcon, type SpriteEmojiItem, type SpriteGridEntry } from './EmojiSpriteCanvasGrid';
 import { getAnimatedEmojis, getAnimatedEmojiByChar, searchAnimatedEmojis } from '../../lib/animated-emojis';
-import { batchPreloadAnimatedEmojis } from '../../services/animatedEmojiManager';
+import { prewarmSpriteAndWebp } from '../../services/tgsSpriteCache';
 import { useChatStore } from '../../store/useChatStore';
 export { DEFAULT_QUICK_REACTIONS, QUICK_REACTIONS } from '../../services/reactionHistory';
 import {
@@ -180,149 +181,8 @@ export const clampMenuPosition = (
   return { x: adjustedX, y: adjustedY };
 };
 
-interface ReactionGridItem {
-  id: string;
-  char: string;
-  file: string;
-  path: string;
-  name?: string;
-}
-
 const GRID_COLS = 7;
 const GRID_ROW_HEIGHT = 40;
-const GRID_PADDING_Y = 8;
-
-const VirtualAnimatedReactionGrid: React.FC<{
-  items: ReactionGridItem[];
-  viewportHeight: number;
-  isAnimationEnabled: boolean;
-  onSelect: (char: string, e: React.MouseEvent) => void;
-}> = React.memo(({ items, viewportHeight, isAnimationEnabled, onSelect }) => {
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const [scrollTop, setScrollTop] = useState(0);
-  const [isScrolling, setIsScrolling] = useState(false);
-  const scrollStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    setScrollTop(0);
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop = 0;
-    }
-  }, [items.length]);
-
-  useEffect(() => {
-    return () => {
-      if (scrollStopTimerRef.current) {
-        clearTimeout(scrollStopTimerRef.current);
-        scrollStopTimerRef.current = null;
-      }
-    };
-  }, []);
-
-  const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
-    const nextTop = e.currentTarget.scrollTop;
-    setScrollTop(nextTop);
-    setIsScrolling(true);
-    if (scrollStopTimerRef.current) {
-      clearTimeout(scrollStopTimerRef.current);
-    }
-    scrollStopTimerRef.current = setTimeout(() => {
-      scrollStopTimerRef.current = null;
-      setIsScrolling(false);
-    }, 110);
-  }, []);
-
-  const totalRows = Math.ceil(items.length / GRID_COLS);
-  const contentHeight = totalRows * GRID_ROW_HEIGHT + GRID_PADDING_Y * 2;
-  const startRow = Math.max(0, Math.floor((scrollTop - GRID_PADDING_Y) / GRID_ROW_HEIGHT) - 1);
-  const endRow = Math.min(totalRows - 1, Math.ceil((scrollTop + viewportHeight) / GRID_ROW_HEIGHT) + 1);
-
-  useEffect(() => {
-    if (!isAnimationEnabled || isScrolling) return;
-    const lookaheadStart = Math.max(0, startRow * GRID_COLS);
-    const lookaheadEnd = Math.min(items.length, (endRow + 3) * GRID_COLS);
-    const tgsSlice: string[] = [];
-    const webpSlice: string[] = [];
-    for (let i = lookaheadStart; i < lookaheadEnd; i++) {
-      const it = items[i];
-      if (!it) continue;
-      const tgsUrl = it.path || `/stickers/RestrictedEmoji_tgs/${it.file}`;
-      if (tgsUrl) tgsSlice.push(tgsUrl);
-      const webpUrl = resolveStaticEmojiSource(it.path, it.file, it.id, it.char);
-      if (webpUrl) webpSlice.push(webpUrl);
-    }
-    if (webpSlice.length > 0) preloadStaticEmojiImages(webpSlice);
-    if (tgsSlice.length > 0) batchPreloadAnimatedEmojis(tgsSlice.slice(0, 24));
-  }, [startRow, endRow, items, isAnimationEnabled, isScrolling]);
-
-  const rowsToRender: { rowIndex: number; rowItems: ReactionGridItem[] }[] = [];
-  for (let r = startRow; r <= endRow; r++) {
-    const startIdx = r * GRID_COLS;
-    rowsToRender.push({
-      rowIndex: r,
-      rowItems: items.slice(startIdx, startIdx + GRID_COLS),
-    });
-  }
-
-  return (
-    <div
-      ref={scrollContainerRef}
-      onScroll={handleScroll}
-      className="w-full h-full overflow-y-auto overflow-x-hidden custom-scrollbar px-2"
-      style={{ contain: 'strict' }}
-    >
-      <div style={{ height: contentHeight, position: 'relative', width: '100%' }}>
-        {rowsToRender.map(({ rowIndex, rowItems }) => (
-          <div
-            key={rowIndex}
-            className="grid grid-cols-7 absolute left-0 right-0"
-            style={{
-              top: GRID_PADDING_Y + rowIndex * GRID_ROW_HEIGHT,
-              height: GRID_ROW_HEIGHT,
-            }}
-          >
-            {rowItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onMouseDown={(e) => e.stopPropagation()}
-                onClick={(e) => onSelect(item.char, e)}
-                aria-label={item.name || item.char}
-                className="flex items-center justify-center w-[40px] h-[40px] rounded-[10px] cursor-pointer transition-transform duration-150 ease-out hover:scale-115 active:scale-95 bg-transparent border-0 p-0 select-none"
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = 'var(--surface-hover, rgba(255, 255, 255, 0.12))';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'transparent';
-                }}
-              >
-                <span className="pointer-events-none flex items-center justify-center select-none" style={{ width: '28px', height: '28px' }}>
-                  <AnimatedEmoji
-                    emoji={item.char}
-                    id={item.id}
-                    file={item.file}
-                    src={item.path}
-                    size={28}
-                    autoplay={isAnimationEnabled}
-                    isPlaying={isAnimationEnabled ? !isScrolling : false}
-                    loop={true}
-                    playOnHover={false}
-                    staticOnly={!isAnimationEnabled}
-                    deferLoad={isScrolling}
-                    renderer="canvas"
-                    playbackPriority={2}
-                    fallback={<span className="emoji-font" style={{ fontSize: '22px', lineHeight: 1 }}>{item.char}</span>}
-                  />
-                </span>
-              </button>
-            ))}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-});
-VirtualAnimatedReactionGrid.displayName = 'VirtualAnimatedReactionGrid';
 
 interface QuickReactionHeaderProps {
   onSelectReaction?: (emoji: string, sourceRect?: { left: number; top: number; width: number; height: number } | null) => void;
@@ -353,21 +213,17 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
 
   useEffect(() => {
     const initialChars = getAllFrequentReactionsSync().slice(0, 14);
-    const tgsUrls: string[] = [];
-    const webpUrls: string[] = [];
+    const warmupItems: Array<{ tgsUrl?: string; webpUrl?: string }> = [];
     for (const ch of initialChars) {
       const resolved = normalizeReactionChar(resolveToChar(ch)) || resolveToChar(ch);
       const anim = getAnimatedEmojiByChar(resolved);
-      if (anim) {
-        tgsUrls.push(anim.path || `/stickers/RestrictedEmoji_tgs/${anim.file}`);
-      }
-      const staticSrc = resolveStaticEmojiSource(anim?.path, anim?.file, anim?.id, resolved);
-      if (staticSrc) {
-        webpUrls.push(staticSrc);
-      }
+      const tgsUrl = anim ? (anim.path || `/stickers/RestrictedEmoji_tgs/${anim.file}`) : undefined;
+      const webpUrl = resolveStaticEmojiSource(anim?.path, anim?.file, anim?.id, resolved);
+      if (tgsUrl || webpUrl) warmupItems.push({ tgsUrl, webpUrl });
     }
-    if (webpUrls.length > 0) preloadStaticEmojiImages(webpUrls);
-    if (tgsUrls.length > 0) batchPreloadAnimatedEmojis(tgsUrls);
+    if (warmupItems.length > 0) {
+      prewarmSpriteAndWebp(warmupItems);
+    }
 
     initReactionHistory().then((list) => {
       setRecentEmojis(list);
@@ -407,19 +263,23 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
     }
   }, [isExpanded]);
 
-  const reactionItems: ReactionGridItem[] = useMemo(() => {
+  const reactionItems: SpriteEmojiItem[] = useMemo(() => {
     const q = searchQuery.trim();
     if (q) {
-      return searchAnimatedEmojis(q).map((item) => ({
-        id: item.id,
-        char: item.char,
-        file: item.file,
-        path: item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`,
-        name: item.name,
-      }));
+      return searchAnimatedEmojis(q).map((item) => {
+        const tgsUrl = item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`;
+        const webpUrl = resolveStaticEmojiSource(tgsUrl, item.file, item.id, item.char) || '';
+        return {
+          id: item.id,
+          char: item.char,
+          tgsUrl,
+          webpUrl,
+          name: item.name,
+        };
+      });
     }
 
-    const list: ReactionGridItem[] = [];
+    const list: SpriteEmojiItem[] = [];
     const seenIds = new Set<string>();
     const seenChars = new Set<string>();
 
@@ -427,11 +287,13 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
       if (seenIds.has(item.id) || seenChars.has(item.char)) return;
       seenIds.add(item.id);
       seenChars.add(item.char);
+      const tgsUrl = item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`;
+      const webpUrl = resolveStaticEmojiSource(tgsUrl, item.file, item.id, item.char) || '';
       list.push({
         id: item.id,
         char: item.char,
-        file: item.file,
-        path: item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`,
+        tgsUrl,
+        webpUrl,
         name: item.name,
       });
     };
@@ -448,23 +310,47 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
     return list;
   }, [recentEmojis, searchQuery]);
 
-  const quickBarEmojis = useMemo(() => {
-    const picked: string[] = [];
+  const reactionGridEntries: SpriteGridEntry[] = useMemo(() => {
+    const entries: SpriteGridEntry[] = [
+      { type: 'spacer', id: 'top-pad', height: 6 },
+    ];
+    for (let i = 0; i < reactionItems.length; i += GRID_COLS) {
+      entries.push({
+        type: 'row',
+        id: `rx-row-${i}`,
+        items: reactionItems.slice(i, i + GRID_COLS),
+        height: GRID_ROW_HEIGHT,
+      });
+    }
+    entries.push({ type: 'spacer', id: 'bottom-pad', height: 6 });
+    return entries;
+  }, [reactionItems]);
+
+  const quickBarItems: SpriteEmojiItem[] = useMemo(() => {
+    const picked: SpriteEmojiItem[] = [];
     const seen = new Set<string>();
-    for (const raw of recentEmojis) {
+    const addChar = (raw: string) => {
       const ch = normalizeReactionChar(resolveToChar(raw)) || resolveToChar(raw);
-      if (ch && !seen.has(ch)) {
-        seen.add(ch);
-        picked.push(ch);
-        if (picked.length >= 7) break;
-      }
+      if (!ch || seen.has(ch)) return;
+      seen.add(ch);
+      const anim = getAnimatedEmojiByChar(ch);
+      const tgsUrl = anim ? (anim.path || `/stickers/RestrictedEmoji_tgs/${anim.file}`) : '';
+      const webpUrl = resolveStaticEmojiSource(tgsUrl, anim?.file, anim?.id, ch) || '';
+      picked.push({
+        id: anim?.id || ch,
+        char: ch,
+        tgsUrl,
+        webpUrl,
+        name: anim?.name,
+      });
+    };
+    for (const raw of recentEmojis) {
+      if (picked.length >= 7) break;
+      addChar(raw);
     }
     for (const c of DEFAULT_QUICK_REACTIONS) {
       if (picked.length >= 7) break;
-      if (!seen.has(c)) {
-        seen.add(c);
-        picked.push(c);
-      }
+      addChar(c);
     }
     return picked;
   }, [recentEmojis]);
@@ -509,13 +395,13 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                 transition={{ duration: 0.2 }}
                 className="flex items-center gap-[2px] h-full"
               >
-                {quickBarEmojis.map((resolvedChar) => (
+                {quickBarItems.map((item) => (
                     <button
-                      key={resolvedChar}
+                      key={item.char}
                       type="button"
                       onMouseDown={(e) => e.stopPropagation()}
-                      onClick={(e) => handleSelect(resolvedChar, e)}
-                      aria-label={resolvedChar}
+                      onClick={(e) => handleSelect(item.char, e)}
+                      aria-label={item.name || item.char}
                       className="flex items-center justify-center flex-shrink-0 cursor-pointer transition-transform duration-150 ease-out hover:scale-125"
                       style={{
                         lineHeight: 1,
@@ -529,16 +415,12 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                       }}
                     >
                       <span className="pointer-events-none flex items-center justify-center select-none" style={{ width: '28px', height: '28px' }}>
-                        <AnimatedEmoji
-                          emoji={resolvedChar}
+                        <SpriteEmojiCanvasIcon
+                          tgsUrl={item.tgsUrl}
+                          webpUrl={item.webpUrl}
+                          char={item.char}
                           size={28}
-                          autoplay={isEmojiAnimationEnabled}
-                          loop={true}
-                          playOnHover={false}
-                          staticOnly={!isEmojiAnimationEnabled}
-                          renderer="canvas"
-                          playbackPriority={2}
-                          fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{resolvedChar}</span>}
+                          animate={isEmojiAnimationEnabled}
                         />
                       </span>
                     </button>
@@ -617,11 +499,16 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
             className="flex-1 w-full overflow-hidden relative z-[1]"
             style={{ height: expandedHeight - 44 }}
           >
-            <VirtualAnimatedReactionGrid
-              items={reactionItems}
-              viewportHeight={expandedHeight - 44}
-              isAnimationEnabled={isEmojiAnimationEnabled}
-              onSelect={handleSelect}
+            <EmojiSpriteCanvasGrid
+              width={296}
+              height={expandedHeight - 44}
+              entries={reactionGridEntries}
+              columns={GRID_COLS}
+              iconSize={28}
+              paddingX={8}
+              animate={isEmojiAnimationEnabled}
+              resetScrollKey={searchQuery}
+              onSelectItem={(item, rect) => handleSelect(item.char, rect)}
             />
           </motion.div>
         )}

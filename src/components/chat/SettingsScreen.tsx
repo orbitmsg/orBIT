@@ -1,4 +1,4 @@
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { securityService } from '../../services/securityService';
 
 import { OrbitaKeySettings } from '../settings/OrbitaKeySettings';
@@ -952,9 +952,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         );
       case 'qrCode':
         return (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
+          <div>
             <QrCodeView userId={myCode} avatarUrl={avatarUrl} nickname={nickname} />
-          </motion.div>
+          </div>
         );
       default:
         return null;
@@ -1037,12 +1037,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             style={{
               height: '52px',
               padding: '0 10px',
-              backgroundColor: 'var(--settings-surface, #212121)',
+              backgroundColor: 'var(--settings-bg, #181818)',
               flexShrink: 0,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              borderBottom: '1px solid var(--border-color, rgba(255, 255, 255, 0.06))',
+              borderBottom: 'none',
               position: 'relative',
               zIndex: 20,
             }}
@@ -1267,10 +1267,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
           <div
             ref={settingsScrollRef}
-            onScroll={triggerSettingsActive}
-            onMouseMove={triggerSettingsActive}
             className="flex-1 overflow-y-auto overflow-x-hidden custom-chat-scrollbar px-1.5 py-2"
-            style={{ willChange: 'transform' }}
           >
             {isSearchOpen && settingsSearchQuery.trim() ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '4px 6px' }}>
@@ -1322,18 +1319,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 )}
               </div>
             ) : (
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activeTab}
-                  initial={{ opacity: 0, x: 16 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -16 }}
-                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  style={{ display: 'flex', flexDirection: 'column', width: '100%' }}
-                >
-                  {renderContent()}
-                </motion.div>
-              </AnimatePresence>
+              <div key={activeTab} className="settings-tab-enter">
+                {renderContent()}
+              </div>
             )}
           </div>
 
@@ -1460,7 +1448,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 zIndex: 10,
                 height: isMobileWidth ? undefined : '52px',
                 padding: isMobileWidth ? '16px 20px' : '0 22px',
-                backgroundColor: 'var(--settings-surface, #212121)',
+                backgroundColor: 'var(--settings-bg, #181818)',
                 borderBottom: 'none',
                 flexShrink: 0,
                 userSelect: 'none',
@@ -1620,9 +1608,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     flexDirection: 'column',
                   }}
                 >
-                  <motion.div key={activeTab} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }}>
+                  <div key={activeTab} className="settings-tab-enter">
                     {renderContent()}
-                  </motion.div>
+                  </div>
                 </div>
               </div>
 

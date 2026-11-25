@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronRight, Download, RefreshCw, CheckCircle2 } from 'lucide-react';
 import { MD3, PreferencesGroup, PreferenceSwitch, HotkeySwitch, Block } from '../SettingsShared';
@@ -31,7 +31,7 @@ export interface PreferencesTabProps {
   activeProxy?: any;
 }
 
-export const PreferencesTab = ({
+export const PreferencesTab = React.memo(({
   autoLaunch,
   setAutoLaunch,
   hideMenuBar,
@@ -62,12 +62,7 @@ export const PreferencesTab = ({
   const connectionStatus = useConnectionStore((s) => s.connectionStatus);
 
   return (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.18 }}
-            style={{ padding: '4px 0 32px' }}
-          >
+          <div style={{ padding: '4px 0 32px' }}>
             {onOpenConnection && (
               <div style={{ marginBottom: 24, width: '100%' }}>
                 <div
@@ -366,6 +361,6 @@ export const PreferencesTab = ({
                 onChange={(value) => setSendOnEnter(value)}
               />
             </PreferencesGroup>
-          </motion.div>
+          </div>
   );
-};
+});

@@ -173,7 +173,7 @@ interface LanguageTabProps {
   languageDisplayOptions: { value: string; label: string; native?: string }[];
 }
 
-export const LanguageTab = ({ language, setLanguage, languageDisplayOptions }: LanguageTabProps) => {
+export const LanguageTab = React.memo(({ language, setLanguage, languageDisplayOptions }: LanguageTabProps) => {
   const { i18n } = useTranslation();
   const [pendingLanguage, setPendingLanguage] = useState<Language | null>(null);
 
@@ -197,12 +197,7 @@ export const LanguageTab = ({ language, setLanguage, languageDisplayOptions }: L
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.18 }}
-      style={{ padding: '0 0 32px' }}
-    >
+    <div style={{ padding: '0 0 32px' }}>
       <Block>
         {languageDisplayOptions.map((opt) => {
           const isSelected = opt.value === language;
@@ -283,9 +278,9 @@ export const LanguageTab = ({ language, setLanguage, languageDisplayOptions }: L
         onClose={() => setPendingLanguage(null)}
         onConfirm={handleConfirmLanguage}
       />
-    </motion.div>
+    </div>
   );
-};
+});
 
 export interface ChatBubblePreviewProps {
   fontFamily: FontFamily;
@@ -296,7 +291,7 @@ export interface ChatBubblePreviewProps {
   themeTintId: string;
 }
 
-export const ChatBubblePreview: React.FC<ChatBubblePreviewProps> = ({
+export const ChatBubblePreview: React.FC<ChatBubblePreviewProps> = React.memo(({
   fontFamily,
   textScale,
   bubbleRadius,
@@ -464,7 +459,7 @@ export const ChatBubblePreview: React.FC<ChatBubblePreviewProps> = ({
       </div>
     </div>
   );
-};
+});
 
 interface FontTabProps {
   fontFamily: FontFamily;
@@ -474,7 +469,7 @@ interface FontTabProps {
   embedded?: boolean;
 }
 
-export const FontTab = ({
+export const FontTab = React.memo(({
   fontFamily,
   setFontFamily,
   fontOptions,
@@ -637,12 +632,7 @@ export const FontTab = ({
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.18 }}
-      style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '0 0 32px' }}
-    >
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '0 0 32px' }}>
       {!hidePreview && (
         <Block style={{ padding: '12px' }}>
           <ChatBubblePreview
@@ -662,6 +652,6 @@ export const FontTab = ({
         onClose={() => setPendingFont(null)}
         onConfirm={handleConfirmFont}
       />
-    </motion.div>
+    </div>
   );
-};
+});

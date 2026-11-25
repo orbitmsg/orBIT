@@ -1,8 +1,6 @@
-import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { motion } from 'framer-motion';
+import React, { useState, useRef, useEffect, useCallback, useMemo, memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronRight, Contrast, Image as ImageIcon, Palette, X, Zap } from 'lucide-react';
-import { TelegramWallpaperLayer } from '../common/TelegramWallpaperLayer';
 import { AnimatedEmoji } from '../chat/AnimatedEmoji';
 import { emojiSyncManager } from '../../services/emojiSyncManager';
 import { useHorizontalScroll } from '../../utils/horizontalScroll';
@@ -777,7 +775,13 @@ const TgOptionRow: React.FC<{
   </div>
 );
 
-export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
+const buildPresetTileGradient = (colors?: string[]) => {
+  if (!colors || colors.length === 0) return 'var(--bg-primary, #141416)';
+  if (colors.length === 1) return colors[0];
+  return `linear-gradient(135deg, ${colors.join(', ')})`;
+};
+
+export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = memo(({
   fontOptions,
   onOpenBackground,
   onOpenEnergy,
@@ -851,12 +855,7 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
     resolvedBase === 'day' || resolvedBase === 'light' ? 'day' : 'night';
   const accentPresets = useMemo(() => getAccentPresetsForBase(resolvedBase), [resolvedBase]);
   const isRu = (i18n.language || '').toLowerCase().startsWith('ru');
-  const [liveTimeNow, setLiveTimeNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    const id = setInterval(() => setLiveTimeNow(Date.now()), 30000);
-    return () => clearInterval(id);
-  }, []);
+  const liveTimeNow = useMemo(() => Date.now(), [isRu]);
 
   const textSizePx = useMemo(
     () => Math.max(12, Math.min(20, Math.round((textScale / 100) * 16))),
@@ -993,10 +992,7 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
   }, [liveTimeNow, isRu]);
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.18 }}
+    <div
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -1127,6 +1123,8 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
                       ? '2px solid var(--accent-color, #8774E1)'
                       : '2px solid transparent',
                     transition: 'border-color 150ms ease, transform 150ms ease',
+                    contentVisibility: 'auto',
+                    containIntrinsicSize: '76px 96px',
                   }}
                 >
                   {isResetTile ? (
@@ -1154,18 +1152,15 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
                         borderRadius: 12,
                         overflow: 'hidden',
                         border: '1px solid var(--border-color)',
+                        background: buildPresetTileGradient(palette.wallpaperColors),
                         display: 'flex',
                         flexDirection: 'column',
                         justifyContent: 'space-between',
                         padding: '10px 7px 6px',
                         boxSizing: 'border-box',
+                        contain: 'layout paint style',
                       }}
                     >
-                      <TelegramWallpaperLayer
-                        overrideThemePresetId={preset.id}
-                        overrideBackground={null}
-                        patternSize="160px auto"
-                      />
                       <div
                         style={{
                           position: 'relative',
@@ -1208,7 +1203,7 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
                         <AnimatedEmoji
                           emoji={preset.emoticon}
                           size={28}
-                          autoplay={true}
+                          autoplay={isSelected}
                           loop={false}
                           syncId={`theme-tile-${preset.id}`}
                         />
@@ -1575,6 +1570,6 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
           embedded={true}
         />
       </div>
-    </motion.div>
+    </div>
   );
-};
+});

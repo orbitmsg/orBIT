@@ -5,7 +5,7 @@ import { ChevronDown } from 'lucide-react';
 import { useChatStore } from '../../store/useChatStore';
 import { Block, M3Switch, MD3 } from './SettingsShared';
 
-export const EnergySettingsScreen: React.FC = () => {
+export const EnergySettingsScreen: React.FC = React.memo(() => {
   const { t } = useTranslation();
 
   const stickersAutoplayPanel = useChatStore((s) => s.stickersAutoplayPanel);
@@ -59,12 +59,7 @@ export const EnergySettingsScreen: React.FC = () => {
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.18 }}
-      style={{ padding: '0 0 32px' }}
-    >
+    <div style={{ padding: '0 0 32px' }}>
       <Block style={{ marginBottom: 12 }}>
         <div>
           <div
@@ -632,6 +627,6 @@ export const EnergySettingsScreen: React.FC = () => {
           </AnimatePresence>
         </div>
       </Block>
-    </motion.div>
+    </div>
   );
-};
+});

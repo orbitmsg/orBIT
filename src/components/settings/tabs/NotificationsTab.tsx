@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Volume2, Bell } from 'lucide-react';
 import { NotificationMonitor, NotificationCountSelector } from '../NotificationPreview';
@@ -41,7 +41,7 @@ export interface NotificationsTabProps {
   setNotificationPosition: (val: NotificationPosition) => void;
 }
 
-export const NotificationsTab = ({
+export const NotificationsTab = React.memo(({
   notificationsEnabled,
   setNotificationsEnabled,
   notificationFlashTaskbar,
@@ -67,7 +67,7 @@ export const NotificationsTab = ({
   const userNickname = useAuthStore((s) => s.nickname);
   const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
   return (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
+          <div>
             <SectionHeader title={t('settings.general_settings') || 'Общие настройки'} />
             <Block style={{ marginBottom: 4 }}>
               <SettingsRow
@@ -198,6 +198,6 @@ export const NotificationsTab = ({
                 onChange={setNotificationCount}
               />
             </div>
-          </motion.div>
+          </div>
   );
-};
+});

@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { MD3, PreferencesGroup, PreferenceSwitch, DeviceSelect } from '../SettingsShared';
 import { liveKitService } from '../../../services/livekitService';
@@ -25,7 +25,7 @@ interface CallsTabProps {
   setAlwaysRelayCalls: (val: boolean) => void;
 }
 
-export const CallsTab = ({
+export const CallsTab = React.memo(({
   voiceCallsEnabled,
   setVoiceCallsEnabled,
   callSoundsEnabled,
@@ -48,12 +48,7 @@ export const CallsTab = ({
 }: CallsTabProps) => {
   const { t } = useTranslation();
     return (
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.18 }}
-        style={{ padding: '0 0 32px' }}
-      >
+      <div style={{ padding: '0 0 32px' }}>
         <PreferencesGroup title={t('settings.calls')}>
           <PreferenceSwitch
             label={t('settings.enable_incoming_calls')}
@@ -190,6 +185,6 @@ export const CallsTab = ({
             onChange={() => setAlwaysRelayCalls(!alwaysRelayCalls)}
           />
         </PreferencesGroup>
-      </motion.div>
+      </div>
   );
-};
+});

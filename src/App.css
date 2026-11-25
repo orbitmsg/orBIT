@@ -1,6 +1,24 @@
 /* src/App.css */
 @import "tailwindcss";
 
+@keyframes settingsTabEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(8px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.settings-tab-enter {
+  animation: settingsTabEnter 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
 @theme {
   --color-main-bg: var(--bg-primary);
   --color-side-bg: var(--bg-secondary);

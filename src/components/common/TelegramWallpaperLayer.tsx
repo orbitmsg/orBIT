@@ -23,7 +23,7 @@ function buildSwirlGradientDataUrl(colors: string[]): string | null {
   const cached = gradientCache.get(key);
   if (cached) return cached;
 
-  const size = 64;
+  const size = 32;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;

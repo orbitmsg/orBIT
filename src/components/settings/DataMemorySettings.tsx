@@ -88,7 +88,7 @@ function createDonutArc(
   ].join(' ');
 }
 
-export const DataMemorySettings: React.FC<DataMemorySettingsProps> = ({
+export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(({
   cacheSizeLimit,
   mediaCacheLimit,
   cacheCleanupAge,
@@ -601,12 +601,7 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = ({
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.18 }}
-      style={{ padding: '0 0 36px', userSelect: 'none' }}
-    >
+    <div style={{ padding: '0 0 36px', userSelect: 'none' }}>
       <div
         style={{
           display: 'flex',
@@ -1681,6 +1676,6 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = ({
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.div>
+    </div>
   );
-};
+});

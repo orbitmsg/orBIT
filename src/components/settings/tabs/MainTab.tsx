@@ -1,5 +1,4 @@
 import React, { useRef, useState } from 'react';
-import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '../../common/Avatar';
 import { DeveloperBadge } from '../../ui/DeveloperBadge';
@@ -145,7 +144,7 @@ const WebASettingItem = ({
   </button>
 );
 
-export const MainTab = ({
+export const MainTab = React.memo(({
   avatarUrl,
   nickname,
   username,
@@ -196,10 +195,7 @@ export const MainTab = ({
   const displayVersion = appVersion || '2.3.1';
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.18 }}
+    <div
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -406,6 +402,6 @@ export const MainTab = ({
         isOpen={experimentalOpen}
         onClose={() => setExperimentalOpen(false)}
       />
-    </motion.div>
+    </div>
   );
-};
+});

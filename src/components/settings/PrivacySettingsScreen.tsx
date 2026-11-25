@@ -1,5 +1,4 @@
-import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { ChevronRight } from 'lucide-react';
@@ -7,7 +6,7 @@ import { useChatStore } from '../../store/useChatStore';
 import { securityService } from '../../services/securityService';
 import { orbitaKeyService } from '../../services/orbitaKeyService';
 import { MD3, Block, M3Switch } from './SettingsShared';
-export const PrivacySettingsScreen = ({ onOpenPassword, onOpenBackup, onOpenOrbitaKey }: { onOpenPassword: () => void; onOpenBackup?: () => void; onOpenOrbitaKey?: () => void }) => {
+export const PrivacySettingsScreen = React.memo(({ onOpenPassword, onOpenBackup, onOpenOrbitaKey }: { onOpenPassword: () => void; onOpenBackup?: () => void; onOpenOrbitaKey?: () => void }) => {
   const { t } = useTranslation();
   const {
     voiceCallsEnabled,
@@ -54,12 +53,7 @@ export const PrivacySettingsScreen = ({ onOpenPassword, onOpenBackup, onOpenOrbi
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.18 }}
-      style={{ padding: '0 0 32px' }}
-    >
+    <div style={{ padding: '0 0 32px' }}>
       <div style={{ marginBottom: 24 }}>
         <div style={{
           fontSize: 12,
@@ -284,7 +278,7 @@ export const PrivacySettingsScreen = ({ onOpenPassword, onOpenBackup, onOpenOrbi
           </div>
         </Block>
       </div>
-    </motion.div>
+    </div>
   );
-};
+});
 

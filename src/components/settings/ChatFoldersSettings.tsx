@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { motion } from 'framer-motion';
 import { ArrowLeft, Plus, Trash2, Pencil, Check, Search } from 'lucide-react';
 import { useChatStore, ChatFolder, Chat } from '../../store/useChatStore';
 import { Avatar } from '../common/Avatar';
@@ -57,7 +56,7 @@ interface ChatFoldersSettingsProps {
   onBack?: () => void;
 }
 
-export const ChatFoldersSettings: React.FC<ChatFoldersSettingsProps> = () => {
+export const ChatFoldersSettings: React.FC<ChatFoldersSettingsProps> = React.memo(() => {
   const { t, i18n } = useTranslation();
   const folders = useChatStore((s) => s.folders || []);
   const chats = useChatStore((s) => s.chats || []);
@@ -193,12 +192,7 @@ export const ChatFoldersSettings: React.FC<ChatFoldersSettingsProps> = () => {
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.18 }}
-      style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
-    >
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {mode === 'list' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div
@@ -591,6 +585,6 @@ export const ChatFoldersSettings: React.FC<ChatFoldersSettingsProps> = () => {
           </div>
         </div>
       )}
-    </motion.div>
+    </div>
   );
-};
+});

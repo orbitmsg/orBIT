@@ -128,9 +128,9 @@ export const ReactionBadge: React.FC<ReactionBadgeProps> = React.memo(({
   maxAvatars = 4,
 }) => {
   const myNickname = useAuthStore((s) => s.nickname) || 'YOU';
-  const emojiAutoplayChat = useChatStore((s) => s.emojiAutoplayChat);
+  const emojiAutoplayReactions = useChatStore((s) => s.emojiAutoplayReactions);
   const chatElementAnimations = useChatStore((s) => s.chatElementAnimations);
-  const isEmojiAnimationEnabled = Boolean(emojiAutoplayChat && chatElementAnimations !== false);
+  const isEmojiAnimationEnabled = Boolean(emojiAutoplayReactions && chatElementAnimations !== false);
   const myUserId = useAuthStore((s) => s.userId);
   const myAvatarUrl = useAuthStore((s) => s.avatarUrl);
   const myCode = useChatStore((s) => s.myCode);
@@ -407,6 +407,7 @@ export const ReactionBadge: React.FC<ReactionBadgeProps> = React.memo(({
         autoplay={isEmojiAnimationEnabled}
         staticOnly={!isEmojiAnimationEnabled}
         loop={false}
+        renderer="canvas"
         style={{ pointerEvents: 'none' }}
         fallback={
           <span

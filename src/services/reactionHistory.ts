@@ -14,12 +14,6 @@ export const CURATED_REACTIONS: string[] = [
   '😭', '🤓', '👻', '👀', '🙈', '😇', '🤝',
 ];
 
-const CURATED_BY_STRIPPED = new Map<string, string>();
-for (const c of CURATED_REACTIONS) {
-  CURATED_BY_STRIPPED.set(c, c);
-  CURATED_BY_STRIPPED.set(c.replace(/[\uFE0E\uFE0F]/g, ''), c);
-}
-
 const LEGACY_REACTION_MAP: Record<string, string> = {
   '🎉': '🥳',
 };
@@ -27,7 +21,8 @@ const LEGACY_REACTION_MAP: Record<string, string> = {
 export const normalizeReactionChar = (char: string): string | null => {
   if (!char) return null;
   const mapped = LEGACY_REACTION_MAP[char] || char;
-  return CURATED_BY_STRIPPED.get(mapped) || CURATED_BY_STRIPPED.get(mapped.replace(/[\uFE0E\uFE0F]/g, '')) || null;
+  const anim = getAnimatedEmojiByChar(mapped);
+  return anim?.char || null;
 };
 
 const REACTION_FREQUENCY_KEY = 'orbita_reaction_frequency_v2';
@@ -51,7 +46,7 @@ export const resolveToChar = (item: string): string => {
 };
 
 let usageMapCache: Record<string, ReactionUsageEntry> = {};
-let frequentListCache: string[] = [...CURATED_REACTIONS];
+let frequentListCache: string[] = [...DEFAULT_QUICK_REACTIONS];
 let isLoaded = false;
 let loadPromise: Promise<string[]> | null = null;
 const listeners = new Set<(list: string[]) => void>();
@@ -64,10 +59,10 @@ const buildFrequentList = (map: Record<string, ReactionUsageEntry>): string[] =>
 
   const merged = [
     ...sortedUserEmojis,
-    ...CURATED_REACTIONS,
+    ...DEFAULT_QUICK_REACTIONS,
   ];
 
-  return Array.from(new Set(merged)).slice(0, CURATED_REACTIONS.length);
+  return Array.from(new Set(merged)).slice(0, 36);
 };
 
 export const initReactionHistory = async (): Promise<string[]> => {

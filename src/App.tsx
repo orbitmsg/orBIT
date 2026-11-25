@@ -29,7 +29,7 @@ import { optimizeAvatarUrl } from './components/common/Avatar';
 import { supabaseService } from './services/supabaseService';
 import { prewarmTgsAnimations } from './components/chat/TgsPlayer';
 import { preloadStaticEmojiImages, resolveStaticEmojiSource } from './components/chat/AnimatedEmoji';
-import { CURATED_REACTIONS } from './services/reactionHistory';
+import { DEFAULT_QUICK_REACTIONS } from './services/reactionHistory';
 import { getAnimatedEmojis, getAnimatedEmojiByChar } from './lib/animated-emojis';
 
 appVisibility.init();
@@ -226,27 +226,28 @@ function App() {
       }
 
       try {
-        const curatedTgs: string[] = [];
-        const curatedWebp: string[] = [];
-        for (const ch of CURATED_REACTIONS) {
+        const quickTgs: string[] = [];
+        const quickWebp: string[] = [];
+        for (const ch of DEFAULT_QUICK_REACTIONS) {
           const item = getAnimatedEmojiByChar(ch);
           if (item) {
-            curatedTgs.push(item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`);
+            quickTgs.push(item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`);
           }
           const webp = resolveStaticEmojiSource(item?.path, item?.file, item?.id, ch);
-          if (webp) curatedWebp.push(webp);
+          if (webp) quickWebp.push(webp);
         }
-        const topEmojis = getAnimatedEmojis().slice(0, 24);
+        const topEmojis = getAnimatedEmojis().slice(0, 42);
         const topEmojiUrls = topEmojis
+          .slice(0, 21)
           .map((item) => item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`);
-        const prewarmList = Array.from(new Set([...curatedTgs, ...topEmojiUrls]));
+        const prewarmList = Array.from(new Set([...quickTgs, ...topEmojiUrls]));
         if (prewarmList.length > 0) {
           prewarmTgsAnimations(prewarmList);
         }
         const topStaticUrls = topEmojis
           .map((item) => resolveStaticEmojiSource(item.path, item.file, item.id, item.char))
           .filter((u): u is string => Boolean(u));
-        const combinedWebp = Array.from(new Set([...curatedWebp, ...topStaticUrls]));
+        const combinedWebp = Array.from(new Set([...quickWebp, ...topStaticUrls]));
         if (combinedWebp.length > 0) {
           preloadStaticEmojiImages(combinedWebp);
         }

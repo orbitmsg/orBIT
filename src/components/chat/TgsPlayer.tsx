@@ -23,6 +23,7 @@ interface TgsPlayerProps {
   staticOnly?: boolean;
   renderer?: 'canvas' | 'svg';
   playbackPriority?: number;
+  deferLoad?: boolean;
   placeholderChar?: string;
   onClick?: (e: React.MouseEvent<HTMLDivElement>) => void;
 }
@@ -303,6 +304,7 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
   staticOnly = false,
   renderer = 'svg',
   playbackPriority,
+  deferLoad = false,
   placeholderChar,
   onClick,
 }) => {
@@ -374,7 +376,11 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
     if (!wantsToPlay) {
       playbackCoordinator.releasePlayback(playerIdRef.current);
       isPlaybackGrantedRef.current = false;
-      anim.goToAndStop(0, true);
+      if (explicitPlaying === false) {
+        anim.pause();
+      } else {
+        anim.goToAndStop(0, true);
+      }
       return;
     }
 
@@ -497,6 +503,10 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
       return;
     }
 
+    if (deferLoad) {
+      return;
+    }
+
     loadTgsAnimation(src)
       .then((data) => {
         if (isCurrent) {
@@ -510,7 +520,7 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
     return () => {
       isCurrent = false;
     };
-  }, [src]);
+  }, [src, deferLoad]);
 
   useEffect(() => {
     if (!isInViewport || !animData) return;

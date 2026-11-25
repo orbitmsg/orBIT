@@ -168,6 +168,7 @@ export interface AnimatedEmojiProps {
   syncId?: string;
   renderer?: 'canvas' | 'svg';
   playbackPriority?: number;
+  deferLoad?: boolean;
   className?: string;
   style?: React.CSSProperties;
   onClick?: (e: React.MouseEvent<HTMLDivElement | HTMLImageElement>) => void;
@@ -294,6 +295,7 @@ export const AnimatedEmoji: React.FC<AnimatedEmojiProps> = memo(({
   syncId,
   renderer,
   playbackPriority,
+  deferLoad = false,
   className = '',
   style,
   onClick,
@@ -403,6 +405,7 @@ export const AnimatedEmoji: React.FC<AnimatedEmojiProps> = memo(({
         staticOnly={staticOnly}
         renderer={renderer}
         playbackPriority={playbackPriority}
+        deferLoad={deferLoad}
         placeholderChar={resolvedChar}
         onClick={onClick}
         className="w-full h-full select-none"

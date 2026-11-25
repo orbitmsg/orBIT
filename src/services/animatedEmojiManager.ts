@@ -1,6 +1,6 @@
-const MAX_CACHE_SIZE = 1500;
-const MAX_CONCURRENT_EXTRACTIONS = 10;
-const IDLE_PRUNE_TARGET = 800;
+const MAX_CACHE_SIZE = 240;
+const MAX_CONCURRENT_EXTRACTIONS = 8;
+const IDLE_PRUNE_TARGET = 120;
 const HIDDEN_CLEAR_DELAY_MS = 60000;
 
 const emojiCache = new Map<string, any>();
@@ -251,7 +251,8 @@ export async function loadAnimatedEmoji(path: string): Promise<any> {
 const preloadQueue: string[] = [];
 const preloadQueuedSet = new Set<string>();
 let activePreloads = 0;
-const MAX_CONCURRENT_PRELOADS = 3;
+const MAX_CONCURRENT_PRELOADS = 2;
+const MAX_PRELOAD_QUEUE = 48;
 
 function drainPreloadQueue(): void {
   while (activePreloads < MAX_CONCURRENT_PRELOADS && preloadQueue.length > 0) {
@@ -281,6 +282,10 @@ export function preloadAnimatedEmoji(path: string): void {
   if (!path || emojiCache.has(path) || pendingRequests.has(path) || preloadQueuedSet.has(path)) {
     return;
   }
+  if (preloadQueue.length >= MAX_PRELOAD_QUEUE) {
+    const dropped = preloadQueue.shift();
+    if (dropped) preloadQueuedSet.delete(dropped);
+  }
   preloadQueuedSet.add(path);
   preloadQueue.push(path);
   drainPreloadQueue();
@@ -300,14 +305,9 @@ export function batchPreloadAnimatedEmojis(paths: string[]): void {
   if (typeof window !== 'undefined' && (window as any).orbita?.batchLoadTgs) {
     (window as any).orbita.batchLoadTgs(immediateChunk).catch(() => {});
   }
-  for (let i = 0; i < missing.length; i++) {
-    const p = missing[i];
-    if (!preloadQueuedSet.has(p)) {
-      preloadQueuedSet.add(p);
-      preloadQueue.push(p);
-    }
+  for (let i = 0; i < immediateChunk.length; i++) {
+    preloadAnimatedEmoji(immediateChunk[i]);
   }
-  drainPreloadQueue();
 }
 
 if (typeof document !== 'undefined') {

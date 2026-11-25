@@ -1,5 +1,4 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo, memo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 
 import { GroupEmptyCard } from './GroupEmptyCard';
 import { useChatStore, type Message, type ChatAction, type ChatTypingUser, isMessageOutgoing } from '../../store/useChatStore';
@@ -67,6 +66,7 @@ import {
   saveChatScroll,
   restoreChatScroll,
   getChatDateLabel,
+  parseMedia,
   buildChatMediaViewerItems,
   resolveMediaViewerFallback,
 } from './window/chatWindowHelpers';
@@ -135,6 +135,13 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     }
     return result.sort((a, b) => (Number(a.time) || 0) - (Number(b.time) || 0));
   }, [rawMessages]);
+
+  const messagesRef = useRef<Message[]>(messages);
+  messagesRef.current = messages;
+
+  const getOrderedMessageIds = useCallback(() => {
+    return messagesRef.current.map((m) => m.id).filter(Boolean) as string[];
+  }, []);
 
   const [renderedCount, setRenderedCount] = useState<number>(getOptimalMessageBatchSize);
   const [prevChatId, setPrevChatId] = useState<string | null>(activeChatId);
@@ -366,6 +373,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     editingIndex,
     setEditText,
     selection,
+    getOrderedMessageIds,
     triggerMessage: (...args) => triggerMessageRef.current?.(...args),
   });
   const [replyingTo, setReplyingTo] = useState<{ id?: string; senderId?: string; index: number; sender: string; text: string; time: number } | null>(null);
@@ -516,8 +524,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
   const messagesContentRef = useRef<HTMLDivElement>(null);
   const readMessageIdsRef = useRef<Set<string>>(new Set());
   const prevMessagesLengthRef = useRef(messages.length);
-  const messagesRef = useRef<Message[]>(messages);
-  messagesRef.current = messages;
 
   useMessageDragSelect({
     containerRef: messagesContainerRef,
@@ -786,10 +792,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
   const isOnline = activeChat?.online ?? false;
   const isServerConnected = useConnectionStore((s) => s.isServerConnected);
   const pinnedMessage = activeChat?.pinnedMessage;
-  const [floatingDate, setFloatingDate] = useState<string | null>(null);
-  const [showFloatingDate, setShowFloatingDate] = useState(false);
-  const [floatingDateOffsetY, setFloatingDateOffsetY] = useState(0);
-  const floatingDateTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const themeColor = 'var(--accent-color)';
 
@@ -845,14 +847,9 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     myUserId,
     readReceiptsEnabled,
     pinnedMessage,
-    getDateLabel,
     handleIsScrolling,
-    floatingDateTimeoutRef,
     setShowScrollDown,
     setHighlightedIndex,
-    setShowFloatingDate,
-    setFloatingDate,
-    setFloatingDateOffsetY,
     headerHeight,
     inputHeight,
   });
@@ -932,6 +929,8 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     handleCopy,
     handleCopyImage,
     handleSaveAs,
+    handleCopySelected,
+    handleDownloadSelected,
     handleSelectFromMenu,
     isMessagePinned,
   } = useChatMessageActions({
@@ -958,6 +957,34 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     triggerMessage,
     t,
   });
+
+  const selectedStats = useMemo(() => {
+    if (!selection.isSelectionMode || selection.selectedIds.size === 0) {
+      return { canDownload: false, canCopy: false };
+    }
+    let canDownload = false;
+    let canCopy = false;
+    for (const m of messages) {
+      if (!m.id || !selection.selectedIds.has(m.id)) continue;
+      if (m.mediaItems && m.mediaItems.length > 0) {
+        canDownload = true;
+      } else {
+        const p = parseMedia(m);
+        if (p.type && p.type !== 'call' && p.type !== 'sticker' && (p.url || m.mediaUrl)) {
+          canDownload = true;
+        }
+      }
+      const clean = (m.text || '')
+        .replace(/^↩\s(?:\[id:.+?\]\s)?.+?:.+?,\s\d{2}:\d{2}\n/, '')
+        .replace(/^\[(?:Photo|Video|GIF|Sticker|Audio|File)\]\s*(?:https?:\/\/\S+)?/i, '')
+        .trim();
+      if (clean.length > 0) {
+        canCopy = true;
+      }
+      if (canDownload && canCopy) break;
+    }
+    return { canDownload, canCopy };
+  }, [messages, selection.isSelectionMode, selection.selectedIds]);
 
   const handleEditMessage = async (overrideText?: string) => {
     const textToSave = (typeof overrideText === 'string' ? overrideText : editText).trim();
@@ -1150,10 +1177,37 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
   }, [activeChatId]);
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => { if (e.ctrlKey && e.key === 'o') { e.preventDefault(); closeChat(); } };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.key === 'o') {
+        e.preventDefault();
+        closeChat();
+        return;
+      }
+      if (!selection.isSelectionMode) return;
+      const target = e.target as HTMLElement | null;
+      const isEditingField = Boolean(
+        target && (
+          target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable
+        )
+      );
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+        const nativeSel = window.getSelection()?.toString();
+        if (!nativeSel && !isEditingField) {
+          e.preventDefault();
+          handleCopySelected();
+        }
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && !isEditingField && !confirmModal.isOpen) {
+        if (activeChat?.type !== 'channel' || isChannelOwner) {
+          e.preventDefault();
+          requestDeleteSelected();
+        }
+      }
+    };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [closeChat]);
+  }, [closeChat, selection.isSelectionMode, handleCopySelected, requestDeleteSelected, confirmModal.isOpen, activeChat?.type, isChannelOwner]);
 
   useEffect(() => {
     const blockBrowserMenu = (e: MouseEvent) => { const target = e.target as HTMLElement; if (!target.closest('[data-message]')) e.preventDefault(); };
@@ -1236,15 +1290,20 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
           onAudioCallPress={handleLobbyVoiceConnect}
           onAddMember={() => setIsAddMemberModalOpen(true)}
           onProfileClick={() => setActiveProfileChatId(activeChatId)}
+          isSelectionMode={selection.isSelectionMode}
         />
 
         {selection.isSelectionMode && (
           <SelectionPanel
             selectedCount={selection.selectedIds.size}
+            isMobileView={isMobileView}
+            canDownload={selectedStats.canDownload}
+            canCopy={selectedStats.canCopy}
+            onDownload={handleDownloadSelected}
+            onCopy={handleCopySelected}
             onDelete={activeChat?.type === 'channel' && !isChannelOwner ? undefined : requestDeleteSelected}
             onForward={handleOpenForwardForSelected}
             onCancel={selection.exitSelectionMode}
-            height={headerHeight}
           />
         )}
 
@@ -1272,44 +1331,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
           onMouseEnter={triggerChatActive}
           onMouseLeave={handleChatMouseLeave}
         >
-          <AnimatePresence>
-            {showFloatingDate && floatingDate && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1, y: floatingDateOffsetY }}
-                exit={{ opacity: 0 }}
-                transition={{ opacity: { duration: 0.1 }, y: { duration: 0 } }}
-                className="absolute left-1/2 -translate-x-1/2 z-20 pointer-events-none select-none date-badge"
-                style={{ top: `${(headerHeight || 52) + 12}px`, userSelect: 'none', WebkitUserSelect: 'none' }}
-              >
-                <div
-                  className="date-badge-pill select-none"
-                  style={{
-                    backgroundColor: 'color-mix(in srgb, var(--surface-container, rgba(255,255,255,0.06)) 92%, #000)',
-                    color: 'var(--text-main, #ffffff)',
-                    fontSize: '12px',
-                    fontWeight: 500,
-                    padding: '3px 12px',
-                    borderRadius: '9999px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    boxShadow: 'none',
-                    border: 'none',
-                    outline: 'none',
-                    filter: 'none',
-                    backdropFilter: 'none',
-                    WebkitBackdropFilter: 'none',
-                    userSelect: 'none',
-                    WebkitUserSelect: 'none',
-                  }}
-                >
-                  {floatingDate}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
           <div
             ref={messagesContainerRef}
             onScroll={handleScroll}
@@ -1329,6 +1350,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
               willChange: 'scroll-position',
               overscrollBehaviorY: 'contain',
               overflowAnchor: 'none',
+              ['--sticky-date-top' as any]: `${(headerHeight || 56) + 8}px`,
               maskImage: `linear-gradient(to bottom, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) ${headerHeight ? headerHeight - 4 : 52}px, #000 ${headerHeight || 56}px, #000 calc(100% - ${(inputHeight || 60)}px), rgba(0,0,0,0.2) calc(100% - ${(inputHeight || 60) - 8}px), rgba(0,0,0,0.2) 100%)`,
               WebkitMaskImage: `linear-gradient(to bottom, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) ${headerHeight ? headerHeight - 4 : 52}px, #000 ${headerHeight || 56}px, #000 calc(100% - ${(inputHeight || 60)}px), rgba(0,0,0,0.2) calc(100% - ${(inputHeight || 60) - 8}px), rgba(0,0,0,0.2) 100%)`,
             }}
@@ -1371,6 +1393,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
                 startIndex={startIndex}
                 selectedIds={selection.selectedIds}
                 isSelectionMode={selection.isSelectionMode}
+                dateLanguage={i18n.language}
                 renderFn={renderMessage}
               />
             )}

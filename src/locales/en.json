@@ -584,6 +584,8 @@
       "start_recording": "Record voice message",
       "voice_messages_in_development": "Voice messages are in development",
       "selected_count": "Selected: {{count}}",
+      "messages_copied": "Messages copied",
+      "message_copied": "Message copied",
       "more_emojis": "More emojis",
       "collapse": "Collapse",
       "draft": "Draft",

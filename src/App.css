@@ -920,8 +920,52 @@ textarea,
 }
 
 .date-badge-pill {
+  background-color: var(--tg-menu-bg, rgba(33, 33, 33, 0.78));
+  backdrop-filter: var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4);
+  -webkit-backdrop-filter: var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4);
+  box-shadow: var(--tg-menu-shadow, 0 4px 20px rgba(0, 0, 0, 0.32));
+  color: var(--text-main, #ffffff);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: none !important;
   outline: none !important;
+}
+
+.message-date-group {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.sticky-date {
+  pointer-events: none;
+  z-index: 15;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin: 10px 0;
+  opacity: 1;
+  transition: opacity 0.3s ease;
+}
+
+.chat-list-scrollbar.is-scrolled .sticky-date {
+  position: sticky;
+  top: var(--sticky-date-top, 64px);
+}
+
+.chat-list-scrollbar:not(.is-scrolling-messages) .sticky-date.stuck {
+  opacity: 0;
+}
+
+.sticky-date.is-virtual-sticky:not(.stuck),
+.chat-list-scrollbar:not(.is-scrolling-messages) .sticky-date.is-virtual-sticky {
+  opacity: 0;
 }
 
 .online-status-indicator {

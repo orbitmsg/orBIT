@@ -58,6 +58,7 @@ export const MessageList = memo(
     startIndex,
     selectedIds,
     isSelectionMode,
+    dateLanguage = 'ru',
     renderFn,
   }: {
     messages: Message[];
@@ -65,10 +66,46 @@ export const MessageList = memo(
     startIndex: number;
     selectedIds: Set<string>;
     isSelectionMode: boolean;
+    dateLanguage?: string;
     renderFn: (i: number, m: Message, isSelected: boolean, isSelectionMode: boolean) => React.ReactNode;
   }) => {
     const virtualTopHeight = startIndex > 0 ? startIndex * 46 : 0;
     const fullList = allMessages || messages;
+
+    const dayGroups: {
+      key: string;
+      label: string;
+      isDayStart: boolean;
+      items: { globalIdx: number; msg: Message; prevMsgId: string | null; nextMsgId: string | null; isSelected: boolean }[];
+    }[] = [];
+
+    for (let idx = 0; idx < messages.length; idx++) {
+      const msg = messages[idx];
+      const globalIdx = startIndex + idx;
+      const prevMsg = globalIdx > 0 ? fullList[globalIdx - 1] : null;
+      const nextMsg = globalIdx < fullList.length - 1 ? fullList[globalIdx + 1] : null;
+      const prevMsgId = prevMsg ? (prevMsg.id || `msg_${prevMsg.time}`) : null;
+      const nextMsgId = nextMsg ? (nextMsg.id || `msg_${nextMsg.time}`) : null;
+      const isSelected = isSelectionMode && Boolean(msg.id && selectedIds.has(msg.id));
+
+      const currentGroup = dayGroups[dayGroups.length - 1];
+      const sameAsGroup = currentGroup && idx > 0 && isSameDay(messages[idx - 1].time, msg.time);
+
+      if (sameAsGroup) {
+        currentGroup.items.push({ globalIdx, msg, prevMsgId, nextMsgId, isSelected });
+      } else {
+        const d = new Date(msg.time);
+        const dayKey = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+        const isDayStart = !prevMsg || !isSameDay(prevMsg.time, msg.time);
+        dayGroups.push({
+          key: `day_${dayKey}_${globalIdx}`,
+          label: getChatDateLabel(msg.time, dateLanguage),
+          isDayStart,
+          items: [{ globalIdx, msg, prevMsgId, nextMsgId, isSelected }],
+        });
+      }
+    }
+
     return (
       <>
         {virtualTopHeight > 0 ? (
@@ -76,26 +113,28 @@ export const MessageList = memo(
         ) : (
           <div style={{ flex: '1 1 auto', minHeight: '8px' }} />
         )}
-        {messages.map((msg, idx) => {
-          const globalIdx = startIndex + idx;
-          const prevMsg = globalIdx > 0 ? fullList[globalIdx - 1] : null;
-          const nextMsg = globalIdx < fullList.length - 1 ? fullList[globalIdx + 1] : null;
-          const prevMsgId = prevMsg ? (prevMsg.id || `msg_${prevMsg.time}`) : null;
-          const nextMsgId = nextMsg ? (nextMsg.id || `msg_${nextMsg.time}`) : null;
-          const isSelected = isSelectionMode && Boolean(msg.id && selectedIds.has(msg.id));
-          return (
-            <MessageRowWrapper
-              key={msg.id || `msg_${msg.time}_${globalIdx}`}
-              index={globalIdx}
-              msg={msg}
-              prevMsgId={prevMsgId}
-              nextMsgId={nextMsgId}
-              isSelected={isSelected}
-              isSelectionMode={isSelectionMode}
-              renderFn={renderFn}
-            />
-          );
-        })}
+        {dayGroups.map((group) => (
+          <div key={group.key} className="message-date-group">
+            <div
+              data-date-divider={group.label}
+              className={`sticky-date date-badge select-none${group.isDayStart ? '' : ' is-virtual-sticky'}`}
+            >
+              <span className="date-badge-pill select-none">{group.label}</span>
+            </div>
+            {group.items.map((item) => (
+              <MessageRowWrapper
+                key={item.msg.id || `msg_${item.msg.time}_${item.globalIdx}`}
+                index={item.globalIdx}
+                msg={item.msg}
+                prevMsgId={item.prevMsgId}
+                nextMsgId={item.nextMsgId}
+                isSelected={item.isSelected}
+                isSelectionMode={isSelectionMode}
+                renderFn={renderFn}
+              />
+            ))}
+          </div>
+        ))}
       </>
     );
   },
@@ -104,7 +143,8 @@ export const MessageList = memo(
     prev.allMessages === next.allMessages &&
     prev.startIndex === next.startIndex &&
     prev.selectedIds === next.selectedIds &&
-    prev.isSelectionMode === next.isSelectionMode
+    prev.isSelectionMode === next.isSelectionMode &&
+    prev.dateLanguage === next.dateLanguage
 );
 MessageList.displayName = 'MessageList';
 
@@ -338,22 +378,24 @@ export const getChatDateLabel = (timestamp: number, lang = 'ru'): string => {
   const isDifferentYear = date.getFullYear() !== now.getFullYear();
 
   if (isRu) {
-    const weekdays = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
-    const months = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-    const wd = weekdays[date.getDay()];
+    const months = [
+      'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+      'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
+    ];
     const d = date.getDate();
     const m = months[date.getMonth()];
     const yr = isDifferentYear ? ` ${date.getFullYear()}` : '';
-    return `${wd}, ${d} ${m}${yr}`;
+    return `${d} ${m}${yr}`;
   }
 
-  const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const wd = weekdays[date.getDay()];
+  const months = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
   const d = date.getDate();
   const m = months[date.getMonth()];
-  const yr = isDifferentYear ? ` ${date.getFullYear()}` : '';
-  return `${wd}, ${d} ${m}${yr}`;
+  const yr = isDifferentYear ? `, ${date.getFullYear()}` : '';
+  return `${m} ${d}${yr}`;
 };
 
 export const buildChatMediaViewerItems = (

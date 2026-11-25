@@ -12,6 +12,7 @@ export interface UseChatInputAndTypingProps {
   editingIndex: number | null;
   setEditText: React.Dispatch<React.SetStateAction<string>>;
   selection: any;
+  getOrderedMessageIds?: () => string[];
   triggerMessage?: (
     text: string,
     mediaPayload?: any,
@@ -53,6 +54,7 @@ export const useChatInputAndTyping = ({
   editingIndex,
   setEditText,
   selection,
+  getOrderedMessageIds,
   triggerMessage,
 }: UseChatInputAndTypingProps): UseChatInputAndTypingReturn => {
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -393,9 +395,12 @@ export const useChatInputAndTyping = ({
   const handleMessageClick = useCallback((e: React.MouseEvent, messageId: string) => {
     if (selection?.isSelectionMode) {
       e.stopPropagation();
-      selection.toggleSelection(messageId);
+      selection.toggleSelection(messageId, {
+        withShift: e.shiftKey,
+        orderedIds: getOrderedMessageIds ? getOrderedMessageIds() : undefined,
+      });
     }
-  }, [selection?.isSelectionMode, selection?.toggleSelection]);
+  }, [selection?.isSelectionMode, selection?.toggleSelection, getOrderedMessageIds]);
 
   useEffect(() => {
     selection?.clearSelection?.();

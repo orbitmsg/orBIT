@@ -1,6 +1,25 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import {
+  WebAUndoIcon,
+  WebARedoIcon,
+  WebACopyIcon,
+  WebAPasteIcon,
+  WebADeleteIcon,
+  WebATextFormatIcon,
+  WebANextIcon,
+  WebABoldIcon,
+  WebAItalicIcon,
+  WebAUnderlineIcon,
+  WebAStrikethroughIcon,
+  WebAQuoteIcon,
+  WebACodeIcon,
+  WebASpoilerIcon,
+  WebALinkIcon,
+  WebACalendarIcon,
+  WebAEraserIcon,
+  WebASelectIcon,
+} from '../common/WebAIcons';
 
 export type FormattingType =
   | 'bold'
@@ -131,12 +150,14 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
 
   const MenuItem = ({
     label,
+    icon,
     onClick,
     disabled = false,
     danger = false,
     keepOpen = false,
   }: {
     label: string;
+    icon?: React.ReactNode;
     onClick: () => void;
     disabled?: boolean;
     danger?: boolean;
@@ -156,27 +177,34 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
       style={{
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        width: '100%',
-        padding: '7px 14px',
-        fontSize: '13.5px',
-        fontWeight: 400,
+        justifyContent: 'flex-start',
+        gap: '14px',
+        width: 'calc(100% - 8px)',
+        height: '32px',
+        padding: '4px 12px',
+        margin: '0 4px',
+        fontSize: '14px',
+        lineHeight: '14px',
+        fontWeight: 500,
         color: disabled
           ? 'var(--text-dim, rgba(255,255,255,0.3))'
           : danger
-          ? '#ef4444'
+          ? '#ff595a'
           : 'var(--text-main, #f1f5f9)',
         background: 'none',
         border: 'none',
-        borderRadius: '10px',
+        borderRadius: '12px',
         cursor: disabled ? 'default' : 'pointer',
         textAlign: 'left',
         transition: 'background-color 0.12s ease',
         userSelect: 'none',
+        boxSizing: 'border-box',
       }}
       onMouseEnter={(e) => {
         if (!disabled) {
-          e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)';
+          e.currentTarget.style.backgroundColor = danger
+            ? 'rgba(255, 89, 90, 0.12)'
+            : 'var(--tg-menu-item-hover, rgba(255, 255, 255, 0.08))';
         }
       }}
       onMouseLeave={(e) => {
@@ -185,7 +213,12 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
         }
       }}
     >
-      <span>{label}</span>
+      {icon && (
+        <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '20px', height: '20px', flexShrink: 0 }}>
+          {icon}
+        </span>
+      )}
+      <span className="whitespace-nowrap">{label}</span>
     </button>
   );
 
@@ -194,7 +227,7 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
       style={{
         height: '1px',
         backgroundColor: 'rgba(255, 255, 255, 0.08)',
-        margin: '4px 0',
+        margin: '4px 8px',
       }}
     />
   );
@@ -207,28 +240,28 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
         left: `${menuPos.left}px`,
         top: `${menuPos.top}px`,
         zIndex: 9999,
-        minWidth: '180px',
-        backgroundColor: 'rgba(33, 33, 33, 0.78)',
-        backdropFilter: 'blur(50px)',
-        WebkitBackdropFilter: 'blur(50px)',
+        minWidth: '210px',
+        backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.78))',
+        backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+        WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
         borderRadius: '16px',
-        border: '1px solid rgba(255, 255, 255, 0.08)',
-        boxShadow: '0 4px 24px rgba(0, 0, 0, 0.32), 0 0 1px rgba(255, 255, 255, 0.08)',
-        padding: '6px',
+        border: 'none',
+        boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.44))',
+        padding: '4px 0',
         display: 'flex',
         flexDirection: 'column',
-        fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        fontFamily: 'inherit',
       }}
     >
-      <MenuItem label={t('inputContextMenu.undo')} onClick={onUndo} />
-      <MenuItem label={t('inputContextMenu.redo')} onClick={onRedo} />
+      <MenuItem label={t('inputContextMenu.undo')} icon={<WebAUndoIcon size={18} />} onClick={onUndo} />
+      <MenuItem label={t('inputContextMenu.redo')} icon={<WebARedoIcon size={18} />} onClick={onRedo} />
 
       <Separator />
 
-      <MenuItem label={t('inputContextMenu.cut')} onClick={onCut} disabled={!hasSelection} />
-      <MenuItem label={t('inputContextMenu.copy')} onClick={onCopy} disabled={!hasSelection} />
-      <MenuItem label={t('inputContextMenu.paste')} onClick={onPaste} />
-      <MenuItem label={t('inputContextMenu.delete')} onClick={onDelete} disabled={!hasSelection} danger />
+      <MenuItem label={t('inputContextMenu.cut')} icon={<WebAEraserIcon size={18} />} onClick={onCut} disabled={!hasSelection} />
+      <MenuItem label={t('inputContextMenu.copy')} icon={<WebACopyIcon size={18} />} onClick={onCopy} disabled={!hasSelection} />
+      <MenuItem label={t('inputContextMenu.paste')} icon={<WebAPasteIcon size={18} />} onClick={onPaste} />
+      <MenuItem label={t('inputContextMenu.delete')} icon={<WebADeleteIcon size={18} />} onClick={onDelete} disabled={!hasSelection} danger />
 
       <Separator />
 
@@ -243,21 +276,30 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            width: '100%',
-            padding: '7px 14px',
-            fontSize: '13.5px',
-            fontWeight: 400,
+            width: 'calc(100% - 8px)',
+            height: '32px',
+            padding: '4px 12px',
+            margin: '0 4px',
+            fontSize: '14px',
+            lineHeight: '14px',
+            fontWeight: 500,
             color: 'var(--text-main, #f1f5f9)',
-            backgroundColor: isFormattingHovered ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
-            borderRadius: '10px',
+            backgroundColor: isFormattingHovered ? 'var(--tg-menu-item-hover, rgba(255, 255, 255, 0.08))' : 'transparent',
+            borderRadius: '12px',
             cursor: 'pointer',
             userSelect: 'none',
             transition: 'background-color 0.12s ease',
+            boxSizing: 'border-box',
           }}
           onClick={() => setIsFormattingHovered(!isFormattingHovered)}
         >
-          <span>{t('inputContextMenu.formatting')}</span>
-          <ChevronRight size={16} style={{ color: 'var(--text-dim, rgba(255,255,255,0.45))' }} />
+          <span style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '20px', height: '20px', flexShrink: 0 }}>
+              <WebATextFormatIcon size={18} />
+            </span>
+            <span>{t('inputContextMenu.formatting')}</span>
+          </span>
+          <WebANextIcon size={16} style={{ color: 'var(--text-dim, rgba(255,255,255,0.45))' }} />
         </div>
 
         {isFormattingHovered && (
@@ -267,43 +309,43 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
               left: `${subMenuPos.left}px`,
               top: `${subMenuPos.top}px`,
               zIndex: 10000,
-              minWidth: '190px',
-              backgroundColor: 'rgba(33, 33, 33, 0.78)',
-              backdropFilter: 'blur(50px)',
-              WebkitBackdropFilter: 'blur(50px)',
+              minWidth: '210px',
+              backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.78))',
+              backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+              WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
               borderRadius: '16px',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
-              boxShadow: '0 4px 24px rgba(0, 0, 0, 0.32), 0 0 1px rgba(255, 255, 255, 0.08)',
-              padding: '6px',
+              border: 'none',
+              boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.44))',
+              padding: '4px 0',
               display: 'flex',
               flexDirection: 'column',
             }}
             onMouseEnter={() => setIsFormattingHovered(true)}
             onMouseLeave={() => setIsFormattingHovered(false)}
           >
-            <MenuItem label={t('inputContextMenu.bold')} onClick={() => onFormat('bold')} keepOpen={true} />
-            <MenuItem label={t('inputContextMenu.italic')} onClick={() => onFormat('italic')} keepOpen={true} />
-            <MenuItem label={t('inputContextMenu.underline')} onClick={() => onFormat('underline')} keepOpen={true} />
-            <MenuItem label={t('inputContextMenu.strikethrough')} onClick={() => onFormat('strikethrough')} keepOpen={true} />
-            <MenuItem label={t('inputContextMenu.quote')} onClick={() => onFormat('quote')} keepOpen={true} />
-            <MenuItem label={t('inputContextMenu.monospace')} onClick={() => onFormat('monospace')} keepOpen={true} />
-            <MenuItem label={t('inputContextMenu.spoiler')} onClick={() => onFormat('spoiler')} keepOpen={true} />
+            <MenuItem label={t('inputContextMenu.bold')} icon={<WebABoldIcon size={18} />} onClick={() => onFormat('bold')} keepOpen={true} />
+            <MenuItem label={t('inputContextMenu.italic')} icon={<WebAItalicIcon size={18} />} onClick={() => onFormat('italic')} keepOpen={true} />
+            <MenuItem label={t('inputContextMenu.underline')} icon={<WebAUnderlineIcon size={18} />} onClick={() => onFormat('underline')} keepOpen={true} />
+            <MenuItem label={t('inputContextMenu.strikethrough')} icon={<WebAStrikethroughIcon size={18} />} onClick={() => onFormat('strikethrough')} keepOpen={true} />
+            <MenuItem label={t('inputContextMenu.quote')} icon={<WebAQuoteIcon size={18} />} onClick={() => onFormat('quote')} keepOpen={true} />
+            <MenuItem label={t('inputContextMenu.monospace')} icon={<WebACodeIcon size={18} />} onClick={() => onFormat('monospace')} keepOpen={true} />
+            <MenuItem label={t('inputContextMenu.spoiler')} icon={<WebASpoilerIcon size={18} />} onClick={() => onFormat('spoiler')} keepOpen={true} />
 
             <Separator />
 
-            <MenuItem label={t('inputContextMenu.add_link')} onClick={() => onFormat('link')} />
-            <MenuItem label={t('inputContextMenu.date')} onClick={() => onFormat('date')} keepOpen={true} />
+            <MenuItem label={t('inputContextMenu.add_link')} icon={<WebALinkIcon size={18} />} onClick={() => onFormat('link')} />
+            <MenuItem label={t('inputContextMenu.date')} icon={<WebACalendarIcon size={18} />} onClick={() => onFormat('date')} keepOpen={true} />
 
             <Separator />
 
-            <MenuItem label={t('inputContextMenu.clear_formatting')} onClick={() => onFormat('clear')} keepOpen={true} />
+            <MenuItem label={t('inputContextMenu.clear_formatting')} icon={<WebAEraserIcon size={18} />} onClick={() => onFormat('clear')} keepOpen={true} />
           </div>
         )}
       </div>
 
       <Separator />
 
-      <MenuItem label={t('inputContextMenu.select_all')} onClick={onSelectAll} keepOpen={true} />
+      <MenuItem label={t('inputContextMenu.select_all')} icon={<WebASelectIcon size={18} />} onClick={onSelectAll} keepOpen={true} />
     </div>
   );
 };

@@ -1,14 +1,14 @@
 import { forwardRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Eye,
-  Copy,
-  Share2,
-  Clock,
-  Download,
-  LayoutGrid,
-  Trash2,
-} from 'lucide-react';
+  WebAShowMessageIcon,
+  WebACopyMediaIcon,
+  WebAForwardIcon,
+  WebAClockIcon,
+  WebADownloadIcon,
+  WebACollageIcon,
+  WebADeleteIcon,
+} from '../../common/WebAIcons';
 import { MediaViewerItem, formatVideoTime } from './types';
 
 interface MediaViewerOptionsMenuProps {
@@ -88,9 +88,9 @@ export const MediaViewerOptionsMenu = forwardRef<HTMLDivElement, MediaViewerOpti
             width: '100%',
             transition: 'background-color 0.15s',
           }}
-          className="hover:bg-white/10"
+          className="hover:bg-white/10 rounded-[10px]"
         >
-          <Eye size={16} />
+          <WebAShowMessageIcon size={18} />
           <span>{t('mediaViewer.goToMessage', 'Перейти к сообщению')}</span>
         </button>
       )}
@@ -117,9 +117,9 @@ export const MediaViewerOptionsMenu = forwardRef<HTMLDivElement, MediaViewerOpti
             width: '100%',
             transition: 'background-color 0.15s',
           }}
-          className="hover:bg-white/10"
+          className="hover:bg-white/10 rounded-[10px]"
         >
-          <Copy size={16} />
+          <WebACopyMediaIcon size={18} />
           <span>{t('mediaViewer.copyFrame', 'Копировать кадр')}</span>
         </button>
       ) : isPhoto ? (
@@ -144,9 +144,9 @@ export const MediaViewerOptionsMenu = forwardRef<HTMLDivElement, MediaViewerOpti
             width: '100%',
             transition: 'background-color 0.15s',
           }}
-          className="hover:bg-white/10"
+          className="hover:bg-white/10 rounded-[10px]"
         >
-          <Copy size={16} />
+          <WebACopyMediaIcon size={18} />
           <span>{t('common.copy')}</span>
         </button>
       ) : null}
@@ -173,9 +173,9 @@ export const MediaViewerOptionsMenu = forwardRef<HTMLDivElement, MediaViewerOpti
             width: '100%',
             transition: 'background-color 0.15s',
           }}
-          className="hover:bg-white/10"
+          className="hover:bg-white/10 rounded-[10px]"
         >
-          <Share2 size={16} />
+          <WebAForwardIcon size={18} />
           <span>{t('mediaViewer.forward', 'Переслать')}</span>
         </button>
       )}
@@ -202,9 +202,9 @@ export const MediaViewerOptionsMenu = forwardRef<HTMLDivElement, MediaViewerOpti
             width: '100%',
             transition: 'background-color 0.15s',
           }}
-          className="hover:bg-white/10"
+          className="hover:bg-white/10 rounded-[10px]"
         >
-          <Clock size={16} />
+          <WebAClockIcon size={18} />
           <span>{t('mediaViewer.sendFromTime', { time: formatVideoTime(currentTime) })}</span>
         </button>
       )}
@@ -223,7 +223,7 @@ export const MediaViewerOptionsMenu = forwardRef<HTMLDivElement, MediaViewerOpti
             background: 'none',
             border: 'none',
             outline: 'none',
-            color: '#ef4444',
+            color: '#ff595a',
             fontSize: '13px',
             fontWeight: 500,
             cursor: 'pointer',
@@ -231,9 +231,9 @@ export const MediaViewerOptionsMenu = forwardRef<HTMLDivElement, MediaViewerOpti
             width: '100%',
             transition: 'background-color 0.15s',
           }}
-          className="hover:bg-red-500/20"
+          className="hover:bg-red-500/20 rounded-[10px]"
         >
-          <Trash2 size={16} />
+          <WebADeleteIcon size={18} />
           <span>{t('mediaViewer.delete', 'Удалить')}</span>
         </button>
       )}
@@ -259,9 +259,9 @@ export const MediaViewerOptionsMenu = forwardRef<HTMLDivElement, MediaViewerOpti
           width: '100%',
           transition: 'background-color 0.15s',
         }}
-        className="hover:bg-white/10"
+        className="hover:bg-white/10 rounded-[10px]"
       >
-        <Download size={16} />
+        <WebADownloadIcon size={18} />
         <span>{t('mediaViewer.saveAs', 'Сохранить как...')}</span>
       </button>
 
@@ -287,9 +287,9 @@ export const MediaViewerOptionsMenu = forwardRef<HTMLDivElement, MediaViewerOpti
             width: '100%',
             transition: 'background-color 0.15s',
           }}
-          className="hover:bg-white/10"
+          className="hover:bg-white/10 rounded-[10px]"
         >
-          <LayoutGrid size={16} />
+          <WebACollageIcon size={18} />
           <span>{t('mediaViewer.showAllFiles', 'Показать все файлы')}</span>
         </button>
       )}

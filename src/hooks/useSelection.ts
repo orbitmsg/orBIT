@@ -1,18 +1,47 @@
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 
 const MAX_SELECT_LIMIT = 200;
+
+export interface ToggleSelectionOptions {
+  withShift?: boolean;
+  orderedIds?: string[];
+}
 
 export function useSelection() {
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const lastSelectedIdRef = useRef<string | null>(null);
 
   const enterSelectionMode = useCallback((messageId: string) => {
     setIsSelectionMode(true);
     setSelectedIds(new Set([messageId]));
+    lastSelectedIdRef.current = messageId;
   }, []);
 
-  const toggleSelection = useCallback((messageId: string) => {
-    setSelectedIds(prev => {
+  const toggleSelection = useCallback((messageId: string, options?: ToggleSelectionOptions) => {
+    const withShift = Boolean(options?.withShift);
+    const orderedIds = options?.orderedIds;
+
+    setSelectedIds((prev) => {
+      if (withShift && orderedIds && orderedIds.length > 0) {
+        const anchorId = lastSelectedIdRef.current;
+        if (anchorId && anchorId !== messageId) {
+          const anchorIdx = orderedIds.indexOf(anchorId);
+          const currentIdx = orderedIds.indexOf(messageId);
+          if (anchorIdx !== -1 && currentIdx !== -1) {
+            const from = Math.min(anchorIdx, currentIdx);
+            const to = Math.max(anchorIdx, currentIdx);
+            const next = new Set(prev);
+            for (let i = from; i <= to; i++) {
+              if (next.size >= MAX_SELECT_LIMIT) break;
+              next.add(orderedIds[i]);
+            }
+            lastSelectedIdRef.current = messageId;
+            return next;
+          }
+        }
+      }
+
       const newSet = new Set(prev);
       if (newSet.has(messageId)) {
         newSet.delete(messageId);
@@ -21,6 +50,7 @@ export function useSelection() {
           return prev;
         }
         newSet.add(messageId);
+        lastSelectedIdRef.current = messageId;
       }
       return newSet;
     });
@@ -28,6 +58,9 @@ export function useSelection() {
 
   const selectRange = useCallback((ids: string[]) => {
     const limited = ids.slice(0, MAX_SELECT_LIMIT);
+    if (limited.length > 0) {
+      lastSelectedIdRef.current = limited[limited.length - 1];
+    }
     setSelectedIds((prev) => {
       if (prev.size === limited.length) {
         let same = true;
@@ -49,10 +82,12 @@ export function useSelection() {
 
   const exitSelectionMode = useCallback(() => {
     setIsSelectionMode(false);
+    lastSelectedIdRef.current = null;
     setSelectedIds((prev) => (prev.size === 0 ? prev : new Set()));
   }, []);
 
   const clearSelection = useCallback(() => {
+    lastSelectedIdRef.current = null;
     setSelectedIds((prev) => (prev.size === 0 ? prev : new Set()));
   }, []);
 

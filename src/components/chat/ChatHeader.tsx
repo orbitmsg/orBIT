@@ -29,6 +29,7 @@ interface ChatHeaderProps {
   onAudioCallPress: () => void;
   onAddMember?: () => void;
   onProfileClick: () => void;
+  isSelectionMode?: boolean;
 }
 
 export const TypingDots: React.FC = React.memo(() => (
@@ -73,6 +74,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   voiceCallsEnabled,
   onAudioCallPress,
   onProfileClick,
+  isSelectionMode = false,
 }) => {
   const { t } = useTranslation();
   const isLobby = Boolean(activeChatId?.startsWith('lobby_') || activeChat?.id?.startsWith('lobby_') || (activeChat as any)?.isLobby);
@@ -93,11 +95,14 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
       }}
     >
       <header
-        className="flex justify-center w-full select-none relative z-10 pointer-events-auto"
+        className="flex justify-center w-full select-none relative z-10"
         style={{
           padding: 0,
           userSelect: 'none',
           WebkitUserSelect: 'none',
+          opacity: isSelectionMode ? 0 : 1,
+          pointerEvents: isSelectionMode ? 'none' : 'auto',
+          transition: 'opacity 0.14s ease',
         }}
       >
         <div

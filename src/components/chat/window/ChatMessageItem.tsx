@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { Check } from 'lucide-react';
+import { WebACheckIcon } from '../../common/WebAIcons';
 import { FileMessageIcon } from '../FileMessageIcon';
 import { useTranslation } from 'react-i18next';
 import { useChatStore, type Message, type MediaItem, isMessageOutgoing } from '../../../store/useChatStore';
@@ -603,83 +603,60 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
 
   const highlightWrapperStyle: React.CSSProperties = {
     width: '100%',
-    backgroundColor: isHighlighted
+    backgroundColor: isSelected
+      ? 'color-mix(in srgb, var(--accent-color) 16%, transparent)'
+      : isHighlighted
       ? 'color-mix(in srgb, var(--accent-color) 22%, transparent)'
       : 'transparent',
-    transition: 'background-color 0.2s ease, padding-right 0.2s ease',
+    borderRadius: isSelected ? '10px' : '0px',
+    transition: 'background-color 0.16s ease',
     paddingTop: topGap,
-    paddingBottom: '0px',
-    paddingRight: isSelectionMode ? '48px' : '0px',
+    paddingBottom: isSelected ? '2px' : '0px',
+    paddingRight: '0px',
     paddingLeft: '0px',
     boxSizing: 'border-box',
     position: 'relative',
     cursor: isSelectionMode ? 'pointer' : 'default',
+    userSelect: isSelectionMode ? 'none' : undefined,
+    WebkitUserSelect: isSelectionMode ? 'none' : undefined,
   };
 
   const renderSelectionCircle = () => {
-    if (!isSelectionMode) return null;
     return (
       <div
         style={{
           position: 'absolute',
-          right: '16px',
-          top: '50%',
-          transform: 'translateY(-50%)',
+          left: '8px',
+          bottom: '4px',
           width: '22px',
           height: '22px',
           borderRadius: '50%',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: isSelected ? 'var(--accent-color, #7C3AED)' : 'var(--surface-container-soft)',
-          border: isSelected ? 'none' : '1.5px solid var(--border-color)',
-          transition: 'background-color 0.1s ease, border-color 0.1s ease, transform 0.1s ease',
+          backgroundColor: isSelected ? 'var(--accent-color, #7C3AED)' : 'rgba(255, 255, 255, 0.12)',
+          border: isSelected ? '2px solid var(--accent-color, #7C3AED)' : '2px solid rgba(255, 255, 255, 0.72)',
+          boxShadow: '0 1px 4px rgba(0, 0, 0, 0.25)',
+          transform: isSelectionMode ? (isSelected ? 'scale(1)' : 'scale(0.95)') : 'scale(0.75)',
+          opacity: isSelectionMode ? 1 : 0,
+          transition: 'background-color 0.14s ease, border-color 0.14s ease, transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.14s ease',
           pointerEvents: 'none',
           zIndex: 10,
           boxSizing: 'border-box',
         }}
       >
         {isSelected && (
-          <Check size={14} strokeWidth={3.2} color="var(--accent-on-color, #ffffff)" />
+          <WebACheckIcon size={14} style={{ color: 'var(--accent-on-color, #ffffff)' }} />
         )}
       </div>
     );
   };
 
-  const isFirstOfDay = !prevMsg || !isSameDay(prevMsg.time, msg.time);
-  const dateLabel = getDateLabel(msg.time);
-  const dateDividerNode = isFirstOfDay ? (
-    <div
-      data-date-divider={dateLabel}
-      className="flex justify-center items-center w-full my-2.5 select-none pointer-events-none date-badge"
-      style={{ userSelect: 'none', WebkitUserSelect: 'none', transition: 'opacity 0.15s ease' }}
-    >
-      <div
-        className="date-badge-pill select-none"
-        style={{
-          backgroundColor: 'var(--surface-container)',
-          color: 'var(--text-main)',
-          fontSize: '12px',
-          fontWeight: 500,
-          padding: '3px 12px',
-          borderRadius: '9999px',
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          boxShadow: 'none',
-          border: 'none',
-          outline: 'none',
-          filter: 'none',
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-          userSelect: 'none',
-          WebkitUserSelect: 'none',
-        }}
-      >
-        {dateLabel}
-      </div>
-    </div>
-  ) : null;
+  const selectionShiftStyle: React.CSSProperties = {
+    transform: isSelectionMode && !isOwn ? 'translateX(38px)' : 'translateX(0px)',
+    transition: 'transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1)',
+    pointerEvents: isSelectionMode ? 'none' : undefined,
+  };
 
   const renderContent = () => {
     if (msg.mediaType === 'system') {
@@ -845,8 +822,14 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
               handleMessageClick(e, msg.id);
             }
           }}
+          onContextMenu={(e) => {
+            if (isSelectionMode) {
+              handleContextMenu(e, msg, isOwn);
+            }
+          }}
         >
           {renderSelectionCircle()}
+          <div style={selectionShiftStyle}>
           {wrapWithGroupAvatar(
             <div style={{ display: 'flex', alignItems: 'flex-end', width: '100%' }}>
               <div
@@ -862,7 +845,6 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                   flex: 1,
 
                 }}
-                onClick={(e) => handleMessageClick(e, msg.id!)}
                 onContextMenu={(e) => handleContextMenu(e, msg, isOwn)}
               >
                 <div
@@ -893,6 +875,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
               </div>
             </div>
           )}
+          </div>
         </div>
       );
     }
@@ -911,14 +894,19 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
               handleMessageClick(e, msg.id);
             }
           }}
+          onContextMenu={(e) => {
+            if (isSelectionMode) {
+              handleContextMenu(e, msg, isOwn);
+            }
+          }}
         >
           {renderSelectionCircle()}
+          <div style={selectionShiftStyle}>
           {wrapWithGroupAvatar(
             <MessageItem
               msg={msg}
               isOwn={isOwn}
               isPinned={isPinned}
-              isSelected={Boolean(isSelected)}
               onContextMenu={(e) => handleContextMenu(e, msg, isOwn)}
               themeColor={themeColor}
               bubbleRadius={customRadius}
@@ -934,6 +922,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
               onRetry={handleRetryMessage ? () => handleRetryMessage(msg.id || index) : undefined}
             />
           )}
+          </div>
         </div>
       );
     }
@@ -952,8 +941,14 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
               handleMessageClick(e, msg.id);
             }
           }}
+          onContextMenu={(e) => {
+            if (isSelectionMode) {
+              handleContextMenu(e, msg, isOwn);
+            }
+          }}
         >
           {renderSelectionCircle()}
+          <div style={selectionShiftStyle}>
         {wrapWithGroupAvatar(
           <div style={{ display: 'flex', alignItems: 'flex-end', width: '100%' }}>
           <div
@@ -969,7 +964,6 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
               flex: 1,
 
             }}
-            onClick={(e) => handleMessageClick(e, msg.id!)}
             onContextMenu={(e) => handleContextMenu(e, msg, isOwn)}
           >
             {msg.forwardedFrom && (
@@ -982,7 +976,6 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                 data-bubble="true"
                 className={`relative w-fit flex flex-col ${isOwn ? 'items-end' : 'items-start'} group select-none`}
                 style={{ padding: '0px', overflowAnchor: 'none', overflow: 'visible' }}
-                onClick={(e) => handleMessageClick(e, msg.id!)}
                 onContextMenu={(e) => handleContextMenu(e, msg, isOwn)}
               >
                 <div
@@ -1266,14 +1259,10 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
           </div>
         </div>
         )}
+        </div>
       </div>
     );
   };
 
-  return (
-    <>
-      {dateDividerNode}
-      {renderContent()}
-    </>
-  );
+  return renderContent();
 };

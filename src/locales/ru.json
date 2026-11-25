@@ -584,6 +584,8 @@
       "start_recording": "Записать голосовое",
       "voice_messages_in_development": "Голосовые сообщения в разработке",
       "selected_count": "Выбрано: {{count}}",
+      "messages_copied": "Сообщения скопированы",
+      "message_copied": "Сообщение скопировано",
       "more_emojis": "Ещё эмодзи",
       "collapse": "Свернуть",
       "draft": "Черновик",

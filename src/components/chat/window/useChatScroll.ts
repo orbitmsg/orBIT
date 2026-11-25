@@ -30,14 +30,9 @@ export interface UseChatScrollProps {
   myUserId?: string;
   readReceiptsEnabled: boolean;
   pinnedMessage?: any;
-  getDateLabel: (ts: number) => string;
   handleIsScrolling: (scrolling: boolean) => void;
-  floatingDateTimeoutRef: React.MutableRefObject<ReturnType<typeof setTimeout> | null>;
   setShowScrollDown: (v: boolean) => void;
   setHighlightedIndex: React.Dispatch<React.SetStateAction<number | null>>;
-  setShowFloatingDate: (v: boolean) => void;
-  setFloatingDate: (v: string) => void;
-  setFloatingDateOffsetY: (v: number) => void;
   headerHeight?: number;
   inputHeight?: number;
 }
@@ -76,19 +71,31 @@ export const useChatScroll = ({
   myUserId,
   readReceiptsEnabled,
   pinnedMessage,
-  getDateLabel,
   handleIsScrolling,
-  floatingDateTimeoutRef,
   setShowScrollDown,
   setHighlightedIndex,
-  setShowFloatingDate,
-  setFloatingDate,
-  setFloatingDateOffsetY,
   headerHeight,
   inputHeight,
 }: UseChatScrollProps): UseChatScrollReturn => {
-  const floatingDateRef = useRef<string | null>(null);
+  const stickyScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollRafRef = useRef<number | null>(null);
+
+  const syncStuckDateHeaders = useCallback((container: HTMLElement) => {
+    const allStickies = container.querySelectorAll<HTMLElement>('.sticky-date');
+    if (allStickies.length === 0) return;
+    const containerTop = container.getBoundingClientRect().top;
+    allStickies.forEach((stickyEl) => {
+      const rect = stickyEl.getBoundingClientRect();
+      const top = rect.top - containerTop;
+      const stickyTop = parseFloat(getComputedStyle(stickyEl).top) || 0;
+      const isStuck = -rect.height <= top && top <= stickyTop + 1.5;
+      if (isStuck) {
+        stickyEl.classList.add('stuck');
+      } else {
+        stickyEl.classList.remove('stuck');
+      }
+    });
+  }, []);
 
   const [chatThumb, setChatThumb] = useState<{ top: number; height: number } | null>(null);
   const [isChatActive, setIsChatActive] = useState(false);
@@ -262,93 +269,58 @@ export const useChatScroll = ({
       }
     }
 
-    if (floatingDateTimeoutRef.current) {
-      clearTimeout(floatingDateTimeoutRef.current);
+    if (stickyScrollTimerRef.current) {
+      clearTimeout(stickyScrollTimerRef.current);
     }
-    floatingDateTimeoutRef.current = setTimeout(() => {
-      setShowFloatingDate(false);
-      setFloatingDateOffsetY(0);
-      if (messagesContainerRef.current) {
-        messagesContainerRef.current.querySelectorAll<HTMLElement>('[data-date-divider]').forEach((d) => {
-          d.style.opacity = '1';
-        });
-      }
-    }, 1200);
+
+    el.classList.add('is-scrolled');
+    el.classList.add('is-scrolling-messages');
 
     if (scrollRafRef.current) cancelAnimationFrame(scrollRafRef.current);
     scrollRafRef.current = requestAnimationFrame(() => {
-      if (!messagesContainerRef.current) return;
-      const container = messagesContainerRef.current;
-      const rect = container.getBoundingClientRect();
-      const TARGET_TOP = 12;
-
-      const allDividers = Array.from(container.querySelectorAll<HTMLElement>('[data-date-divider]'));
-      const passedDividers: { el: HTMLElement; label: string; top: number }[] = [];
-      const upcomingDividers: { el: HTMLElement; label: string; top: number }[] = [];
-
-      for (const div of allDividers) {
-        const pill = div.querySelector<HTMLElement>('.date-badge-pill') || div;
-        const top = pill.getBoundingClientRect().top - rect.top;
-        const label = div.getAttribute('data-date-divider') || '';
-        if (top <= TARGET_TOP) {
-          passedDividers.push({ el: div, label, top });
-        } else {
-          upcomingDividers.push({ el: div, label, top });
-        }
-      }
-
-      let activeDate: string | null = null;
-      let pushOffsetY = 0;
-
-      if (passedDividers.length > 0) {
-        const current = passedDividers[passedDividers.length - 1];
-        activeDate = current.label;
-      } else if (startIndex > 0 && visibleMessages.length > 0) {
-        activeDate = getDateLabel(visibleMessages[0].time);
-      }
-
-      if (upcomingDividers.length > 0 && activeDate) {
-        const nextDist = upcomingDividers[0].top;
-        if (nextDist < 42) {
-          pushOffsetY = nextDist - 42;
-        }
-      }
-
-      if (activeDate) {
-        floatingDateRef.current = activeDate;
-        setFloatingDate(activeDate);
-        setShowFloatingDate(true);
-        setFloatingDateOffsetY(pushOffsetY);
-        for (const div of allDividers) {
-          const isHidden = div.getAttribute('data-date-divider') === activeDate;
-          div.style.opacity = isHidden ? '0' : '1';
-        }
-      } else {
-        setShowFloatingDate(false);
-        setFloatingDateOffsetY(0);
-        for (const div of allDividers) {
-          div.style.opacity = '1';
-        }
+      if (messagesContainerRef.current) {
+        syncStuckDateHeaders(messagesContainerRef.current);
       }
     });
+
+    stickyScrollTimerRef.current = setTimeout(() => {
+      const container = messagesContainerRef.current;
+      if (!container) return;
+      syncStuckDateHeaders(container);
+      container.classList.remove('is-scrolling-messages');
+    }, 1000);
   }, [
     handleIsScrolling,
     triggerChatActive,
     hasMoreAbove,
     loadMoreAbove,
     startIndex,
-    visibleMessages,
-    getDateLabel,
     activeChatId,
     messagesContainerRef,
     lastChatSwitchTimeRef,
     atBottomRef,
     setShowScrollDown,
-    floatingDateTimeoutRef,
-    setShowFloatingDate,
-    setFloatingDate,
-    setFloatingDateOffsetY,
+    syncStuckDateHeaders,
   ]);
+
+  useEffect(() => {
+    const container = messagesContainerRef.current;
+    if (!container) return;
+    container.classList.remove('is-scrolling-messages');
+    const rafId = requestAnimationFrame(() => {
+      if (messagesContainerRef.current) {
+        messagesContainerRef.current.classList.add('is-scrolled');
+        syncStuckDateHeaders(messagesContainerRef.current);
+      }
+    });
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (stickyScrollTimerRef.current) {
+        clearTimeout(stickyScrollTimerRef.current);
+        stickyScrollTimerRef.current = null;
+      }
+    };
+  }, [activeChatId, visibleMessages.length, messagesContainerRef, syncStuckDateHeaders]);
 
   const notifyPeerReadBatch = useCallback((lastMsgId: string, lastTime: number, readIds?: string[]) => {
     if (!readReceiptsEnabled || useChatStore.getState().ghostModeEnabled || !activeChatId || activeChatId === 'notes') return;

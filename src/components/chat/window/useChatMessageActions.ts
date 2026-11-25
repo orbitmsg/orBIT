@@ -74,6 +74,8 @@ export interface UseChatMessageActionsReturn {
   handleCopy: (indexOrId?: number | string) => void;
   handleCopyImage: (blobUrlOrUrl: string) => Promise<void>;
   handleSaveAs: (indexOrId?: number | string) => Promise<void>;
+  handleCopySelected: () => void;
+  handleDownloadSelected: () => Promise<void>;
   handleSelectFromMenu: () => void;
   isMessagePinned: (indexOrMsgOrId?: number | Message | string) => boolean;
 }
@@ -1014,6 +1016,58 @@ export const useChatMessageActions = ({
     setContextMenu((prev) => ({ ...prev, visible: false }));
   };
 
+  const handleCopySelected = useCallback(() => {
+    if (!selection?.selectedIds || selection.selectedIds.size === 0) return;
+    const selectedMsgs = messages.filter((m) => Boolean(m.id && selection.selectedIds.has(m.id)));
+    if (selectedMsgs.length === 0) return;
+
+    const extractCleanText = (m: Message): string => {
+      const raw = (m.text || '')
+        .replace(/^↩\s(?:\[id:.+?\]\s)?.+?:.+?,\s\d{2}:\d{2}\n/, '')
+        .replace(/^\[(?:Photo|Video|GIF|Sticker|Audio|File)\]\s*(?:https?:\/\/\S+)?/i, '')
+        .trim();
+      return raw;
+    };
+
+    const parts: string[] = [];
+    for (const m of selectedMsgs) {
+      const clean = extractCleanText(m);
+      if (!clean) continue;
+      if (selectedMsgs.length === 1) {
+        parts.push(clean);
+      } else {
+        const author = m.sender || '';
+        parts.push(author ? `${author}:\n${clean}` : clean);
+      }
+    }
+
+    if (parts.length > 0) {
+      navigator.clipboard.writeText(parts.join('\n\n')).catch(() => {});
+      useToastStore.getState().showToast(
+        selectedMsgs.length === 1
+          ? t('chatWindow.message_copied', 'Сообщение скопировано')
+          : t('chatWindow.messages_copied', 'Сообщения скопированы')
+      );
+    }
+    selection.exitSelectionMode();
+  }, [messages, selection, t]);
+
+  const handleDownloadSelected = useCallback(async () => {
+    if (!selection?.selectedIds || selection.selectedIds.size === 0) return;
+    const selectedMsgs = messages.filter((m) => Boolean(m.id && selection.selectedIds.has(m.id)));
+    const downloadable = selectedMsgs.filter((m) => {
+      if (m.mediaItems && m.mediaItems.length > 0) return true;
+      const p = parseMedia(m);
+      return Boolean(p.type && p.type !== 'call' && p.type !== 'sticker' && (p.url || m.mediaUrl));
+    });
+    for (const m of downloadable) {
+      if (m.id) {
+        await handleSaveAs(m.id);
+      }
+    }
+    selection.exitSelectionMode();
+  }, [messages, selection, handleSaveAs]);
+
   const isMessagePinned = (indexOrMsgOrId?: number | Message | string): boolean => {
     if (!pinnedMessage) return false;
     let msg: Message | undefined;
@@ -1053,6 +1107,8 @@ export const useChatMessageActions = ({
     handleCopy,
     handleCopyImage,
     handleSaveAs,
+    handleCopySelected,
+    handleDownloadSelected,
     handleSelectFromMenu,
     isMessagePinned,
   };

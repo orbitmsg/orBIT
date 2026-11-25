@@ -1380,7 +1380,6 @@ export const MainLayout = () => {
                 borderRadius: 0,
                 minWidth: isMobileView ? 0 : CHAT_MIN_WIDTH,
                 paddingRight: isProfilePanelOpen ? '450px' : '0px',
-                willChange: 'transform',
               }}
             >
               {!(isMobileView && !activeChatId) && (isCallMinimized ? <CallMiniPlayer isMobileView={isMobileView} /> : <GlobalAudioPlayer isMobileView={isMobileView} />)}

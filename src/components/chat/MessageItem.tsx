@@ -35,11 +35,10 @@ interface MessageItemProps {
   onSenderClick?: (senderId?: string, senderName?: string) => void;
   activeChat?: Chat;
   onRetry?: (messageId: string) => void;
-  isSelected?: boolean;
 }
 
 export const MessageItem: React.FC<MessageItemProps> = React.memo(
-  ({ msg, isOwn, isPinned, onContextMenu, themeColor, bubbleRadius, currentUserId, onToggleReaction, onQuoteClick, isGroup = false, isPrevSameSender = false, onLinkClick, onButtonClick, onSenderClick, activeChat: activeChatProp, onRetry, isSelected }) => {
+  ({ msg, isOwn, isPinned, onContextMenu, themeColor, bubbleRadius, currentUserId, onToggleReaction, onQuoteClick, isGroup = false, isPrevSameSender = false, onLinkClick, onButtonClick, onSenderClick, activeChat: activeChatProp, onRetry }) => {
     const { t } = useTranslation();
     const myCode = useChatStore((s) => s.myCode);
     const myNickname = useAuthStore((s) => s.nickname);
@@ -185,15 +184,10 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
               boxSizing: 'border-box',
               background: isStickerEmoji
                 ? 'transparent'
-                : isSelected
-                ? (isOwn
-                    ? 'color-mix(in srgb, var(--accent-color, #7C3AED) 76%, #000)'
-                    : 'color-mix(in srgb, var(--chat-bubble-incoming-bg, var(--surface-container)) 78%, var(--accent-color, #7C3AED))')
-                : (isOwn
-                    ? 'var(--chat-bubble-own-bg, var(--accent-color, #7C3AED))'
-                    : 'var(--chat-bubble-incoming-bg, var(--surface-container))'),
-              filter: isSelected && !isStickerEmoji ? 'brightness(0.9) contrast(1.05)' : 'none',
-              transition: 'background 0.15s ease, filter 0.15s ease',
+                : isOwn
+                ? 'var(--chat-bubble-own-bg, var(--accent-color, #7C3AED))'
+                : 'var(--chat-bubble-incoming-bg, var(--surface-container))',
+              transition: 'background 0.15s ease',
               color: isOwn
                 ? 'var(--bubble-own-text, #ffffff)'
                 : 'var(--chat-bubble-incoming-text, var(--text-main))',
@@ -611,6 +605,5 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
     prev.isPrevSameSender === next.isPrevSameSender &&
     prev.bubbleRadius === next.bubbleRadius &&
     prev.currentUserId === next.currentUserId &&
-    prev.onButtonClick === next.onButtonClick &&
-    prev.isSelected === next.isSelected
+    prev.onButtonClick === next.onButtonClick
 );

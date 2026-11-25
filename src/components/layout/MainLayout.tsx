@@ -1250,7 +1250,7 @@ export const MainLayout = () => {
           resizable={!isMobileView}
           onResizeEdgeEnter={handleChatListMouseLeave}
           style={{
-            padding: isMobileView ? 0 : '4px 8px 8px 20px',
+            padding: isMobileView ? 0 : '8px 8px 12px 20px',
             boxSizing: 'border-box',
           }}
         >
@@ -1261,7 +1261,7 @@ export const MainLayout = () => {
                 borderRadius: isMobileView ? 0 : '22px',
                 overflow: 'hidden',
                 backgroundColor: 'var(--bg-secondary, #212121)',
-                boxShadow: isMobileView ? 'none' : '0 4px 24px rgba(0, 0, 0, 0.25)',
+                boxShadow: 'none',
                 border: 'none',
                 isolation: 'isolate',
                 transform: 'translateZ(0)',
@@ -1407,7 +1407,7 @@ export const MainLayout = () => {
                     bottom: 0,
                     width: 450,
                     zIndex: 25,
-                    padding: '4px 20px 8px 8px',
+                    padding: '8px 20px 12px 8px',
                     boxSizing: 'border-box',
                     willChange: 'transform',
                   }}
@@ -1419,7 +1419,7 @@ export const MainLayout = () => {
                       borderRadius: '22px',
                       overflow: 'hidden',
                       backgroundColor: 'var(--bg-secondary, #212121)',
-                      boxShadow: '0 4px 24px rgba(0, 0, 0, 0.25)',
+                      boxShadow: 'none',
                       border: 'none',
                       isolation: 'isolate',
                     }}

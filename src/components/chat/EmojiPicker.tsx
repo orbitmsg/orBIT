@@ -580,21 +580,24 @@ export const EmojiPicker = ({
         className="w-full h-full border-none overflow-hidden flex flex-col"
         style={{
           borderRadius: isMobile ? 12 : 20,
-          backgroundColor: '#212121',
-          boxShadow: '0 8px 32px rgba(0, 0, 0, 0.45)',
+          backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+          backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+          WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+          boxShadow: 'var(--tg-menu-shadow, 0 8px 32px rgba(0, 0, 0, 0.45))',
+          color: 'var(--text-main)',
           border: 'none',
         }}
       >
-        <div className="pt-3 px-3.5 pb-2 flex-shrink-0" style={{ backgroundColor: '#212121' }}>
+        <div className="pt-3 px-3.5 pb-2 flex-shrink-0" style={{ backgroundColor: 'transparent' }}>
           <div
             className="relative flex items-center rounded-full px-3"
             style={{
-              backgroundColor: 'rgba(0, 0, 0, 0.28)',
+              backgroundColor: 'var(--surface-container-soft, rgba(128, 128, 128, 0.14))',
               height: '38px',
               boxSizing: 'border-box',
             }}
           >
-            <Search size={16} className="text-[#808080] mr-2 flex-shrink-0" />
+            <Search size={16} className="mr-2 flex-shrink-0" style={{ color: 'var(--text-dim)' }} />
             <input
               ref={searchInputRef}
               type="text"
@@ -607,14 +610,14 @@ export const EmojiPicker = ({
                   ? t('emojiPicker.search_stickers', 'Поиск стикеров')
                   : t('emojiPicker.search_gifs', 'Поиск GIF')
               }
-              className="w-full bg-transparent border-none outline-none text-[13.5px] text-[#ffffff] placeholder:text-[#808080]"
+              className="w-full bg-transparent border-none outline-none text-[13.5px] text-[var(--text-main)] placeholder:text-[var(--text-dim)]"
               style={{ userSelect: 'text', WebkitUserSelect: 'text' }}
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="text-[#808080] hover:text-[#ffffff] text-xs px-1.5 py-1 bg-transparent border-none cursor-pointer flex-shrink-0"
+                className="text-[var(--text-dim)] hover:text-[var(--text-main)] text-xs px-1.5 py-1 bg-transparent border-none cursor-pointer flex-shrink-0"
                 aria-label={t('common.cancel', 'Отмена')}
               >
                 ✕
@@ -635,11 +638,15 @@ export const EmojiPicker = ({
                     setActiveGifReaction(r.key);
                     setSearchQuery('');
                   }}
-                  className={`text-xs px-2.5 py-1 rounded-full transition-all flex items-center gap-1 flex-shrink-0 cursor-pointer border-none ${
-                    isSelected
-                      ? 'bg-[var(--accent-color, #7C3AED)] text-[#ffffff]'
-                      : 'bg-[rgba(255,255,255,0.08)] text-[#dbdee1] hover:bg-[rgba(255,255,255,0.14)]'
-                  }`}
+                  className="text-xs px-2.5 py-1 rounded-full transition-all flex items-center gap-1 flex-shrink-0 cursor-pointer border-none"
+                  style={{
+                    backgroundColor: isSelected
+                      ? 'var(--accent-color, #7C3AED)'
+                      : 'var(--surface-container-soft, rgba(128, 128, 128, 0.14))',
+                    color: isSelected
+                      ? 'var(--accent-on-color, #ffffff)'
+                      : 'var(--text-main)',
+                  }}
                   aria-label={r.label}
                 >
                   <span>{r.emoji}</span>
@@ -762,7 +769,7 @@ export const EmojiPicker = ({
         <div
           className="h-12 px-4 flex-shrink-0 flex items-center justify-between"
           style={{
-            backgroundColor: '#212121',
+            backgroundColor: 'transparent',
             userSelect: 'none',
           }}
         >
@@ -776,9 +783,9 @@ export const EmojiPicker = ({
                 setSearchQuery('');
                 onTabChange?.('emoji');
               }}
-              className="p-1 rounded-full transition-colors flex items-center justify-center cursor-pointer border-none bg-transparent hover:text-[#ffffff]"
+              className="p-1 rounded-full transition-colors flex items-center justify-center cursor-pointer border-none bg-transparent hover:text-[var(--text-main)]"
               style={{
-                color: activeTab === 'emoji' ? '#ffffff' : '#7a7a7a',
+                color: activeTab === 'emoji' ? 'var(--text-main)' : 'var(--text-dim)',
               }}
               aria-label={t('emojiPicker.emojis', 'Эмодзи')}
             >
@@ -797,9 +804,9 @@ export const EmojiPicker = ({
                 setSearchQuery('');
                 onTabChange?.('stickers');
               }}
-              className="p-1 rounded-full transition-colors flex items-center justify-center cursor-pointer border-none bg-transparent hover:text-[#ffffff]"
+              className="p-1 rounded-full transition-colors flex items-center justify-center cursor-pointer border-none bg-transparent hover:text-[var(--text-main)]"
               style={{
-                color: activeTab === 'stickers' ? '#ffffff' : '#7a7a7a',
+                color: activeTab === 'stickers' ? 'var(--text-main)' : 'var(--text-dim)',
               }}
               aria-label={t('emojiPicker.stickers', 'Стикеры')}
             >
@@ -819,9 +826,9 @@ export const EmojiPicker = ({
                 setSearchQuery('');
                 onTabChange?.('gif');
               }}
-              className="p-1 rounded-full transition-colors flex items-center justify-center cursor-pointer border-none bg-transparent hover:text-[#ffffff]"
+              className="p-1 rounded-full transition-colors flex items-center justify-center cursor-pointer border-none bg-transparent hover:text-[var(--text-main)]"
               style={{
-                color: activeTab === 'gif' ? '#ffffff' : '#7a7a7a',
+                color: activeTab === 'gif' ? 'var(--text-main)' : 'var(--text-dim)',
               }}
               aria-label={t('emojiPicker.gifs', 'GIF')}
             >
@@ -848,7 +855,7 @@ export const EmojiPicker = ({
           <button
             type="button"
             onClick={handleBackspace}
-            className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer border-none bg-transparent hover:bg-[rgba(255,255,255,0.08)] active:scale-95 transition-all text-[#7a7a7a] hover:text-[#ffffff]"
+            className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer border-none bg-transparent hover:bg-[var(--surface-hover,rgba(128,128,128,0.14))] active:scale-95 transition-all text-[var(--text-dim)] hover:text-[var(--text-main)]"
             aria-label={t('common.delete', 'Удалить')}
           >
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

@@ -253,13 +253,23 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
     return null;
   })();
 
-  const timeBadge = useCallback((m: Message, isPinned?: boolean) => {
+  const timeBadge = useCallback((m: Message, isPinned?: boolean, isFloating?: boolean) => {
     const mIsOwn = isMessageOutgoing(m, myCode, myNickname, activeChat, myUserId);
     const isFailed = m.status === 'failed' || m.status === 'error';
+    const badgeColor = isFloating
+      ? 'var(--text-main)'
+      : mIsOwn
+      ? 'color-mix(in srgb, var(--bubble-own-text, #ffffff) 88%, transparent)'
+      : 'var(--text-dim)';
+    const iconColor = isFloating
+      ? 'var(--text-main)'
+      : mIsOwn
+      ? 'var(--bubble-own-text, #ffffff)'
+      : undefined;
     return (
-      <span className="tabular-nums select-none message-time-badge" style={{ color: mIsOwn ? 'color-mix(in srgb, var(--bubble-own-text, #ffffff) 88%, transparent)' : 'var(--text-dim)', fontSize: orbitFs(11), display: 'inline-flex', alignItems: 'center', lineHeight: 1, userSelect: 'none', WebkitUserSelect: 'none' }}>
+      <span className="tabular-nums select-none message-time-badge" style={{ color: badgeColor, fontSize: orbitFs(11), display: 'inline-flex', alignItems: 'center', lineHeight: 1, userSelect: 'none', WebkitUserSelect: 'none' }}>
         {isPinned && (
-          <CustomPinIcon size={12} style={{ color: mIsOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--accent-text, var(--accent-color, #7C3AED))', userSelect: 'none' }} className="flex-shrink-0 select-none" />
+          <CustomPinIcon size={12} style={{ color: isFloating ? 'var(--text-main)' : (mIsOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--accent-text, var(--accent-color, #7C3AED))'), userSelect: 'none' }} className="flex-shrink-0 select-none" />
         )}
         {m.isEdited && (
           <span style={{ marginRight: '4px', opacity: 0.75, fontSize: orbitFs(10), fontStyle: 'italic', userSelect: 'none', WebkitUserSelect: 'none' }}>
@@ -284,7 +294,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                   : 'sent'
               }
               isOwn={mIsOwn}
-              color={mIsOwn ? 'var(--bubble-own-text, #ffffff)' : undefined}
+              color={iconColor}
               onRetry={isFailed && handleRetryMessage ? () => handleRetryMessage(m.id || index) : undefined}
             />
           </span>
@@ -393,13 +403,14 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
         };
       });
 
+      const cleanGroupCaption = m.text ? m.text.replace(/^\[(?:Photo|GIF|Sticker|Video)\]\s*(https?:\/\/[^\s]+)?/i, '').trim() : '';
       return (
         <TelegramAlbumGrid
           chatId={activeChatId || undefined}
           items={itemsToRender}
           sharedSecret={sharedSecret || undefined}
           msg={m}
-          timeNode={timeBadge(m, isMessagePinned(m))}
+          timeNode={timeBadge(m, isMessagePinned(m), !cleanGroupCaption)}
           customRadius={cRadius}
           isOwn={mIsOwn}
           onMediaClick={(tileIdx) => {
@@ -996,16 +1007,12 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                     />
                   )}
                   <div
-                    className="absolute select-none tabular-nums opacity-0 group-hover:opacity-100 transition-opacity duration-150 message-time-badge"
+                    className="absolute select-none tabular-nums opacity-0 group-hover:opacity-100 transition-opacity duration-150 message-time-badge tg-media-time-pill"
                     style={{
                       position: 'absolute',
                       bottom: '15px',
                       left: isOwn ? '-105px' : undefined,
                       right: !isOwn ? '-105px' : undefined,
-                      backgroundColor: '#18191d',
-                      borderRadius: '9999px',
-                      padding: '3px 8px',
-                      color: 'rgba(255, 255, 255, 0.95)',
                       fontSize: '11px',
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -1032,6 +1039,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                               : (msg.status || 'sent')
                           }
                           isOwn={isOwn}
+                          color="var(--text-main)"
                           onRetry={(msg.status === 'failed' || msg.status === 'error') && handleRetryMessage ? () => handleRetryMessage(msg.id || index) : undefined}
                         />
                       </span>
@@ -1076,7 +1084,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                     if (msg.status === 'sent' || msg.status === 'delivered' || msg.status === 'read') return;
                     cancelActiveMediaUpload((msg as any).chatId || (msg as any).chat_id || activeChatId, msg.id);
                   }}
-                  timeNode={!(msg.text?.trim() && msg.text.trim().replace(/^\[(?:Photo|GIF|Sticker|Video)\]\s*https?:\/\/[^\s]+$/i, '').trim()) ? timeBadge(msg, isMessagePinned(msg)) : undefined}
+                  timeNode={!(msg.text?.trim() && msg.text.trim().replace(/^\[(?:Photo|GIF|Sticker|Video)\]\s*https?:\/\/[^\s]+$/i, '').trim()) ? timeBadge(msg, isMessagePinned(msg), true) : undefined}
                   onClick={() => openMediaViewer(media.url!, msg.id)}
                   onContextMenu={(e: React.MouseEvent) => handleContextMenu(e, msg, isOwn)}
                 />
@@ -1118,7 +1126,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                     if (msg.status === 'sent' || msg.status === 'delivered' || msg.status === 'read') return;
                     cancelActiveMediaUpload((msg as any).chatId || (msg as any).chat_id || activeChatId, msg.id);
                   }}
-                  timeNode={!(msg.text?.trim() && msg.text.trim().replace(/^\[(?:Photo|GIF|Sticker|Video)\]\s*https?:\/\/[^\s]+$/i, '').trim()) ? timeBadge(msg, isMessagePinned(msg)) : undefined}
+                  timeNode={!(msg.text?.trim() && msg.text.trim().replace(/^\[(?:Photo|GIF|Sticker|Video)\]\s*https?:\/\/[^\s]+$/i, '').trim()) ? timeBadge(msg, isMessagePinned(msg), true) : undefined}
                   onClick={() => openMediaViewer(media.url!, msg.id)}
                   onContextMenu={(e: React.MouseEvent) => handleContextMenu(e, msg, isOwn)}
                 />

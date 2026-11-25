@@ -225,14 +225,11 @@ export const SmartGifPlayer = memo(({
 
       {timeNode && (
         <div
+          className="tg-media-time-pill"
           style={{
             position: 'absolute',
             bottom: '8px',
             right: '8px',
-            borderRadius: '9999px',
-            backgroundColor: '#18191d',
-            padding: '3px 8px',
-            color: '#ffffff',
             fontSize: '11px',
             display: 'inline-flex',
             alignItems: 'center',
@@ -240,7 +237,6 @@ export const SmartGifPlayer = memo(({
             zIndex: 4,
             pointerEvents: 'none',
             userSelect: 'none',
-            boxShadow: '0 1px 4px rgba(0, 0, 0, 0.4)',
           }}
         >
           {timeNode}

@@ -614,17 +614,13 @@ export const EncryptedMedia = memo(({
 
       {timeNode && (
         <div
-          className="opacity-0 group-hover:opacity-100 transition-opacity duration-150"
+          className="opacity-0 group-hover:opacity-100 transition-opacity duration-150 tg-media-time-pill"
           style={{
             position: 'absolute',
             bottom: '10px',
             right: '8px',
-            borderRadius: '9999px',
-            backgroundColor: 'rgba(24, 25, 29, 0.75)',
-            padding: '3px 8px',
             height: '22px',
             boxSizing: 'border-box',
-            color: timeColor,
             fontSize: orbitFs(11),
             display: 'inline-flex',
             alignItems: 'center',
@@ -632,7 +628,6 @@ export const EncryptedMedia = memo(({
             zIndex: 4,
             pointerEvents: 'none',
             userSelect: 'none',
-            boxShadow: '0 1px 4px rgba(0, 0, 0, 0.4)',
           }}
         >
           {timeNode}

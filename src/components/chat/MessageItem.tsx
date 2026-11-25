@@ -103,7 +103,7 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
         className="tabular-nums select-none message-time-badge"
         style={{
           color: isStickerEmoji
-            ? 'rgba(255, 255, 255, 0.95)'
+            ? 'var(--text-main)'
             : isOwn
             ? 'color-mix(in srgb, var(--bubble-own-text, #ffffff) 88%, transparent)'
             : 'var(--text-dim)',
@@ -149,7 +149,7 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                   : 'sent'
               }
               isOwn={isOwn}
-              color={isStickerEmoji ? '#ffffff' : isOwn ? 'var(--bubble-own-text, #ffffff)' : undefined}
+              color={isStickerEmoji ? 'var(--text-main)' : isOwn ? 'var(--bubble-own-text, #ffffff)' : undefined}
               onRetry={(msg.status === 'failed' || msg.status === 'error') && onRetry ? () => onRetry(msg.id || '') : undefined}
             />
           </span>
@@ -404,16 +404,12 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                   )}
 
                   <div
-                    className="absolute select-none tabular-nums opacity-0 group-hover:opacity-100 group-[.selected]:opacity-100 group-active:opacity-100 transition-opacity duration-150 message-time-badge"
+                    className="absolute select-none tabular-nums opacity-0 group-hover:opacity-100 group-[.selected]:opacity-100 group-active:opacity-100 transition-opacity duration-150 message-time-badge tg-media-time-pill"
                     style={{
                       position: 'absolute',
                       bottom: isSingleEmoji ? '15px' : '10px',
                       right: isOwn ? 'calc(100% + 10px)' : undefined,
                       left: !isOwn ? 'calc(100% + 10px)' : undefined,
-                      backgroundColor: '#18191d',
-                      borderRadius: '9999px',
-                      padding: '3px 8px',
-                      color: 'rgba(255, 255, 255, 0.95)',
                       fontSize: '11px',
                       display: 'inline-flex',
                       alignItems: 'center',

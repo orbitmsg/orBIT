@@ -679,7 +679,9 @@ a:hover {
 }
 
 .scroll-btn {
-  background-color: #212121 !important;
+  background-color: var(--tg-menu-bg, rgba(33, 33, 33, 0.72)) !important;
+  backdrop-filter: var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4);
+  -webkit-backdrop-filter: var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4);
   border: none !important;
   outline: none !important;
   opacity: 0;
@@ -697,14 +699,28 @@ a:hover {
 }
 
 .scroll-btn.visible:hover {
-  background-color: #212121 !important;
-  filter: brightness(1.15);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35) !important;
+  background-color: var(--tg-menu-bg, rgba(33, 33, 33, 0.72)) !important;
+  filter: brightness(1.06);
+  box-shadow: var(--tg-menu-shadow, 0 6px 18px rgba(0, 0, 0, 0.35)) !important;
 }
 
 .scroll-btn.visible:active {
   transform: translateY(0) scale(0.96) !important;
   filter: brightness(0.96);
+}
+
+.tg-media-time-pill {
+  background-color: var(--tg-menu-bg, rgba(33, 33, 33, 0.72)) !important;
+  backdrop-filter: var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4);
+  -webkit-backdrop-filter: var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4);
+  box-shadow: var(--tg-menu-shadow, 0 2px 8px rgba(0, 0, 0, 0.22));
+  color: var(--text-main) !important;
+  border-radius: 9999px;
+  padding: 3px 6px 3px 11px !important;
+}
+
+.tg-media-time-pill .message-time-badge {
+  color: var(--text-main) !important;
 }
 
 .m3-switch-root {

@@ -921,18 +921,13 @@ export const TelegramAlbumGrid = memo(({
         })}
         {!hasCaption && timeNode && (
           <div
-            className="absolute bottom-2.5 right-2 flex items-center justify-center z-[4] pointer-events-none select-none opacity-0 group-hover:opacity-100 transition-opacity duration-150"
+            className="absolute bottom-2.5 right-2 flex items-center justify-center z-[4] pointer-events-none select-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 tg-media-time-pill"
             style={{
-              padding: '3px 8px',
               height: '22px',
               boxSizing: 'border-box',
-              borderRadius: '9999px',
-              backgroundColor: 'rgba(24, 25, 29, 0.75)',
-              color: isOwn ? 'rgba(255, 255, 255, 0.9)' : 'var(--text-dim)',
               lineHeight: 1,
               userSelect: 'none',
               WebkitUserSelect: 'none',
-              boxShadow: '0 1px 4px rgba(0, 0, 0, 0.4)',
             }}
           >
             {timeNode}

@@ -35,7 +35,7 @@ export const ChatScrollToBottomButton: React.FC<ChatScrollToBottomButtonProps> =
         WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
         color: 'var(--text-main)',
         boxShadow: 'var(--tg-menu-shadow, 0 4px 18px rgba(0, 0, 0, 0.32))',
-        border: '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
+        border: 'none',
         outline: 'none',
         cursor: 'pointer',
         display: 'flex',

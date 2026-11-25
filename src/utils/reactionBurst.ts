@@ -2,6 +2,34 @@ import lottie, { AnimationItem } from 'lottie-web';
 import bezierEasing, { EasingFn } from './bezierEasing';
 import { resolveStaticEmojiSource } from '../components/chat/AnimatedEmoji';
 import { getBakedSprite, getCachedWebp } from '../services/tgsSpriteCache';
+import { loadAnimatedEmoji, getPreloadedEmoji } from '../services/animatedEmojiManager';
+import emojiEffectsMapJson from '../lib/emoji-effects-map.json';
+
+const EMOJI_EFFECTS_MAP = emojiEffectsMapJson as Record<string, string>;
+const EMOJI_EFFECTS_STRIPPED = new Map<string, string>();
+for (const [k, v] of Object.entries(EMOJI_EFFECTS_MAP)) {
+  EMOJI_EFFECTS_STRIPPED.set(k, v);
+  const stripped = k.replace(/[\uFE0E\uFE0F]/g, '');
+  if (stripped && !EMOJI_EFFECTS_STRIPPED.has(stripped)) {
+    EMOJI_EFFECTS_STRIPPED.set(stripped, v);
+  }
+}
+
+const EFFECT_ALIASES: Record<string, string> = {
+  '♥️': '❤',
+  '❤️': '❤',
+  '❤️‍🔥': '❤‍🔥',
+};
+
+function getOfficialEffectTgsUrl(emoji: string): string | null {
+  if (!emoji) return null;
+  const aliased = EFFECT_ALIASES[emoji] || emoji;
+  const file =
+    EMOJI_EFFECTS_STRIPPED.get(aliased) ||
+    EMOJI_EFFECTS_STRIPPED.get(aliased.replace(/[\uFE0E\uFE0F]/g, ''));
+  if (!file) return null;
+  return `/assets/emoji-effects/${file}`;
+}
 
 type Vec3 = [number, number, number];
 
@@ -145,55 +173,44 @@ function computeLayerTransforms(layer: GenericLayer): ComputedFrameTransform[] {
   return res;
 }
 
-const effectJsonCache = new Map<string, any>();
-const effectJsonPending = new Map<string, Promise<any>>();
+const genericJsonCache = new Map<string, any>();
 let parsedGenericPromise: Promise<ParsedReactionGeneric | null> | null = null;
 
-async function fetchEffectJson(assetName: string): Promise<any | null> {
-  if (effectJsonCache.has(assetName)) return effectJsonCache.get(assetName);
-  const pending = effectJsonPending.get(assetName);
-  if (pending) return pending;
-
-  const url = new URL(`./assets/tgs/${assetName}.json`, window.location.href).href;
-  const p = (async () => {
-    try {
-      const res = await fetch(url);
-      if (res && (res.ok || res.status === 0)) {
-        const data = await res.json();
-        effectJsonCache.set(assetName, data);
-        return data;
-      }
-    } catch {}
-    try {
-      const text = await new Promise<string>((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('GET', url, true);
-        xhr.onload = () => {
-          if ((xhr.status === 200 || xhr.status === 0) && xhr.responseText) {
-            resolve(xhr.responseText);
-          } else {
-            reject(new Error('XHR error'));
-          }
-        };
-        xhr.onerror = () => reject(new Error('XHR error'));
-        xhr.send();
-      });
-      const data = JSON.parse(text);
-      effectJsonCache.set(assetName, data);
+async function fetchGenericJson(): Promise<any | null> {
+  if (genericJsonCache.has('ReactionGeneric')) return genericJsonCache.get('ReactionGeneric');
+  const url = new URL('./assets/tgs/ReactionGeneric.json', window.location.href).href;
+  try {
+    const res = await fetch(url);
+    if (res && (res.ok || res.status === 0)) {
+      const data = await res.json();
+      genericJsonCache.set('ReactionGeneric', data);
       return data;
-    } catch {}
-    return null;
-  })().finally(() => {
-    effectJsonPending.delete(assetName);
-  });
-
-  effectJsonPending.set(assetName, p);
-  return p;
+    }
+  } catch {}
+  try {
+    const text = await new Promise<string>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', url, true);
+      xhr.onload = () => {
+        if ((xhr.status === 200 || xhr.status === 0) && xhr.responseText) {
+          resolve(xhr.responseText);
+        } else {
+          reject(new Error('XHR error'));
+        }
+      };
+      xhr.onerror = () => reject(new Error('XHR error'));
+      xhr.send();
+    });
+    const data = JSON.parse(text);
+    genericJsonCache.set('ReactionGeneric', data);
+    return data;
+  } catch {}
+  return null;
 }
 
 function getParsedReactionGeneric(): Promise<ParsedReactionGeneric | null> {
   if (parsedGenericPromise) return parsedGenericPromise;
-  parsedGenericPromise = fetchEffectJson('ReactionGeneric').then((data) => {
+  parsedGenericPromise = fetchGenericJson().then((data) => {
     if (!data || !Array.isArray(data.layers)) return null;
     const placeholders = (data.layers as GenericLayer[]).filter((l) => l.nm && l.nm.startsWith('placeholder_'));
     const layersPositions = placeholders.map((layer) => computeLayerTransforms(layer));
@@ -208,7 +225,13 @@ function getParsedReactionGeneric(): Promise<ParsedReactionGeneric | null> {
 
 export function prewarmReactionEffects(): void {
   getParsedReactionGeneric().catch(() => {});
-  fetchEffectJson('StarReactionEffect2').catch(() => {});
+  const hot = ['❤️', '👍', '🔥', '🥰', '👏', '😁', '🥳', '👻'];
+  for (const ch of hot) {
+    const tgsUrl = getOfficialEffectTgsUrl(ch);
+    if (tgsUrl && !getPreloadedEmoji(tgsUrl)) {
+      loadAnimatedEmoji(tgsUrl).catch(() => {});
+    }
+  }
 }
 
 function createEmojiBitmapCanvas(emoji: string, staticSrc: string | undefined, px: number): HTMLCanvasElement {
@@ -239,34 +262,32 @@ function createEmojiBitmapCanvas(emoji: string, staticSrc: string | undefined, p
   return c;
 }
 
-function resolveEffectAssetForEmoji(emoji: string): { lottieName: string; lottieSizeRatio: number } {
-  const party = new Set(['🎉', '🥳', '🎊', '🍾', '🎂', '🏆', '💯', '🎈']);
-  const hearts = new Set(['❤️', '♥️', '🥰', '😍', '😘', '💘', '💋', '❤️‍🔥', '💖', '💗', '💓', '💕', '💔']);
-  const stripped = emoji.replace(/[\uFE0E\uFE0F]/g, '');
-  if (party.has(emoji) || party.has(stripped)) {
-    return { lottieName: 'Congratulations', lottieSizeRatio: 1.0 };
-  }
-  if (hearts.has(emoji) || hearts.has(stripped)) {
-    return { lottieName: 'StarReactionEffect3', lottieSizeRatio: 0.78 };
-  }
-  return { lottieName: 'StarReactionEffect1', lottieSizeRatio: 0.72 };
-}
-
-function spawnLottieEffectOverlay(
+function spawnOfficialTgsEffect(
   host: HTMLElement,
-  assetName: string,
-  sizePx: number
-): Promise<void> {
-  return fetchEffectJson(assetName).then((data) => {
-    if (!data || !host.isConnected) return;
+  tgsUrl: string,
+  sizePx: number,
+  reflectX = false,
+  onDone?: () => void
+): void {
+  const load = getPreloadedEmoji(tgsUrl)
+    ? Promise.resolve(getPreloadedEmoji(tgsUrl))
+    : loadAnimatedEmoji(tgsUrl).catch(() => null);
+
+  load.then((data) => {
+    if (!data || !host.isConnected) {
+      onDone?.();
+      return;
+    }
+
     const wrap = document.createElement('div');
     wrap.style.position = 'absolute';
-    wrap.style.left = '50%';
-    wrap.style.top = '50%';
+    wrap.style.inset = '0';
     wrap.style.width = `${sizePx}px`;
     wrap.style.height = `${sizePx}px`;
-    wrap.style.transform = 'translate(-50%, -50%)';
     wrap.style.pointerEvents = 'none';
+    if (reflectX) {
+      wrap.style.transform = 'scaleX(-1)';
+    }
     host.appendChild(wrap);
 
     let anim: AnimationItem | null = null;
@@ -286,6 +307,7 @@ function spawnLottieEffectOverlay(
       anim.setSubframe(true);
     } catch {
       wrap.remove();
+      onDone?.();
       return;
     }
 
@@ -301,10 +323,11 @@ function spawnLottieEffectOverlay(
         anim = null;
       }
       wrap.remove();
+      onDone?.();
     };
 
     anim.addEventListener('complete', cleanup);
-    setTimeout(cleanup, 3200);
+    setTimeout(cleanup, 3500);
   });
 }
 
@@ -313,11 +336,12 @@ function playGenericEffectCanvas(
   emoji: string,
   canvasSize: number,
   copyBaseSize: number,
-  reflectX: boolean
+  reflectX: boolean,
+  onDone?: () => void
 ): void {
   const staticSrc = resolveStaticEmojiSource(undefined, undefined, undefined, emoji);
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  let sourceCanvas = createEmojiBitmapCanvas(emoji, staticSrc, Math.round(copyBaseSize * dpr * 1.4));
+  const sourceCanvas = createEmojiBitmapCanvas(emoji, staticSrc, Math.round(copyBaseSize * dpr * 1.4));
 
   if (staticSrc) {
     getCachedWebp(staticSrc, () => {
@@ -333,7 +357,10 @@ function playGenericEffectCanvas(
   }
 
   getParsedReactionGeneric().then((parsed) => {
-    if (!parsed || !host.isConnected) return;
+    if (!parsed || !host.isConnected) {
+      onDone?.();
+      return;
+    }
 
     const canvas = document.createElement('canvas');
     const pxSize = Math.round(canvasSize * dpr);
@@ -352,6 +379,7 @@ function playGenericEffectCanvas(
     const ctx = canvas.getContext('2d');
     if (!ctx) {
       canvas.remove();
+      onDone?.();
       return;
     }
     ctx.imageSmoothingEnabled = true;
@@ -362,10 +390,19 @@ function playGenericEffectCanvas(
     const startTime = performance.now();
     const durationMs = (parsed.op / parsed.fr) * 1000;
     let rafId: number | null = null;
+    let finished = false;
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      canvas.remove();
+      onDone?.();
+    };
 
     const renderStep = (now: number) => {
       if (!host.isConnected || !canvas.isConnected) {
-        canvas.remove();
+        finish();
         return;
       }
       const elapsed = now - startTime;
@@ -421,15 +458,12 @@ function playGenericEffectCanvas(
       if (elapsed < durationMs) {
         rafId = requestAnimationFrame(renderStep);
       } else {
-        canvas.remove();
+        finish();
       }
     };
 
     rafId = requestAnimationFrame(renderStep);
-    setTimeout(() => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      canvas.remove();
-    }, durationMs + 400);
+    setTimeout(finish, durationMs + 400);
   });
 }
 
@@ -458,7 +492,8 @@ export function playReactionBurst(
   let cx = point?.x ?? 0;
   let cy = point?.y ?? 0;
   if (targetEl) {
-    const rect = targetEl.getBoundingClientRect();
+    const iconTarget = (targetEl.firstElementChild as HTMLElement | null) || targetEl;
+    const rect = iconTarget.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
       cx = rect.left + rect.width / 2;
       cy = rect.top + rect.height / 2;
@@ -469,7 +504,8 @@ export function playReactionBurst(
     cy = window.innerHeight / 2;
   }
 
-  const effectSize = 240;
+  const officialUrl = getOfficialEffectTgsUrl(emoji);
+  const effectSize = officialUrl ? 84 : 100;
   const host = document.createElement('div');
   host.style.position = 'fixed';
   host.style.left = `${Math.round(cx - effectSize / 2)}px`;
@@ -479,12 +515,13 @@ export function playReactionBurst(
   host.style.pointerEvents = 'none';
   getOrCreateOverlayRoot().appendChild(host);
 
-  playGenericEffectCanvas(host, emoji, effectSize, 22, isOwn);
-  spawnLottieEffectOverlay(host, 'StarReactionEffect2', 112);
+  const removeHost = () => host.remove();
 
-  setTimeout(() => {
-    host.remove();
-  }, 2200);
+  if (officialUrl) {
+    spawnOfficialTgsEffect(host, officialUrl, effectSize, false, removeHost);
+  } else {
+    playGenericEffectCanvas(host, emoji, effectSize, 26, isOwn, removeHost);
+  }
 }
 
 const activeSingleEmojiHosts = new WeakMap<HTMLElement, number>();
@@ -504,11 +541,11 @@ export function playSingleEmojiEffect(
     targetEl.animate(
       [
         { transform: 'scale(1)' },
-        { transform: 'scale(1.16)' },
-        { transform: 'scale(0.94)' },
+        { transform: 'scale(1.12)' },
+        { transform: 'scale(0.95)' },
         { transform: 'scale(1)' },
       ],
-      { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
     );
   } catch {}
 
@@ -518,8 +555,9 @@ export function playSingleEmojiEffect(
     return;
   }
 
-  const effectSize = 340;
-  const cx = isOwn ? rect.left + rect.width * 0.15 : rect.left + rect.width * 0.85;
+  const officialUrl = getOfficialEffectTgsUrl(emoji);
+  const effectSize = officialUrl ? 340 : 220;
+  const cx = isOwn ? rect.left + rect.width * 0.2 : rect.left + rect.width * 0.8;
   const cy = rect.top + rect.height / 2;
 
   const host = document.createElement('div');
@@ -531,16 +569,18 @@ export function playSingleEmojiEffect(
   host.style.pointerEvents = 'none';
   getOrCreateOverlayRoot().appendChild(host);
 
-  const { lottieName, lottieSizeRatio } = resolveEffectAssetForEmoji(emoji);
-  playGenericEffectCanvas(host, emoji, effectSize, 32, isOwn);
-  spawnLottieEffectOverlay(host, lottieName, Math.round(effectSize * lottieSizeRatio));
-
-  setTimeout(() => {
+  const cleanup = () => {
     host.remove();
     const cur = activeSingleEmojiHosts.get(targetEl) || 0;
     if (cur <= 1) activeSingleEmojiHosts.delete(targetEl);
     else activeSingleEmojiHosts.set(targetEl, cur - 1);
-  }, 3300);
+  };
+
+  if (officialUrl) {
+    spawnOfficialTgsEffect(host, officialUrl, effectSize, isOwn, cleanup);
+  } else {
+    playGenericEffectCanvas(host, emoji, effectSize, 42, isOwn, cleanup);
+  }
 }
 
 export function playTelegramReactionFlight(
@@ -551,9 +591,10 @@ export function playTelegramReactionFlight(
 ): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
+  const iconEl = (targetEl?.firstElementChild as HTMLElement | null) || targetEl;
   let toRect = { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 28, height: 28 };
-  if (targetEl) {
-    const r = targetEl.getBoundingClientRect();
+  if (iconEl) {
+    const r = iconEl.getBoundingClientRect();
     if (r.width > 0 && r.height > 0) {
       toRect = { left: r.left, top: r.top, width: r.width, height: r.height };
     }

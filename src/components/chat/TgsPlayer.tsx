@@ -6,6 +6,7 @@ import {
   loadAnimatedEmoji,
   getPreloadedEmoji,
   clearAnimatedEmojiCache,
+  pruneAnimatedEmojiCache,
 } from '../../services/animatedEmojiManager';
 
 interface TgsPlayerProps {
@@ -21,6 +22,7 @@ interface TgsPlayerProps {
   syncId?: string;
   staticOnly?: boolean;
   renderer?: 'canvas' | 'svg';
+  playbackPriority?: number;
   placeholderChar?: string;
   onClick?: (e: React.MouseEvent<HTMLDivElement>) => void;
 }
@@ -53,7 +55,7 @@ if (typeof document !== 'undefined') {
         hiddenCacheClearTimer = setTimeout(() => {
           hiddenCacheClearTimer = null;
           if (document.hidden) {
-            clearTgsCache();
+            pruneAnimatedEmojiCache(400);
           }
         }, 180000);
       }
@@ -300,6 +302,7 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
   syncId,
   staticOnly = false,
   renderer = 'svg',
+  playbackPriority,
   placeholderChar,
   onClick,
 }) => {
@@ -325,6 +328,8 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
 
   const syncIdRef = useRef(syncId);
   syncIdRef.current = syncId;
+  const playbackPriorityRef = useRef(playbackPriority);
+  playbackPriorityRef.current = playbackPriority;
   const isHoveredRef = useRef(false);
   const isIntersectingRef = useRef(false);
   const isReadyRef = useRef(false);
@@ -373,7 +378,9 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
       return;
     }
 
-    const priority = explicitPlaying === true || isHovered ? 2 : 1;
+    const priority = playbackPriorityRef.current !== undefined
+      ? playbackPriorityRef.current
+      : (explicitPlaying === true || isHovered ? 2 : 1);
 
     playbackCoordinator.requestPlayback({
       id: playerIdRef.current,
@@ -529,14 +536,20 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
           loop,
           autoplay: false,
           animationData: animData,
-          rendererSettings: {
-            preserveAspectRatio: 'xMidYMid meet',
-            progressiveLoad: false,
-            hideOnTransparent: true,
-          },
+          rendererSettings: renderer === 'canvas'
+            ? {
+                preserveAspectRatio: 'xMidYMid meet',
+                clearCanvas: true,
+                progressiveLoad: false,
+              }
+            : {
+                preserveAspectRatio: 'xMidYMid meet',
+                progressiveLoad: false,
+                hideOnTransparent: true,
+              },
         });
 
-        anim.setSubframe(true);
+        anim.setSubframe(renderer !== 'canvas');
 
         const handleReady = () => {
           if (isReadyRef.current) return;

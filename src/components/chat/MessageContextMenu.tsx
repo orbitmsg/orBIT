@@ -1,21 +1,14 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import {
-  allEmojis,
-  searchEmojis,
-  getEmojiByChar,
-} from '../../lib/emoji-data';
-import { AnimatedEmoji, resolveStaticEmojiSource } from './AnimatedEmoji';
-import { ReactionGridCanvas, preloadReactionImages, toAbsoluteUrl, type ReactionCanvasItem } from './ReactionGridCanvas';
-import {
-  getAnimatedEmojis,
-  searchAnimatedEmojis,
-  getAnimatedEmojiByChar,
-  getAnimatedEmojiById,
-} from '../../lib/animated-emojis';
+import { AnimatedEmoji, preloadStaticEmojiImages, resolveStaticEmojiSource } from './AnimatedEmoji';
+import { getAnimatedEmojiByChar } from '../../lib/animated-emojis';
+import { batchPreloadAnimatedEmojis } from '../../services/animatedEmojiManager';
+import { useChatStore } from '../../store/useChatStore';
 export { DEFAULT_QUICK_REACTIONS, QUICK_REACTIONS } from '../../services/reactionHistory';
 import {
+  CURATED_REACTIONS,
+  normalizeReactionChar,
   resolveToChar,
   initReactionHistory,
   getAllFrequentReactionsSync,
@@ -205,6 +198,9 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
   isOwn = false,
 }) => {
   const { t } = useTranslation();
+  const emojiAutoplayChat = useChatStore((s) => s.emojiAutoplayChat);
+  const chatElementAnimations = useChatStore((s) => s.chatElementAnimations);
+  const isEmojiAnimationEnabled = Boolean(emojiAutoplayChat && chatElementAnimations !== false);
 
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -212,26 +208,26 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
   const [recentEmojis, setRecentEmojis] = useState<string[]>(() => getAllFrequentReactionsSync());
 
   useEffect(() => {
-    const warmReactions = (chars: string[]) => {
-      const urls: string[] = [];
-      for (const raw of chars.slice(0, 14)) {
-        const ch = resolveToChar(raw);
-        const src = resolveStaticEmojiSource(undefined, undefined, undefined, ch);
-        if (src) urls.push(toAbsoluteUrl(src));
+    const tgsUrls: string[] = [];
+    const webpUrls: string[] = [];
+    for (const ch of CURATED_REACTIONS) {
+      const anim = getAnimatedEmojiByChar(ch);
+      if (anim) {
+        tgsUrls.push(anim.path || `/stickers/RestrictedEmoji_tgs/${anim.file}`);
       }
-      const topCatalog = getAnimatedEmojis().slice(0, 35);
-      for (const item of topCatalog) {
-        const src = resolveStaticEmojiSource(item.path, item.file, item.id, item.char);
-        if (src) urls.push(toAbsoluteUrl(src));
+      const staticSrc = resolveStaticEmojiSource(anim?.path, anim?.file, anim?.id, ch);
+      if (staticSrc) {
+        webpUrls.push(staticSrc);
       }
-      if (urls.length > 0) {
-        preloadReactionImages(urls);
-      }
-    };
-    warmReactions(getAllFrequentReactionsSync());
+    }
+    if (webpUrls.length > 0) {
+      preloadStaticEmojiImages(webpUrls);
+    }
+    if (tgsUrls.length > 0) {
+      batchPreloadAnimatedEmojis(tgsUrls);
+    }
     initReactionHistory().then((list) => {
       setRecentEmojis(list);
-      warmReactions(list);
     });
     return subscribeReactionHistory((list) => {
       setRecentEmojis(list);
@@ -268,77 +264,55 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
     }
   }, [isExpanded]);
 
-  const allEmojisList = useMemo(() => {
-    if (!isExpanded) return [];
-    if (searchQuery.trim()) {
-      const animResults = searchAnimatedEmojis(searchQuery);
-      const staticResults = searchEmojis(searchQuery);
-      const searchList: { id: string; char: string }[] = [];
-      const searchSeen = new Set<string>();
-      for (const a of animResults) {
-        if (!searchSeen.has(a.id) && !searchSeen.has(a.char)) {
-          searchSeen.add(a.id);
-          searchSeen.add(a.char);
-          searchList.push({ id: a.id, char: a.char });
-        }
-      }
-      for (const s of staticResults) {
-        if (!searchSeen.has(s.id) && !searchSeen.has(s.char)) {
-          searchSeen.add(s.id);
-          searchSeen.add(s.char);
-          searchList.push({ id: s.id, char: s.char });
-        }
-      }
-      return searchList;
-    }
-    const list: { id: string; char: string }[] = [];
+  const reactionItems = useMemo(() => {
+    const list: { id: string; char: string; name?: string; keywords?: string[] }[] = [];
+    const seen = new Set<string>();
+    const addChar = (raw: string) => {
+      const ch = normalizeReactionChar(resolveToChar(raw));
+      if (!ch || seen.has(ch)) return;
+      seen.add(ch);
+      const anim = getAnimatedEmojiByChar(ch);
+      list.push({
+        id: anim?.id || ch,
+        char: ch,
+        name: anim?.name,
+        keywords: anim?.keywords,
+      });
+    };
+
+    for (const r of recentEmojis) addChar(r);
+    for (const c of CURATED_REACTIONS) addChar(c);
+
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((item) => {
+      if (item.char === q) return true;
+      if (item.name && item.name.toLowerCase().includes(q)) return true;
+      if (item.keywords && item.keywords.some((kw) => kw.toLowerCase().includes(q))) return true;
+      return false;
+    });
+  }, [recentEmojis, searchQuery]);
+
+  const quickBarEmojis = useMemo(() => {
+    const picked: string[] = [];
     const seen = new Set<string>();
     for (const raw of recentEmojis) {
-      const char = resolveToChar(raw);
-      const anim = getAnimatedEmojiByChar(char) || getAnimatedEmojiById(raw);
-      if (anim && !seen.has(anim.id)) {
-        seen.add(anim.id);
-        seen.add(anim.char);
-        list.push({ id: anim.id, char: anim.char });
-      } else {
-        const em = getEmojiByChar(char) || getEmojiByChar(raw);
-        if (em && !seen.has(em.id)) {
-          seen.add(em.id);
-          seen.add(em.char);
-          list.push({ id: em.id, char: em.char });
-        }
+      const ch = normalizeReactionChar(resolveToChar(raw));
+      if (ch && !seen.has(ch)) {
+        seen.add(ch);
+        picked.push(ch);
+        if (picked.length >= 7) break;
       }
     }
-    const animatedCatalog = getAnimatedEmojis();
-    for (const item of animatedCatalog) {
-      if (!seen.has(item.id) && !seen.has(item.char)) {
-        seen.add(item.id);
-        seen.add(item.char);
-        list.push({ id: item.id, char: item.char });
+    for (const c of CURATED_REACTIONS) {
+      if (picked.length >= 7) break;
+      if (!seen.has(c)) {
+        seen.add(c);
+        picked.push(c);
       }
     }
-    for (const em of allEmojis) {
-      if (!seen.has(em.id) && !seen.has(em.char)) {
-        seen.add(em.id);
-        seen.add(em.char);
-        list.push({ id: em.id, char: em.char });
-      }
-    }
-    return list;
-  }, [isExpanded, searchQuery, recentEmojis]);
-
-  const canvasItems: ReactionCanvasItem[] = useMemo(() => {
-    if (!isExpanded) return [];
-
-    return allEmojisList.map((emoji) => {
-      const rawStatic = resolveStaticEmojiSource(undefined, undefined, emoji.id, emoji.char) || '';
-      return {
-        id: emoji.id,
-        char: emoji.char,
-        webpUrl: rawStatic ? toAbsoluteUrl(rawStatic) : '',
-      };
-    });
-  }, [isExpanded, allEmojisList]);
+    return picked;
+  }, [recentEmojis]);
 
   return (
     <div className="relative select-none" style={{ width: '296px' }}>
@@ -374,11 +348,9 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                 transition={{ duration: 0.2 }}
                 className="flex items-center gap-[2px] h-full"
               >
-                {recentEmojis.slice(0, 7).map((emoji) => {
-                  const resolvedChar = resolveToChar(emoji);
-                  return (
+                {quickBarEmojis.map((resolvedChar) => (
                     <button
-                      key={emoji}
+                      key={resolvedChar}
                       type="button"
                       onMouseDown={(e) => e.stopPropagation()}
                       onClick={(e) => handleSelect(resolvedChar, e)}
@@ -399,16 +371,17 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
                         <AnimatedEmoji
                           emoji={resolvedChar}
                           size={28}
-                          autoplay={false}
-                          loop={false}
+                          autoplay={isEmojiAnimationEnabled}
+                          loop={true}
                           playOnHover={false}
-                          staticOnly={true}
+                          staticOnly={!isEmojiAnimationEnabled}
+                          renderer="canvas"
+                          playbackPriority={2}
                           fallback={<span className="emoji-font" style={{ fontSize: '24px', lineHeight: 1 }}>{resolvedChar}</span>}
                         />
                       </span>
                     </button>
-                  );
-                })}
+                ))}
               </motion.div>
             ) : (
               <motion.div
@@ -480,15 +453,42 @@ export const QuickReactionHeader: React.FC<QuickReactionHeaderProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className="flex-1 w-full overflow-hidden relative z-[1]"
+            className="flex-1 w-full overflow-y-auto overflow-x-hidden custom-scrollbar relative z-[1] px-2 py-2"
             style={{ height: expandedHeight - 44 }}
           >
-            <ReactionGridCanvas
-              width={296}
-              height={expandedHeight - 44}
-              items={canvasItems}
-              onSelectItem={handleSelect}
-            />
+            <div className="grid grid-cols-7 gap-y-0.5">
+              {reactionItems.map((item) => (
+                <button
+                  key={item.char}
+                  type="button"
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => handleSelect(item.char, e)}
+                  aria-label={item.name || item.char}
+                  className="flex items-center justify-center w-[40px] h-[40px] rounded-[10px] cursor-pointer transition-transform duration-150 ease-out hover:scale-115 active:scale-95 bg-transparent border-0 p-0 select-none"
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.backgroundColor = 'var(--surface-hover, rgba(255, 255, 255, 0.12))';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.backgroundColor = 'transparent';
+                  }}
+                >
+                  <span className="pointer-events-none flex items-center justify-center select-none" style={{ width: '28px', height: '28px' }}>
+                    <AnimatedEmoji
+                      emoji={item.char}
+                      id={item.id}
+                      size={28}
+                      autoplay={isEmojiAnimationEnabled}
+                      loop={true}
+                      playOnHover={false}
+                      staticOnly={!isEmojiAnimationEnabled}
+                      renderer="canvas"
+                      playbackPriority={2}
+                      fallback={<span className="emoji-font" style={{ fontSize: '22px', lineHeight: 1 }}>{item.char}</span>}
+                    />
+                  </span>
+                </button>
+              ))}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -706,7 +706,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
           onCloseMenu={close}
           isExpanded={isExpanded}
           setIsExpanded={setIsExpanded}
-          expandedHeight={320}
+          expandedHeight={300}
           isOwn={menu.isOwn}
         />
       </div>

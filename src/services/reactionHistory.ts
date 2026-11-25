@@ -2,8 +2,33 @@ import { sqliteStorage } from './sqliteStorage';
 import { getAnimatedEmojiByChar, getAnimatedEmojiById } from '../lib/animated-emojis';
 import { getEmojiByChar } from '../lib/emoji-data';
 
-export const DEFAULT_QUICK_REACTIONS: string[] = ['❤️', '👍', '🔥', '🥰', '👏', '😁', '🎉'];
+export const DEFAULT_QUICK_REACTIONS: string[] = ['❤️', '👍', '🔥', '🥰', '👏', '😁', '🥳'];
 export const QUICK_REACTIONS = DEFAULT_QUICK_REACTIONS;
+
+export const CURATED_REACTIONS: string[] = [
+  '❤️', '👍', '👎', '🔥', '🥰', '👏', '😁',
+  '🥳', '🤯', '😱', '🤬', '😢', '🤩', '🤮',
+  '💩', '🙏', '👌', '🕊', '🤡', '🥱', '🥴',
+  '😍', '🐳', '❤️‍🔥', '🌚', '💯', '🤣', '⚡',
+  '🏆', '💔', '🤨', '😐', '🍾', '😈', '😴',
+  '😭', '🤓', '👻', '👀', '🙈', '😇', '🤝',
+];
+
+const CURATED_BY_STRIPPED = new Map<string, string>();
+for (const c of CURATED_REACTIONS) {
+  CURATED_BY_STRIPPED.set(c, c);
+  CURATED_BY_STRIPPED.set(c.replace(/[\uFE0E\uFE0F]/g, ''), c);
+}
+
+const LEGACY_REACTION_MAP: Record<string, string> = {
+  '🎉': '🥳',
+};
+
+export const normalizeReactionChar = (char: string): string | null => {
+  if (!char) return null;
+  const mapped = LEGACY_REACTION_MAP[char] || char;
+  return CURATED_BY_STRIPPED.get(mapped) || CURATED_BY_STRIPPED.get(mapped.replace(/[\uFE0E\uFE0F]/g, '')) || null;
+};
 
 const REACTION_FREQUENCY_KEY = 'orbita_reaction_frequency_v2';
 const LEGACY_FREQUENT_KEY = 'orbita-frequent-reactions';
@@ -26,7 +51,7 @@ export const resolveToChar = (item: string): string => {
 };
 
 let usageMapCache: Record<string, ReactionUsageEntry> = {};
-let frequentListCache: string[] = [...DEFAULT_QUICK_REACTIONS];
+let frequentListCache: string[] = [...CURATED_REACTIONS];
 let isLoaded = false;
 let loadPromise: Promise<string[]> | null = null;
 const listeners = new Set<(list: string[]) => void>();
@@ -34,15 +59,15 @@ const listeners = new Set<(list: string[]) => void>();
 const buildFrequentList = (map: Record<string, ReactionUsageEntry>): string[] => {
   const sortedUserEmojis = Object.entries(map)
     .sort((a, b) => b[1].count - a[1].count || b[1].lastUsed - a[1].lastUsed)
-    .map(([char]) => char)
-    .filter(Boolean);
+    .map(([char]) => normalizeReactionChar(resolveToChar(char)))
+    .filter((c): c is string => Boolean(c));
 
   const merged = [
     ...sortedUserEmojis,
-    ...DEFAULT_QUICK_REACTIONS,
+    ...CURATED_REACTIONS,
   ];
 
-  return Array.from(new Set(merged)).slice(0, 36);
+  return Array.from(new Set(merged)).slice(0, CURATED_REACTIONS.length);
 };
 
 export const initReactionHistory = async (): Promise<string[]> => {
@@ -78,7 +103,8 @@ export const getAllFrequentReactionsSync = (): string[] => {
 };
 
 export const recordReactionUsage = (rawEmoji: string): string[] => {
-  const char = resolveToChar(rawEmoji);
+  const resolved = resolveToChar(rawEmoji);
+  const char = normalizeReactionChar(resolved) || resolved;
   if (!char) return frequentListCache;
 
   const current = usageMapCache[char] || { count: 0, lastUsed: 0 };

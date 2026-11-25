@@ -29,8 +29,8 @@ import { optimizeAvatarUrl } from './components/common/Avatar';
 import { supabaseService } from './services/supabaseService';
 import { prewarmTgsAnimations } from './components/chat/TgsPlayer';
 import { preloadStaticEmojiImages, resolveStaticEmojiSource } from './components/chat/AnimatedEmoji';
-import { preloadReactionImages, toAbsoluteUrl } from './components/chat/ReactionGridCanvas';
-import { getAnimatedEmojis } from './lib/animated-emojis';
+import { CURATED_REACTIONS } from './services/reactionHistory';
+import { getAnimatedEmojis, getAnimatedEmojiByChar } from './lib/animated-emojis';
 
 appVisibility.init();
 
@@ -226,19 +226,29 @@ function App() {
       }
 
       try {
-        const topEmojis = getAnimatedEmojis().slice(0, 36);
+        const curatedTgs: string[] = [];
+        const curatedWebp: string[] = [];
+        for (const ch of CURATED_REACTIONS) {
+          const item = getAnimatedEmojiByChar(ch);
+          if (item) {
+            curatedTgs.push(item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`);
+          }
+          const webp = resolveStaticEmojiSource(item?.path, item?.file, item?.id, ch);
+          if (webp) curatedWebp.push(webp);
+        }
+        const topEmojis = getAnimatedEmojis().slice(0, 24);
         const topEmojiUrls = topEmojis
-          .slice(0, 24)
           .map((item) => item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`);
-        if (topEmojiUrls.length > 0) {
-          prewarmTgsAnimations(topEmojiUrls);
+        const prewarmList = Array.from(new Set([...curatedTgs, ...topEmojiUrls]));
+        if (prewarmList.length > 0) {
+          prewarmTgsAnimations(prewarmList);
         }
         const topStaticUrls = topEmojis
           .map((item) => resolveStaticEmojiSource(item.path, item.file, item.id, item.char))
           .filter((u): u is string => Boolean(u));
-        if (topStaticUrls.length > 0) {
-          preloadStaticEmojiImages(topStaticUrls);
-          preloadReactionImages(topStaticUrls.map((u) => toAbsoluteUrl(u)));
+        const combinedWebp = Array.from(new Set([...curatedWebp, ...topStaticUrls]));
+        if (combinedWebp.length > 0) {
+          preloadStaticEmojiImages(combinedWebp);
         }
       } catch {}
     };

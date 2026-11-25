@@ -253,7 +253,7 @@ export const MediaWindowView: React.FC = () => {
       <div className="w-full h-full absolute inset-0 overflow-hidden">
         {payload && payload.items && payload.items.length > 0 ? (
           <TelegramMediaViewer
-            key={`${payload.items[0]?.url || payload.items[0]?.directUrl || payload.items[0]?.id || ''}_${payload.chatId || ''}_${payload.initialIndex || 0}`}
+            key="window-media-viewer"
             isOpen={true}
             isWindowMode={true}
             items={payload.items}

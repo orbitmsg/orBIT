@@ -4953,6 +4953,20 @@ function initOrGetMediaWindow(initialPayload?: any): BrowserWindow {
   return mediaWindow;
 }
 
+let mediaWindowReadyTimeout: ReturnType<typeof setTimeout> | null = null;
+
+function showMediaWindowNow() {
+  if (mediaWindowReadyTimeout) {
+    clearTimeout(mediaWindowReadyTimeout);
+    mediaWindowReadyTimeout = null;
+  }
+  if (mediaWindow && !mediaWindow.isDestroyed()) {
+    if (mediaWindow.isMinimized()) mediaWindow.restore();
+    if (!mediaWindow.isVisible()) mediaWindow.show();
+    mediaWindow.focus();
+  }
+}
+
 function createOrShowMediaWindow(initialPayload?: any): BrowserWindow {
   if (initialPayload) {
     currentMediaPayloadCache = initialPayload;
@@ -4983,22 +4997,29 @@ function createOrShowMediaWindow(initialPayload?: any): BrowserWindow {
     }
   }
 
+  if (mediaWindowReadyTimeout) {
+    clearTimeout(mediaWindowReadyTimeout);
+    mediaWindowReadyTimeout = null;
+  }
+
   if (isExisting && !win.webContents.isLoading()) {
     if (currentMediaPayloadCache && !win.isDestroyed()) {
       win.webContents.send('orbita:media-payload', currentMediaPayloadCache);
     }
-    if (win.isMinimized()) win.restore();
-    if (!win.isVisible()) win.show();
-    win.focus();
+    if (win.isVisible()) {
+      win.focus();
+    } else {
+      mediaWindowReadyTimeout = setTimeout(showMediaWindowNow, 380);
+    }
   } else {
     win.webContents.once('did-finish-load', () => {
       if (win && !win.isDestroyed()) {
         if (currentMediaPayloadCache) {
           win.webContents.send('orbita:media-payload', currentMediaPayloadCache);
         }
-        if (win.isMinimized()) win.restore();
-        if (!win.isVisible()) win.show();
-        win.focus();
+        if (!win.isVisible()) {
+          mediaWindowReadyTimeout = setTimeout(showMediaWindowNow, 450);
+        }
       }
     });
   }
@@ -5012,15 +5033,15 @@ ipcMain.handle('orbita:open-media-window', (_event, payload?: any) => {
 });
 
 ipcMain.handle('orbita:media-window-ready', () => {
-  if (mediaWindow && !mediaWindow.isDestroyed() && !mediaWindow.isVisible()) {
-    if (mediaWindow.isMinimized()) mediaWindow.restore();
-    mediaWindow.show();
-    mediaWindow.focus();
-  }
+  showMediaWindowNow();
   return { success: true };
 });
 
 ipcMain.handle('orbita:close-media-window', () => {
+  if (mediaWindowReadyTimeout) {
+    clearTimeout(mediaWindowReadyTimeout);
+    mediaWindowReadyTimeout = null;
+  }
   if (mediaWindow && !mediaWindow.isDestroyed()) {
     saveMediaWindowState(mediaWindow, true);
     currentMediaPayloadCache = null;

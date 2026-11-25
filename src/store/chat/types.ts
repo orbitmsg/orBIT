@@ -542,6 +542,7 @@ export interface ChatState {
   messageDeleteAnimation: boolean;
   reactionSendAnimation: boolean;
   callAnimationsEnabled: boolean;
+  openMediaInSeparateWindow: boolean;
 
   setStickersAutoplayPanel: (enabled: boolean) => void;
   setStickersAutoplayChat: (enabled: boolean) => void;
@@ -553,6 +554,7 @@ export interface ChatState {
   setMessageDeleteAnimation: (enabled: boolean) => void;
   setReactionSendAnimation: (enabled: boolean) => void;
   setCallAnimationsEnabled: (enabled: boolean) => void;
+  setOpenMediaInSeparateWindow: (enabled: boolean) => void;
 
   setAutoLoadMedia: (enabled: boolean) => void;
   setAutoLoadPhotos: (enabled: boolean) => void;

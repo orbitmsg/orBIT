@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { Check, Download, RefreshCw, CheckCircle2 } from 'lucide-react';
 import { MD3, PreferencesGroup, PreferenceSwitch, HotkeySwitch } from '../SettingsShared';
+import { useChatStore } from '../../../store/useChatStore';
 
 export interface PreferencesTabProps {
   autoLaunch: boolean;
@@ -49,6 +50,8 @@ export const PreferencesTab = ({
   appVersion,
 }: PreferencesTabProps) => {
   const { t } = useTranslation();
+  const openMediaInSeparateWindow = useChatStore((s) => s.openMediaInSeparateWindow);
+  const setOpenMediaInSeparateWindow = useChatStore((s) => s.setOpenMediaInSeparateWindow);
         return (
           <motion.div
             initial={{ opacity: 0 }}
@@ -89,6 +92,11 @@ export const PreferencesTab = ({
                     await window.orbita.setShowInSystemTray(nextVal);
                   }
                 }}
+              />
+              <PreferenceSwitch
+                label={t('settings.open_media_in_separate_window', 'Открывать медиафайлы в отдельном окне')}
+                checked={openMediaInSeparateWindow}
+                onChange={() => setOpenMediaInSeparateWindow(!openMediaInSeparateWindow)}
               />
             </PreferencesGroup>
 

@@ -13,7 +13,7 @@ import { OnlineIndicator } from '../common/OnlineIndicator';
 import { VerifiedBadge } from '../common/VerifiedBadge';
 import { DeveloperBadge } from '../ui/DeveloperBadge';
 import { TelegramMediaViewer, type MediaViewerItem } from './TelegramMediaViewer';
-import { type MediaOriginRect, captureOriginRect } from './media-viewer/types';
+import { type MediaOriginRect, captureOriginRect, tryOpenInSeparateMediaWindow } from './media-viewer/types';
 import { resolveProfileId } from './profile/resolveProfileId';
 
 export interface PeerProfilePanelProps {
@@ -239,6 +239,21 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
         isAvatar: true,
       },
     ];
+
+    if (
+      useChatStore.getState().openMediaInSeparateWindow &&
+      tryOpenInSeparateMediaWindow({
+        items: avatarItems,
+        initialIndex: 0,
+        sharedSecret: effectiveChat.sharedSecret,
+        chatId: effectiveChat.id,
+        usersById,
+        myUserId: myUserId || undefined,
+        myNickname: myNickname || undefined,
+      })
+    ) {
+      return;
+    }
 
     setAvatarViewerState({
       isOpen: true,

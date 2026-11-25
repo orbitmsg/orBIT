@@ -12,7 +12,7 @@ import { NicknameEditModal } from './SettingsScreen';
 import { EmojiAvatarModal } from '../settings/EmojiAvatarModal';
 import { AvatarCropperModal } from '../settings/AvatarCropperModal';
 import { TelegramMediaViewer } from './TelegramMediaViewer';
-import { type MediaOriginRect, captureOriginRect } from './media-viewer/types';
+import { type MediaOriginRect, captureOriginRect, tryOpenInSeparateMediaWindow } from './media-viewer/types';
 import { QrCodeView } from './QrCodeView';
 import { handleScrollbarThumbMouseDown, handleScrollbarTrackMouseDown } from '../../utils/scrollbarDrag';
 import { mediaManager } from '../../services/mediaManager';
@@ -638,6 +638,38 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                             }}
                             onClick={(e) => {
                               if (avatarUrl) {
+                                const myUid = useAuthStore.getState().userId || undefined;
+                                const myNick = useAuthStore.getState().nickname || nickname;
+                                const avatarThumb = optimizeAvatarUrl(avatarUrl, 128) || avatarUrl;
+                                const avatarBlur = optimizeAvatarUrl(avatarUrl, 64) || avatarUrl;
+                                if (
+                                  useChatStore.getState().openMediaInSeparateWindow &&
+                                  tryOpenInSeparateMediaWindow({
+                                    items: [{
+                                      id: `my_avatar_${avatarUrl || ''}`,
+                                      url: avatarUrl,
+                                      directUrl: avatarUrl,
+                                      type: 'photo',
+                                      width: 600,
+                                      height: 600,
+                                      name: `${myNick || 'Avatar'}.png`,
+                                      sender: myNick || 'Я',
+                                      senderId: myUid,
+                                      isOwn: true,
+                                      time: Date.now(),
+                                      preview: avatarThumb,
+                                      thumbnail: avatarThumb,
+                                      blurPreview: avatarBlur,
+                                      isAvatar: true,
+                                    }],
+                                    initialIndex: 0,
+                                    usersById: useChatStore.getState().usersById,
+                                    myUserId: myUid,
+                                    myNickname: myNick || undefined,
+                                  })
+                                ) {
+                                  return;
+                                }
                                 setAvatarOriginRect(captureOriginRect(e.currentTarget));
                                 setIsAvatarViewerOpen(true);
                               }

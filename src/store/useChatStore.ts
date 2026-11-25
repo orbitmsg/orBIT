@@ -303,6 +303,7 @@ export const useChatStore = create<ChatState>()(
       messageDeleteAnimation: true,
       reactionSendAnimation: true,
       callAnimationsEnabled: false,
+      openMediaInSeparateWindow: false,
 
       draftsByChatId: {},
       setDraft: (chatId, text) =>
@@ -2093,6 +2094,7 @@ export const useChatStore = create<ChatState>()(
       setMessageDeleteAnimation: (enabled) => set({ messageDeleteAnimation: enabled }),
       setReactionSendAnimation: (enabled) => set({ reactionSendAnimation: enabled }),
       setCallAnimationsEnabled: (enabled) => set({ callAnimationsEnabled: enabled }),
+      setOpenMediaInSeparateWindow: (enabled) => set({ openMediaInSeparateWindow: enabled }),
 
       shouldAutoLoadMedia: (type, sizeBytes, isOwn) => {
         if (isOwn) return true;

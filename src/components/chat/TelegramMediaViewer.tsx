@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
+  ExternalLink,
 } from 'lucide-react';
 import { mediaManager } from '../../services/mediaManager';
 import { arrayBufferToBase64 } from '../../utils/messageUtils';
@@ -22,6 +23,7 @@ import {
   captureOriginRect,
   formatTelegramDate,
   formatVideoTime,
+  tryOpenInSeparateMediaWindow,
 } from './media-viewer/types';
 import { CarouselThumbnail } from './media-viewer/CarouselThumbnail';
 import { MediaViewerOptionsMenu } from './media-viewer/MediaViewerOptionsMenu';
@@ -141,7 +143,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
   const trackRef = useRef<HTMLDivElement>(null);
   const activeSlideWrapperRef = useRef<HTMLDivElement>(null);
   const activeMediaBoxRef = useRef<HTMLDivElement>(null);
-  const chromeTopRef = useRef<HTMLButtonElement>(null);
+  const chromeTopRef = useRef<HTMLDivElement>(null);
   const chromeBottomRef = useRef<HTMLDivElement>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
   const optionsMenuRef = useRef<HTMLDivElement>(null);
@@ -1050,6 +1052,33 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
     useToastStore.getState().showToast(t('mediaViewer.timestampCopied', 'Отметка времени скопирована'), 'text');
   }, [t]);
 
+  const handlePopOutWindow = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation();
+    const enrichedItems = items.map((it, idx) => {
+      if (idx === currentIndex && displaySrc && !it.directUrl) {
+        return { ...it, directUrl: displaySrc };
+      }
+      const sec = it.key || it.sharedSecret || sharedSecret || '';
+      const cached = it.url ? mediaManager.getCachedMedia(it.url, sec) : null;
+      if (cached?.blobUrl && !it.directUrl) {
+        return { ...it, directUrl: cached.blobUrl };
+      }
+      return it;
+    });
+    const opened = tryOpenInSeparateMediaWindow({
+      items: enrichedItems,
+      initialIndex: currentIndex,
+      sharedSecret,
+      chatId: currentItem?.chatId,
+      usersById,
+      myUserId: myUserId || undefined,
+      myNickname: myNickname || undefined,
+    });
+    if (opened) {
+      finishClose();
+    }
+  }, [items, currentIndex, displaySrc, sharedSecret, currentItem?.chatId, usersById, myUserId, myNickname, finishClose]);
+
   const handleOpenAllMedia = useCallback(() => {
     if (onOpenAllMedia) {
       onOpenAllMedia();
@@ -1239,36 +1268,68 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
       `}</style>
 
       {!isWindowMode && (
-        <button
+        <div
           ref={chromeTopRef}
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            handleAnimatedClose();
-          }}
-          aria-label={t('common.close', 'Закрыть')}
-          className="hover:bg-white/20 active:scale-95 transition-all"
           style={{
             position: 'absolute',
             top: 14,
             right: 20,
-            width: 40,
-            height: 40,
-            borderRadius: '50%',
-            border: 'none',
-            backgroundColor: 'rgba(255, 255, 255, 0.10)',
-            color: '#ffffff',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
+            gap: 8,
             zIndex: 120,
             opacity: areControlsVisible ? 1 : 0,
             pointerEvents: areControlsVisible ? 'auto' : 'none',
+            transition: 'opacity 0.15s ease',
           }}
         >
-          <X size={20} />
-        </button>
+          {typeof window !== 'undefined' && Boolean((window as any).orbita?.openMediaWindow) && (
+            <button
+              type="button"
+              onClick={handlePopOutWindow}
+              aria-label={t('mediaViewer.openInSeparateWindow', 'Открыть в отдельном окне')}
+              className="hover:bg-white/20 active:scale-95 transition-all"
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: '50%',
+                border: 'none',
+                backgroundColor: 'rgba(255, 255, 255, 0.10)',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <ExternalLink size={18} />
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleAnimatedClose();
+            }}
+            aria-label={t('common.close', 'Закрыть')}
+            className="hover:bg-white/20 active:scale-95 transition-all"
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: '50%',
+              border: 'none',
+              backgroundColor: 'rgba(255, 255, 255, 0.10)',
+              color: '#ffffff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+            }}
+          >
+            <X size={20} />
+          </button>
+        </div>
       )}
 
       {items.length > 1 && (

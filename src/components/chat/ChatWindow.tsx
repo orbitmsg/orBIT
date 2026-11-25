@@ -21,7 +21,7 @@ import { useToastStore } from '../../store/useToastStore';
 import { groupService } from '../../services/groupService';
 import { type ConfirmActionType } from '../common/ActionConfirmModal';
 import { type MediaViewerItem } from './TelegramMediaViewer';
-import { type MediaOriginRect, captureOriginRect, buildMediaMvKey } from './media-viewer/types';
+import { type MediaOriginRect, captureOriginRect, buildMediaMvKey, tryOpenInSeparateMediaWindow } from './media-viewer/types';
 import { mediaManager } from '../../services/mediaManager';
 import { EmptyChatGreeting } from './EmptyChatGreeting';
 import { ChannelEmptyCard } from './ChannelEmptyCard';
@@ -479,6 +479,21 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
       }
       return it;
     });
+
+    if (
+      useChatStore.getState().openMediaInSeparateWindow &&
+      tryOpenInSeparateMediaWindow({
+        items: finalItems,
+        initialIndex,
+        sharedSecret: sharedSecret ?? undefined,
+        chatId: activeChatId,
+        usersById: useChatStore.getState().usersById,
+        myUserId: useAuthStore.getState().userId || undefined,
+        myNickname: useAuthStore.getState().nickname || undefined,
+      })
+    ) {
+      return;
+    }
 
     setMediaViewerState({
       isOpen: true,

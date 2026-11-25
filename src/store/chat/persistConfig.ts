@@ -103,6 +103,7 @@ export const chatStorePersistConfig: PersistOptions<ChatState, any> = {
     messageDeleteAnimation: state.messageDeleteAnimation,
     reactionSendAnimation: state.reactionSendAnimation,
     callAnimationsEnabled: state.callAnimationsEnabled,
+    openMediaInSeparateWindow: state.openMediaInSeparateWindow,
     draftsByChatId: state.draftsByChatId,
     callSoundsEnabled: state.callSoundsEnabled,
     alwaysRelayCalls: state.alwaysRelayCalls,

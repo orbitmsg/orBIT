@@ -147,3 +147,20 @@ export const formatVideoTime = (seconds: number) => {
   }
   return `${pad(mins)}:${pad(secs)}`;
 };
+
+export interface SeparateMediaWindowPayload {
+  items: MediaViewerItem[];
+  initialIndex: number;
+  sharedSecret?: string;
+  chatId?: string | null;
+  usersById?: Record<string, any>;
+  myUserId?: string;
+  myNickname?: string;
+}
+
+export const tryOpenInSeparateMediaWindow = (payload: SeparateMediaWindowPayload): boolean => {
+  const orbita = typeof window !== 'undefined' ? (window as any).orbita : undefined;
+  if (!orbita?.openMediaWindow) return false;
+  orbita.openMediaWindow(payload);
+  return true;
+};

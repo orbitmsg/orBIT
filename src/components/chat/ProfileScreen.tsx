@@ -26,7 +26,7 @@ import { getOrbitaMediaUrl } from '../../lib/media-utils';
 import { mediaManager } from '../../services/mediaManager';
 import { useShallow } from 'zustand/react/shallow';
 import { TelegramMediaViewer, type MediaViewerItem } from './TelegramMediaViewer';
-import { type MediaOriginRect, captureOriginRect } from './media-viewer/types';
+import { type MediaOriginRect, captureOriginRect, tryOpenInSeparateMediaWindow } from './media-viewer/types';
 import {
   type MediaGridItem,
   type ProfileScreenProps,
@@ -849,6 +849,20 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
   }, [chatId, toggleChatMuted]);
 
   const openViewerItems = useCallback((items: MediaViewerItem[], initialIndex: number, originEl?: HTMLElement | null) => {
+    if (
+      useChatStore.getState().openMediaInSeparateWindow &&
+      tryOpenInSeparateMediaWindow({
+        items,
+        initialIndex,
+        sharedSecret: chat?.sharedSecret,
+        chatId: chat?.id,
+        usersById: useChatStore.getState().usersById,
+        myUserId: useAuthStore.getState().userId || undefined,
+        myNickname: useAuthStore.getState().nickname || undefined,
+      })
+    ) {
+      return;
+    }
     const activeItem = items[initialIndex];
     const originRect = captureOriginRect(originEl, activeItem?.id);
     setViewerState({
@@ -857,7 +871,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
       initialIndex,
       originRect,
     });
-  }, []);
+  }, [chat]);
 
   const handleMediaClick = useCallback((clickedItem: MediaGridItem, itemsList: MediaGridItem[]) => {
     const usersById = useChatStore.getState().usersById || {};

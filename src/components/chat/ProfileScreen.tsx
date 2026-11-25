@@ -43,6 +43,7 @@ import {
 } from './profile/ProfileMediaItems';
 import { ProfileInfoCard } from './profile/ProfileInfoCard';
 import { resolveProfileId } from './profile/resolveProfileId';
+import { maskChatTitle } from '../../utils/screenshotMask';
 
 type ProfileMediaCapsuleTab = 'media' | 'files' | 'links' | 'audio' | 'gif' | 'voice';
 
@@ -70,6 +71,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
   }, []);
   const updateChat = useChatStore((state) => state.updateChat);
   const toggleChatMuted = useChatStore((state) => state.toggleChatMuted);
+  const isScreenshotMaskActive = useChatStore((state) => state.isScreenshotMaskActive);
 
   const chat = useChatStore((state) => state.chats.find(c => c.id === chatId));
 
@@ -1043,17 +1045,23 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                     textShadow: '0 1px 4px rgba(0,0,0,0.45)',
                   }}
                 >
-                  {chatId === 'notes' ? t('connectModal.notes') : chat.name}
+                  {chatId === 'notes'
+                    ? t('connectModal.notes')
+                    : isScreenshotMaskActive
+                    ? maskChatTitle(chat.type, t)
+                    : chat.name}
                 </span>
                 {(chat.isOfficial || chat.id === 'system_support') && (
                   <VerifiedBadge size={18} className="flex-shrink-0" />
                 )}
-                <DeveloperBadge
-                  userId={chat.peerCode || (chat.name && chat.name.length === 36 ? chat.name : undefined) || (chatId !== 'notes' ? chatId : undefined)}
-                  nickname={chat.name}
-                  size={28}
-                  onClick={triggerDevToast}
-                />
+                {!isScreenshotMaskActive && (
+                  <DeveloperBadge
+                    userId={chat.peerCode || (chat.name && chat.name.length === 36 ? chat.name : undefined) || (chatId !== 'notes' ? chatId : undefined)}
+                    nickname={chat.name}
+                    size={28}
+                    onClick={triggerDevToast}
+                  />
+                )}
               </div>
               {statusText && (
                 <span
@@ -1108,17 +1116,23 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                 lineHeight: 1.25,
               }}
             >
-              {chatId === 'notes' ? t('connectModal.notes') : chat.name}
+              {chatId === 'notes'
+                ? t('connectModal.notes')
+                : isScreenshotMaskActive
+                ? maskChatTitle(chat.type, t)
+                : chat.name}
             </span>
             {(chat.isOfficial || chat.id === 'system_support') && (
               <VerifiedBadge size={18} className="flex-shrink-0" />
             )}
-            <DeveloperBadge
-              userId={chat.peerCode || (chat.name && chat.name.length === 36 ? chat.name : undefined) || (chatId !== 'notes' ? chatId : undefined)}
-              nickname={chat.name}
-              size={30}
-              onClick={triggerDevToast}
-            />
+            {!isScreenshotMaskActive && (
+              <DeveloperBadge
+                userId={chat.peerCode || (chat.name && chat.name.length === 36 ? chat.name : undefined) || (chatId !== 'notes' ? chatId : undefined)}
+                nickname={chat.name}
+                size={30}
+                onClick={triggerDevToast}
+              />
+            )}
           </div>
           {statusText && (
             <span

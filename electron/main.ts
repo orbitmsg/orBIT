@@ -16,6 +16,7 @@ import {
   net as electronNet,
   desktopCapturer,
   powerMonitor,
+  globalShortcut,
 } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
@@ -4361,6 +4362,8 @@ function loadWindowSettings() {
         if (typeof data.ghostMode === 'boolean') ghostModeSetting = data.ghostMode;
         if (typeof data.hideMenuBar === 'boolean') hideMenuBarSetting = data.hideMenuBar;
         if (typeof data.showInTray === 'boolean') showInTraySetting = data.showInTray;
+        if (typeof data.f11FullscreenEnabled === 'boolean') f11FullscreenEnabledSetting = data.f11FullscreenEnabled;
+        if (typeof data.maskDataOnScreenshot === 'boolean') maskDataOnScreenshotSetting = data.maskDataOnScreenshot;
         if (typeof data.fontFamily === 'string' && data.fontFamily) currentFontFamily = data.fontFamily;
         if (data.themeVars && typeof data.themeVars === 'object') currentThemeVars = data.themeVars;
         if (typeof data.themeId === 'string') currentThemeId = data.themeId;
@@ -4381,6 +4384,8 @@ function saveWindowSettings() {
       ghostMode: ghostModeSetting,
       hideMenuBar: hideMenuBarSetting,
       showInTray: showInTraySetting,
+      f11FullscreenEnabled: f11FullscreenEnabledSetting,
+      maskDataOnScreenshot: maskDataOnScreenshotSetting,
       fontFamily: currentFontFamily,
       themeVars: currentThemeVars,
       themeId: currentThemeId,
@@ -4393,6 +4398,67 @@ function saveWindowSettings() {
 
 let screenProtectionSetting = false;
 let ghostModeSetting = false;
+let f11FullscreenEnabledSetting = false;
+let maskDataOnScreenshotSetting = false;
+let isCapturingScreenshot = false;
+let lastScreenshotTriggerAt = 0;
+
+async function captureAppScreenshotToClipboard() {
+  const now = Date.now();
+  if (isCapturingScreenshot || now - lastScreenshotTriggerAt < 350) return false;
+  if (!mainWindow || mainWindow.isDestroyed()) return false;
+  isCapturingScreenshot = true;
+  lastScreenshotTriggerAt = now;
+  try {
+    if (maskDataOnScreenshotSetting) {
+      await new Promise<void>((resolve) => {
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          ipcMain.removeListener('orbita:screenshot-mask-ready', done);
+          resolve();
+        };
+        const timer = setTimeout(done, 180);
+        ipcMain.once('orbita:screenshot-mask-ready', done);
+        mainWindow?.webContents.send('orbita:screenshot-mask', true);
+      });
+    }
+    const image = await mainWindow.webContents.capturePage();
+    if (!image.isEmpty()) {
+      clipboard.writeImage(image);
+    }
+    return true;
+  } catch (err) {
+    console.error('[Screenshot] Capture failed:', err);
+    return false;
+  } finally {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (maskDataOnScreenshotSetting) {
+        mainWindow.webContents.send('orbita:screenshot-mask', false);
+      }
+      mainWindow.webContents.send('orbita:screenshot-captured', { masked: maskDataOnScreenshotSetting });
+    }
+    isCapturingScreenshot = false;
+  }
+}
+
+ipcMain.handle('orbita:set-f11-fullscreen-enabled', (_event, enabled: boolean) => {
+  f11FullscreenEnabledSetting = !!enabled;
+  saveWindowSettings();
+  return f11FullscreenEnabledSetting;
+});
+
+ipcMain.handle('orbita:set-mask-data-on-screenshot', (_event, enabled: boolean) => {
+  maskDataOnScreenshotSetting = !!enabled;
+  saveWindowSettings();
+  return maskDataOnScreenshotSetting;
+});
+
+ipcMain.handle('orbita:capture-screenshot', () => {
+  return captureAppScreenshotToClipboard();
+});
 
 ipcMain.handle('orbita:set-screen-protection', (_event, enabled: boolean) => {
   const nextVal = !!enabled;
@@ -4883,6 +4949,13 @@ function initOrGetMediaWindow(initialPayload?: any): BrowserWindow {
 
   mediaWindow.webContents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown') {
+      if (input.key === 'F11' && f11FullscreenEnabledSetting) {
+        event.preventDefault();
+        if (mediaWindow && !mediaWindow.isDestroyed()) {
+          mediaWindow.setFullScreen(!mediaWindow.isFullScreen());
+        }
+        return;
+      }
       if (input.key === 'F12' || (input.control && input.shift && input.key.toLowerCase() === 'i')) {
         event.preventDefault();
         if (!app.isPackaged) {
@@ -5490,6 +5563,18 @@ function createMainWindow() {
 
   mainWindow.webContents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown') {
+      if (input.key === 'F11' && f11FullscreenEnabledSetting) {
+        event.preventDefault();
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.setFullScreen(!mainWindow.isFullScreen());
+        }
+        return;
+      }
+      if (input.meta && input.alt && (input.code === 'KeyO' || input.key.toLowerCase() === 'o')) {
+        event.preventDefault();
+        captureAppScreenshotToClipboard();
+        return;
+      }
       if (input.key === 'F12' || (input.control && input.shift && input.key.toLowerCase() === 'i')) {
         event.preventDefault();
         if (!app.isPackaged) {
@@ -6265,6 +6350,13 @@ function resolveStickerDiskPath(rawPath: string): string {
 
   createMainWindow();
   try {
+    globalShortcut.register('Super+Alt+O', () => {
+      captureAppScreenshotToClipboard();
+    });
+  } catch (err) {
+    console.warn('[Screenshot] Global shortcut registration failed:', err);
+  }
+  try {
     initOrGetMediaWindow();
   } catch {}
   setupTray();
@@ -6376,6 +6468,9 @@ app.on('before-quit', () => {
 });
 
 app.on('will-quit', () => {
+  try {
+    globalShortcut.unregisterAll();
+  } catch {}
   stopSyncServer();
   closeStorageDb().catch((e) => console.error('[Storage] Error closing DB:', e));
 });

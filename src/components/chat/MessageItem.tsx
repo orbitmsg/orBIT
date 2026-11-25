@@ -15,6 +15,7 @@ import { MessageText } from './MessageText';
 import { AnimatedEmoji } from './AnimatedEmoji';
 import { emojiSyncManager } from '../../services/emojiSyncManager';
 import { playSingleEmojiEffect } from '../../utils/reactionBurst';
+import { maskPersonName } from '../../utils/screenshotMask';
 
 const playedSingleEmojiIds = new Set<string>();
 
@@ -47,6 +48,7 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
     const emojiAutoplayChat = useChatStore((s) => s.emojiAutoplayChat);
     const chatElementAnimations = useChatStore((s) => s.chatElementAnimations);
     const timeFormat = useChatStore((s) => s.timeFormat);
+    const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
     const isEmojiAnimationEnabled = Boolean(emojiAutoplayChat && chatElementAnimations !== false);
     const parsed = useMemo(() => parseReplyChain(msg.text), [msg.text]);
     const isEmoji = useMemo(() => isEmojiOnly(parsed.body) && parsed.body.trim().length > 0, [parsed.body]);
@@ -252,7 +254,7 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                       maxWidth: 380,
                     }}
                   >
-                    {sDisplayName}
+                    {isScreenshotMaskActive ? maskPersonName(sDisplayName, t('settings.masked_user', 'Пользователь')) : sDisplayName}
                   </span>
                   {isSenderOwner && (
                     <span
@@ -320,17 +322,19 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                             lineHeight: '1.2',
                           }}
                         >
-                          {q.sender}
+                          {isScreenshotMaskActive ? maskPersonName(q.sender, t('settings.masked_user', 'Пользователь')) : q.sender}
                         </p>
-                        <DeveloperBadge
-                          userId={
-                            (q as any).senderId ||
-                            (q.sender && q.sender.length === 36 ? q.sender : undefined) ||
-                            (q.sender === activeChat?.name ? (activeChat?.peerCode || activeChat?.id) : undefined) ||
-                            (q.sender === myNickname || q.sender === currentUserId ? myCode : (activeChat?.peerCode || myCode))
-                          }
-                          size={18}
-                        />
+                        {!isScreenshotMaskActive && (
+                          <DeveloperBadge
+                            userId={
+                              (q as any).senderId ||
+                              (q.sender && q.sender.length === 36 ? q.sender : undefined) ||
+                              (q.sender === activeChat?.name ? (activeChat?.peerCode || activeChat?.id) : undefined) ||
+                              (q.sender === myNickname || q.sender === currentUserId ? myCode : (activeChat?.peerCode || myCode))
+                            }
+                            size={18}
+                          />
+                        )}
                       </div>
                       <p
                         className="truncate"

@@ -1036,8 +1036,7 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
 
           {onOpenBackground && (
             <TgOptionRow
-              icon={<ImageIcon size={17} color="#ffffff" />}
-              iconBg="#FF9500"
+              icon={<ImageIcon size={20} style={{ color: MD3.onSurface, opacity: 0.78 }} />}
               label={t('settings.chat_background', 'Обои для чатов')}
               onClick={onOpenBackground}
               right={<ChevronRight size={18} color={MD3.onSurfaceVar} />}
@@ -1045,8 +1044,7 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
           )}
 
           <TgOptionRow
-            icon={<Contrast size={17} color="#ffffff" />}
-            iconBg="#5856D6"
+            icon={<Contrast size={20} style={{ color: MD3.onSurface, opacity: 0.78 }} />}
             label={t('settings.increase_contrast', 'Повышенный контраст')}
             subtitle={t(
               'settings.increase_contrast_info',
@@ -1063,8 +1061,7 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
 
           {onOpenEnergy && (
             <TgOptionRow
-              icon={<Zap size={17} color="#ffffff" />}
-              iconBg="#FF9F0A"
+              icon={<Zap size={20} style={{ color: MD3.onSurface, opacity: 0.78 }} />}
               label={t('settings.power_saving', 'Энергосбережение')}
               onClick={onOpenEnergy}
               right={
@@ -1434,6 +1431,24 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = ({
             subtitle={timeExample24}
             icon={<RadioCircle checked={timeFormat === 'h23'} />}
             onClick={() => setTimeFormat('h23')}
+          />
+        </Block>
+      </div>
+
+      <div>
+        <SectionHeader title={t('settings.keyboard_section', 'Клавиатура и отправка')} />
+        <Block>
+          <TgOptionRow
+            label={t('settings.preferences_send_enter', 'Отправлять по Enter')}
+            subtitle={t('settings.preferences_enter_desc', 'Отправлять сообщение по нажатию Enter')}
+            icon={<RadioCircle checked={sendOnEnter} />}
+            onClick={() => setSendOnEnter(true)}
+          />
+          <TgOptionRow
+            label={t('settings.preferences_send_shift_enter', 'Отправлять по Shift+Enter')}
+            subtitle={t('settings.preferences_shift_enter_desc', 'Enter переносит строку, Shift+Enter отправляет')}
+            icon={<RadioCircle checked={!sendOnEnter} />}
+            onClick={() => setSendOnEnter(false)}
           />
         </Block>
       </div>

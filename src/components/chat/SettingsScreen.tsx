@@ -641,7 +641,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     energy:         t('settings.energy_and_animations', 'Заряд батареи и анимации'),
     notifications:  t('settings.notifications_and_sounds') || 'Уведомления и звуки',
     language:       t('settings.language'),
-    preferences:    t('settings.preferences'),
+    preferences:    t('settings.advanced_settings', 'Продвинутые настройки'),
     qrCode:         t('qrModal.title', 'Получить QR-код'),
     backup:         t('backup.title', 'Резервные копии'),
     cloudBackup:    t('backup.title', 'Резервные копии'),
@@ -678,7 +678,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     { id: 'calls', title: t('settings.calls', 'Звонки'), subtitle: t('settings.calls_devices', 'Устройства'), keywords: 'микрофон камера динамики звонки calls mic camera speaker' },
     { id: 'connection', title: t('settings.connection', 'Подключение'), subtitle: t('settings.connection_desc', 'Настройка прокси и сети'), keywords: 'прокси сеть подключение proxy network' },
     { id: 'language', title: t('settings.language', 'Язык'), subtitle: t('settings.language_desc', 'Выбери язык интерфейса'), keywords: 'язык русский английский language' },
-    { id: 'preferences', title: t('settings.preferences', 'Предпочтения'), subtitle: t('settings.preferences_hotkeys', 'Горячие клавиши'), keywords: 'автозапуск трей обновления горячие клавиши enter autostart tray updates' },
+    { id: 'preferences', title: t('settings.advanced_settings', 'Продвинутые настройки'), subtitle: t('settings.advanced_settings_sub', 'Прокси, окна, автозапуск, обновления'), keywords: 'автозапуск трей обновления горячие клавиши enter autostart tray updates separate window media' },
     { id: 'backup', title: t('backup.title', 'Резервные копии'), subtitle: t('backup.cloud_backup_title', 'Облачная копия'), keywords: 'бэкап копия восстановление backup' },
   ];
 
@@ -945,6 +945,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             sendOnEnter={sendOnEnter}
             setSendOnEnter={setSendOnEnter}
             appVersion={appVersion}
+            onOpenConnection={() => pushTab('connection')}
+            proxyEnabled={proxyEnabled}
+            activeProxy={activeProxy}
           />
         );
       case 'qrCode':

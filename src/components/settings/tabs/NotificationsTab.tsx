@@ -14,7 +14,9 @@ import {
 } from '../SettingsShared';
 import { BubbleSlider } from '../AppearanceSettings';
 import type { NotificationPosition } from '../../../store/useChatStore';
+import { useChatStore } from '../../../store/useChatStore';
 import { useAuthStore } from '../../../store/useAuthStore';
+import { maskPersonName } from '../../../utils/screenshotMask';
 
 export interface NotificationsTabProps {
   notificationsEnabled: boolean;
@@ -63,6 +65,7 @@ export const NotificationsTab = ({
 }: NotificationsTabProps) => {
   const { t } = useTranslation();
   const userNickname = useAuthStore((s) => s.nickname);
+  const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
   return (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
             <SectionHeader title={t('settings.general_settings') || 'Общие настройки'} />
@@ -132,7 +135,11 @@ export const NotificationsTab = ({
               {notificationShowName ? <NotificationSenderAvatar /> : <OrbitaLogoAvatar />}
               <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '3px' }}>
                 <div style={{ fontSize: '14.5px', fontWeight: 600, color: 'var(--text-main, #ffffff)', lineHeight: 1.25 }}>
-                  {notificationShowName ? (userNickname || t('settings.preview_sender_name') || 'Saizzi') : (t('settings.hidden_name') || 'orBIT')}
+                  {notificationShowName
+                    ? isScreenshotMaskActive
+                      ? maskPersonName(userNickname, t('settings.masked_user', 'Пользователь'))
+                      : userNickname || t('settings.preview_sender_name') || 'Saizzi'
+                    : t('settings.hidden_name') || 'orBIT'}
                 </div>
                 <div style={{ fontSize: '13px', color: 'var(--text-dim, #a89ec4)', marginTop: '2px', lineHeight: 1.35 }}>
                   {notificationShowText ? (t('settings.preview_message_text') || 'А ты любишь пингвинов?') : (t('settings.new_message') || 'Новое сообщение')}

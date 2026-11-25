@@ -15,6 +15,7 @@ import { useChatStore, isMessageOutgoing, type Chat } from '../../../store/useCh
 import { useAuthStore } from '../../../store/useAuthStore';
 import { formatTimeOfDay } from '../../../utils/messageUtils';
 import { getLastMsgDisplay } from './getLastMsgDisplay';
+import { maskChatTitle } from '../../../utils/screenshotMask';
 
 export const formatUnreadCount = (count: number): string => {
   if (count === 0) return '';
@@ -86,6 +87,7 @@ export const ChatListItem = React.memo(({
     useCallback((s) => s.typingByChatId[chat.id], [chat.id])
   );
   const isChatTyping = Array.isArray(chatTypingUsers) && chatTypingUsers.length > 0;
+  const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
 
   const [isHovered, setIsHovered] = useState(false);
 
@@ -208,19 +210,25 @@ export const ChatListItem = React.memo(({
                   fontFamily: 'inherit'
                 }}
               >
-                {chat.id === 'notes' ? t('connectModal.notes') : chat.name}
+                {chat.id === 'notes'
+                  ? t('connectModal.notes')
+                  : isScreenshotMaskActive
+                  ? maskChatTitle(chat.type, t)
+                  : chat.name}
               </span>
               {(chat.isOfficial || chat.id === 'system_support') && (
                 <VerifiedBadge size={16} className="flex-shrink-0" />
               )}
-              <DeveloperBadge
-                userId={chat.peerCode || chat.originalPeerCode || (chat.name && chat.name.length === 36 ? chat.name : undefined) || (chat.type === 'private' ? chat.id : undefined)}
-                nickname={chat.name}
-                username={chat.username}
-                numericId={chat.numericId}
-                size={24}
-                style={{ pointerEvents: 'none' }}
-              />
+              {!isScreenshotMaskActive && (
+                <DeveloperBadge
+                  userId={chat.peerCode || chat.originalPeerCode || (chat.name && chat.name.length === 36 ? chat.name : undefined) || (chat.type === 'private' ? chat.id : undefined)}
+                  nickname={chat.name}
+                  username={chat.username}
+                  numericId={chat.numericId}
+                  size={24}
+                  style={{ pointerEvents: 'none' }}
+                />
+              )}
               {chat.type === 'channel' && chat.isOfficial && (
                 <span
                   className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase flex-shrink-0 leading-none"
@@ -269,7 +277,11 @@ export const ChatListItem = React.memo(({
                 pointerEvents: 'none',
               }}
             >
-              {isChatTyping ? (
+              {isScreenshotMaskActive ? (
+                <span className="truncate block min-w-0">
+                  {t('settings.masked_message', 'Сообщение скрыто')}
+                </span>
+              ) : isChatTyping ? (
                 <span className="inline-flex items-center gap-1.5 min-w-0 truncate font-medium" style={{ color: 'var(--accent-text, var(--accent-color))' }}>
                   <span className="truncate">
                     {(() => {
@@ -370,6 +382,7 @@ export const ArchiveListItem = React.memo(({
   const totalUnread = useMemo(() => {
     return archivedChats.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
   }, [archivedChats]);
+  const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
   const [isHovered, setIsHovered] = useState(false);
 
   return (
@@ -455,7 +468,11 @@ export const ArchiveListItem = React.memo(({
                       fontWeight: hasUnread ? 600 : 400,
                     }}
                   >
-                    {c.id === 'notes' ? t('connectModal.notes') : c.name}
+                    {c.id === 'notes'
+                      ? t('connectModal.notes')
+                      : isScreenshotMaskActive
+                      ? maskChatTitle(c.type, t)
+                      : c.name}
                   </span>
                 </React.Fragment>
               );

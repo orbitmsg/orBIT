@@ -1,33 +1,27 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import {
-  ChevronRight,
-  User,
-  Database,
-  RotateCcw,
-  Trash2,
-  BatteryCharging,
-  Bell,
-  Lock,
-  Wifi,
-  Phone,
-  Sliders,
-  Globe,
-  HelpCircle,
-  KeyRound,
-  AtSign,
-  Info,
-  Cake,
-  MessageSquare,
-} from 'lucide-react';
 import { Avatar } from '../../common/Avatar';
 import { DeveloperBadge } from '../../ui/DeveloperBadge';
-import { SettingsFolderIcon } from '../ChatFoldersSettings';
-import { MD3, Block, QrCodeMiniIcon, type TabId } from '../SettingsShared';
-import { type ChatFolder } from '../../../store/useChatStore';
+import {
+  WebAAccountFilledIcon,
+  WebAAppearanceFilledIcon,
+  WebANotificationsFilledIcon,
+  WebALockFilledIcon,
+  WebAPieChartFilledIcon,
+  WebAFolderFilledIcon,
+  WebAAnimationsFilledIcon,
+  WebAPhoneFilledIcon,
+  WebASettingsFilledIcon,
+  WebAWebFilledIcon,
+  WebAHelpFilledIcon,
+  WebADeleteFilledIcon,
+} from '../../common/WebAIcons';
+import { MD3, Block, type TabId } from '../SettingsShared';
+import { ExperimentalSettingsModal } from '../ExperimentalSettingsModal';
+import { type ChatFolder, useChatStore } from '../../../store/useChatStore';
 import { useConnectionStore } from '../../../store/useConnectionStore';
-import { formatBirthday } from '../../../utils/birthday';
+import { maskPersonName } from '../../../utils/screenshotMask';
 
 export interface MainTabProps {
   avatarUrl: string | null;
@@ -50,96 +44,70 @@ export interface MainTabProps {
   setDeleteModalOpen: (val: boolean) => void;
 }
 
-const TgBadgeIcon = ({ bg, children }: { bg: string; children: React.ReactNode }) => (
-  <div
-    style={{
-      width: 30,
-      height: 30,
-      borderRadius: 9,
-      backgroundColor: bg,
-      color: '#ffffff',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      flexShrink: 0,
-    }}
-  >
-    {children}
-  </div>
-);
-
-const TgSettingRow = ({
-  badgeBg,
+const WebASettingItem = ({
   icon,
   title,
   subtitle,
-  rightElement,
+  rightValue,
   onClick,
-  danger = false,
+  destructive = false,
 }: {
-  badgeBg?: string;
   icon: React.ReactNode;
   title: string;
   subtitle?: string;
-  rightElement?: React.ReactNode;
+  rightValue?: React.ReactNode;
   onClick: () => void;
-  danger?: boolean;
+  destructive?: boolean;
 }) => (
   <button
     type="button"
     onClick={onClick}
     aria-label={title}
+    className="rp"
     style={{
       display: 'flex',
       alignItems: 'center',
-      gap: 14,
-      padding: subtitle ? '9px 12px' : '10px 12px',
-      borderRadius: 12,
-      margin: '1px 6px',
-      width: 'calc(100% - 12px)',
+      gap: 20,
+      minHeight: 50,
+      padding: subtitle ? '8px 12px' : '10px 12px',
+      borderRadius: 10,
+      width: '100%',
       cursor: 'pointer',
-      transition: 'background-color 140ms ease',
       backgroundColor: 'transparent',
       border: 'none',
       outline: 'none',
-      boxSizing: 'border-box',
       textAlign: 'left',
-      userSelect: 'none',
+      boxSizing: 'border-box',
+      transition: 'background-color 140ms ease',
     }}
     onMouseEnter={(e) => {
-      e.currentTarget.style.backgroundColor = danger ? 'rgba(255, 89, 90, 0.1)' : 'var(--surface-hover)';
+      e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
     }}
     onMouseLeave={(e) => {
       e.currentTarget.style.backgroundColor = 'transparent';
     }}
   >
-    {badgeBg ? (
-      <TgBadgeIcon bg={badgeBg}>{icon}</TgBadgeIcon>
-    ) : (
-      <div
-        style={{
-          width: 30,
-          height: 30,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: danger ? MD3.error : MD3.onSurface,
-          flexShrink: 0,
-        }}
-      >
-        {icon}
-      </div>
-    )}
+    <div
+      style={{
+        width: 24,
+        height: 24,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+        color: destructive ? MD3.error : 'var(--text-main, #ffffff)',
+        opacity: destructive ? 1 : 0.78,
+      }}
+    >
+      {icon}
+    </div>
     <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
       <span
         style={{
-          fontSize: 14.5,
+          fontSize: 15,
           fontWeight: 500,
-          color: danger ? MD3.error : MD3.onSurface,
-          lineHeight: 1.3,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
+          lineHeight: '20px',
+          color: destructive ? MD3.error : MD3.onSurface,
         }}
       >
         {title}
@@ -147,10 +115,9 @@ const TgSettingRow = ({
       {subtitle && (
         <span
           style={{
-            fontSize: 12.5,
-            fontWeight: 400,
+            fontSize: 13,
+            lineHeight: '17px',
             color: MD3.onSurfaceVar,
-            lineHeight: 1.3,
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
@@ -160,7 +127,21 @@ const TgSettingRow = ({
         </span>
       )}
     </div>
-    {rightElement}
+    {rightValue !== undefined && rightValue !== null && (
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          flexShrink: 0,
+          marginLeft: 8,
+          fontSize: 14,
+          color: MD3.onSurfaceVar,
+        }}
+      >
+        {rightValue}
+      </div>
+    )}
   </button>
 );
 
@@ -168,8 +149,6 @@ export const MainTab = ({
   avatarUrl,
   nickname,
   username,
-  bio,
-  birthday,
   userId,
   myCode,
   appVersion,
@@ -180,297 +159,253 @@ export const MainTab = ({
   languageDisplayOptions,
   pushTab,
   triggerDevToast,
-  handleCopyCode,
-  handleCopyUsername,
   setDeleteModalOpen,
 }: MainTabProps) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const isServerConnected = useConnectionStore((s) => s.isServerConnected);
   const connectionStatus = useConnectionStore((s) => s.connectionStatus);
+  const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
+  const [experimentalOpen, setExperimentalOpen] = useState(false);
+  const versionClickCountRef = useRef(0);
+  const versionClickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const getProxyStatusText = () => {
-    if (!proxyEnabled) return t('proxy.direct_short');
-    if (connectionStatus === 'error') return t('proxy.status_error');
-    if (connectionStatus === 'connecting') return t('proxy.status_connecting');
-    return activeProxy ? activeProxy.name : t('proxy.enabled');
+  const currentLanguageLabel =
+    languageDisplayOptions.find((l) => l.value === (language || 'ru'))?.label || language || 'Русский';
+
+  const handleVersionFooterClick = () => {
+    if (versionClickTimerRef.current) {
+      clearTimeout(versionClickTimerRef.current);
+      versionClickTimerRef.current = null;
+    }
+    versionClickCountRef.current += 1;
+    if (versionClickCountRef.current >= 5) {
+      versionClickCountRef.current = 0;
+      setExperimentalOpen(true);
+      return;
+    }
+    versionClickTimerRef.current = setTimeout(() => {
+      versionClickCountRef.current = 0;
+      versionClickTimerRef.current = null;
+    }, 2000);
   };
 
-  const getProxyStatusColor = () => {
-    if (!proxyEnabled || connectionStatus === 'connecting') return MD3.onSurfaceVar;
-    if (connectionStatus === 'error') return MD3.error;
-    return 'var(--accent-text, var(--accent-color, #8774E1))';
-  };
+  const displayNickname = isScreenshotMaskActive
+    ? maskPersonName(nickname, t('settings.masked_user', 'Пользователь'))
+    : nickname || 'Saizzi';
+
+  const displayVersion = appVersion || '2.3.1';
 
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.18 }}
-      style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 20 }}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 10,
+        paddingBottom: 16,
+      }}
     >
       <div
-        onClick={() => pushTab('myAccount')}
         style={{
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '16px 16px 8px',
-          cursor: 'pointer',
+          padding: '14px 20px 10px',
           userSelect: 'none',
         }}
       >
-        <div style={{ position: 'relative', width: 96, height: 96, marginBottom: 12 }}>
+        <div
+          onClick={() => pushTab('myAccount')}
+          style={{
+            position: 'relative',
+            width: 96,
+            height: 96,
+            borderRadius: '50%',
+            overflow: 'hidden',
+            marginBottom: 12,
+            cursor: 'pointer',
+            backgroundColor: 'var(--settings-surface, #212121)',
+          }}
+        >
           <Avatar
             src={avatarUrl}
-            alt={nickname || '?'}
+            alt={displayNickname}
             className="w-24 h-24 rounded-full"
-            style={{ width: 96, height: 96, borderRadius: '50%' }}
+            style={{ width: '96px', height: '96px', borderRadius: '50%' }}
           />
         </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, maxWidth: '100%' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, maxWidth: '100%' }}>
           <span
             style={{
-              fontSize: 20,
+              fontSize: 19,
               fontWeight: 600,
               color: MD3.onSurface,
-              lineHeight: 1.25,
-              textAlign: 'center',
+              lineHeight: '24px',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
             }}
-            className="truncate"
           >
-            {nickname || 'User'}
+            {displayNickname}
           </span>
-          <DeveloperBadge
-            userId={userId || myCode}
-            size={28}
-            onClick={(e) => {
-              e?.stopPropagation();
-              triggerDevToast();
-            }}
-          />
+          {!isScreenshotMaskActive && (
+            <DeveloperBadge
+              userId={userId || myCode}
+              nickname={nickname}
+              username={username || undefined}
+              size={22}
+              onClick={() => triggerDevToast()}
+            />
+          )}
         </div>
-
-        <div
+        <span
           style={{
             fontSize: 13.5,
-            fontWeight: 400,
-            color: MD3.onSurfaceVar,
+            color: isServerConnected ? MD3.primary : MD3.onSurfaceVar,
             marginTop: 2,
           }}
         >
-          {t('userStatus.just_now', 'был(а) только что')}
-        </div>
+          {isServerConnected ? t('chatWindow.online', 'в сети') : t('chatWindow.offline', 'не в сети')}
+        </span>
       </div>
 
       <Block>
-        <TgSettingRow
-          badgeBg="#34c759"
-          icon={<KeyRound size={16} strokeWidth={2.2} />}
-          title={myCode || userId || '------'}
-          subtitle={t('profile.account_id', 'ID аккаунта')}
-          onClick={handleCopyCode}
-        />
-
-        <TgSettingRow
-          badgeBg="#3390ec"
-          icon={<AtSign size={16} strokeWidth={2.2} />}
-          title={username ? `@${username}` : t('profile.username_not_set', 'Не установлено')}
-          subtitle={t('profile.username_label', 'Имя пользователя')}
-          onClick={() => (username ? handleCopyUsername() : pushTab('myAccount'))}
-          rightElement={
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                pushTab('qrCode');
-              }}
-              aria-label={t('qrModal.title', 'Получить QR-код')}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                borderRadius: '50%',
-                color: 'var(--accent-text, var(--accent-color, #8774E1))',
-                cursor: 'pointer',
-                width: 34,
-                height: 34,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transition: 'background-color 140ms ease',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = 'transparent';
-              }}
-            >
-              <QrCodeMiniIcon size={20} color="currentColor" />
-            </button>
-          }
-        />
-
-        <TgSettingRow
-          badgeBg="#7c8798"
-          icon={<Info size={16} strokeWidth={2.2} />}
-          title={bio || t('profile.add_bio', 'Добавить информацию о себе')}
-          subtitle={t('profile.bio_placeholder', 'О себе')}
+        <WebASettingItem
+          icon={<WebAAccountFilledIcon size={22} />}
+          title={t('settings.my_account', 'Мой аккаунт')}
+          subtitle={t('settings.my_account_sub', 'Имя, @username, «О себе», дата рождения')}
           onClick={() => pushTab('myAccount')}
         />
-
-        <TgSettingRow
-          badgeBg="#a855f7"
-          icon={<Cake size={16} strokeWidth={2.2} />}
-          title={birthday ? formatBirthday(birthday, i18n.language) : t('profile.birthday_not_set', 'Не указан')}
-          subtitle={t('profile.birthday', 'День рождения')}
-          onClick={() => pushTab('myAccount')}
+        <WebASettingItem
+          icon={<WebAAppearanceFilledIcon size={22} />}
+          title={t('settings.chat_settings', 'Настройка чатов')}
+          subtitle={t('settings.chat_settings_sub', 'Обои, тема, шрифт, клавиша отправки')}
+          onClick={() => pushTab('chats')}
+        />
+        <WebASettingItem
+          icon={<WebAFolderFilledIcon size={22} />}
+          title={t('settings.chat_folders', 'Папки с чатами')}
+          rightValue={folders.length > 0 ? <span>{folders.length}</span> : undefined}
+          onClick={() => pushTab('folders')}
+        />
+        <WebASettingItem
+          icon={<WebAAnimationsFilledIcon size={22} />}
+          title={t('settings.energy_and_animations', 'Анимации и энергия')}
+          subtitle={t('settings.energy_sub', 'Стикеры, эмодзи, эффекты')}
+          onClick={() => pushTab('energy')}
         />
       </Block>
 
       <Block>
-        <TgSettingRow
-          badgeBg="#3390ec"
-          icon={<User size={16} strokeWidth={2.2} />}
-          title={t('settings.my_account', 'Мой аккаунт')}
-          subtitle={t('settings.my_account_sub', 'Имя пользователя, «О себе», день рождения')}
-          onClick={() => pushTab('myAccount')}
-        />
-
-        <TgSettingRow
-          badgeBg="#ff9500"
-          icon={<MessageSquare size={16} strokeWidth={2.2} />}
-          title={t('settings.chat_settings', 'Настройка чатов')}
-          subtitle={t('settings.chat_settings_sub', 'Обои, тема, размер текста, клавиатура')}
-          onClick={() => pushTab('chats')}
-        />
-
-        <TgSettingRow
-          badgeBg="#ff3b30"
-          icon={<Bell size={16} strokeWidth={2.2} />}
-          title={t('common.notifications', 'Уведомления')}
-          subtitle={t('settings.notifications_sub', 'Звуки, звонки, счётчик сообщений')}
+        <WebASettingItem
+          icon={<WebANotificationsFilledIcon size={22} />}
+          title={t('common.notifications', 'Уведомления и звуки')}
+          subtitle={t('settings.notifications_sub', 'Звуки, предпросмотр, счётчик')}
           onClick={() => pushTab('notifications')}
         />
-
-        <TgSettingRow
-          badgeBg="#8e8e93"
-          icon={<Lock size={16} strokeWidth={2.2} />}
+        <WebASettingItem
+          icon={<WebALockFilledIcon size={22} />}
           title={t('settings.privacy', 'Конфиденциальность')}
-          subtitle={t('settings.privacy_sub', 'Код-пароль, Orbita Key, защита')}
+          subtitle={t('settings.privacy_sub', 'Код-пароль, Orbita Key, резервные копии')}
           onClick={() => pushTab('security')}
         />
+        <WebASettingItem
+          icon={<WebAPieChartFilledIcon size={22} />}
+          title={t('settings.data_memory', 'Данные и память')}
+          subtitle={t('settings.data_memory_sub', 'Кэш, автозагрузка, папка хранения')}
+          onClick={() => pushTab('dataMemory')}
+        />
+        <WebASettingItem
+          icon={<WebAPhoneFilledIcon size={22} />}
+          title={t('settings.calls', 'Звонки')}
+          subtitle={t('settings.calls_sub', 'Микрофон, камера, шумоподавление')}
+          onClick={() => pushTab('calls')}
+        />
+      </Block>
 
-        <TgSettingRow
-          badgeBg="#0ea5e9"
-          icon={<SettingsFolderIcon size={16} style={{ color: '#ffffff' }} />}
-          title={t('settings.chat_folders', 'Папки с чатами')}
-          onClick={() => pushTab('folders')}
-          rightElement={
-            folders.length > 0 ? (
-              <span style={{ fontSize: 13.5, color: MD3.onSurfaceVar, paddingRight: 4 }}>
-                {folders.length}
+      <Block>
+        <WebASettingItem
+          icon={<WebASettingsFilledIcon size={22} />}
+          title={t('settings.advanced_settings', 'Продвинутые настройки')}
+          subtitle={t('settings.advanced_settings_sub', 'Прокси, окна, автозапуск, обновления')}
+          rightValue={
+            proxyEnabled ? (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: '50%',
+                    backgroundColor:
+                      connectionStatus === 'error'
+                        ? MD3.error
+                        : connectionStatus === 'connecting'
+                        ? MD3.onSurfaceVar
+                        : MD3.primary,
+                  }}
+                />
+                <span>{activeProxy?.name || t('proxy.enabled', 'Прокси')}</span>
               </span>
             ) : undefined
           }
-        />
-
-        <TgSettingRow
-          badgeBg="#30d158"
-          icon={<Database size={16} strokeWidth={2.2} />}
-          title={t('settings.data_memory', 'Данные и память')}
-          onClick={() => pushTab('dataMemory')}
-        />
-
-        <TgSettingRow
-          badgeBg="#f59e0b"
-          icon={<BatteryCharging size={16} strokeWidth={2.2} />}
-          title={t('settings.energy_and_animations', 'Заряд батареи и анимации')}
-          onClick={() => pushTab('energy')}
-        />
-
-        <TgSettingRow
-          badgeBg="#22c55e"
-          icon={<Phone size={16} strokeWidth={2.2} />}
-          title={t('settings.calls', 'Звонки')}
-          onClick={() => pushTab('calls')}
-        />
-
-        <TgSettingRow
-          badgeBg="#6366f1"
-          icon={<Wifi size={16} strokeWidth={2.2} />}
-          title={t('settings.connection', 'Подключение')}
-          onClick={() => pushTab('connection')}
-          rightElement={
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              <span style={{ fontSize: 13, color: getProxyStatusColor() }}>
-                {getProxyStatusText()}
-              </span>
-              <ChevronRight size={16} color={MD3.onSurfaceVar} />
-            </div>
-          }
-        />
-
-        <TgSettingRow
-          badgeBg="#af52de"
-          icon={<Globe size={16} strokeWidth={2.2} />}
-          title={t('settings.language', 'Язык')}
-          onClick={() => pushTab('language')}
-          rightElement={
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              <span style={{ fontSize: 13, color: MD3.onSurfaceVar }}>
-                {languageDisplayOptions.find((o) => o.value === language)?.label || language || '...'}
-              </span>
-              <ChevronRight size={16} color={MD3.onSurfaceVar} />
-            </div>
-          }
-        />
-
-        <TgSettingRow
-          badgeBg="#64748b"
-          icon={<Sliders size={16} strokeWidth={2.2} />}
-          title={t('settings.preferences', 'Предпочтения')}
           onClick={() => pushTab('preferences')}
         />
-
-        <TgSettingRow
-          badgeBg="#06b6d4"
-          icon={<RotateCcw size={16} strokeWidth={2.2} />}
-          title={t('backup.title', 'Резервные копии')}
-          onClick={() => pushTab('backup')}
+        <WebASettingItem
+          icon={<WebAWebFilledIcon size={22} />}
+          title={t('settings.language', 'Язык')}
+          rightValue={<span>{currentLanguageLabel}</span>}
+          onClick={() => pushTab('language')}
         />
       </Block>
 
       <Block>
-        <TgSettingRow
-          badgeBg="#3b82f6"
-          icon={<HelpCircle size={16} strokeWidth={2.2} />}
+        <WebASettingItem
+          icon={<WebAHelpFilledIcon size={22} />}
           title={t('common.help', 'Помощь')}
           onClick={() => {
-            if ((window as any).orbita?.openExternal) {
-              (window as any).orbita.openExternal('https://github.com/saizzi/orbita-messenger');
+            if (typeof window !== 'undefined' && (window as any).orbita?.openExternal) {
+              (window as any).orbita.openExternal('https://orbitad.vercel.app');
             }
           }}
         />
-        <TgSettingRow
-          icon={<Trash2 size={18} style={{ color: MD3.error }} />}
+        <WebASettingItem
+          icon={<WebADeleteFilledIcon size={22} />}
           title={t('common.clear_identity', 'Удалить аккаунт')}
+          destructive
           onClick={() => setDeleteModalOpen(true)}
-          danger
         />
       </Block>
 
       <div
         style={{
-          padding: '6px 20px 12px',
+          padding: '8px 20px 6px',
           textAlign: 'center',
-          color: MD3.onSurfaceVar,
-          fontSize: 12.5,
           userSelect: 'none',
         }}
       >
-        orBIT Messenger Desktop v{appVersion || '2.0.2'}
+        <span
+          onClick={handleVersionFooterClick}
+          style={{
+            color: MD3.onSurfaceVar,
+            fontSize: 13,
+            fontWeight: 500,
+            cursor: 'default',
+            display: 'inline-block',
+            padding: '4px 10px',
+            borderRadius: 8,
+          }}
+        >
+          orBIT {displayVersion}
+        </span>
       </div>
+
+      <ExperimentalSettingsModal
+        isOpen={experimentalOpen}
+        onClose={() => setExperimentalOpen(false)}
+      />
     </motion.div>
   );
 };

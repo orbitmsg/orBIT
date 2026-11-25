@@ -286,13 +286,12 @@ export const TogglePill = ({
 export const SectionHeader = ({ title, style }: { title: string; style?: React.CSSProperties }) => (
   <div
     style={{
-      fontSize: 13,
+      fontSize: 14,
       fontWeight: 600,
-      color: 'var(--accent-text, var(--accent-color, #8774E1))',
-      padding: '0 22px',
-      marginBottom: 8,
+      color: MD3.onSurfaceVar,
+      padding: '4px 16px 8px',
       userSelect: 'none',
-      letterSpacing: '0.01em',
+      letterSpacing: '0.005em',
       ...style,
     }}
   >
@@ -306,13 +305,14 @@ export const Block = ({ children, style }: { children: ReactNode; style?: React.
       backgroundColor: MD3.surface,
       width: 'calc(100% - 16px)',
       margin: '0 8px',
-      borderRadius: '16px',
+      borderRadius: '14px',
       overflow: 'hidden',
       display: 'flex',
       flexDirection: 'column',
-      padding: '4px 0',
+      padding: '6px',
+      gap: '2px',
       boxSizing: 'border-box',
-      boxShadow: '0 1px 3px rgba(0, 0, 0, 0.12)',
+      boxShadow: '0 1px 4px rgba(0, 0, 0, 0.08)',
       ...style,
     }}
   >
@@ -337,9 +337,10 @@ export const SettingsRow = ({
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
-      padding: '12px 14px',
+      padding: '11px 12px',
+      minHeight: '46px',
       borderRadius: '10px',
-      margin: onClick ? '2px 6px' : 0,
+      margin: 0,
       cursor: onClick ? 'pointer' : 'default',
       transition: 'background 150ms',
       backgroundColor: 'transparent',
@@ -349,22 +350,23 @@ export const SettingsRow = ({
     onMouseEnter={e => onClick && ((e.currentTarget as HTMLElement).style.backgroundColor = 'var(--surface-hover)')}
     onMouseLeave={e => onClick && ((e.currentTarget as HTMLElement).style.backgroundColor = 'transparent')}
   >
-    <div style={{ display: 'flex', alignItems: 'center', gap: 16, flex: 1, minWidth: 0 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 18, flex: 1, minWidth: 0 }}>
       {icon && (
         <div style={{
-          width: 20,
-          height: 20,
+          width: 24,
+          height: 24,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           color: MD3.onSurface,
+          opacity: 0.78,
           flexShrink: 0,
           backgroundColor: 'transparent',
         }}>
           {icon}
         </div>
       )}
-      <p style={{ fontSize: 14, fontWeight: 500, color: MD3.onSurface, margin: 0, lineHeight: 1.4 }}>{label}</p>
+      <p style={{ fontSize: 15, fontWeight: 400, color: MD3.onSurface, margin: 0, lineHeight: 1.35 }}>{label}</p>
     </div>
     {right}
   </div>
@@ -387,30 +389,32 @@ export const M3Switch = memo(({
       }
     }}
     style={{
-      width: '42px',
-      height: '24px',
-      borderRadius: '12px',
-      backgroundColor: checked ? 'var(--accent-color, #7C3AED)' : 'var(--switch-bg, var(--surface-container-strong))',
-      boxShadow: checked ? 'none' : 'inset 0 0 0 1.5px var(--switch-border, var(--border-color))',
+      width: '34px',
+      height: '14px',
+      borderRadius: '8px',
+      backgroundColor: checked ? 'var(--accent-color, #8774E1)' : 'var(--md-on-surface-var, #707579)',
+      opacity: disabled ? 0.38 : checked ? 1 : 0.72,
       position: 'relative',
       cursor: disabled ? 'not-allowed' : 'pointer',
-      transition: 'background-color 200ms ease, box-shadow 200ms ease',
+      transition: 'background-color 150ms ease, opacity 150ms ease',
       flexShrink: 0,
       boxSizing: 'border-box',
-      opacity: disabled ? 0.38 : 1,
+      marginRight: '2px',
     }}
   >
     <div
       style={{
         position: 'absolute',
-        top: '3px',
-        left: checked ? '21px' : '3px',
-        width: '18px',
-        height: '18px',
+        top: '-3px',
+        left: 0,
+        width: '20px',
+        height: '20px',
         borderRadius: '50%',
-        backgroundColor: checked ? 'var(--accent-on-color, #ffffff)' : 'var(--md-on-surface-var, #949ba4)',
-        transition: 'left 200ms cubic-bezier(0.2,0,0,1), background-color 200ms ease',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.35)',
+        border: `2px solid ${checked ? 'var(--accent-color, #8774E1)' : 'var(--md-on-surface-var, #707579)'}`,
+        backgroundColor: 'var(--settings-surface, #212121)',
+        transform: checked ? 'translateX(16px)' : 'translateX(-2px)',
+        transition: 'transform 180ms cubic-bezier(0.2, 0, 0, 1), border-color 150ms ease',
+        boxSizing: 'border-box',
       }}
     />
   </div>

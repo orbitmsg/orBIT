@@ -9,6 +9,7 @@ import { formatLastSeen } from '../../../utils/messageUtils';
 import { Avatar } from '../../common/Avatar';
 import { OnlineIndicator } from '../../common/OnlineIndicator';
 import { GearIcon, MicToggleIcon, HeadphonesToggleIcon } from './ProfileDockIcons';
+import { maskPersonName } from '../../../utils/screenshotMask';
 
 export interface UserDockPanelProps {
   onOpenProfile?: () => void;
@@ -22,6 +23,7 @@ export const UserDockPanel: React.FC<UserDockPanelProps> = ({
   const { t } = useTranslation();
   const nickname = useAuthStore((s) => s.nickname);
   const avatarUrl = useAuthStore((s) => s.avatarUrl);
+  const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
   const networkStatus = useConnectionStore((s) => s.networkStatus);
   const lastConnectedAt = useConnectionStore((s) => s.lastConnectedAt);
   const isServerConnected = networkStatus === 'connected';
@@ -129,7 +131,7 @@ export const UserDockPanel: React.FC<UserDockPanelProps> = ({
                     className="text-[14px] font-bold truncate leading-tight block w-full"
                     style={{ color: 'var(--accent-on-color, #ffffff)' }}
                   >
-                    {nickname || 'Saizzi'}
+                    {isScreenshotMaskActive ? maskPersonName(nickname, t('settings.masked_user', 'Пользователь')) : nickname || 'Saizzi'}
                   </motion.span>
                 ) : networkStatus === 'offline' ? (
                   <motion.span

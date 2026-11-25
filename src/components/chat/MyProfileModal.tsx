@@ -22,6 +22,7 @@ import { formatLastSeen } from '../../utils/messageUtils';
 import { useConnectionStore } from '../../store/useConnectionStore';
 import { isStaticImageDataUrl, isStaticImageFile, MAX_AVATAR_BANNER_SIZE, isAnimatedMedia, getMediaInfoFromDataUrl, SUPPORTED_MEDIA_EXTENSIONS } from '../../utils/staticImageValidation';
 import { broadcastProfileUpdate } from '../settings/broadcastProfileUpdate';
+import { maskPersonName } from '../../utils/screenshotMask';
 
 const sendProfileUpdate = broadcastProfileUpdate;
 
@@ -53,6 +54,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
     setAvatarUrl: s.setAvatarUrl,
   })));
   const myCode = useChatStore((s) => s.myCode);
+  const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
   const [copyToastOpen, setCopyToastOpen] = useState(false);
   const [devToastOpen, setDevToastOpen] = useState(false);
   const [nicknameEditOpen, setNicknameEditOpen] = useState(false);
@@ -904,20 +906,22 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                                 textAlign: 'center',
                               }}
                             >
-                              {nickname || 'User'}
+                              {isScreenshotMaskActive ? maskPersonName(nickname, t('settings.masked_user', 'Пользователь')) : nickname || 'User'}
                             </h3>
-                            <div
-                              style={{
-                                position: 'absolute',
-                                left: 'calc(100% + 5px)',
-                                top: '50%',
-                                transform: 'translateY(-50%)',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                              }}
-                            >
-                              <DeveloperBadge userId={myCode} size={34} onClick={triggerDevToast} />
-                            </div>
+                            {!isScreenshotMaskActive && (
+                              <div
+                                style={{
+                                  position: 'absolute',
+                                  left: 'calc(100% + 5px)',
+                                  top: '50%',
+                                  transform: 'translateY(-50%)',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                }}
+                              >
+                                <DeveloperBadge userId={myCode} size={34} onClick={triggerDevToast} />
+                              </div>
+                            )}
                           </div>
                         </div>
 
@@ -974,7 +978,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                                 onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-hover)'; }}
                                 onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
                               >
-                                @{username}
+                                {isScreenshotMaskActive ? '@••••••' : `@${username}`}
                               </span>
                               <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
                                 {t('profile.username_label', 'Имя пользователя')}
@@ -993,7 +997,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                               }}
                             >
                               <div style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', wordBreak: 'break-word' }}>
-                                {bio}
+                                {isScreenshotMaskActive ? '••••••••••••' : bio}
                               </div>
                               <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
                                 {t('profile.bio', 'О себе')}
@@ -1033,7 +1037,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                                   onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-hover)'; }}
                                   onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
                                 >
-                                  {myCode || userId}
+                                  {isScreenshotMaskActive ? '••••••••••••' : myCode || userId}
                                 </span>
                                 <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
                                   {t('profile.account_id', 'ID аккаунта')}

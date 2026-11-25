@@ -99,6 +99,11 @@ declare global {
       setGhostMode?: (enabled: boolean) => Promise<boolean>;
       getGhostMode?: () => Promise<boolean>;
       onGhostModeChanged?: (callback: (enabled: boolean) => void) => () => void;
+      setF11FullscreenEnabled?: (enabled: boolean) => Promise<boolean>;
+      setMaskDataOnScreenshot?: (enabled: boolean) => Promise<boolean>;
+      onScreenshotMask?: (callback: (masked: boolean) => void) => () => void;
+      notifyScreenshotMaskReady?: () => void;
+      onScreenshotCaptured?: (callback: (info: { masked: boolean }) => void) => () => void;
       setHideMenuBar: (hide: boolean) => Promise<boolean>;
       getHideMenuBar: () => Promise<boolean>;
       openOrbitaFromTray: () => void;

@@ -1,8 +1,9 @@
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { Check, Download, RefreshCw, CheckCircle2 } from 'lucide-react';
-import { MD3, PreferencesGroup, PreferenceSwitch, HotkeySwitch } from '../SettingsShared';
+import { Check, ChevronRight, Download, RefreshCw, CheckCircle2 } from 'lucide-react';
+import { MD3, PreferencesGroup, PreferenceSwitch, HotkeySwitch, Block } from '../SettingsShared';
 import { useChatStore } from '../../../store/useChatStore';
+import { useConnectionStore } from '../../../store/useConnectionStore';
 
 export interface PreferencesTabProps {
   autoLaunch: boolean;
@@ -25,6 +26,9 @@ export interface PreferencesTabProps {
   sendOnEnter: boolean;
   setSendOnEnter: (val: boolean) => void;
   appVersion: string;
+  onOpenConnection?: () => void;
+  proxyEnabled?: boolean;
+  activeProxy?: any;
 }
 
 export const PreferencesTab = ({
@@ -48,17 +52,96 @@ export const PreferencesTab = ({
   sendOnEnter,
   setSendOnEnter,
   appVersion,
+  onOpenConnection,
+  proxyEnabled,
+  activeProxy,
 }: PreferencesTabProps) => {
   const { t } = useTranslation();
   const openMediaInSeparateWindow = useChatStore((s) => s.openMediaInSeparateWindow);
   const setOpenMediaInSeparateWindow = useChatStore((s) => s.setOpenMediaInSeparateWindow);
-        return (
+  const connectionStatus = useConnectionStore((s) => s.connectionStatus);
+
+  return (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.18 }}
-            style={{ padding: '0 0 32px' }}
+            style={{ padding: '4px 0 32px' }}
           >
+            {onOpenConnection && (
+              <div style={{ marginBottom: 24, width: '100%' }}>
+                <div
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 600,
+                    color: MD3.onSurfaceVar,
+                    padding: '4px 16px 8px',
+                  }}
+                >
+                  {t('settings.connection_section', 'Подключение и прокси')}
+                </div>
+                <Block>
+                  <button
+                    type="button"
+                    onClick={onOpenConnection}
+                    aria-label={t('settings.connection', 'Подключение')}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      width: '100%',
+                      padding: '12px 14px',
+                      borderRadius: 10,
+                      border: 'none',
+                      backgroundColor: 'transparent',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      boxSizing: 'border-box',
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--surface-hover)')}
+                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                  >
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 14.5, fontWeight: 500, color: MD3.onSurface }}>
+                        {t('settings.connection', 'Подключение')}
+                      </div>
+                      <div style={{ fontSize: 12.5, color: MD3.onSurfaceVar, marginTop: 2 }}>
+                        {proxyEnabled
+                          ? activeProxy?.name || t('settings.connection_proxy', 'Прокси активен')
+                          : t('settings.connection_direct', 'Прямое соединение')}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                      {proxyEnabled && (
+                        <span
+                          style={{
+                            width: 8,
+                            height: 8,
+                            borderRadius: '50%',
+                            backgroundColor:
+                              connectionStatus === 'error'
+                                ? MD3.error
+                                : connectionStatus === 'connecting'
+                                ? MD3.onSurfaceVar
+                                : MD3.primary,
+                          }}
+                        />
+                      )}
+                      <ChevronRight size={18} style={{ color: MD3.onSurfaceVar }} />
+                    </div>
+                  </button>
+                </Block>
+              </div>
+            )}
+
+            <PreferencesGroup title={t('settings.windows_and_media_section', 'Окна и медиа')}>
+              <PreferenceSwitch
+                label={t('settings.open_media_in_separate_window', 'Открывать медиафайлы в отдельном окне')}
+                checked={openMediaInSeparateWindow}
+                onChange={() => setOpenMediaInSeparateWindow(!openMediaInSeparateWindow)}
+              />
+            </PreferencesGroup>
+
             <PreferencesGroup title={t('settings.system_section')}>
               <PreferenceSwitch
                 label={t('settings.open_at_login')}
@@ -92,11 +175,6 @@ export const PreferencesTab = ({
                     await window.orbita.setShowInSystemTray(nextVal);
                   }
                 }}
-              />
-              <PreferenceSwitch
-                label={t('settings.open_media_in_separate_window', 'Открывать медиафайлы в отдельном окне')}
-                checked={openMediaInSeparateWindow}
-                onChange={() => setOpenMediaInSeparateWindow(!openMediaInSeparateWindow)}
               />
             </PreferencesGroup>
 

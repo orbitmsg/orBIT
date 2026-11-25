@@ -304,6 +304,9 @@ export const useChatStore = create<ChatState>()(
       reactionSendAnimation: true,
       callAnimationsEnabled: false,
       openMediaInSeparateWindow: false,
+      f11FullscreenEnabled: false,
+      maskDataOnScreenshot: false,
+      isScreenshotMaskActive: false,
 
       draftsByChatId: {},
       setDraft: (chatId, text) =>
@@ -2095,6 +2098,9 @@ export const useChatStore = create<ChatState>()(
       setReactionSendAnimation: (enabled) => set({ reactionSendAnimation: enabled }),
       setCallAnimationsEnabled: (enabled) => set({ callAnimationsEnabled: enabled }),
       setOpenMediaInSeparateWindow: (enabled) => set({ openMediaInSeparateWindow: enabled }),
+      setF11FullscreenEnabled: (enabled) => set({ f11FullscreenEnabled: enabled }),
+      setMaskDataOnScreenshot: (enabled) => set({ maskDataOnScreenshot: enabled }),
+      setScreenshotMaskActive: (active) => set({ isScreenshotMaskActive: active }),
 
       shouldAutoLoadMedia: (type, sizeBytes, isOwn) => {
         if (isOwn) return true;

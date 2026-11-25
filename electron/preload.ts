@@ -261,6 +261,30 @@ contextBridge.exposeInMainWorld('orbita', {
     return ipcRenderer.invoke('orbita:set-ghost-mode', enabled);
   },
 
+  setF11FullscreenEnabled: (enabled: boolean) => {
+    return ipcRenderer.invoke('orbita:set-f11-fullscreen-enabled', enabled);
+  },
+
+  setMaskDataOnScreenshot: (enabled: boolean) => {
+    return ipcRenderer.invoke('orbita:set-mask-data-on-screenshot', enabled);
+  },
+
+  onScreenshotMask: (callback: (masked: boolean) => void) => {
+    const handler = (_event: unknown, masked: boolean) => callback(masked);
+    ipcRenderer.on('orbita:screenshot-mask', handler);
+    return () => ipcRenderer.removeListener('orbita:screenshot-mask', handler);
+  },
+
+  notifyScreenshotMaskReady: () => {
+    ipcRenderer.send('orbita:screenshot-mask-ready');
+  },
+
+  onScreenshotCaptured: (callback: (info: { masked: boolean }) => void) => {
+    const handler = (_event: unknown, info: { masked: boolean }) => callback(info);
+    ipcRenderer.on('orbita:screenshot-captured', handler);
+    return () => ipcRenderer.removeListener('orbita:screenshot-captured', handler);
+  },
+
   getGhostMode: () => {
     return ipcRenderer.invoke('orbita:get-ghost-mode');
   },

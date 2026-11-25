@@ -543,6 +543,9 @@ export interface ChatState {
   reactionSendAnimation: boolean;
   callAnimationsEnabled: boolean;
   openMediaInSeparateWindow: boolean;
+  f11FullscreenEnabled: boolean;
+  maskDataOnScreenshot: boolean;
+  isScreenshotMaskActive: boolean;
 
   setStickersAutoplayPanel: (enabled: boolean) => void;
   setStickersAutoplayChat: (enabled: boolean) => void;
@@ -555,6 +558,9 @@ export interface ChatState {
   setReactionSendAnimation: (enabled: boolean) => void;
   setCallAnimationsEnabled: (enabled: boolean) => void;
   setOpenMediaInSeparateWindow: (enabled: boolean) => void;
+  setF11FullscreenEnabled: (enabled: boolean) => void;
+  setMaskDataOnScreenshot: (enabled: boolean) => void;
+  setScreenshotMaskActive: (active: boolean) => void;
 
   setAutoLoadMedia: (enabled: boolean) => void;
   setAutoLoadPhotos: (enabled: boolean) => void;

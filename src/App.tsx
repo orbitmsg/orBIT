@@ -34,6 +34,7 @@ import { prewarmReactionEffects } from './utils/reactionBurst';
 import { initTgRippleDelegate } from './utils/tgRipple';
 import { DEFAULT_QUICK_REACTIONS } from './services/reactionHistory';
 import { getAnimatedEmojis, getAnimatedEmojiByChar } from './lib/animated-emojis';
+import { useToastStore } from './store/useToastStore';
 
 appVisibility.init();
 initTgRippleDelegate();
@@ -408,6 +409,45 @@ function App() {
   const tgThemePresetId = useChatStore((state) => state.tgThemePresetId);
   const increaseContrast = useChatStore((state) => state.increaseContrast);
   const timeFormat = useChatStore((state) => state.timeFormat);
+  const f11FullscreenEnabled = useChatStore((state) => state.f11FullscreenEnabled);
+  const maskDataOnScreenshot = useChatStore((state) => state.maskDataOnScreenshot);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    window.orbita?.setF11FullscreenEnabled?.(f11FullscreenEnabled).catch(() => {});
+  }, [f11FullscreenEnabled, isHydrated]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    window.orbita?.setMaskDataOnScreenshot?.(maskDataOnScreenshot).catch(() => {});
+  }, [maskDataOnScreenshot, isHydrated]);
+
+  useEffect(() => {
+    const unsubMask = window.orbita?.onScreenshotMask?.((masked: boolean) => {
+      useChatStore.getState().setScreenshotMaskActive(masked);
+      if (masked) {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            window.orbita?.notifyScreenshotMaskReady?.();
+          });
+        });
+      }
+    });
+    const unsubCaptured = window.orbita?.onScreenshotCaptured?.(({ masked }: { masked: boolean }) => {
+      useToastStore
+        .getState()
+        .showToast(
+          masked
+            ? t('settings.screenshot_copied_masked', 'Скриншот с маскировкой скопирован в буфер обмена')
+            : t('settings.screenshot_copied', 'Скриншот скопирован в буфер обмена'),
+          'image'
+        );
+    });
+    return () => {
+      unsubMask?.();
+      unsubCaptured?.();
+    };
+  }, [t]);
 
   useEffect(() => {
     document.documentElement.dataset.timeFormat = timeFormat;

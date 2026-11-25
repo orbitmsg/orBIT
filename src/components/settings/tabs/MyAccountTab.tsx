@@ -6,6 +6,8 @@ import { Avatar } from '../../common/Avatar';
 import { DeveloperBadge } from '../../ui/DeveloperBadge';
 import { formatBirthday } from '../../../utils/birthday';
 import { MD3, Block } from '../SettingsShared';
+import { useChatStore } from '../../../store/useChatStore';
+import { maskPersonName } from '../../../utils/screenshotMask';
 
 export interface MyAccountTabProps {
   avatarUrl: string | null;
@@ -59,6 +61,8 @@ export const MyAccountTab = ({
   handleCopyUsername,
 }: MyAccountTabProps) => {
   const { t, i18n } = useTranslation();
+  const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
+  const maskedNick = maskPersonName(nickname, t('settings.masked_user', 'Пользователь'));
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -324,20 +328,22 @@ export const MyAccountTab = ({
 
         <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}>
           <span style={{ fontSize: '18px', fontWeight: 700, color: MD3.onSurface }}>
-            {nickname || 'User'}
+            {isScreenshotMaskActive ? maskedNick : nickname || 'User'}
           </span>
-          <div
-            style={{
-              position: 'absolute',
-              left: 'calc(100% + 5px)',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              display: 'inline-flex',
-              alignItems: 'center',
-            }}
-          >
-            <DeveloperBadge userId={myCode} size={34} onClick={triggerDevToast} />
-          </div>
+          {!isScreenshotMaskActive && (
+            <div
+              style={{
+                position: 'absolute',
+                left: 'calc(100% + 5px)',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                display: 'inline-flex',
+                alignItems: 'center',
+              }}
+            >
+              <DeveloperBadge userId={myCode} size={34} onClick={triggerDevToast} />
+            </div>
+          )}
         </div>
 
         <div style={{ fontSize: '13px', fontWeight: 500, color: 'var(--accent-text, var(--accent-color, #9b7dd4))' }}>
@@ -439,7 +445,7 @@ export const MyAccountTab = ({
             onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--surface-hover, var(--surface-container-strong))')}
             onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
           >
-            {nickname || 'User'}
+            {isScreenshotMaskActive ? maskedNick : nickname || 'User'}
           </span>
         </div>
 
@@ -478,7 +484,7 @@ export const MyAccountTab = ({
             onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--surface-hover, var(--surface-container-strong))')}
             onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
           >
-            {myCode || userId || '------'}
+            {isScreenshotMaskActive ? '••••••••••••' : myCode || userId || '------'}
           </span>
         </div>
 
@@ -517,7 +523,11 @@ export const MyAccountTab = ({
               onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--surface-hover, var(--surface-container-strong))')}
               onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
             >
-              {username ? `@${username}` : t('profile.username_not_set', 'Не установлено')}
+              {isScreenshotMaskActive
+                ? '@••••••'
+                : username
+                ? `@${username}`
+                : t('profile.username_not_set', 'Не установлено')}
             </span>
             {username && (
               <button

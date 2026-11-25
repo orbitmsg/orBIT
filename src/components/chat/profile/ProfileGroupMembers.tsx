@@ -9,6 +9,7 @@ import { lobbyService } from '../../../services/lobbyService';
 import { generateKeyPair, generateChatId, getDirectChatId } from '../../../lib/crypto';
 import { useChatStore, type Chat } from '../../../store/useChatStore';
 import { useAuthStore } from '../../../store/useAuthStore';
+import { maskPersonName } from '../../../utils/screenshotMask';
 
 interface ProfileGroupMembersProps {
   chat: Chat;
@@ -39,6 +40,7 @@ export const ProfileGroupMembers: React.FC<ProfileGroupMembersProps> = ({
 }) => {
   const { t } = useTranslation();
   const updateChat = useChatStore((s) => s.updateChat);
+  const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
 
   return (
     <>
@@ -261,9 +263,11 @@ export const ProfileGroupMembers: React.FC<ProfileGroupMembersProps> = ({
                   <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <span className={`truncate ${isSelf ? '' : 'hover:underline'}`} style={{ fontSize: '13.5px', fontWeight: 500, color: 'var(--text-main)' }}>
-                        {effectiveNickname}
+                        {isScreenshotMaskActive ? maskPersonName(effectiveNickname, t('settings.masked_user', 'Пользователь')) : effectiveNickname}
                       </span>
-                      <DeveloperBadge userId={memberCode || member.userId || effectiveNickname} nickname={effectiveNickname} size={24} />
+                      {!isScreenshotMaskActive && (
+                        <DeveloperBadge userId={memberCode || member.userId || effectiveNickname} nickname={effectiveNickname} size={24} />
+                      )}
                     </div>
                     <span style={{ fontSize: '11px', color: isMemberOnline ? 'var(--accent-color, #9b7dd4)' : 'var(--text-dim)' }}>
                       {isMemberOnline ? t('userStatus.online', 'в сети') : (member.lastSeen ? formatLastSeen(member.lastSeen, t) : t('userStatus.offline', 'был(а) недавно'))}

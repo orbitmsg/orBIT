@@ -15,6 +15,7 @@ import { DeveloperBadge } from '../ui/DeveloperBadge';
 import { TelegramMediaViewer, type MediaViewerItem } from './TelegramMediaViewer';
 import { type MediaOriginRect, captureOriginRect, tryOpenInSeparateMediaWindow } from './media-viewer/types';
 import { resolveProfileId } from './profile/resolveProfileId';
+import { maskChatTitle } from '../../utils/screenshotMask';
 
 export interface PeerProfilePanelProps {
   chat: Chat;
@@ -23,6 +24,7 @@ export interface PeerProfilePanelProps {
 
 export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpenFullProfile }) => {
   const { t, i18n } = useTranslation();
+  const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
   const [fetchedState, setFetchedState] = useState<{ chatId: string; data: Partial<Chat> } | null>(null);
   const [avatarViewerState, setAvatarViewerState] = useState<{
     isOpen: boolean;
@@ -441,7 +443,7 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                     WebkitUserSelect: 'text',
                   }}
                 >
-                  {effectiveChat.name}
+                  {isScreenshotMaskActive ? maskChatTitle(effectiveChat.type, t) : effectiveChat.name}
                 </span>
                 {(effectiveChat.isOfficial || effectiveChat.id === 'system_support') && (
                   <VerifiedBadge
@@ -450,13 +452,15 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                     className="flex-shrink-0"
                   />
                 )}
-                <DeveloperBadge
-                  userId={badgeUserId}
-                  nickname={effectiveChat.name}
-                  username={effectiveChat.username}
-                  numericId={effectiveChat.numericId}
-                  size={26}
-                />
+                {!isScreenshotMaskActive && (
+                  <DeveloperBadge
+                    userId={badgeUserId}
+                    nickname={effectiveChat.name}
+                    username={effectiveChat.username}
+                    numericId={effectiveChat.numericId}
+                    size={26}
+                  />
+                )}
               </div>
 
               <div
@@ -527,7 +531,7 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                     e.currentTarget.style.backgroundColor = 'transparent';
                   }}
                 >
-                  @{cleanUsername}
+                  {isScreenshotMaskActive ? '@••••••' : `@${cleanUsername}`}
                 </button>
               </div>
             )}
@@ -578,7 +582,7 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                     e.currentTarget.style.backgroundColor = 'transparent';
                   }}
                 >
-                  {resolvedId}
+                  {isScreenshotMaskActive ? '••••••••••••' : resolvedId}
                 </button>
               </div>
             )}
@@ -611,7 +615,7 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                     cursor: 'text',
                   }}
                 >
-                  {bioText}
+                  {isScreenshotMaskActive ? '••••••••••••' : bioText}
                 </div>
               </div>
             )}
@@ -650,7 +654,7 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                       cursor: 'text',
                     }}
                   >
-                    {formattedBirthday}
+                    {isScreenshotMaskActive ? '•• ••• ••••' : formattedBirthday}
                   </span>
                 </div>
               </div>

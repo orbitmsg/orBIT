@@ -12,6 +12,7 @@ import { ChannelMegaphoneIcon } from '../common/ChannelMegaphoneIcon';
 import { GroupUsersIcon } from '../common/GroupUsersIcon';
 import { ActiveCallBar } from '../call/ActiveCallBar';
 import { formatLastSeen } from '../../utils/messageUtils';
+import { maskChatTitle } from '../../utils/screenshotMask';
 
 interface ChatHeaderProps {
   headerRef: React.RefObject<HTMLDivElement | null>;
@@ -77,6 +78,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   isSelectionMode = false,
 }) => {
   const { t } = useTranslation();
+  const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
   const isLobby = Boolean(activeChatId?.startsWith('lobby_') || activeChat?.id?.startsWith('lobby_') || (activeChat as any)?.isLobby);
   const cleanChannel = activeChannelName
     ? (activeChannelName.replace(/^#+/, '').trim() === 'основной' ? 'Основной чат' : activeChannelName.replace(/^#+/, '').trim())
@@ -178,18 +180,24 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                   )
                 )}
                 <h2 className="font-semibold text-[14.5px] truncate select-none m-0" style={{ color: 'var(--text-heading, var(--text-main))', lineHeight: '18px', userSelect: 'none', WebkitUserSelect: 'none' }}>
-                  {activeChatId === 'notes' ? t('connectModal.notes') : cleanChannel}
+                  {activeChatId === 'notes'
+                    ? t('connectModal.notes')
+                    : isScreenshotMaskActive
+                    ? maskChatTitle(activeChat?.type, t)
+                    : cleanChannel}
                 </h2>
                 {(activeChat?.isOfficial || activeChatId === 'system_support') && (
                   <VerifiedBadge size={18} className="flex-shrink-0" />
                 )}
-                <DeveloperBadge
-                  userId={activeChat?.peerCode || activeChat?.originalPeerCode || (activeChat?.name && activeChat.name.length === 36 ? activeChat.name : undefined) || (activeChat?.type === 'private' ? (activeChatId ?? undefined) : undefined)}
-                  nickname={activeChat?.name}
-                  username={activeChat?.username}
-                  numericId={activeChat?.numericId}
-                  size={20}
-                />
+                {!isScreenshotMaskActive && (
+                  <DeveloperBadge
+                    userId={activeChat?.peerCode || activeChat?.originalPeerCode || (activeChat?.name && activeChat.name.length === 36 ? activeChat.name : undefined) || (activeChat?.type === 'private' ? (activeChatId ?? undefined) : undefined)}
+                    nickname={activeChat?.name}
+                    username={activeChat?.username}
+                    numericId={activeChat?.numericId}
+                    size={20}
+                  />
+                )}
                 {activeChat?.type === 'channel' && activeChat.isOfficial && (
                   <span
                     className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider flex-shrink-0"

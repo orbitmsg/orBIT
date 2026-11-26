@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, Suspense, lazy } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { Avatar } from '../../common/Avatar';
 import { ArchiveListItem } from './ChatListItems';
-import { InChatSidebarSearch } from '../InChatSidebarSearch';
+const InChatSidebarSearch = lazy(() => import('../InChatSidebarSearch').then((m) => ({ default: m.InChatSidebarSearch })));
 import { CallMiniPlayer } from '../../call/CallMiniPlayer';
 import { GlobalAudioPlayer } from '../../audio/GlobalAudioPlayer';
 import { ActiveCallBar } from '../../call/ActiveCallBar';
@@ -184,11 +184,13 @@ export const SidebarContent: React.FC<SidebarContentProps> = React.memo(({
         className="flex flex-col h-full overflow-hidden"
         style={{ backgroundColor: 'transparent' }}
       >
-        <InChatSidebarSearch
-          onClose={closeInChatSearch}
-          activeChatId={activeChatId}
-          isMobileView={isMobileView}
-        />
+        <Suspense fallback={null}>
+          <InChatSidebarSearch
+            onClose={closeInChatSearch}
+            activeChatId={activeChatId}
+            isMobileView={isMobileView}
+          />
+        </Suspense>
       </div>
     );
   }

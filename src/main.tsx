@@ -9,14 +9,17 @@ if (typeof window !== 'undefined' && !(window as any).orbita) {
   });
 }
 
-const PRELOAD_FONTS = [
+const LOADABLE_FONTS = new Set([
   'JetBrains Mono',
   'Inter',
   'Roboto',
   'Open Sans',
+  'Lato',
   'Montserrat',
-  'Rubik',
+  'Poppins',
   'Nunito',
+  'Rubik',
+  'Fira Sans',
   'Ubuntu',
   'Manrope',
   'Fira Code',
@@ -24,17 +27,28 @@ const PRELOAD_FONTS = [
   'Playfair Display',
   'Caveat',
   'Pacifico',
-]
+])
 
 async function preloadResourcesAndNotify() {
   if (typeof document !== 'undefined' && document.fonts) {
     try {
-      await Promise.allSettled([
+      let savedFont = ''
+      try {
+        savedFont = localStorage.getItem('orbita_font_family') || ''
+      } catch {}
+
+      const tasks: Promise<unknown>[] = [
         document.fonts.load('21px "Apple Color Emoji"', '😀🎉🚀❤️👍'),
-        ...PRELOAD_FONTS.map((font) => document.fonts.load(`14px "${font}"`, 'Orbita 123 abc абв ABC АБВ')),
-        ...PRELOAD_FONTS.map((font) => document.fonts.load(`700 14px "${font}"`, 'Orbita 123 abc абв ABC АБВ')),
-      ])
-      await document.fonts.ready
+      ]
+
+      if (savedFont && LOADABLE_FONTS.has(savedFont)) {
+        tasks.push(
+          document.fonts.load(`14px "${savedFont}"`, 'Orbita 123 abc абв ABC АБВ'),
+          document.fonts.load(`700 14px "${savedFont}"`, 'Orbita 123 abc абв ABC АБВ'),
+        )
+      }
+
+      await Promise.allSettled(tasks)
     } catch {}
   }
 }

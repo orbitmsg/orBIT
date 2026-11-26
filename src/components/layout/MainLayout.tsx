@@ -30,7 +30,6 @@ import { ActiveCallBar } from '../call/ActiveCallBar';
 import { useShallow } from 'zustand/react/shallow';
 import { type ConfirmActionType } from '../common/ActionConfirmModal';
 import { useConnectionStore } from '../../store/useConnectionStore';
-import { InChatSidebarSearch } from './InChatSidebarSearch';
 const lazyRetry = <T,>(fn: () => Promise<T>, retries = 2, interval = 500): Promise<T> => {
   return fn().catch((err) => {
     if (retries <= 0) throw err;
@@ -42,12 +41,13 @@ const lazyRetry = <T,>(fn: () => Promise<T>, retries = 2, interval = 500): Promi
 
 const SettingsScreen = lazy(() => lazyRetry(() => import('../chat/SettingsScreen')).then(m => ({ default: m.SettingsScreen })));
 const ProfileScreen = lazy(() => lazyRetry(() => import('../chat/ProfileScreen')).then(m => ({ default: m.ProfileScreen })));
+const InChatSidebarSearch = lazy(() => lazyRetry(() => import('./InChatSidebarSearch')).then(m => ({ default: m.InChatSidebarSearch })));
+const LobbyChannelsSidebar = lazy(() => lazyRetry(() => import('../chat/lobby/LobbyChannelsSidebar')).then(m => ({ default: m.LobbyChannelsSidebar })));
 import { MainLayoutModals } from './MainLayoutModals';
 import { useAccountStore } from '../../services/accountManager';
 import { ChatListItem } from './sidebar/ChatListItems';
 import { ChatContextMenuOverlay } from './sidebar/ChatContextMenuOverlay';
 import { SidebarContent } from './sidebar/SidebarContent';
-import { LobbyChannelsSidebar } from '../chat/lobby/LobbyChannelsSidebar';
 import { lobbyService } from '../../services/lobbyService';
 import { useGroupSubscriptions } from './hooks/useGroupSubscriptions';
 import { usePrivateChatSubscriptions } from './hooks/usePrivateChatSubscriptions';
@@ -1286,19 +1286,21 @@ export const MainLayout = () => {
             >
               <div className="relative w-full h-full overflow-hidden">
                 {activeChatObj && activeChatObj.type === 'group' && currentView === 'chats' ? (
-                  <LobbyChannelsSidebar
-                    lobbyId={activeChatObj.id}
-                    lobbyName={activeChatObj.name}
-                    isOwnerOrAdmin={Boolean(activeChatObj.isOwner || activeChatObj.role === 'owner' || activeChatObj.role === 'admin')}
-                    activeChannelId={activeChannelId}
-                    onSelectChannel={handleSelectLobbyChannel}
-                    onOpenVoiceCall={handleOpenLobbyVoiceCall}
-                    isVoiceActive={isVoiceActive}
-                    onDisconnectVoice={handleDisconnectLobbyVoice}
-                    onProfileClick={() => setActiveProfileChatId(activeChatObj.id)}
-                    onOpenProfile={() => setIsMyProfileOpen(true)}
-                    onOpenSettings={handleOpenSettings}
-                  />
+                  <Suspense fallback={null}>
+                    <LobbyChannelsSidebar
+                      lobbyId={activeChatObj.id}
+                      lobbyName={activeChatObj.name}
+                      isOwnerOrAdmin={Boolean(activeChatObj.isOwner || activeChatObj.role === 'owner' || activeChatObj.role === 'admin')}
+                      activeChannelId={activeChannelId}
+                      onSelectChannel={handleSelectLobbyChannel}
+                      onOpenVoiceCall={handleOpenLobbyVoiceCall}
+                      isVoiceActive={isVoiceActive}
+                      onDisconnectVoice={handleDisconnectLobbyVoice}
+                      onProfileClick={() => setActiveProfileChatId(activeChatObj.id)}
+                      onOpenProfile={() => setIsMyProfileOpen(true)}
+                      onOpenSettings={handleOpenSettings}
+                    />
+                  </Suspense>
                 ) : (
                   <SidebarContent
                     isMobileView={isMobileView}
@@ -1482,11 +1484,13 @@ export const MainLayout = () => {
               className="fixed inset-x-0 bottom-0 top-[var(--titlebar-height,0px)] z-[100] flex flex-col"
               style={{ backgroundColor: 'var(--bg-primary)' }}
             >
-              <InChatSidebarSearch
-                onClose={closeInChatSearch}
-                activeChatId={activeChatId}
-                isMobileView={true}
-              />
+              <Suspense fallback={null}>
+                <InChatSidebarSearch
+                  onClose={closeInChatSearch}
+                  activeChatId={activeChatId}
+                  isMobileView={true}
+                />
+              </Suspense>
             </motion.div>
           )}
         </AnimatePresence>

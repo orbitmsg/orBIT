@@ -1,16 +1,17 @@
-import { useState, useEffect, useRef, Component, ReactNode } from 'react';
+import { useState, useEffect, useRef, Component, ReactNode, Suspense, lazy } from 'react';
 import { ThemeProvider, CssBaseline } from '@mui/material';
 import { AnimatePresence, motion } from 'framer-motion';
 import md3Theme, { applyThemeToRoot, resolveThemeVars } from './theme';
 import { useAuthStore } from './store/useAuthStore';
 import { useChatStore } from './store/useChatStore';
 import { sqliteStorage } from './services/sqliteStorage';
-import { WelcomeScreen } from './components/auth/WelcomeScreen';
-import { NicknameScreen } from './components/auth/NicknameScreen';
 import { MainLayout } from './components/layout/MainLayout';
 import { CenterToast } from './components/common/CenterToast';
 import { TitleBar, isElectronApp } from './components/layout/TitleBar';
 import { AppLockScreen } from './components/auth/AppLockScreen';
+
+const WelcomeScreen = lazy(() => import('./components/auth/WelcomeScreen').then((m) => ({ default: m.WelcomeScreen })));
+const NicknameScreen = lazy(() => import('./components/auth/NicknameScreen').then((m) => ({ default: m.NicknameScreen })));
 import { securityService } from './services/securityService';
 import { ablyService } from './services/ablyService';
 import './App.css';
@@ -116,8 +117,10 @@ const AuthFlowOverlay: React.FC<{ isElectron: boolean; isOpen: boolean }> = ({ i
         overflow: 'hidden',
       }}
     >
-      {showWelcome && <WelcomeScreen />}
-      {showNickname && <NicknameScreen />}
+      <Suspense fallback={null}>
+        {showWelcome && <WelcomeScreen />}
+        {showNickname && <NicknameScreen />}
+      </Suspense>
     </div>
   );
 };
@@ -181,42 +184,13 @@ function App() {
 
     const preloadAvatarsAndReady = async () => {
       try {
-        const chatState = useChatStore.getState();
         const authState = useAuthStore.getState();
 
         if (!isAppLocked && authState.step === 'main') {
           if (orbita?.setSplashStatus) {
             orbita.setSplashStatus('Загрузка чатов и контактов').catch(() => {});
           }
-
-          await Promise.race([
-            (async () => {
-              try {
-                await gatewayManager.selectFastestGateway(false);
-              } catch {}
-              try {
-                const { groupService } = await import('./services/groupService');
-                const serverGroups = await groupService.fetchMyGroups(chatState.myCode || '', authState.userId);
-                if (Array.isArray(serverGroups) && serverGroups.length > 0) {
-                  const existingIds = new Set(useChatStore.getState().chats.map((c) => c.id));
-                  for (const g of serverGroups) {
-                    if (useChatStore.getState().deletedChatIds?.includes(g.id)) continue;
-                    if (existingIds.has(g.id)) {
-                      useChatStore.getState().updateChat(g.id, {
-                        name: g.name,
-                        description: g.description || '',
-                        avatarUrl: g.avatarUrl || undefined,
-                        members: (g.members || []) as any[],
-                        membersCount: g.membersCount || g.members?.length || 1,
-                        role: (g.role as any) || 'member',
-                      });
-                    }
-                  }
-                }
-              } catch {}
-            })(),
-            new Promise<void>((res) => setTimeout(res, 1800)),
-          ]);
+          gatewayManager.selectFastestGateway(false).catch(() => {});
         }
 
         if (orbita?.setSplashStatus) {
@@ -224,9 +198,9 @@ function App() {
         }
 
         const myAvatar = useAuthStore.getState().avatarUrl;
-        const chatAvatars = useChatStore.getState().chats.map((c) => c.avatarUrl).filter(Boolean) as string[];
-        const userAvatars = Object.values(useChatStore.getState().usersById || {}).map((u: any) => u.avatarUrl).filter(Boolean) as string[];
-        const allAvatars = Array.from(new Set([myAvatar, ...chatAvatars, ...userAvatars].filter(Boolean) as string[]));
+        const chatAvatars = useChatStore.getState().chats.slice(0, 16).map((c) => c.avatarUrl).filter(Boolean) as string[];
+        const topAvatars = Array.from(new Set([myAvatar, ...chatAvatars].filter(Boolean) as string[])).slice(0, 16);
+        const bgUserAvatars = Object.values(useChatStore.getState().usersById || {}).map((u: any) => u.avatarUrl).filter(Boolean) as string[];
 
         const preloadImg = (rawUrl: string): Promise<void> => {
           return new Promise((resolve) => {
@@ -251,11 +225,18 @@ function App() {
           });
         };
 
-        if (allAvatars.length > 0) {
+        if (topAvatars.length > 0) {
           await Promise.race([
-            Promise.allSettled(allAvatars.map(preloadImg)),
-            new Promise((res) => setTimeout(res, 1800)),
+            Promise.allSettled(topAvatars.map(preloadImg)),
+            new Promise((res) => setTimeout(res, 400)),
           ]);
+        }
+
+        const extraAvatars = Array.from(new Set(bgUserAvatars.filter((u) => !topAvatars.includes(u)))).slice(0, 32);
+        if (extraAvatars.length > 0) {
+          setTimeout(() => {
+            void Promise.allSettled(extraAvatars.map(preloadImg));
+          }, 1200);
         }
       } catch {}
 
@@ -772,6 +753,10 @@ function App() {
       try {
         localStorage.setItem('orbita_font_family', fontName);
       } catch {}
+      if (fontName !== 'system' && typeof document !== 'undefined' && document.fonts) {
+        document.fonts.load(`14px "${fontName}"`, 'Orbita 123 abc абв ABC АБВ').catch(() => {});
+        document.fonts.load(`700 14px "${fontName}"`, 'Orbita 123 abc абв ABC АБВ').catch(() => {});
+      }
     };
 
     let localFont = '';
@@ -965,8 +950,10 @@ function App() {
                   exit="exit"
                   style={{ height: '100%', position: 'relative', zIndex: 1 }}
                 >
-                  {step === 'welcome' && <WelcomeScreen />}
-                  {step === 'nickname' && <NicknameScreen />}
+                  <Suspense fallback={null}>
+                    {step === 'welcome' && <WelcomeScreen />}
+                    {step === 'nickname' && <NicknameScreen />}
+                  </Suspense>
                 </motion.div>
               </AnimatePresence>
             )}

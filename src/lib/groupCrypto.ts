@@ -42,9 +42,49 @@ export function deriveGroupKey(keySource: string): string {
   return hexEncode(keyBytes);
 }
 
+const ORBITA_HOSTS = [
+  'orbitachat.vercel.app',
+  'orbitad.vercel.app',
+  'orbita.app',
+  'orbita.chat',
+  'orbita-chess-network.alwaysdata.net',
+  'localhost',
+  '127.0.0.1',
+];
+
+export function isOrbitaHost(hostname: string): boolean {
+  const clean = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!clean) return false;
+  return ORBITA_HOSTS.some((domain) => clean === domain || clean.endsWith(`.${domain}`));
+}
+
+export function isExternalNonOrbitaUrl(input: string): boolean {
+  const trimmed = input.trim();
+  if (!trimmed) return false;
+  if (/^(?:orbita|orbit):\/\//i.test(trimmed)) return false;
+  if (/^[0-9A-Za-z_-]+$/.test(trimmed) || trimmed.startsWith('#') || trimmed.startsWith('@')) {
+    return false;
+  }
+  const hasHttpScheme = /^https?:\/\//i.test(trimmed);
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) && !hasHttpScheme) {
+    return true;
+  }
+  const looksLikeDomainPath = /^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:[:/?#]|$)/i.test(trimmed);
+  if (!hasHttpScheme && !looksLikeDomainPath) {
+    return false;
+  }
+  try {
+    const parsed = new URL(hasHttpScheme ? trimmed : `https://${trimmed}`);
+    return !isOrbitaHost(parsed.hostname);
+  } catch {
+    return hasHttpScheme;
+  }
+}
+
 export function extractGroupCode(input: string): string {
   if (!input) return '';
   const trimmed = input.trim();
+  if (isExternalNonOrbitaUrl(trimmed)) return '';
 
   const hashGroupMatch = trimmed.match(/#([a-zA-Z0-9_-]{6,64})/i);
   if (hashGroupMatch && hashGroupMatch[1]) {

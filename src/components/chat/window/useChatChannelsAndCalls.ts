@@ -10,7 +10,7 @@ import { supportService } from '../../../services/supportService';
 import { sqliteStorage } from '../../../services/sqliteStorage';
 import { getPusher, getGroupPusher } from '../../../utils/pusher';
 import { deriveChannelKey, decryptMessage, generateChatId, getDirectChatId, generateKeyPair } from '../../../lib/crypto';
-import { isValidGroupCode, extractGroupCode } from '../../../lib/groupCrypto';
+import { isValidGroupCode, extractGroupCode, isExternalNonOrbitaUrl } from '../../../lib/groupCrypto';
 import { parseOrbitaLink } from '../../../utils/inviteLink';
 import { evaluateLinkSafety } from '../../../utils/linkSafety';
 import { useDevicePermissionStore } from '../../../store/useDevicePermissionStore';
@@ -231,21 +231,23 @@ export const useChatChannelsAndCalls = ({
       return;
     }
 
-    const groupCode = extractGroupCode(cleanUrl);
-    if (groupCode && isValidGroupCode(groupCode)) {
-      window.dispatchEvent(new CustomEvent('orbita:open-group-invite', { detail: { url: cleanUrl } }));
-      return;
-    }
-    const channelMatch = cleanUrl.match(/\/(?:c|channel)\/([A-Z0-9_-]{10,})/i);
-    if (channelMatch && channelMatch[1]) {
-      const chId = channelMatch[1];
-      const existing = useChatStore.getState().chats.find((c) => c.id === chId);
-      if (existing) {
-        useChatStore.getState().setActiveChat(chId);
-      } else {
-        window.dispatchEvent(new CustomEvent('orbita:open-channel-invite', { detail: { url: cleanUrl } }));
+    if (!isExternalNonOrbitaUrl(cleanUrl)) {
+      const groupCode = extractGroupCode(cleanUrl);
+      if (groupCode && isValidGroupCode(groupCode)) {
+        window.dispatchEvent(new CustomEvent('orbita:open-group-invite', { detail: { url: cleanUrl } }));
+        return;
       }
-      return;
+      const channelMatch = cleanUrl.match(/\/(?:c|channel)\/([A-Z0-9_-]{10,})/i);
+      if (channelMatch && channelMatch[1]) {
+        const chId = channelMatch[1];
+        const existing = useChatStore.getState().chats.find((c) => c.id === chId);
+        if (existing) {
+          useChatStore.getState().setActiveChat(chId);
+        } else {
+          window.dispatchEvent(new CustomEvent('orbita:open-channel-invite', { detail: { url: cleanUrl } }));
+        }
+        return;
+      }
     }
     const safety = evaluateLinkSafety(cleanUrl);
     if (safety.level === 'trusted') {

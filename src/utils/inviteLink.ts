@@ -1,4 +1,4 @@
-import { extractGroupCode } from '../lib/groupCrypto';
+import { extractGroupCode, isExternalNonOrbitaUrl } from '../lib/groupCrypto';
 
 export const BASE_INVITE_URL = 'https://orbita-chess-network.alwaysdata.net/u';
 export const ORBITA_PRIMARY_DOMAIN = 'https://orbitachat.vercel.app';
@@ -21,6 +21,7 @@ export function buildChannelInviteLink(channel: { id: string; username?: string 
 export function parseOrbitaLink(input: string): ParsedOrbitaLink | null {
   if (!input) return null;
   const trimmed = input.trim();
+  if (isExternalNonOrbitaUrl(trimmed)) return null;
 
   const groupCode = extractGroupCode(trimmed);
   if (groupCode) {
@@ -87,6 +88,7 @@ const EXPLICIT_GROUP_INVITE_RE =
 export function extractCodeFromInput(input: string): string {
   if (!input) return '';
   const trimmed = input.trim();
+  if (isExternalNonOrbitaUrl(trimmed)) return '';
 
   if (EXPLICIT_GROUP_INVITE_RE.test(trimmed) && extractGroupCode(trimmed)) {
     return '';

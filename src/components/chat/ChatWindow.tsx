@@ -1019,14 +1019,14 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     }
   }, [messages, selection.selectedIds]);
 
-  const handleSelectChatToForward = useCallback(async (targetChatIds: string[]) => {
+  const handleSelectChatToForward = useCallback(async (targetChatIds: string[], comment?: string) => {
     if (!forwardingMessages.length || !targetChatIds.length) return;
     const msgsToFwd = forwardingMessages;
     setIsForwardModalOpen(false);
     selection.exitSelectionMode();
     setForwardingMessages([]);
 
-    if (targetChatIds.length === 1) {
+    if (targetChatIds.length === 1 && !comment?.trim()) {
       const targetChatId = targetChatIds[0];
       useChatStore.getState().setPendingForwardMessages(msgsToFwd);
       if (useChatStore.getState().activeChatId !== targetChatId) {
@@ -1039,7 +1039,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
       return;
     }
 
-    await forwardMessagesToChats(targetChatIds, msgsToFwd);
+    await forwardMessagesToChats(targetChatIds, msgsToFwd, comment);
     showToast(t('forward.forwarded_success', 'Сообщения пересланы'));
   }, [forwardingMessages, selection, inputRef, forwardMessagesToChats, t]);
 

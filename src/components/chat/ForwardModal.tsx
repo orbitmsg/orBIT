@@ -2,16 +2,18 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { X, Search, Bookmark, Check, Send } from 'lucide-react';
+import { Bookmark, Check, X } from 'lucide-react';
 import { useChatStore, Message, Chat } from '../../store/useChatStore';
 import { Avatar } from '../common/Avatar';
 import { formatLastSeen } from '../../utils/messageUtils';
+import { WebACloseIcon, WebASearchIcon } from '../common/WebAIcons';
+import { SendIcon } from './input/MessageInputIcons';
 
 interface ForwardModalProps {
   isOpen: boolean;
   onClose: () => void;
   messagesToForward: Message[];
-  onForward: (targetChatIds: string[]) => void;
+  onForward: (targetChatIds: string[], comment?: string) => void;
 }
 
 type RecipientItem = Chat | { id: 'notes'; name: string; type: 'notes' };
@@ -19,14 +21,15 @@ type RecipientItem = Chat | { id: 'notes'; name: string; type: 'notes' };
 export const ForwardModal: React.FC<ForwardModalProps> = ({
   isOpen,
   onClose,
-  messagesToForward,
   onForward,
 }) => {
   const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedChatIds, setSelectedChatIds] = useState<string[]>([]);
+  const [caption, setCaption] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const topPeersRef = useRef<HTMLDivElement>(null);
 
   const chats = useChatStore((s) => s.chats);
   const pinnedChatIds = useChatStore((s) => s.pinnedChatIds);
@@ -36,7 +39,8 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setSearchQuery('');
-      setSelectedChatIds([]);
+      setCaption('');
+      setSelectedIds([]);
       setActiveFolderId(null);
       const timer = setTimeout(() => {
         searchInputRef.current?.focus();
@@ -74,6 +78,10 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
     ];
   }, [chats, pinnedChatIds, messagesByChatId, t]);
 
+  const topPeers = useMemo(() => {
+    return allRecipients.slice(0, 15);
+  }, [allRecipients]);
+
   const filteredChats = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const cleanQ = q.replace(/^@+/, '');
@@ -90,8 +98,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
     if (!q) return base;
 
     return base.filter((c) => {
-      const nameMatch = c.name.toLowerCase().includes(q);
-      if (nameMatch) return true;
+      if (c.name.toLowerCase().includes(q)) return true;
       if (c.id === 'notes') {
         return 'избранное'.includes(q) || 'saved messages'.includes(q) || 'notes'.includes(q);
       }
@@ -105,19 +112,19 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
 
   const selectedRecipients = useMemo(() => {
     const map = new Map<string, RecipientItem>(allRecipients.map((r) => [r.id, r]));
-    return selectedChatIds.map((id) => map.get(id)).filter((r): r is RecipientItem => Boolean(r));
-  }, [selectedChatIds, allRecipients]);
+    return selectedIds.map((id) => map.get(id)).filter((r): r is RecipientItem => Boolean(r));
+  }, [selectedIds, allRecipients]);
 
-  const toggleChatSelection = useCallback((chatId: string) => {
-    setSelectedChatIds((prev) =>
+  const handleToggleSelection = useCallback((chatId: string) => {
+    setSelectedIds((prev) =>
       prev.includes(chatId) ? prev.filter((id) => id !== chatId) : [...prev, chatId]
     );
   }, []);
 
-  const handleConfirm = useCallback(() => {
-    if (selectedChatIds.length === 0) return;
-    onForward(selectedChatIds);
-  }, [selectedChatIds, onForward]);
+  const handleForwardToMultiple = useCallback(() => {
+    if (selectedIds.length === 0) return;
+    onForward(selectedIds, caption || undefined);
+  }, [selectedIds, caption, onForward]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -126,17 +133,25 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
         e.preventDefault();
         e.stopPropagation();
         onClose();
-      } else if (e.key === 'Enter' && selectedChatIds.length > 0) {
+      } else if (
+        e.key === 'Enter' &&
+        !e.isComposing &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.shiftKey &&
+        selectedIds.length > 0
+      ) {
         e.preventDefault();
         e.stopPropagation();
-        handleConfirm();
+        handleForwardToMultiple();
       }
     };
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [isOpen, selectedChatIds.length, handleConfirm, onClose]);
+  }, [isOpen, selectedIds.length, handleForwardToMultiple, onClose]);
 
-  const getSubtitle = (chat: RecipientItem): { text: string; accent?: boolean } => {
+  const getSubtitle = (chat: RecipientItem): { text: string; online?: boolean } => {
     if (chat.id === 'notes') {
       return { text: t('forward.saved_messages_sub', 'Сохранить на память') };
     }
@@ -150,506 +165,740 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
       return { text: count ? `${t('forward.group', 'Лобби')} • ${count}` : t('forward.group', 'Лобби') };
     }
     if (c.online) {
-      return { text: t('userStatus.online', 'в сети'), accent: true };
+      return { text: t('userStatus.online', 'в сети'), online: true };
     }
     return { text: formatLastSeen(c.lastSeen, t) };
   };
 
   if (!isOpen) return null;
 
-  const selectedCount = selectedChatIds.length;
-  const actionLabel =
-    selectedCount === 0
-      ? t('forward.select_chat', 'Выберите чаты')
-      : selectedCount === 1
-      ? t('chatWindow.forward', 'Переслать')
-      : `${t('chatWindow.forward', 'Переслать')} (${selectedCount})`;
+  const selectedCount = selectedIds.length;
+  const showComposer = selectedCount >= 2;
+  const hasSearch = Boolean(searchQuery.trim());
+  const showTopPeers = topPeers.length > 0 && !hasSearch;
+  const showFolders = folders.length > 0 && !hasSearch;
 
   const content = (
     <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.14 }}
-        className="fixed inset-0 z-[500] flex items-center justify-center p-4 select-none"
-        style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.45)',
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-        }}
-        onClick={onClose}
-      >
+      <div className="weba-forward-modal">
+        <style>{`
+          @keyframes picker-chip-appear {
+            from {
+              transform: scale(0.8);
+              opacity: 0;
+            }
+          }
+          .weba-picker-top-scroll::-webkit-scrollbar {
+            display: none;
+          }
+          .weba-picker-top-scroll {
+            scrollbar-width: none;
+          }
+          .weba-picker-chip {
+            animation: picker-chip-appear 0.2s ease-out;
+          }
+          .weba-picker-chip:hover .weba-picker-chip-close {
+            opacity: 1;
+          }
+          .weba-picker-chip-close {
+            opacity: 0;
+            transition: opacity 0.15s ease;
+          }
+        `}</style>
         <motion.div
-          initial={{ opacity: 0, scale: 0.96, y: 8 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 8 }}
-          transition={{ duration: 0.16, ease: 'easeOut' }}
-          onClick={(e) => e.stopPropagation()}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.14 }}
+          className="fixed inset-0 z-[500] flex items-center justify-center p-4 select-none"
           style={{
-            width: '100%',
-            maxWidth: '420px',
-            height: 'min(600px, 84vh)',
-            backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
-            backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-            WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-            boxShadow: 'var(--tg-menu-shadow, 0 8px 32px rgba(0, 0, 0, 0.45))',
-            borderRadius: '20px',
-            border: 'none',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            boxSizing: 'border-box',
+            backgroundColor: 'rgba(0, 0, 0, 0.28)',
           }}
+          onClick={onClose}
         >
-          <div
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+            onClick={(e) => e.stopPropagation()}
             style={{
-              padding: '14px 16px 8px',
+              width: '100%',
+              maxWidth: '26.25rem',
+              height: 'min(38.75rem, 84vh)',
+              backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+              backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+              WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+              boxShadow: 'var(--tg-menu-shadow, 0 8px 32px rgba(0, 0, 0, 0.45))',
+              borderRadius: '20px',
+              border: 'none',
               display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              flexShrink: 0,
+              flexDirection: 'column',
+              overflow: 'hidden',
+              position: 'relative',
+              boxSizing: 'border-box',
             }}
           >
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={t('common.cancel', 'Отмена')}
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '50%',
-                background: 'transparent',
-                border: 'none',
-                color: 'var(--text-dim)',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-                transition: 'background-color 0.15s, color 0.15s',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = 'var(--surface-hover, rgba(255, 255, 255, 0.08))';
-                e.currentTarget.style.color = 'var(--text-main)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = 'transparent';
-                e.currentTarget.style.color = 'var(--text-dim)';
-              }}
-            >
-              <X size={20} />
-            </button>
-
-            <h3
-              style={{
-                margin: 0,
-                fontSize: '18px',
-                fontWeight: 600,
-                color: 'var(--text-main)',
-                flex: 1,
-                minWidth: 0,
-              }}
-            >
-              {t('forward.forward_to', 'Переслать...')}
-            </h3>
-
-            {messagesToForward.length > 1 && (
-              <span
-                style={{
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  padding: '3px 9px',
-                  borderRadius: '999px',
-                  backgroundColor: 'color-mix(in srgb, var(--accent-color, #9b7dd4) 18%, transparent)',
-                  color: 'var(--accent-color, #9b7dd4)',
-                }}
-              >
-                {messagesToForward.length}
-              </span>
-            )}
-          </div>
-
-          <div style={{ padding: '4px 16px 8px', flexShrink: 0 }}>
             <div
               style={{
                 display: 'flex',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '6px',
-                backgroundColor: 'var(--surface-container-soft, rgba(128, 128, 128, 0.16))',
-                borderRadius: '20px',
-                padding: '6px 12px',
-                minHeight: '40px',
-                maxHeight: '96px',
-                overflowY: 'auto',
-                boxSizing: 'border-box',
-              }}
-            >
-              {selectedRecipients.length === 0 && (
-                <Search size={16} style={{ color: 'var(--text-dim)', flexShrink: 0 }} />
-              )}
-
-              {selectedRecipients.map((recipient) => (
-                <button
-                  key={recipient.id}
-                  type="button"
-                  onClick={() => toggleChatSelection(recipient.id)}
-                  aria-label={recipient.name}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '2px 8px 2px 3px',
-                    borderRadius: '999px',
-                    backgroundColor: 'color-mix(in srgb, var(--accent-color, #9b7dd4) 22%, transparent)',
-                    color: 'var(--text-main)',
-                    border: 'none',
-                    fontSize: '13px',
-                    fontWeight: 500,
-                    cursor: 'pointer',
-                    maxWidth: '170px',
-                    flexShrink: 0,
-                  }}
-                >
-                  {recipient.id === 'notes' ? (
-                    <span
-                      style={{
-                        width: '22px',
-                        height: '22px',
-                        borderRadius: '50%',
-                        backgroundColor: 'var(--accent-color, #9b7dd4)',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: 'var(--accent-on-color, #fff)',
-                        flexShrink: 0,
-                      }}
-                    >
-                      <Bookmark size={12} />
-                    </span>
-                  ) : (
-                    <Avatar
-                      src={(recipient as Chat).avatarUrl}
-                      alt={recipient.name}
-                      className="w-[22px] h-[22px] rounded-full flex-shrink-0"
-                      style={{ borderRadius: '9999px' }}
-                    />
-                  )}
-                  <span className="truncate">{recipient.name}</span>
-                  <X size={13} style={{ color: 'var(--text-dim)', flexShrink: 0 }} />
-                </button>
-              ))}
-
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={selectedRecipients.length > 0 ? '' : t('forward.search_placeholder', 'Поиск...')}
-                aria-label={t('forward.search_placeholder', 'Поиск...')}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  outline: 'none',
-                  color: 'var(--text-main)',
-                  fontSize: '14px',
-                  flex: 1,
-                  minWidth: '72px',
-                  userSelect: 'text',
-                  WebkitUserSelect: 'text',
-                }}
-              />
-
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  aria-label={t('common.cancel', 'Отмена')}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    color: 'var(--text-dim)',
-                    cursor: 'pointer',
-                    padding: '2px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <X size={15} />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {!searchQuery.trim() && folders.length > 0 && (
-            <div
-              className="scrollbar-none"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                padding: '0 16px 8px',
-                overflowX: 'auto',
                 flexShrink: 0,
+                alignItems: 'center',
+                minHeight: '3.5rem',
+                padding: '0.5rem 0.75rem 0.25rem',
               }}
             >
               <button
                 type="button"
-                onClick={() => setActiveFolderId(null)}
-                aria-label={t('forward.all_chats', 'Все')}
+                onClick={onClose}
+                aria-label={t('common.cancel', 'Отмена')}
                 style={{
-                  padding: '5px 12px',
-                  borderRadius: '999px',
+                  width: '2.5rem',
+                  height: '2.5rem',
+                  borderRadius: '50%',
+                  background: 'transparent',
                   border: 'none',
-                  fontSize: '13px',
-                  fontWeight: 500,
+                  color: 'var(--text-dim)',
                   cursor: 'pointer',
-                  flexShrink: 0,
-                  backgroundColor: activeFolderId === null
-                    ? 'color-mix(in srgb, var(--accent-color, #9b7dd4) 20%, transparent)'
-                    : 'transparent',
-                  color: activeFolderId === null
-                    ? 'var(--accent-color, #9b7dd4)'
-                    : 'var(--text-dim)',
-                }}
-              >
-                {t('forward.all_chats', 'Все')}
-              </button>
-              {folders.map((folder) => {
-                const isActive = activeFolderId === folder.id;
-                return (
-                  <button
-                    key={folder.id}
-                    type="button"
-                    onClick={() => setActiveFolderId(folder.id)}
-                    aria-label={folder.name}
-                    style={{
-                      padding: '5px 12px',
-                      borderRadius: '999px',
-                      border: 'none',
-                      fontSize: '13px',
-                      fontWeight: 500,
-                      cursor: 'pointer',
-                      flexShrink: 0,
-                      backgroundColor: isActive
-                        ? 'color-mix(in srgb, var(--accent-color, #9b7dd4) 20%, transparent)'
-                        : 'transparent',
-                      color: isActive
-                        ? 'var(--accent-color, #9b7dd4)'
-                        : 'var(--text-dim)',
-                    }}
-                  >
-                    {folder.name}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          <div
-            className="custom-chat-scrollbar"
-            style={{
-              flex: 1,
-              minHeight: 0,
-              overflowY: 'auto',
-              margin: '0 14px',
-              padding: '6px',
-              borderRadius: '18px 18px 0 0',
-              backgroundColor: 'rgba(255, 255, 255, 0.04)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '2px',
-            }}
-          >
-            {filteredChats.length === 0 ? (
-              <div
-                style={{
-                  flex: 1,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  padding: '32px 16px',
-                  color: 'var(--text-dim)',
-                  fontSize: '14px',
+                  flexShrink: 0,
+                  transition: 'background-color 0.15s, color 0.15s',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = 'var(--surface-hover, rgba(255, 255, 255, 0.08))';
+                  e.currentTarget.style.color = 'var(--text-main)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = 'transparent';
+                  e.currentTarget.style.color = 'var(--text-dim)';
                 }}
               >
-                {t('forward.no_chats', 'Чаты не найдены')}
-              </div>
-            ) : (
-              filteredChats.map((chat) => {
-                const isNotes = chat.id === 'notes';
-                const isSelected = selectedChatIds.includes(chat.id);
-                const subtitle = getSubtitle(chat);
+                <WebACloseIcon size={20} />
+              </button>
 
-                return (
-                  <button
-                    key={chat.id}
-                    type="button"
-                    onClick={() => toggleChatSelection(chat.id)}
-                    onDoubleClick={() => onForward([chat.id])}
-                    aria-label={chat.name}
+              <div
+                style={{
+                  overflow: 'hidden',
+                  flex: '1 1 auto',
+                  margin: '0 0.75rem',
+                  fontSize: '1.2rem',
+                  fontWeight: 600,
+                  color: 'var(--text-main)',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {t('forward.forward_to', 'Переслать...')}
+              </div>
+            </div>
+
+            <div
+              style={{
+                flex: 1,
+                minHeight: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                padding: '0 1rem',
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  flexShrink: 0,
+                  gap: '0.5rem',
+                  alignItems: 'center',
+                  minHeight: '3rem',
+                  maxHeight: '5.5rem',
+                  padding: '0.375rem 0.625rem',
+                  borderRadius: '1.5rem',
+                  backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                  boxShadow: '0 1px 4px rgba(0, 0, 0, 0.08)',
+                  overflowX: 'auto',
+                  overflowY: 'hidden',
+                  whiteSpace: 'nowrap',
+                  boxSizing: 'border-box',
+                }}
+              >
+                {selectedRecipients.length === 0 && (
+                  <span
                     style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '12px',
-                      padding: '8px 10px',
-                      borderRadius: '12px',
-                      backgroundColor: isSelected
-                        ? 'color-mix(in srgb, var(--accent-color, #9b7dd4) 14%, transparent)'
-                        : 'transparent',
-                      border: 'none',
-                      width: '100%',
-                      cursor: 'pointer',
-                      transition: 'background-color 0.14s ease',
-                      textAlign: 'left',
-                      boxSizing: 'border-box',
-                    }}
-                    onMouseEnter={(e) => {
-                      if (!isSelected) {
-                        e.currentTarget.style.backgroundColor = 'var(--surface-hover, rgba(255, 255, 255, 0.06))';
-                      }
-                    }}
-                    onMouseLeave={(e) => {
-                      if (!isSelected) {
-                        e.currentTarget.style.backgroundColor = 'transparent';
-                      }
+                      marginInlineStart: '0.375rem',
+                      color: 'var(--text-dim)',
+                      opacity: 0.75,
+                      display: 'inline-flex',
+                      flexShrink: 0,
                     }}
                   >
-                    <div style={{ flexShrink: 0, position: 'relative' }}>
-                      {isNotes ? (
+                    <WebASearchIcon size={20} />
+                  </span>
+                )}
+
+                {selectedRecipients.map((recipient) => (
+                  <button
+                    key={recipient.id}
+                    type="button"
+                    onClick={() => handleToggleSelection(recipient.id)}
+                    aria-label={recipient.name}
+                    className="weba-picker-chip"
+                    style={{
+                      flexShrink: 0,
+                      maxWidth: '10rem',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.375rem',
+                      height: '2rem',
+                      padding: '0 0.625rem 0 0.1875rem',
+                      borderRadius: '1rem',
+                      border: 'none',
+                      backgroundColor: 'color-mix(in srgb, var(--accent-color, #9b7dd4) 20%, transparent)',
+                      color: 'var(--accent-color, #9b7dd4)',
+                      fontSize: '0.875rem',
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                      position: 'relative',
+                    }}
+                  >
+                    <div style={{ position: 'relative', width: '1.625rem', height: '1.625rem', flexShrink: 0 }}>
+                      {recipient.id === 'notes' ? (
                         <div
                           style={{
-                            width: '44px',
-                            height: '44px',
+                            width: '100%',
+                            height: '100%',
                             borderRadius: '50%',
                             backgroundColor: 'var(--accent-color, #9b7dd4)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            color: 'var(--accent-on-color, #ffffff)',
+                            color: 'var(--accent-on-color, #fff)',
                           }}
                         >
-                          <Bookmark size={20} />
+                          <Bookmark size={13} />
                         </div>
                       ) : (
-                        <>
-                          <Avatar
-                            src={(chat as Chat).avatarUrl}
-                            alt={chat.name}
-                            className="w-11 h-11 rounded-full"
-                            style={{ borderRadius: '9999px' }}
-                          />
-                          {(chat as Chat).type === 'private' && (chat as Chat).online && (
-                            <span
-                              style={{
-                                position: 'absolute',
-                                right: '1px',
-                                bottom: '1px',
-                                width: '11px',
-                                height: '11px',
-                                borderRadius: '50%',
-                                backgroundColor: 'var(--accent-color, #9b7dd4)',
-                                border: '2px solid rgba(33, 33, 33, 0.85)',
-                              }}
-                            />
-                          )}
-                        </>
+                        <Avatar
+                          src={(recipient as Chat).avatarUrl}
+                          alt={recipient.name}
+                          className="w-full h-full rounded-full"
+                          style={{ borderRadius: '9999px' }}
+                        />
                       )}
-                    </div>
-
-                    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-                      <span
+                      <div
+                        className="weba-picker-chip-close"
                         style={{
-                          fontSize: '15px',
-                          fontWeight: 500,
-                          color: 'var(--text-main)',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
+                          position: 'absolute',
+                          inset: 0,
+                          borderRadius: '50%',
+                          backgroundColor: 'var(--accent-color, #9b7dd4)',
+                          color: 'var(--accent-on-color, #fff)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
                         }}
                       >
-                        {chat.name}
-                      </span>
-                      <span
-                        style={{
-                          fontSize: '13px',
-                          color: subtitle.accent ? 'var(--accent-color, #9b7dd4)' : 'var(--text-dim)',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                          marginTop: '1px',
-                        }}
-                      >
-                        {subtitle.text}
-                      </span>
+                        <X size={13} />
+                      </div>
                     </div>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {recipient.name}
+                    </span>
+                  </button>
+                ))}
 
-                    <div
+                <div
+                  style={{
+                    display: 'flex',
+                    flex: 1,
+                    alignItems: 'center',
+                    minWidth: '8rem',
+                    gap: '0.375rem',
+                  }}
+                >
+                  {selectedRecipients.length > 0 && (
+                    <span
                       style={{
-                        width: '22px',
-                        height: '22px',
-                        borderRadius: '50%',
+                        color: 'var(--text-dim)',
+                        opacity: 0.75,
+                        display: 'inline-flex',
                         flexShrink: 0,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        border: isSelected ? 'none' : '2px solid rgba(255, 255, 255, 0.25)',
-                        backgroundColor: isSelected ? 'var(--accent-color, #9b7dd4)' : 'transparent',
-                        color: 'var(--accent-on-color, #ffffff)',
-                        transition: 'all 0.14s ease',
-                        boxSizing: 'border-box',
                       }}
                     >
-                      {isSelected && <Check size={14} strokeWidth={3} />}
-                    </div>
-                  </button>
-                );
-              })
-            )}
-          </div>
+                      <WebASearchIcon size={18} />
+                    </span>
+                  )}
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={t('forward.search_placeholder', 'Поиск')}
+                    aria-label={t('forward.search_placeholder', 'Поиск')}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      height: 'auto',
+                      padding: '0 0.25rem',
+                      border: 'none',
+                      fontSize: '0.95rem',
+                      lineHeight: '1.5rem',
+                      color: 'var(--text-main)',
+                      backgroundColor: 'transparent',
+                      outline: 'none',
+                      userSelect: 'text',
+                      WebkitUserSelect: 'text',
+                    }}
+                  />
+                </div>
+              </div>
 
-          <div
-            style={{
-              padding: '10px 14px 14px',
-              flexShrink: 0,
-            }}
-          >
-            <button
-              type="button"
-              disabled={selectedCount === 0}
-              onClick={handleConfirm}
-              aria-label={actionLabel}
+              {(showTopPeers || showFolders) && (
+                <div style={{ flexShrink: 0, marginTop: '0.75rem' }}>
+                  {showTopPeers && (
+                    <div
+                      style={{
+                        borderRadius: '1.25rem',
+                        backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <div
+                        ref={topPeersRef}
+                        onWheel={(e) => {
+                          if (topPeersRef.current && Math.abs(e.deltaY) > 0) {
+                            topPeersRef.current.scrollLeft += e.deltaY;
+                          }
+                        }}
+                        className="weba-picker-top-scroll"
+                        style={{
+                          overflowX: 'auto',
+                          overflowY: 'hidden',
+                          display: 'flex',
+                          gap: '0.125rem',
+                          padding: '0.375rem',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {topPeers.map((peer) => {
+                          const isNotes = peer.id === 'notes';
+                          const isSelected = selectedIds.includes(peer.id);
+
+                          return (
+                            <button
+                              key={`top-${peer.id}`}
+                              type="button"
+                              onClick={() => handleToggleSelection(peer.id)}
+                              onDoubleClick={() => onForward([peer.id])}
+                              aria-label={peer.name}
+                              style={{
+                                cursor: 'pointer',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                minWidth: '4.35rem',
+                                maxWidth: '4.35rem',
+                                padding: '0.45rem 0.25rem 0.35rem',
+                                borderRadius: '0.9rem',
+                                border: 'none',
+                                backgroundColor: 'transparent',
+                                transition: 'background-color 0.15s',
+                                flexShrink: 0,
+                              }}
+                              onMouseEnter={(e) => {
+                                e.currentTarget.style.backgroundColor = 'var(--surface-hover, rgba(255, 255, 255, 0.06))';
+                              }}
+                              onMouseLeave={(e) => {
+                                e.currentTarget.style.backgroundColor = 'transparent';
+                              }}
+                            >
+                              <div style={{ position: 'relative', marginBottom: '0.28rem' }}>
+                                {isNotes ? (
+                                  <div
+                                    style={{
+                                      width: '44px',
+                                      height: '44px',
+                                      borderRadius: '50%',
+                                      backgroundColor: 'var(--accent-color, #9b7dd4)',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      color: 'var(--accent-on-color, #ffffff)',
+                                    }}
+                                  >
+                                    <Bookmark size={20} />
+                                  </div>
+                                ) : (
+                                  <Avatar
+                                    src={(peer as Chat).avatarUrl}
+                                    alt={peer.name}
+                                    className="w-[44px] h-[44px] rounded-full"
+                                    style={{ borderRadius: '9999px' }}
+                                  />
+                                )}
+                                <div
+                                  style={{
+                                    position: 'absolute',
+                                    zIndex: 1,
+                                    right: '-2px',
+                                    bottom: '-2px',
+                                    transform: isSelected ? 'scale(1)' : 'scale(0)',
+                                    opacity: isSelected ? 1 : 0,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    width: '20px',
+                                    height: '20px',
+                                    borderRadius: '50%',
+                                    border: '2px solid rgba(33, 33, 33, 0.9)',
+                                    backgroundColor: 'var(--accent-color, #9b7dd4)',
+                                    color: 'var(--accent-on-color, #fff)',
+                                    transition: 'transform 0.15s, opacity 0.15s',
+                                  }}
+                                >
+                                  <Check size={11} strokeWidth={3} />
+                                </div>
+                              </div>
+                              <div
+                                style={{
+                                  overflow: 'hidden',
+                                  width: '100%',
+                                  fontSize: '0.74rem',
+                                  lineHeight: '0.95rem',
+                                  color: isSelected ? 'var(--accent-color, #9b7dd4)' : 'var(--text-main)',
+                                  textAlign: 'center',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                  transition: 'color 0.15s',
+                                }}
+                              >
+                                {peer.name}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {showFolders && (
+                    <div
+                      className="scrollbar-none"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.25rem',
+                        marginTop: '0.5rem',
+                        overflowX: 'auto',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setActiveFolderId(null)}
+                        aria-label={t('forward.all_chats', 'Все')}
+                        style={{
+                          padding: '0.35rem 0.75rem',
+                          borderRadius: '0.75rem',
+                          border: 'none',
+                          fontSize: '0.84rem',
+                          fontWeight: 500,
+                          cursor: 'pointer',
+                          flexShrink: 0,
+                          backgroundColor: activeFolderId === null
+                            ? 'color-mix(in srgb, var(--accent-color, #9b7dd4) 20%, transparent)'
+                            : 'transparent',
+                          color: activeFolderId === null
+                            ? 'var(--accent-color, #9b7dd4)'
+                            : 'var(--text-dim)',
+                        }}
+                      >
+                        {t('forward.all_chats', 'Все')}
+                      </button>
+                      {folders.map((folder) => {
+                        const isActive = activeFolderId === folder.id;
+                        return (
+                          <button
+                            key={folder.id}
+                            type="button"
+                            onClick={() => setActiveFolderId(folder.id)}
+                            aria-label={folder.name}
+                            style={{
+                              padding: '0.35rem 0.75rem',
+                              borderRadius: '0.75rem',
+                              border: 'none',
+                              fontSize: '0.84rem',
+                              fontWeight: 500,
+                              cursor: 'pointer',
+                              flexShrink: 0,
+                              backgroundColor: isActive
+                                ? 'color-mix(in srgb, var(--accent-color, #9b7dd4) 20%, transparent)'
+                                : 'transparent',
+                              color: isActive
+                                ? 'var(--accent-color, #9b7dd4)'
+                                : 'var(--text-dim)',
+                            }}
+                          >
+                            {folder.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div
+                className="custom-chat-scrollbar"
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  overflowX: 'hidden',
+                  overflowY: 'auto',
+                  marginTop: '0.75rem',
+                  marginBottom: '4.5rem',
+                  padding: '0.375rem 0.5rem',
+                  borderRadius: '1.25rem 1.25rem 0 0',
+                  backgroundColor: 'rgba(255, 255, 255, 0.04)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '2px',
+                }}
+              >
+                {filteredChats.length === 0 ? (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      height: '100%',
+                      padding: '1rem',
+                      color: 'var(--text-dim)',
+                      fontSize: '0.9rem',
+                    }}
+                  >
+                    {t('forward.no_chats', 'Чаты не найдены')}
+                  </div>
+                ) : (
+                  filteredChats.map((chat) => {
+                    const isNotes = chat.id === 'notes';
+                    const isSelected = selectedIds.includes(chat.id);
+                    const subtitle = getSubtitle(chat);
+
+                    return (
+                      <button
+                        key={chat.id}
+                        type="button"
+                        onClick={() => handleToggleSelection(chat.id)}
+                        onDoubleClick={() => onForward([chat.id])}
+                        aria-label={chat.name}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.75rem',
+                          padding: '0.45rem 0.625rem',
+                          borderRadius: '0.875rem',
+                          backgroundColor: isSelected
+                            ? 'color-mix(in srgb, var(--accent-color, #9b7dd4) 12%, transparent)'
+                            : 'transparent',
+                          border: 'none',
+                          width: '100%',
+                          cursor: 'pointer',
+                          transition: 'background-color 0.14s ease',
+                          textAlign: 'left',
+                          boxSizing: 'border-box',
+                        }}
+                        onMouseEnter={(e) => {
+                          if (!isSelected) {
+                            e.currentTarget.style.backgroundColor = 'var(--surface-hover, rgba(255, 255, 255, 0.06))';
+                          }
+                        }}
+                        onMouseLeave={(e) => {
+                          if (!isSelected) {
+                            e.currentTarget.style.backgroundColor = 'transparent';
+                          }
+                        }}
+                      >
+                        <div style={{ flexShrink: 0, position: 'relative' }}>
+                          {isNotes ? (
+                            <div
+                              style={{
+                                width: '42px',
+                                height: '42px',
+                                borderRadius: '50%',
+                                backgroundColor: 'var(--accent-color, #9b7dd4)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: 'var(--accent-on-color, #ffffff)',
+                              }}
+                            >
+                              <Bookmark size={19} />
+                            </div>
+                          ) : (
+                            <Avatar
+                              src={(chat as Chat).avatarUrl}
+                              alt={chat.name}
+                              className="w-[42px] h-[42px] rounded-full"
+                              style={{ borderRadius: '9999px' }}
+                            />
+                          )}
+                        </div>
+
+                        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+                          <span
+                            style={{
+                              fontSize: '0.96rem',
+                              fontWeight: 500,
+                              color: 'var(--text-main)',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {chat.name}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: '0.82rem',
+                              color: subtitle.online ? 'var(--accent-color, #9b7dd4)' : 'var(--text-dim)',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                              marginTop: '1px',
+                            }}
+                          >
+                            {subtitle.text}
+                          </span>
+                        </div>
+
+                        <div
+                          style={{
+                            width: '1.375rem',
+                            height: '1.375rem',
+                            borderRadius: '50%',
+                            flexShrink: 0,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            border: isSelected ? '2px solid var(--accent-color, #9b7dd4)' : '2px solid rgba(255, 255, 255, 0.25)',
+                            backgroundColor: isSelected ? 'var(--accent-color, #9b7dd4)' : 'transparent',
+                            color: 'var(--accent-on-color, #ffffff)',
+                            transition: 'background-color 0.15s, border-color 0.15s',
+                            boxSizing: 'border-box',
+                          }}
+                        >
+                          {isSelected && <Check size={13} strokeWidth={3} />}
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            <div
               style={{
-                width: '100%',
-                height: '44px',
-                borderRadius: '12px',
-                border: 'none',
-                backgroundColor:
-                  selectedCount > 0
-                    ? 'var(--accent-color, #9b7dd4)'
-                    : 'var(--surface-container-soft, rgba(128, 128, 128, 0.16))',
-                color:
-                  selectedCount > 0
-                    ? 'var(--accent-on-color, #ffffff)'
-                    : 'var(--text-dim)',
-                fontSize: '14.5px',
-                fontWeight: 600,
-                cursor: selectedCount > 0 ? 'pointer' : 'default',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                transition: 'background-color 0.16s ease, color 0.16s ease',
+                position: 'absolute',
+                zIndex: 3,
+                right: '1rem',
+                bottom: '1rem',
+                left: '1rem',
+                paddingTop: '1rem',
               }}
             >
-              {selectedCount > 0 && <Send size={16} />}
-              <span>{actionLabel}</span>
-            </button>
-          </div>
+              {!showComposer ? (
+                <button
+                  type="button"
+                  disabled={selectedCount === 0}
+                  onClick={handleForwardToMultiple}
+                  aria-label={selectedCount === 0 ? t('forward.select_chat', 'Выберите чаты') : t('chatWindow.forward', 'Переслать')}
+                  style={{
+                    width: '100%',
+                    height: '2.875rem',
+                    borderRadius: '1.5rem',
+                    border: 'none',
+                    backgroundColor: selectedCount === 0
+                      ? 'rgba(255, 255, 255, 0.08)'
+                      : 'var(--accent-color, #9b7dd4)',
+                    color: selectedCount === 0
+                      ? 'var(--text-dim)'
+                      : 'var(--accent-on-color, #ffffff)',
+                    fontSize: '0.95rem',
+                    fontWeight: 600,
+                    cursor: selectedCount === 0 ? 'default' : 'pointer',
+                    transition: 'background-color 0.16s ease, color 0.16s ease, opacity 0.16s ease',
+                  }}
+                >
+                  {selectedCount === 0
+                    ? t('forward.select_chat', 'Выберите чаты')
+                    : t('chatWindow.forward', 'Переслать')}
+                </button>
+              ) : (
+                <div style={{ display: 'flex' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flex: 1,
+                      gap: '0.5rem',
+                      alignItems: 'center',
+                      padding: '0.1875rem',
+                      paddingInlineStart: '1rem',
+                      borderRadius: '1.5rem',
+                      backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                      boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+                    }}
+                  >
+                    <input
+                      type="text"
+                      value={caption}
+                      onChange={(e) => setCaption(e.target.value)}
+                      placeholder={t('forward.caption_placeholder', 'Добавить подпись...')}
+                      aria-label={t('forward.caption_placeholder', 'Добавить подпись...')}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        height: '2rem',
+                        padding: 0,
+                        border: 'none',
+                        fontSize: '0.95rem',
+                        lineHeight: '2rem',
+                        color: 'var(--text-main)',
+                        backgroundColor: 'transparent',
+                        outline: 'none',
+                        userSelect: 'text',
+                        WebkitUserSelect: 'text',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleForwardToMultiple}
+                      aria-label={t('chatWindow.forward', 'Переслать')}
+                      style={{
+                        display: 'flex',
+                        flexShrink: 0,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        height: '2.625rem',
+                        padding: '0 1.0625rem',
+                        borderRadius: '1.375rem',
+                        border: 'none',
+                        backgroundColor: 'var(--accent-color, #9b7dd4)',
+                        color: 'var(--accent-on-color, #ffffff)',
+                        cursor: 'pointer',
+                        gap: '0.375rem',
+                        fontSize: '0.875rem',
+                        fontWeight: 600,
+                      }}
+                    >
+                      <SendIcon />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </motion.div>
         </motion.div>
-      </motion.div>
+      </div>
     </AnimatePresence>
   );
 

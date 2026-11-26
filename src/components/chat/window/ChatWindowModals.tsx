@@ -97,7 +97,7 @@ export interface ChatWindowModalsProps {
   isForwardModalOpen?: boolean;
   setIsForwardModalOpen?: (v: boolean) => void;
   messagesToForward?: Message[];
-  handleExecuteForward?: (targetChatIds: string[]) => void;
+  handleExecuteForward?: (targetChatIds: string[], comment?: string) => void;
   onForwardMessage?: (messageIdOrIndex?: any) => void;
 }
 

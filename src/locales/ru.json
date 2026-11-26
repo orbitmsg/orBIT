@@ -1913,7 +1913,8 @@
       "select_chat": "Выберите чаты",
       "all_chats": "Все",
       "saved_messages_sub": "Сохранить на память",
-      "online": "в сети"
+      "online": "в сети",
+      "caption_placeholder": "Добавить подпись..."
     },
     "system": {
       "group_created": "{{actor}} создал(а) лобби",

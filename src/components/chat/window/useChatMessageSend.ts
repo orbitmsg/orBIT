@@ -70,7 +70,7 @@ export interface UseChatMessageSendReturn {
     targetChatIdParam?: string
   ) => Promise<void>;
   handleSendMessage: (overrideText?: string, linkPreview?: LinkPreviewData) => void;
-  forwardMessagesToChats: (targetChatIds: string[], msgsToFwd: Message[]) => Promise<void>;
+  forwardMessagesToChats: (targetChatIds: string[], msgsToFwd: Message[], comment?: string) => Promise<void>;
   handleSendAsTxt: (caption: string) => Promise<void>;
   handleRetryMessage: (indexOrId: number | string) => Promise<void>;
 }
@@ -1225,12 +1225,16 @@ export const useChatMessageSend = ({
     }
   }, [activeChatId, myCode, myUserId, myNickname, triggerMessage]);
 
-  const forwardMessagesToChats = useCallback(async (targetChatIds: string[], msgsToFwd: Message[]) => {
+  const forwardMessagesToChats = useCallback(async (targetChatIds: string[], msgsToFwd: Message[], comment?: string) => {
     if (!targetChatIds.length || !msgsToFwd.length) return;
+    const cleanComment = comment?.trim() || '';
     for (const targetChatId of targetChatIds) {
       await sendForwardedMessagesToChat(targetChatId, msgsToFwd);
+      if (cleanComment) {
+        await triggerMessage(cleanComment, undefined, undefined, undefined, undefined, undefined, targetChatId);
+      }
     }
-  }, [sendForwardedMessagesToChat]);
+  }, [sendForwardedMessagesToChat, triggerMessage]);
 
   const handleSendMessage = useCallback(async (overrideText?: string, linkPreview?: LinkPreviewData) => {
     const textToSend = (typeof overrideText === 'string' ? overrideText : inputText).trim();

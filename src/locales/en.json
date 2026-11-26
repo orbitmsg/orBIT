@@ -1923,7 +1923,8 @@
       "select_chat": "Select chats",
       "all_chats": "All",
       "saved_messages_sub": "Save to Cloud",
-      "online": "online"
+      "online": "online",
+      "caption_placeholder": "Add a caption..."
     },
     "system": {
       "group_created": "{{actor}} created the lobby",

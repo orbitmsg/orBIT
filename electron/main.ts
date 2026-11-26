@@ -3990,6 +3990,7 @@ ipcMain.on('orbita:set-current-theme', (_event, { themeId, themeVars }) => {
   currentThemeId = themeId;
   currentThemeVars = themeVars || {};
   saveWindowSettings();
+  updateSplashTheme();
   if (callWindow && !callWindow.isDestroyed()) {
     callWindow.webContents.send('orbita:theme-changed', { themeId, themeVars });
   }
@@ -5779,6 +5780,25 @@ function updateSplashFont(fontName: string) {
   }
 }
 
+function updateSplashTheme() {
+  if (!splashWindow || splashWindow.isDestroyed()) return;
+  const v = currentThemeVars || {};
+  const payload = {
+    bg: v['--settings-surface'] || v['--bg-primary'] || v['--bg-secondary'] || '#121212',
+    border: v['--border-color'] || v['--settings-outline'] || 'rgba(255, 255, 255, 0.08)',
+    accent: v['--accent-color'] || '#917bbd',
+    accentLight: v['--accent-light'] || v['--accent-color'] || '#a894d1',
+    accentDark: v['--accent-dark'] || v['--accent-color'] || '#755f9f',
+    accentText: v['--accent-text'] || v['--accent-color'] || v['--text-main'] || '#917bbd',
+    text: v['--text-main'] || '#ffffff',
+    block: v['--accent-text'] || v['--text-main'] || '#ffffff',
+    lang: currentLanguage || 'ru',
+  };
+  splashWindow.webContents
+    .executeJavaScript(`if (typeof window !== 'undefined' && typeof window.setTheme === 'function') { window.setTheme(${JSON.stringify(payload)}); }`)
+    .catch(() => {});
+}
+
 function updateSplashStatus(text: string) {
   if (splashWindow && !splashWindow.isDestroyed()) {
     splashWindow.webContents
@@ -6616,22 +6636,16 @@ function resolveStickerDiskPath(rawPath: string): string {
 
   if (splashWindow && !splashWindow.isDestroyed()) {
     splashWindow.webContents.once('did-finish-load', () => {
+      updateSplashTheme();
       updateSplashFont(currentFontFamily);
-      updateSplashStatus(statusChecking);
+      updateSplashStatus(statusLoading);
     });
   }
 
+  updateSplashTheme();
   updateSplashFont(currentFontFamily);
-  updateSplashStatus(statusChecking);
-  try {
-    await Promise.race([
-      fetchLatestGitHubRelease(),
-      new Promise((resolve) => setTimeout(resolve, 3000)),
-    ]);
-  } catch {}
-
   updateSplashStatus(statusLoading);
-  updateSplashStatus(statusPreparing);
+  fetchLatestGitHubRelease().catch(() => {});
 
   createMainWindow();
   try {

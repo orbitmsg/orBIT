@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, Component, ReactNode } from 'react';
+import { useState, useEffect, useRef, useMemo, Component, ReactNode } from 'react';
 import { ThemeProvider, CssBaseline } from '@mui/material';
 import { AnimatePresence, motion } from 'framer-motion';
 import md3Theme, { applyThemeToRoot, resolveThemeVars } from './theme';
@@ -127,6 +127,7 @@ function App() {
   const isElectron = isElectronApp();
   const [isHydrated, setIsHydrated] = useState(() => useAuthStore.persist.hasHydrated() && useChatStore.persist.hasHydrated());
   const [isAccountInitialized, setIsAccountInitialized] = useState(false);
+  const [isAppLocked, setIsAppLocked] = useState(() => securityService.isPasswordSet());
   const startupChainRef = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
@@ -172,7 +173,7 @@ function App() {
 
   const appReadyNotifiedRef = useRef(false);
   useEffect(() => {
-    if (!isHydrated) return;
+    if (!isAppLocked && (!isHydrated || !isAccountInitialized)) return;
     if (appReadyNotifiedRef.current) return;
     appReadyNotifiedRef.current = true;
 
@@ -180,8 +181,46 @@ function App() {
 
     const preloadAvatarsAndReady = async () => {
       try {
+        const chatState = useChatStore.getState();
+        const authState = useAuthStore.getState();
+
+        if (!isAppLocked && authState.step === 'main') {
+          if (orbita?.setSplashStatus) {
+            orbita.setSplashStatus('Загрузка чатов и контактов').catch(() => {});
+          }
+
+          await Promise.race([
+            (async () => {
+              try {
+                await gatewayManager.selectFastestGateway(false);
+              } catch {}
+              try {
+                const { groupService } = await import('./services/groupService');
+                const serverGroups = await groupService.fetchMyGroups(chatState.myCode || '', authState.userId);
+                if (Array.isArray(serverGroups) && serverGroups.length > 0) {
+                  const existingIds = new Set(useChatStore.getState().chats.map((c) => c.id));
+                  for (const g of serverGroups) {
+                    if (useChatStore.getState().deletedChatIds?.includes(g.id)) continue;
+                    if (existingIds.has(g.id)) {
+                      useChatStore.getState().updateChat(g.id, {
+                        name: g.name,
+                        description: g.description || '',
+                        avatarUrl: g.avatarUrl || undefined,
+                        members: (g.members || []) as any[],
+                        membersCount: g.membersCount || g.members?.length || 1,
+                        role: (g.role as any) || 'member',
+                      });
+                    }
+                  }
+                }
+              } catch {}
+            })(),
+            new Promise<void>((res) => setTimeout(res, 1800)),
+          ]);
+        }
+
         if (orbita?.setSplashStatus) {
-          orbita.setSplashStatus('Loading avatars and profiles').catch(() => {});
+          orbita.setSplashStatus('Загрузка аватарок и профилей').catch(() => {});
         }
 
         const myAvatar = useAuthStore.getState().avatarUrl;
@@ -215,14 +254,14 @@ function App() {
         if (allAvatars.length > 0) {
           await Promise.race([
             Promise.allSettled(allAvatars.map(preloadImg)),
-            new Promise((res) => setTimeout(res, 2200)),
+            new Promise((res) => setTimeout(res, 1800)),
           ]);
         }
       } catch {}
 
       try {
         if (orbita?.setSplashStatus) {
-          await orbita.setSplashStatus('Starting').catch(() => {});
+          await orbita.setSplashStatus('Запуск').catch(() => {});
         }
       } catch {}
 
@@ -280,7 +319,7 @@ function App() {
     };
 
     preloadAvatarsAndReady();
-  }, [isHydrated, t]);
+  }, [isHydrated, isAccountInitialized, isAppLocked]);
 
   const step = useAuthStore((state) => state.step);
   const activeAccountId = useAccountStore((state) => state.activeAccountId);
@@ -289,7 +328,6 @@ function App() {
   
   const nickname = useAuthStore((state) => state.nickname);
   const avatarUrl = useAuthStore((state) => state.avatarUrl);
-  const [isAppLocked, setIsAppLocked] = useState(() => securityService.isPasswordSet());
 
   useEffect(() => {
     try {
@@ -414,9 +452,57 @@ function App() {
   }, []);
 
   const chatColor = useChatStore((state) => state.chatColor);
+  const chatBackground = useChatStore((state) => state.chatBackground);
   const themeTintId = useChatStore((state) => state.themeTintId);
   const tgThemePresetId = useChatStore((state) => state.tgThemePresetId);
   const increaseContrast = useChatStore((state) => state.increaseContrast);
+
+  const lockAppearanceSnapshot = useMemo(() => {
+    try {
+      const raw = localStorage.getItem('orbita_lock_appearance');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }, [isAppLocked, isHydrated]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    try {
+      const resolved = resolveThemeVars(currentTheme, chatColor, themeTintId, tgThemePresetId, increaseContrast);
+      localStorage.setItem(
+        'orbita_lock_appearance',
+        JSON.stringify({
+          currentTheme,
+          chatColor,
+          themeTintId,
+          tgThemePresetId,
+          increaseContrast,
+          chatBackground,
+          vars: resolved.vars,
+        })
+      );
+    } catch {}
+  }, [isHydrated, currentTheme, chatColor, themeTintId, tgThemePresetId, increaseContrast, chatBackground]);
+
+  useEffect(() => {
+    if (!isAppLocked || isHydrated) return;
+    if (lockAppearanceSnapshot?.vars) {
+      const root = document.documentElement;
+      Object.entries(lockAppearanceSnapshot.vars).forEach(([k, v]) => {
+        if (typeof v === 'string') root.style.setProperty(k, v);
+      });
+    } else if (window.orbita?.getCurrentTheme) {
+      window.orbita.getCurrentTheme().then((res: any) => {
+        if (res?.themeVars && typeof res.themeVars === 'object') {
+          const root = document.documentElement;
+          Object.entries(res.themeVars).forEach(([k, v]) => {
+            if (typeof v === 'string') root.style.setProperty(k, v);
+          });
+        }
+      }).catch(() => {});
+    }
+  }, [isAppLocked, isHydrated, lockAppearanceSnapshot]);
   const timeFormat = useChatStore((state) => state.timeFormat);
   const f11FullscreenEnabled = useChatStore((state) => state.f11FullscreenEnabled);
   const maskDataOnScreenshot = useChatStore((state) => state.maskDataOnScreenshot);
@@ -749,7 +835,12 @@ function App() {
             </div>
           )}
           {isAppLocked && (
-            <AppLockScreen onUnlocked={handleUnlockApp} />
+            <AppLockScreen
+              onUnlocked={handleUnlockApp}
+              overrideBackground={lockAppearanceSnapshot?.chatBackground}
+              overrideThemePresetId={lockAppearanceSnapshot?.tgThemePresetId}
+              overrideTheme={lockAppearanceSnapshot?.currentTheme}
+            />
           )}
         </div>
       </ThemeProvider>
@@ -768,7 +859,12 @@ function App() {
         <CenterToast />
 
         {isAppLocked && (
-          <AppLockScreen onUnlocked={handleUnlockApp} />
+          <AppLockScreen
+            onUnlocked={handleUnlockApp}
+            overrideBackground={isHydrated ? chatBackground : lockAppearanceSnapshot?.chatBackground}
+            overrideThemePresetId={isHydrated ? tgThemePresetId : lockAppearanceSnapshot?.tgThemePresetId}
+            overrideTheme={isHydrated ? currentTheme : lockAppearanceSnapshot?.currentTheme}
+          />
         )}
 
         <ErrorBoundary fallback={

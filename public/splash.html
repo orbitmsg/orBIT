@@ -16,6 +16,13 @@
     }
     :root {
       --main-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, sans-serif;
+      --splash-bg: #121212;
+      --splash-border: rgba(255, 255, 255, 0.08);
+      --splash-text: #917bbd;
+      --splash-accent: #917bbd;
+      --splash-accent-light: #a894d1;
+      --splash-accent-dark: #755f9f;
+      --splash-block: #ffffff;
     }
     html, body {
       width: 100%;
@@ -30,10 +37,10 @@
     .splash-container {
       width: 300px;
       height: 350px;
-      border-radius: 10px;
-      background: #121212;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      border-radius: 14px;
+      background: var(--splash-bg);
+      border: 1px solid var(--splash-border);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -42,6 +49,7 @@
       position: relative;
       -webkit-app-region: drag;
       overflow: hidden;
+      transition: background-color 0.18s ease, border-color 0.18s ease;
     }
     .logo-container {
       width: 130px;
@@ -51,7 +59,7 @@
       justify-content: center;
       opacity: 0;
       transform: scale(0.92);
-      animation: logoReveal 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: logoReveal 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
       -webkit-app-region: no-drag;
     }
     @keyframes logoReveal {
@@ -64,7 +72,7 @@
       margin-top: 26px;
       font-size: 13.5px;
       font-weight: 600;
-      color: #917bbd;
+      color: var(--splash-text);
       text-align: center;
       letter-spacing: 0.15px;
       height: 22px;
@@ -75,7 +83,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: opacity 0.15s ease;
+      transition: opacity 0.14s ease, color 0.18s ease;
       -webkit-app-region: no-drag;
     }
     @keyframes orbitaTypingDotPulse {
@@ -155,6 +163,9 @@
     .block-3 {
       animation: blockExit 1.15s cubic-bezier(0.25, 0.1, 0.25, 1) infinite;
     }
+    .tetris-block {
+      fill: var(--splash-block);
+    }
   </style>
 </head>
 <body>
@@ -163,15 +174,15 @@
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="140 150 740 740" width="130" height="130" aria-hidden="true">
         <defs>
           <linearGradient id="ringFill" x1="75%" y1="15%" x2="20%" y2="85%">
-            <stop offset="0%" stop-color="#a894d1" />
-            <stop offset="50%" stop-color="#917bbd" />
-            <stop offset="100%" stop-color="#755f9f" />
+            <stop id="rf0" offset="0%" stop-color="#a894d1" />
+            <stop id="rf1" offset="50%" stop-color="#917bbd" />
+            <stop id="rf2" offset="100%" stop-color="#755f9f" />
           </linearGradient>
 
           <linearGradient id="ringStroke" x1="80%" y1="10%" x2="20%" y2="90%">
-            <stop offset="0%" stop-color="#c0b0df" stop-opacity="0.85" />
-            <stop offset="50%" stop-color="#917bbd" stop-opacity="0.5" />
-            <stop offset="100%" stop-color="#7e69a8" stop-opacity="0.7" />
+            <stop id="rs0" offset="0%" stop-color="#c0b0df" stop-opacity="0.85" />
+            <stop id="rs1" offset="50%" stop-color="#917bbd" stop-opacity="0.5" />
+            <stop id="rs2" offset="100%" stop-color="#7e69a8" stop-opacity="0.7" />
           </linearGradient>
         </defs>
 
@@ -192,16 +203,16 @@
         />
 
         <g class="tetris-blocks">
-          <rect class="block-0" x="520" y="440" width="85" height="85" rx="5" fill="#FFFFFF" />
-          <rect class="block-1" x="605" y="355" width="85" height="85" rx="5" fill="#FFFFFF" />
-          <rect class="block-2" x="690" y="270" width="85" height="85" rx="5" fill="#FFFFFF" />
-          <rect class="block-3" x="775" y="185" width="85" height="85" rx="5" fill="#FFFFFF" />
+          <rect class="block-0 tetris-block" x="520" y="440" width="85" height="85" rx="5" />
+          <rect class="block-1 tetris-block" x="605" y="355" width="85" height="85" rx="5" />
+          <rect class="block-2 tetris-block" x="690" y="270" width="85" height="85" rx="5" />
+          <rect class="block-3 tetris-block" x="775" y="185" width="85" height="85" rx="5" />
         </g>
       </svg>
     </div>
 
     <div id="status" class="status-text">
-      <span id="status-label">Checking for updates</span>
+      <span id="status-label">Initializing</span>
       <span class="orbita-typing-dots" aria-hidden="true">
         <span class="orbita-typing-dot"></span>
         <span class="orbita-typing-dot"></span>
@@ -211,14 +222,29 @@
   </div>
 
   <script>
-    var enMap = {
+    var currentLang = 'ru';
+    var enToRu = {
+      'Checking for updates': 'Проверка обновлений',
+      'Loading components': 'Загрузка компонентов',
+      'Preparing interface': 'Подготовка интерфейса',
+      'Initializing data': 'Инициализация данных',
+      'Loading chats and contacts': 'Загрузка чатов и контактов',
+      'Loading avatars and profiles': 'Загрузка аватарок и профилей',
+      'Starting': 'Запуск'
+    };
+    var ruToEn = {
       'Проверка обновлений': 'Checking for updates',
       'Загрузка компонентов': 'Loading components',
       'Подготовка интерфейса': 'Preparing interface',
       'Инициализация данных': 'Initializing data',
+      'Загрузка чатов и контактов': 'Loading chats and contacts',
       'Загрузка аватарок и профилей': 'Loading avatars and profiles',
-      'Запуск интерфейса': 'Starting',
-      'Запуск': 'Starting'
+      'Запуск': 'Starting',
+      'Запуск интерфейса': 'Starting'
+    };
+
+    window.setLang = function(lang) {
+      if (lang) currentLang = lang;
     };
 
     window.setStatus = function(text) {
@@ -226,18 +252,48 @@
       var container = document.getElementById('status');
       if (!label || !text) return;
       var clean = text.replace(/[\.\s]+$/, '');
-      var translated = enMap[clean] || clean;
+      var translated = currentLang === 'ru'
+        ? (enToRu[clean] || clean)
+        : (ruToEn[clean] || clean);
       container.style.opacity = '0';
       setTimeout(function() {
         label.textContent = translated;
         container.style.opacity = '1';
-      }, 100);
+      }, 90);
     };
 
     window.setFont = function(fontCss) {
       if (!fontCss) return;
       document.documentElement.style.setProperty('--main-font', fontCss);
       document.body.style.fontFamily = fontCss;
+    };
+
+    window.setTheme = function(theme) {
+      if (!theme || typeof theme !== 'object') return;
+      var root = document.documentElement;
+      if (theme.bg) root.style.setProperty('--splash-bg', theme.bg);
+      if (theme.border) root.style.setProperty('--splash-border', theme.border);
+      if (theme.text) root.style.setProperty('--splash-text', theme.accentText || theme.accent || theme.text);
+      if (theme.block) root.style.setProperty('--splash-block', theme.block);
+      if (theme.accentLight) {
+        var rf0 = document.getElementById('rf0');
+        var rs0 = document.getElementById('rs0');
+        if (rf0) rf0.setAttribute('stop-color', theme.accentLight);
+        if (rs0) rs0.setAttribute('stop-color', theme.accentLight);
+      }
+      if (theme.accent) {
+        var rf1 = document.getElementById('rf1');
+        var rs1 = document.getElementById('rs1');
+        if (rf1) rf1.setAttribute('stop-color', theme.accent);
+        if (rs1) rs1.setAttribute('stop-color', theme.accent);
+      }
+      if (theme.accentDark) {
+        var rf2 = document.getElementById('rf2');
+        var rs2 = document.getElementById('rs2');
+        if (rf2) rf2.setAttribute('stop-color', theme.accentDark);
+        if (rs2) rs2.setAttribute('stop-color', theme.accentDark);
+      }
+      if (theme.lang) currentLang = theme.lang;
     };
   </script>
 </body>

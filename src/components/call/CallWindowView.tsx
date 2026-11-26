@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { VideoOff, Minimize2 } from 'lucide-react';
+import { VideoOff, Maximize2, Minimize2 } from 'lucide-react';
 import type { RemoteTrack } from 'livekit-client';
 import { Avatar } from '../common/Avatar';
 import { CallVerificationBadge } from './CallVerificationBadge';
@@ -14,6 +14,7 @@ import { generateCallVerificationEmojis } from '../../lib/call-verification';
 import { deriveGroupKey } from '../../lib/groupCrypto';
 import { useChatStore, FONT_MAP, type FontFamily } from '../../store/useChatStore';
 import { useAuthStore } from '../../store/useAuthStore';
+import { SignalStrengthIcon } from './SignalStrengthIcon';
 
 interface CallStatePayload {
   activeCall: {
@@ -130,6 +131,7 @@ export const CallWindowView = () => {
   const [isLocalScreenShareActive, setIsLocalScreenShareActive] = useState<boolean>(false);
   const [isLocalVideoActive, setIsLocalVideoActive] = useState<boolean>(false);
   const [expandedShare, setExpandedShare] = useState<'remote' | 'local' | null>(null);
+  const [remoteConnectionQuality, setRemoteConnectionQuality] = useState<any>('excellent');
 
   const handleToggleMicRef = useRef<(() => Promise<void>) | null>(null);
   const handleHangupRef = useRef<((action: 'cancelCall' | 'endCall' | 'rejectCall') => Promise<void>) | null>(null);
@@ -435,6 +437,16 @@ export const CallWindowView = () => {
     }
   }, []);
 
+  const attachBgVideo = useCallback((el: HTMLVideoElement | null) => {
+    bgVideoRef.current = el;
+    if (el) {
+      const rTrack = liveKitService.getRemoteVideoTrack();
+      if (rTrack && !rTrack.isMuted) {
+        rTrack.attach(el);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     const checkCameraAvailability = async () => {
       try {
@@ -473,6 +485,7 @@ export const CallWindowView = () => {
   const hasLocalScreenShare = (isConnected || isConnecting) && (isLocalScreenShareActive || isScreenSharing);
   const hasRemoteStream = isRemoteScreenShareActive || isRemoteVideoActive;
   const isDualStream = hasRemoteStream && hasLocalScreenShare;
+  const hasAnyActiveStream = hasRemoteStream || hasLocalScreenShare;
   const duration = callData?.duration ?? 0;
   const statusMessage = callData?.statusMessage ?? '';
 
@@ -681,6 +694,16 @@ export const CallWindowView = () => {
       }
     };
   }, [isConnected, isGroupCall]);
+
+  useEffect(() => {
+    const onQuality = (quality: any) => {
+      setRemoteConnectionQuality(quality);
+    };
+    liveKitService.on('connectionQuality', onQuality);
+    return () => {
+      liveKitService.off('connectionQuality', onQuality);
+    };
+  }, []);
 
   const allGroupParticipants = useMemo(() => {
     if (groupParticipants.length > 0) return groupParticipants;
@@ -904,7 +927,7 @@ export const CallWindowView = () => {
     const secret = activeCall.verificationSecret || (activeCall.chatId ? deriveGroupKey(activeCall.chatId) : (activeCall.roomName ? deriveGroupKey(activeCall.roomName) : undefined));
     const salt = activeCall.verificationSalt || activeCall.roomName || (activeCall.chatId ? `group-salt-${activeCall.chatId}` : 'orbita-salt');
     if (secret && salt) {
-      generateCallVerificationEmojis(`${secret}:${salt}:${activeCall.roomName}`)
+      generateCallVerificationEmojis(secret + salt)
         .then((emojis) => {
           if (emojis && emojis.length === 4) {
             setCallData((prev) => prev?.activeCall ? {
@@ -1258,82 +1281,35 @@ export const CallWindowView = () => {
 
   return (
     <div
-      className="fixed inset-0 w-full h-full flex flex-col justify-between overflow-hidden select-none isolate"
+      className="fixed inset-0 w-full h-full flex flex-col justify-between overflow-hidden select-none"
       style={{
-        background: 'linear-gradient(160deg, #1b2432 0%, #141720 100%)',
-        color: '#ffffff',
+        backgroundColor: 'var(--bg-primary)',
+        color: 'var(--text-main, #ffffff)',
         userSelect: 'none',
         WebkitUserSelect: 'none',
         ['--title-bar-bg' as any]: 'transparent',
       }}
     >
-      {!isGroupCall && (
+      {isRemoteVideoActive && !isRemoteScreenShareActive && (
         <div
-          className="fixed inset-0 z-0 pointer-events-none transition-all duration-300"
-          style={{
-            transform: 'scale(1.1)',
-            filter: (isRemoteVideoActive || isRemoteScreenShareActive) ? 'blur(10px)' : undefined,
-          }}
+          className="fixed inset-0 pointer-events-none z-0 overflow-hidden select-none"
+          style={{ contain: 'strict' }}
         >
-          <Avatar
-            src={otherAvatar}
-            alt={otherName || '?'}
+          <video
+            ref={attachBgVideo}
+            autoPlay
+            playsInline
+            muted
             className="w-full h-full object-cover pointer-events-none"
-            style={{ fontSize: '120px', borderRadius: 0 }}
+            style={{
+              filter: 'blur(16px)',
+              transform: 'scale(1.05) translate3d(0, 0, 0)',
+              willChange: 'transform',
+              opacity: 0.3,
+              backfaceVisibility: 'hidden',
+            }}
           />
-        </div>
-      )}
-
-      <div
-        className="fixed inset-0 z-[1] pointer-events-none"
-        style={{
-          background: 'linear-gradient(180deg, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0.14) 45%, rgba(0, 0, 0, 0.56) 100%)',
-        }}
-      />
-
-      {!isGroupCall && (isDualStream || hasRemoteStream || hasLocalScreenShare) && (
-        <div className="fixed inset-0 z-[2] flex items-center justify-center bg-black/85">
-          {isDualStream ? (
-            <CallDualStreamView
-              expandedShare={expandedShare}
-              setExpandedShare={setExpandedShare}
-              isRemoteScreenShareActive={isRemoteScreenShareActive}
-              isRemoteVideoActive={isRemoteVideoActive}
-              otherName={otherName}
-              attachRemoteScreenShare={attachRemoteScreenShare}
-              attachRemoteVideo={attachRemoteVideo}
-              attachLocalScreenShare={attachLocalScreenShare}
-            />
-          ) : hasRemoteStream ? (
-            <>
-              <video
-                ref={attachRemoteScreenShare}
-                autoPlay
-                playsInline
-                muted
-                onClick={() => setExpandedShare(expandedShare === 'remote' ? null : 'remote')}
-                className="w-full h-full object-contain cursor-pointer"
-                style={{ display: isRemoteScreenShareActive ? 'block' : 'none' }}
-              />
-              <video
-                ref={attachRemoteVideo}
-                autoPlay
-                playsInline
-                muted
-                onClick={() => setExpandedShare(expandedShare === 'remote' ? null : 'remote')}
-                className={`w-full h-full cursor-pointer ${expandedShare === 'remote' ? 'object-contain' : 'object-cover'}`}
-                style={{ display: !isRemoteScreenShareActive && isRemoteVideoActive ? 'block' : 'none' }}
-              />
-            </>
-          ) : hasLocalScreenShare ? (
-            <video
-              ref={attachLocalScreenShare}
-              autoPlay
-              playsInline
-              muted
-              className="w-full h-full object-contain"
-            />
-          ) : null}
+          <div className="absolute inset-0 bg-black/45 pointer-events-none" />
         </div>
       )}
 
@@ -1342,14 +1318,30 @@ export const CallWindowView = () => {
       </div>
 
       <div className="flex items-center justify-center flex-shrink-0 relative z-30 py-1">
-        {isConnected && !isGroupCall && activeCall?.verificationEmojis && activeCall.verificationEmojis.length === 4 && (
-          <CallVerificationBadge emojis={activeCall.verificationEmojis} peerName={otherName} />
+        {isConnected && activeCall?.verificationEmojis && activeCall.verificationEmojis.length === 4 && (
+          <div className="flex items-stretch" style={{ gap: '10px' }}>
+            <CallVerificationBadge emojis={activeCall.verificationEmojis} />
+            <div
+              className="inline-flex items-center justify-center px-3 rounded-full shadow-md"
+              style={{
+                backgroundColor: 'var(--surface-container, var(--surface-muted, rgba(255, 255, 255, 0.08)))',
+                border: 'none',
+                outline: 'none',
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)',
+              }}
+            >
+              <SignalStrengthIcon level={remoteConnectionQuality} size={17} />
+            </div>
+          </div>
         )}
         {isConnected && isGroupCall && !activeCall?.verificationEmojis && (
           <div
             className="relative inline-flex flex-col items-center justify-center select-none px-4 py-1.5 rounded-full shadow-md"
             style={{
-              backgroundColor: 'rgba(0, 0, 0, 0.25)',
+              backgroundColor: 'var(--surface-container, var(--surface-muted, rgba(255, 255, 255, 0.08)))',
+              border: 'none',
+              outline: 'none',
               backdropFilter: 'blur(12px)',
               WebkitBackdropFilter: 'blur(12px)',
               borderRadius: 9999,
@@ -1357,10 +1349,10 @@ export const CallWindowView = () => {
               minWidth: 140,
             }}
           >
-            <div className="text-xs font-semibold truncate max-w-[200px] leading-tight text-center text-white">
+            <div className="text-xs font-semibold truncate max-w-[200px] leading-tight text-center" style={{ color: 'var(--text-main)' }}>
               {(useChatStore.getState().chats || []).find((c) => c.id === activeCall?.chatId)?.name || otherName || t('call.group_call')}
             </div>
-            <div className="text-[11px] font-medium leading-tight text-center mt-0.5 flex items-center justify-center gap-1.5 text-white/75">
+            <div className="text-[11px] font-medium leading-tight text-center mt-0.5 flex items-center justify-center gap-1.5" style={{ color: 'var(--text-dim)' }}>
               <span>{formatParticipantsCount(allGroupParticipants.length)}</span>
               <span className="opacity-60">·</span>
               <span className="font-mono opacity-85">{formatDuration(localDuration > 0 ? localDuration : duration)}</span>
@@ -1370,7 +1362,7 @@ export const CallWindowView = () => {
       </div>
 
       {!isGroupCall && isLocalVideoActive && (
-        <div className="fixed right-4 bottom-[6.75rem] z-40 w-32 h-44 sm:w-36 sm:h-48 rounded-xl overflow-hidden shadow-2xl bg-black/75 border-0 select-none">
+        <div className="absolute top-12 right-5 z-40 w-32 h-44 sm:w-36 sm:h-48 rounded-2xl overflow-hidden shadow-2xl bg-black/70 border-0 select-none">
           <video
             ref={attachLocalVideo}
             autoPlay
@@ -1385,7 +1377,7 @@ export const CallWindowView = () => {
       )}
 
       {isVideoEnabled && !hasCamera && (
-        <div className="fixed top-12 right-5 z-40 w-44 h-32 rounded-xl shadow-2xl bg-black/80 backdrop-blur-md p-3 flex flex-col items-center justify-center text-center border-0 select-none">
+        <div className="absolute top-12 right-5 z-40 w-44 h-32 rounded-2xl shadow-2xl bg-black/80 backdrop-blur-md p-3 flex flex-col items-center justify-center text-center border-0 select-none">
           <VideoOff size={24} className="text-amber-400 mb-1.5" />
           <span className="text-[12px] font-medium text-white/90 leading-snug">
             {t('call.no_camera_available')}
@@ -1393,7 +1385,7 @@ export const CallWindowView = () => {
         </div>
       )}
 
-      <div className="flex flex-col items-center justify-start flex-1 pt-8 pb-2 z-10 w-full relative min-h-0 overflow-hidden">
+      <div className="flex flex-col items-center justify-center flex-1 py-2 z-10 w-full relative min-h-0 overflow-hidden">
         {isGroupCall ? (
           expandedGroupParticipant ? (
             <div className="fixed inset-0 z-40 bg-black flex items-center justify-center p-3 sm:p-5 select-none">
@@ -1443,37 +1435,180 @@ export const CallWindowView = () => {
             </div>
           )
         ) : (
+          <>
+            {isDualStream ? (
+              <CallDualStreamView
+                expandedShare={expandedShare}
+                setExpandedShare={setExpandedShare}
+                isRemoteScreenShareActive={isRemoteScreenShareActive}
+                isRemoteVideoActive={isRemoteVideoActive}
+                otherName={otherName}
+                attachRemoteScreenShare={attachRemoteScreenShare}
+                attachRemoteVideo={attachRemoteVideo}
+                attachLocalScreenShare={attachLocalScreenShare}
+              />
+            ) : hasRemoteStream ? (
           <div
-            className="w-full flex flex-col items-center pt-4 pb-8 px-6 text-white pointer-events-none select-none"
+            onClick={() => setExpandedShare(expandedShare === 'remote' ? null : 'remote')}
+            className={`relative z-20 cursor-pointer overflow-hidden transition-all duration-300 flex items-center justify-center bg-black ${
+              expandedShare === 'remote'
+                ? 'fixed inset-0 z-40 rounded-none w-full h-full max-w-none max-h-none p-3 sm:p-5'
+                : 'w-[86%] max-w-[760px] aspect-video rounded-3xl max-h-[55vh]'
+            }`}
             style={{
-              background: 'linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0%, transparent 100%)',
+              borderRadius: expandedShare === 'remote' ? 0 : '24px',
             }}
           >
-            <h1 className="text-2xl font-semibold tracking-tight text-white text-center truncate max-w-full drop-shadow-sm">
-              {otherName}
-            </h1>
-            <span className="mt-1 text-sm font-medium text-white/85 tabular-nums text-center drop-shadow-sm">
-              {isIncoming
-                ? t('call.calling_you')
-                : isConnected
-                ? formatDuration(localDuration > 0 ? localDuration : duration)
-                : statusMessage || (isPreparing ? t('call.video_call_hint') : '')}
-            </span>
+            <video
+              ref={attachRemoteScreenShare}
+              autoPlay
+              playsInline
+              muted
+              className="w-full h-full max-w-full max-h-full object-contain"
+              style={{ display: isRemoteScreenShareActive ? 'block' : 'none' }}
+            />
+            <video
+              ref={attachRemoteVideo}
+              autoPlay
+              playsInline
+              muted
+              className={`w-full h-full max-w-full max-h-full ${expandedShare === 'remote' ? 'object-contain' : 'object-cover'}`}
+              style={{ display: !isRemoteScreenShareActive && isRemoteVideoActive ? 'block' : 'none' }}
+            />
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setExpandedShare(expandedShare === 'remote' ? null : 'remote');
+              }}
+              aria-label={expandedShare === 'remote' ? t('call.exit_fullscreen') : t('call.fullscreen')}
+              className="absolute top-3 right-3 z-30 p-2 rounded-xl bg-black/60 hover:bg-black/80 text-white/90 transition-all border-0 cursor-pointer"
+            >
+              {expandedShare === 'remote' ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+            </button>
+            <div className="absolute top-3 left-3 z-30 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md text-[11px] font-semibold text-white/90 select-none pointer-events-none">
+              {isRemoteScreenShareActive ? (otherName || t('call.screen_share_of_user')) : otherName}
+            </div>
           </div>
+        ) : hasLocalScreenShare ? (
+          <div
+            onClick={() => setExpandedShare(expandedShare === 'local' ? null : 'local')}
+            className={`relative z-20 cursor-pointer overflow-hidden transition-all duration-300 flex items-center justify-center bg-black ${
+              expandedShare === 'local'
+                ? 'fixed inset-0 z-40 rounded-none w-full h-full max-w-none max-h-none p-3 sm:p-5'
+                : 'w-[86%] max-w-[760px] aspect-video rounded-3xl max-h-[55vh]'
+            }`}
+            style={{
+              borderRadius: expandedShare === 'local' ? 0 : '24px',
+            }}
+          >
+            <video
+              ref={attachLocalScreenShare}
+              autoPlay
+              playsInline
+              muted
+              className="w-full h-full max-w-full max-h-full object-contain"
+            />
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setExpandedShare(expandedShare === 'local' ? null : 'local');
+              }}
+              aria-label={expandedShare === 'local' ? t('call.exit_fullscreen') : t('call.fullscreen')}
+              className="absolute top-3 right-3 z-30 p-2 rounded-xl bg-black/60 hover:bg-black/80 text-white/90 transition-all border-0 cursor-pointer"
+            >
+              {expandedShare === 'local' ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+            </button>
+            <div className="absolute top-3 left-3 z-30 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md text-[11px] font-semibold text-white/90 select-none pointer-events-none flex items-center gap-1.5">
+              <span>{t('call.your_screen')}</span>
+            </div>
+          </div>
+        ) : null}
+
+        {hasAnyActiveStream && !expandedShare && (
+          <div className="flex flex-col items-center mt-3 select-none">
+            <h2
+              className="text-xl font-bold tracking-tight text-center truncate max-w-full"
+              style={{ color: 'var(--text-main, #ffffff)' }}
+            >
+              {otherName}
+            </h2>
+            <p
+              className="mt-0.5 text-sm tabular-nums font-semibold text-center"
+              style={{ color: 'var(--accent-text, var(--accent-color, #a995ec))' }}
+            >
+              {formatDuration(localDuration > 0 ? localDuration : duration)}
+            </p>
+          </div>
+        )}
+
+        {!hasAnyActiveStream && (
+          <>
+            <div className="w-[150px] h-[150px] rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center select-none shadow-lg pointer-events-none">
+              {otherName ? (
+                <Avatar src={otherAvatar} alt={otherName} className="w-full h-full object-cover pointer-events-none" style={{ fontSize: '54px' }} />
+              ) : (
+                <div
+                  className="w-full h-full rounded-full animate-pulse"
+                  style={{ backgroundColor: 'var(--surface-container-strong, rgba(255,255,255,0.06))' }}
+                />
+              )}
+            </div>
+
+            <h2
+              className="mt-7 text-xl font-bold tracking-tight text-center px-4 truncate max-w-full min-h-[28px]"
+              style={{ color: 'var(--text-main, #ffffff)' }}
+            >
+              {otherName}
+            </h2>
+
+            {isIncoming ? (
+              <p className="mt-1 text-sm font-medium text-center" style={{ color: 'var(--text-dim, #8a96a3)' }}>
+                {t('call.calling_you')}
+              </p>
+            ) : isPreparing ? (
+              <p className="mt-1 text-sm text-center max-w-sm px-4" style={{ color: 'var(--text-dim, #8a96a3)' }}>
+                {t('call.video_call_hint')}
+              </p>
+            ) : isConnected ? (
+              <p
+                className="mt-1 text-sm tabular-nums font-semibold text-center"
+                style={{ color: 'var(--accent-text, var(--accent-color, #a995ec))' }}
+              >
+                {formatDuration(localDuration > 0 ? localDuration : duration)}
+              </p>
+            ) : null}
+             {statusMessage ? (
+              <p className="mt-1 text-sm font-medium text-center" style={{ color: 'var(--text-dim, #8a96a3)' }}>
+                {statusMessage}
+              </p>
+            ) : null}
+          </>
+        )}
+          </>
         )}
       </div>
 
-      <div className="pb-5 pt-1 relative z-20 flex flex-col items-center gap-3">
+      <div className={`${(expandedShare && hasAnyActiveStream) ? 'fixed bottom-0 inset-x-0 z-50 pb-6 pt-8 bg-gradient-to-t from-black/90 via-black/50 to-transparent' : 'pb-5 pt-1 relative z-20'} flex flex-col items-center gap-3 transition-all duration-300`}>
         {hasLocalScreenShare && (
           <div
             className="relative inline-flex items-center justify-center select-none px-4 py-1.5 rounded-full shadow-md"
             style={{
-              backgroundColor: 'rgba(0, 0, 0, 0.35)',
+              backgroundColor: (expandedShare && hasAnyActiveStream)
+                ? 'rgba(255, 255, 255, 0.14)'
+                : 'var(--surface-container, var(--surface-muted, rgba(255, 255, 255, 0.08)))',
+              border: (expandedShare && hasAnyActiveStream)
+                ? '1px solid rgba(255, 255, 255, 0.16)'
+                : '1px solid var(--border-color, transparent)',
               backdropFilter: 'blur(12px)',
               WebkitBackdropFilter: 'blur(12px)',
             }}
           >
-            <span className="text-xs font-medium text-white/90">
+            <span
+              className="text-[12px] font-medium"
+              style={{ color: (expandedShare && hasAnyActiveStream) ? '#ffffff' : 'var(--text-main)' }}
+            >
               {t('call.sharing_your_screen', 'Вы транслируете свой экран')}
             </span>
           </div>

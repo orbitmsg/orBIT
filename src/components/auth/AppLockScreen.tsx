@@ -4,13 +4,23 @@ import { Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { securityService } from '../../services/securityService';
 import { orbitaKeyService } from '../../services/orbitaKeyService';
-import { OrbitIcon } from '../common/OrbitBrand';
+import { TelegramWallpaperLayer } from '../common/TelegramWallpaperLayer';
+import type { ChatBackgroundConfig } from '../../store/useChatStore';
+import type { ThemeId } from '../../theme';
 
 interface AppLockScreenProps {
   onUnlocked: () => void;
+  overrideBackground?: ChatBackgroundConfig | null;
+  overrideThemePresetId?: string;
+  overrideTheme?: ThemeId;
 }
 
-export const AppLockScreen: React.FC<AppLockScreenProps> = ({ onUnlocked }) => {
+export const AppLockScreen: React.FC<AppLockScreenProps> = ({
+  onUnlocked,
+  overrideBackground,
+  overrideThemePresetId,
+  overrideTheme,
+}) => {
   const { t } = useTranslation();
   const [password, setPassword] = useState('');
   const [isFocused, setIsFocused] = useState(false);
@@ -153,29 +163,43 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({ onUnlocked }) => {
 
   return (
     <div
-      className="fixed inset-0 z-[9998] flex items-center justify-center select-none"
+      className="fixed inset-0 z-[9998] flex items-center justify-center select-none overflow-hidden"
       style={{
         backgroundColor: 'var(--bg-primary, #121212)',
         color: 'var(--text-main, #ffffff)',
         fontFamily: 'var(--main-font, inherit)',
       }}
     >
-      <motion.div
-        initial={{ opacity: 0, y: 15 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        transition={{ duration: 0.2 }}
-        className="flex flex-col items-center p-8 max-w-md w-full relative z-10"
-      >
-        <OrbitIcon size={110} className="mb-6 drop-shadow-md" />
+      <TelegramWallpaperLayer
+        overrideBackground={overrideBackground}
+        overrideThemePresetId={overrideThemePresetId}
+        overrideTheme={overrideTheme}
+      />
 
-        <h2 className="text-xl font-bold text-[var(--text-main)] text-center mb-6 select-none whitespace-nowrap">
+      <motion.div
+        initial={{ opacity: 0, y: 12, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.96 }}
+        transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}
+        className="flex flex-col items-center p-7 sm:p-8 max-w-[360px] w-[calc(100%-32px)] relative z-10 rounded-[22px]"
+        style={{
+          backgroundColor: 'var(--tg-menu-bg, var(--settings-surface, var(--bg-secondary, rgba(24, 24, 28, 0.8))))',
+          backdropFilter: 'var(--tg-menu-backdrop-filter, blur(40px)) saturate(1.35)',
+          WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(40px)) saturate(1.35)',
+          border: '1px solid var(--border-color, rgba(255, 255, 255, 0.1))',
+          boxShadow: 'var(--tg-menu-shadow, 0 20px 50px rgba(0, 0, 0, 0.35))',
+        }}
+      >
+        <h2
+          className="text-xl font-bold text-center mb-6 select-none whitespace-nowrap"
+          style={{ color: 'var(--text-main)' }}
+        >
           {t('appLock.enter_passcode_title', 'Введите код-пароль')}
         </h2>
 
         {isUsbMode ? (
-          <div className="w-full max-w-[300px] flex flex-col items-center gap-3 py-2">
-            <p className="text-sm font-medium text-[var(--text-main)] text-center">
+          <div className="w-full flex flex-col items-center gap-3 py-2">
+            <p className="text-sm font-medium text-center" style={{ color: 'var(--text-main)' }}>
               {t('appLock.search_key_on_storage', 'Поиск ключа на накопителе')}
             </p>
 
@@ -197,7 +221,8 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({ onUnlocked }) => {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               aria-label={t('appLock.select_manually', 'Выбрать вручную')}
-              className="text-xs font-semibold cursor-pointer transition-colors text-[var(--accent-color, #7C3AED)] hover:underline"
+              className="text-xs font-semibold cursor-pointer transition-colors hover:underline border-0 bg-transparent"
+              style={{ color: 'var(--accent-text, var(--accent-color, #7C3AED))' }}
             >
               {t('appLock.select_manually', 'Выбрать вручную')}
             </button>
@@ -209,25 +234,26 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({ onUnlocked }) => {
                 setUsbError('');
               }}
               aria-label={t('appLock.back_to_passcode', 'Ввести код-пароль')}
-              className="text-xs font-medium cursor-pointer text-[var(--text-dim)] hover:text-[var(--text-main)] transition-colors mt-2"
+              className="text-xs font-medium cursor-pointer transition-colors mt-2 border-0 bg-transparent"
+              style={{ color: 'var(--text-dim)' }}
             >
               {t('appLock.back_to_passcode', 'Ввести код-пароль')}
             </button>
           </div>
         ) : (
-          <form onSubmit={handleUnlock} className="w-full max-w-[300px] flex flex-col gap-4">
-            <div className="relative w-full pt-6">
+          <form onSubmit={handleUnlock} className="w-full flex flex-col gap-4">
+            <div className="relative w-full pt-5">
               <label
                 onClick={() => inputRef.current?.focus()}
                 className="absolute left-0 pointer-events-none transition-all duration-150 ease-out select-none"
                 style={{
-                  bottom: isFloating ? '32px' : '5px',
-                  fontSize: isFloating ? '15px' : '16px',
+                  bottom: isFloating ? '34px' : '7px',
+                  fontSize: isFloating ? '13.5px' : '15.5px',
                   fontWeight: isFloating ? 600 : 400,
                   color: isFloating
-                    ? 'var(--accent-color, #7C3AED)'
-                    : 'var(--text-dim, rgba(255, 255, 255, 0.45))',
-                  letterSpacing: isFloating ? '0.02em' : 'normal',
+                    ? 'var(--accent-text, var(--accent-color, #7C3AED))'
+                    : 'var(--text-dim, rgba(255, 255, 255, 0.5))',
+                  letterSpacing: isFloating ? '0.015em' : 'normal',
                 }}
               >
                 {t('appLock.passcode_label', 'Код-пароль')}
@@ -244,15 +270,16 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({ onUnlocked }) => {
                   onFocus={() => setIsFocused(true)}
                   onBlur={() => setIsFocused(false)}
                   autoFocus
-                  className="w-full bg-transparent outline-none text-base pb-[5px] pt-4 text-[var(--text-main, #ffffff)] transition-colors"
+                  className="w-full bg-transparent outline-none text-base pb-[6px] pt-4 transition-colors"
                   style={{
+                    color: 'var(--text-main, #ffffff)',
                     border: 'none',
                     borderBottom: `2px solid ${
                       errorMsg
                         ? '#ef4444'
                         : isFocused
                         ? 'var(--accent-color, #7C3AED)'
-                        : 'var(--border-color, rgba(255, 255, 255, 0.18))'
+                        : 'var(--border-color, rgba(255, 255, 255, 0.22))'
                     }`,
                     fontFamily: 'var(--main-font, inherit)',
                   }}
@@ -274,7 +301,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({ onUnlocked }) => {
               type="submit"
               disabled={!password || isSubmitting}
               aria-label={t('appLock.confirm_button', 'Подтвердить')}
-              className="w-full py-2.5 rounded-lg font-semibold text-sm transition-all cursor-pointer flex items-center justify-center gap-2 mt-2"
+              className="w-full py-2.5 rounded-xl font-semibold text-sm transition-all cursor-pointer flex items-center justify-center gap-2 mt-2 border-0"
               style={{
                 backgroundColor: 'var(--accent-color, #7C3AED)',
                 color: 'var(--accent-on-color, #ffffff)',
@@ -286,7 +313,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({ onUnlocked }) => {
               <span>{t('appLock.confirm_button', 'Подтвердить')}</span>
             </button>
 
-            <div className="flex flex-col items-center gap-2 mt-4 w-full">
+            <div className="flex flex-col items-center gap-2 mt-2 w-full">
               <button
                 type="button"
                 onClick={() => {
@@ -294,7 +321,8 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({ onUnlocked }) => {
                   setUsbError('');
                 }}
                 aria-label={t('appLock.with_access_key', 'с помощью ключа доступа')}
-                className="text-xs font-medium cursor-pointer text-[var(--text-dim)] hover:text-[var(--text-main)] transition-colors text-center"
+                className="text-xs font-medium cursor-pointer transition-colors text-center border-0 bg-transparent hover:underline"
+                style={{ color: 'var(--text-dim)' }}
               >
                 {t('appLock.with_access_key', 'с помощью ключа доступа')}
               </button>
@@ -308,11 +336,12 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({ onUnlocked }) => {
                     ? t('appLock.with_windows_hello', 'с помощью Windows Hello')
                     : t('appLock.with_windows_hello_unavailable', 'с помощью Windows Hello (Недоступно на вашем компьютере)')
                 }
-                className={`text-xs font-medium transition-colors text-center ${
+                className={`text-xs font-medium transition-colors text-center border-0 bg-transparent ${
                   isHelloAvailable
-                    ? 'cursor-pointer text-[var(--text-dim)] hover:text-[var(--text-main)]'
-                    : 'cursor-not-allowed opacity-50 text-[var(--text-dim)]'
+                    ? 'cursor-pointer hover:underline'
+                    : 'cursor-not-allowed opacity-50'
                 }`}
+                style={{ color: 'var(--text-dim)' }}
               >
                 {isHelloAvailable
                   ? t('appLock.with_windows_hello', 'с помощью Windows Hello')

@@ -50,6 +50,9 @@
       "abort_upload_title": "Media upload in progress. If you leave the chat, the upload will be canceled. Leave?",
       "abort_upload_confirm": "Leave",
       "open_link_title": "Are you sure you want to open this link in your browser?",
+      "dangerous_link_title": "Warning: Unsafe website",
+      "dangerous_link_desc": "This domain is flagged in your local safety list as untrusted. Opening it may put your privacy at risk.",
+      "open_anyway": "Open anyway",
       "cannot_be_undone": "This action cannot be undone."
     },
     "security": {
@@ -571,6 +574,8 @@
       "audio": "Audio",
       "voice_message": "Voice message",
       "video_note": "Video message",
+      "caption_label": "Caption",
+      "compress_images": "Compress images",
       "file": "File",
       "sticker": "Sticker",
       "document": "Document",

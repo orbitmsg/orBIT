@@ -31,6 +31,50 @@ export const useChatDragDrop = ({
   const dragCounterRef = useRef(0);
   const [isDragOver, setIsDragOver] = useState(false);
 
+  const attachImageFromDataUrl = useCallback(async (dataUrl: string) => {
+    if (!dataUrl || !dataUrl.startsWith('data:image/')) return;
+    const match = dataUrl.match(/^data:([^;]+);base64,([\s\S]+)$/);
+    if (!match) return;
+    const mime = match[1];
+    const base64 = match[2];
+    const approxBytes = Math.floor((base64.length * 3) / 4);
+    const sizeMb = approxBytes / (1024 * 1024);
+    if (sizeMb > maxFileMb) {
+      setIsDiscordFileLimitModalOpen(true);
+      return;
+    }
+    let ext = mime.split('/')[1] || 'png';
+    if (ext === 'jpeg') ext = 'jpg';
+    const fileName = `image.${ext}`;
+    const tempPath = await window.orbita?.writeTempFile(base64, ext);
+    if (!tempPath) return;
+
+    let dimensions: { width?: number; height?: number } = {};
+    try {
+      const img = new Image();
+      img.src = dataUrl;
+      await new Promise((r) => { img.onload = r; img.onerror = r; });
+      if (img.width && img.height) {
+        dimensions = { width: img.width, height: img.height };
+      }
+    } catch {}
+
+    setAttachedFiles((prev) => [...prev, {
+      filePath: tempPath,
+      preview: dataUrl,
+      name: fileName,
+      sizeMb,
+      fileType: 'photo',
+      uploadedMb: 0,
+      uploading: false,
+      error: null,
+      uploadedUrl: null,
+      width: dimensions.width,
+      height: dimensions.height,
+    }]);
+    setIsAttachmentModalOpen(true);
+  }, [maxFileMb, setAttachedFiles, setIsAttachmentModalOpen, setIsDiscordFileLimitModalOpen]);
+
   useEffect(() => {
     if (!activeChatId) return;
     if (activeChatId === 'notes') return;
@@ -43,56 +87,37 @@ export const useChatDragDrop = ({
           e.preventDefault();
           const file = item.getAsFile();
           if (!file) continue;
-          let ext = item.type.split('/')[1] || 'png';
-          if (ext === 'jpeg') ext = 'jpg';
-          const fileName = `image.${ext}`;
           const arrayBuffer = await file.arrayBuffer();
           const sizeMb = arrayBuffer.byteLength / (1024 * 1024);
           if (sizeMb > maxFileMb) {
             setIsDiscordFileLimitModalOpen(true);
             return;
           }
-          const base64 = await new Promise<string>((resolve) => {
+          const dataUrl = await new Promise<string>((resolve) => {
             const reader = new FileReader();
-            reader.onload = () => resolve((reader.result as string).split(',')[1]);
+            reader.onload = () => resolve(reader.result as string);
             reader.readAsDataURL(file);
           });
-          const preview = `data:${item.type};base64,${base64}`;
-          const tempPath = await window.orbita?.writeTempFile(base64);
-          if (!tempPath) return;
-
-          let dimensions: { width?: number; height?: number } = {};
-          try {
-            const img = new Image();
-            img.src = preview;
-            await new Promise((r) => { img.onload = r; img.onerror = r; });
-            if (img.width && img.height) {
-              dimensions = { width: img.width, height: img.height };
-            }
-          } catch {}
-
-          setAttachedFiles((prev) => [...prev, {
-            filePath: tempPath,
-            preview,
-            name: fileName,
-            sizeMb,
-            fileType: 'photo',
-            uploadedMb: 0,
-            uploading: false,
-            error: null,
-            uploadedUrl: null,
-            width: dimensions.width,
-            height: dimensions.height,
-          }]);
-          setIsAttachmentModalOpen(true);
+          await attachImageFromDataUrl(dataUrl);
           break;
         }
       }
     };
 
+    const handleCustomImagePaste = (e: Event) => {
+      const dataUrl = (e as CustomEvent<{ dataUrl?: string }>).detail?.dataUrl;
+      if (dataUrl) {
+        attachImageFromDataUrl(dataUrl);
+      }
+    };
+
     window.addEventListener('paste', handlePaste);
-    return () => window.removeEventListener('paste', handlePaste);
-  }, [activeChatId, sharedSecret, maxFileMb, setAttachedFiles, setIsAttachmentModalOpen, setIsDiscordFileLimitModalOpen]);
+    window.addEventListener('orbita:paste-clipboard-image', handleCustomImagePaste);
+    return () => {
+      window.removeEventListener('paste', handlePaste);
+      window.removeEventListener('orbita:paste-clipboard-image', handleCustomImagePaste);
+    };
+  }, [activeChatId, sharedSecret, maxFileMb, attachImageFromDataUrl, setIsDiscordFileLimitModalOpen]);
 
   const handleDragEnter = useCallback((e: React.DragEvent) => {
     e.preventDefault();

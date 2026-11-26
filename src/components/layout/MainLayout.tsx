@@ -30,6 +30,8 @@ import { ActiveCallBar } from '../call/ActiveCallBar';
 import { useShallow } from 'zustand/react/shallow';
 import { type ConfirmActionType } from '../common/ActionConfirmModal';
 import { useConnectionStore } from '../../store/useConnectionStore';
+import { evaluateLinkSafety } from '../../utils/linkSafety';
+const GlobalUnsafeLinkModal = lazy(() => import('../chat/UnsafeLinkModal').then((m) => ({ default: m.UnsafeLinkModal })));
 const lazyRetry = <T,>(fn: () => Promise<T>, retries = 2, interval = 500): Promise<T> => {
   return fn().catch((err) => {
     if (retries <= 0) throw err;
@@ -167,6 +169,21 @@ export const MainLayout = () => {
   const [groupInviteUrl, setGroupInviteUrl] = useState<string | null>(null);
   const [channelInviteUrl, setChannelInviteUrl] = useState<string | null>(null);
   const [channelInviteData, setChannelInviteData] = useState<any | null>(null);
+  const [globalUnsafeLink, setGlobalUnsafeLink] = useState<{ isOpen: boolean; url: string }>({
+    isOpen: false,
+    url: '',
+  });
+
+  useEffect(() => {
+    const onOpenExternalConfirm = (e: Event) => {
+      const targetUrl = (e as CustomEvent<{ url?: string }>).detail?.url;
+      if (targetUrl) {
+        setGlobalUnsafeLink({ isOpen: true, url: targetUrl });
+      }
+    };
+    window.addEventListener('orbita:open-external-confirm', onOpenExternalConfirm);
+    return () => window.removeEventListener('orbita:open-external-confirm', onOpenExternalConfirm);
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -1239,9 +1256,14 @@ export const MainLayout = () => {
         });
         return;
       }
-      if ((window as any).orbita?.openExternal) {
-        (window as any).orbita.openExternal(cleanUrl);
+      const safety = evaluateLinkSafety(cleanUrl);
+      if (safety.level === 'trusted') {
+        if ((window as any).orbita?.openExternal) {
+          (window as any).orbita.openExternal(safety.normalizedUrl);
+        }
+        return;
       }
+      setGlobalUnsafeLink({ isOpen: true, url: cleanUrl });
     },
     [handleSelectChat, setActiveProfileChatId, handleSelectFoundUser, t]
   );
@@ -1552,6 +1574,16 @@ export const MainLayout = () => {
         requestClearHistory={requestClearHistory}
         requestDeleteChat={requestDeleteChat}
       />
+
+      {globalUnsafeLink.isOpen && (
+        <Suspense fallback={null}>
+          <GlobalUnsafeLinkModal
+            isOpen={globalUnsafeLink.isOpen}
+            url={globalUnsafeLink.url}
+            onClose={() => setGlobalUnsafeLink({ isOpen: false, url: '' })}
+          />
+        </Suspense>
+      )}
 
       <style>{`
         .custom-scrollbar::-webkit-scrollbar { width: 4px; }

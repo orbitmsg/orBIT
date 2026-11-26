@@ -34,6 +34,7 @@ interface EmojiPickerProps {
   recentEmojis: string[];
   onRecentUpdate: (emoji: string) => void;
   horizontalOffset?: number;
+  zIndex?: number;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
   onTabChange?: (tab: TabType) => void;
@@ -127,6 +128,7 @@ export const EmojiPicker = ({
   headerEl,
   recentEmojis,
   onRecentUpdate,
+  zIndex,
   onMouseEnter,
   onMouseLeave,
   onTabChange,
@@ -560,6 +562,7 @@ export const EmojiPicker = ({
       className="fixed z-[350] select-none"
       style={{
         ...positionStyle,
+        ...(zIndex !== undefined ? { zIndex } : {}),
         borderRadius: isMobile ? 12 : 20,
         backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
         backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',

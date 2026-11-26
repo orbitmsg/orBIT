@@ -6,10 +6,14 @@ import { ChannelMegaphoneIcon } from '../../common/ChannelMegaphoneIcon';
 import { SafeMarkdownText } from '../../common/SafeMarkdownText';
 import { formatPreviewText } from '../../../utils/messageUtils';
 import { Message } from '../../../store/useChatStore';
+import { VideoNoteQuoteThumb } from '../VideoNoteQuoteThumb';
 
 export const formatForwardPreview = (msg: Message, t: any): string => {
   if (msg.mediaType === 'sticker' || (msg.text && /^\[Sticker\]/i.test(msg.text.trim()))) {
     return t('chatWindow.sticker', 'Стикер');
+  }
+  if (msg.mediaType === 'video_note' || (msg.text && /^\[VideoNote\]/i.test(msg.text.trim()))) {
+    return t('chatWindow.video_note', 'Видеосообщение');
   }
   if (msg.mediaType === 'voice' || (msg.text && /^\[Audio\]\s+voice_/i.test(msg.text.trim()))) {
     return t('chatWindow.voice_message', 'Голосовое сообщение');
@@ -130,6 +134,11 @@ export const MessageInputActionBanner: React.FC<MessageInputActionBannerProps> =
               ) : (
                 t('forward.messages_count', { count: forwardingMessages.length })
               )
+            ) : /^\[VideoNote\]/i.test((editingIndex !== null ? (editingOriginalText || editText) : (replyingTo?.text || '')).trim()) ? (
+              <span className="inline-flex items-center gap-1.5 align-middle">
+                <VideoNoteQuoteThumb messageId={(replyingTo as any)?.id} size={15} />
+                <span>{t('chatWindow.video_note', 'Видеосообщение')}</span>
+              </span>
             ) : (
               <span>
                 <SafeMarkdownText

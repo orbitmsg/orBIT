@@ -27,6 +27,7 @@ import { parseReplyChain, formatTimeOfDay, arrayBufferToBase64 } from '../../../
 import { parseMedia, formatTime, isSameDay } from './chatWindowHelpers';
 import { type MediaViewerItem } from '../TelegramMediaViewer';
 import { cancelActiveMediaUpload } from './useChatAudioAndFiles';
+import { VideoNoteQuoteThumb } from '../VideoNoteQuoteThumb';
 
 export interface ChatMessageItemProps {
   index: number;
@@ -1155,7 +1156,16 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                             {activeChat?.type === 'channel' && <ChannelMegaphoneIcon size={12} className="flex-shrink-0 select-none" />}
                             <span className="select-text cursor-text" style={{ userSelect: 'text', WebkitUserSelect: 'text' }}>{q.sender}</span>
                           </p>
-                          <p className="truncate select-text cursor-text" style={{ color: isOwn ? 'color-mix(in srgb, var(--bubble-own-text, #ffffff) 90%, transparent)' : 'var(--chat-bubble-incoming-text, var(--text-main))', fontSize: '13px', lineHeight: '1.35', marginTop: '2px', userSelect: 'text', WebkitUserSelect: 'text' }}>{q.text}</p>
+                          <p className="truncate select-text cursor-text" style={{ color: isOwn ? 'color-mix(in srgb, var(--bubble-own-text, #ffffff) 90%, transparent)' : 'var(--chat-bubble-incoming-text, var(--text-main))', fontSize: '13px', lineHeight: '1.35', marginTop: '2px', userSelect: 'text', WebkitUserSelect: 'text' }}>
+                            {/^\[VideoNote\]/i.test(q.text.trim()) ? (
+                              <span className="inline-flex items-center gap-1.5 align-middle">
+                                <VideoNoteQuoteThumb chatId={activeChatId} messageId={q.id} size={15} />
+                                <span>{t('chatWindow.video_note', 'Видеосообщение')}</span>
+                              </span>
+                            ) : (
+                              q.text
+                            )}
+                          </p>
                         </div>
                       </div>
                     ))}

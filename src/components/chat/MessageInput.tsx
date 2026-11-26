@@ -1001,6 +1001,32 @@ export const MessageInput = memo<MessageInputProps>(({
   }, [restoreEditorRange, pushHistorySnapshot, saveCurrentSelection, syncEditorToState]);
 
   const handleContextPaste = useCallback(async () => {
+    let clipImage: string | null = null;
+    if (window.orbita?.readClipboardImage) {
+      try {
+        clipImage = await window.orbita.readClipboardImage();
+      } catch {
+        clipImage = null;
+      }
+    }
+    if (!clipImage && typeof navigator !== 'undefined' && navigator.clipboard?.read) {
+      try {
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
+          const imageType = item.types.find((type) => type.startsWith('image/'));
+          if (imageType) {
+            const blob = await item.getType(imageType);
+            clipImage = await new Promise<string>((resolve) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(reader.result as string);
+              reader.readAsDataURL(blob);
+            });
+            break;
+          }
+        }
+      } catch {}
+    }
+
     let clipText = '';
     if (window.orbita?.readClipboardText) {
       try {
@@ -1016,9 +1042,19 @@ export const MessageInput = memo<MessageInputProps>(({
         clipText = '';
       }
     }
+
+    if (clipImage && !clipText) {
+      window.dispatchEvent(new CustomEvent('orbita:paste-clipboard-image', { detail: { dataUrl: clipImage } }));
+      return;
+    }
+
     const range = restoreEditorRange();
     if (!range) return;
     if (!clipText) {
+      if (clipImage) {
+        window.dispatchEvent(new CustomEvent('orbita:paste-clipboard-image', { detail: { dataUrl: clipImage } }));
+        return;
+      }
       try {
         document.execCommand('paste');
         saveCurrentSelection();

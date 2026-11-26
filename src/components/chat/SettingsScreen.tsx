@@ -390,20 +390,20 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     return () => window.removeEventListener('click', handleClickOutside);
   }, [avatarMenuOpen]);
 
-  const handleNameSave = (newName: string) => {
+  const handleNameSave = async (newName: string) => {
     setNickname(newName);
-    broadcastProfileUpdate({ nickname: newName });
+    return await broadcastProfileUpdate({ nickname: newName });
   };
   const handleNicknameSave = handleNameSave;
 
-  const handleUsernameSave = (newUsername: string | null) => {
+  const handleUsernameSave = async (newUsername: string | null) => {
     setUsername(newUsername);
-    broadcastProfileUpdate({ username: newUsername });
+    return await broadcastProfileUpdate({ username: newUsername });
   };
 
-  const handleBirthdaySave = (newBirthday: string | null) => {
+  const handleBirthdaySave = async (newBirthday: string | null) => {
     setBirthday(newBirthday);
-    broadcastProfileUpdate({ birthday: newBirthday });
+    return await broadcastProfileUpdate({ birthday: newBirthday });
   };
 
   const handleBioChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {

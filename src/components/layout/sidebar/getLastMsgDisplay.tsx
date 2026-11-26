@@ -2,6 +2,114 @@ import React from 'react';
 import i18n from 'i18next';
 import type { Chat, Message } from '../../../store/useChatStore';
 
+const SIDEBAR_FORMAT_TOKEN_REGEX =
+  /(\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([\s\S]+?)~~|\|\|([\s\S]+?)\|\||`([^`]+)`|\*([^*\n]+)\*|_([^_\n]+)_)/;
+
+const renderFormattedPreview = (rawText: string): { node: React.ReactNode; plain: string } => {
+  const normalized = rawText
+    .replace(/^↩\s(?:\[id:.+?\]\s)?.+?:.+?,\s\d{2}:\d{2}\n?/, '')
+    .replace(/^>\s?/gm, '')
+    .replace(/\n+/g, ' ')
+    .trim();
+
+  if (!normalized) {
+    return { node: '', plain: '' };
+  }
+
+  const parts: React.ReactNode[] = [];
+  let plainOut = '';
+  let remaining = normalized;
+  let keyIdx = 0;
+
+  while (remaining.length > 0) {
+    const match = SIDEBAR_FORMAT_TOKEN_REGEX.exec(remaining);
+    if (!match) {
+      parts.push(remaining);
+      plainOut += remaining;
+      break;
+    }
+
+    if (match.index > 0) {
+      const before = remaining.slice(0, match.index);
+      parts.push(before);
+      plainOut += before;
+    }
+
+    if (match[2] !== undefined && match[3] !== undefined) {
+      const inner = renderFormattedPreview(match[2]);
+      plainOut += inner.plain;
+      parts.push(
+        <span key={keyIdx++} style={{ color: '#917bbd' }}>
+          {inner.node}
+        </span>
+      );
+    } else if (match[4] !== undefined) {
+      const inner = renderFormattedPreview(match[4]);
+      plainOut += inner.plain;
+      parts.push(
+        <strong key={keyIdx++} style={{ fontWeight: 600 }}>
+          {inner.node}
+        </strong>
+      );
+    } else if (match[5] !== undefined) {
+      const inner = renderFormattedPreview(match[5]);
+      plainOut += inner.plain;
+      parts.push(
+        <span key={keyIdx++} style={{ textDecoration: 'underline' }}>
+          {inner.node}
+        </span>
+      );
+    } else if (match[6] !== undefined) {
+      const inner = renderFormattedPreview(match[6]);
+      plainOut += inner.plain;
+      parts.push(
+        <span key={keyIdx++} style={{ textDecoration: 'line-through', opacity: 0.78 }}>
+          {inner.node}
+        </span>
+      );
+    } else if (match[7] !== undefined) {
+      const inner = renderFormattedPreview(match[7]);
+      plainOut += inner.plain;
+      parts.push(
+        <span key={keyIdx++} style={{ filter: 'blur(2.5px)', opacity: 0.78 }}>
+          {inner.node}
+        </span>
+      );
+    } else if (match[8] !== undefined) {
+      plainOut += match[8];
+      parts.push(
+        <code
+          key={keyIdx++}
+          style={{
+            fontFamily: 'monospace',
+            fontSize: '0.92em',
+            backgroundColor: 'rgba(255, 255, 255, 0.08)',
+            padding: '0 3px',
+            borderRadius: '3px',
+          }}
+        >
+          {match[8]}
+        </code>
+      );
+    } else if (match[9] !== undefined) {
+      const inner = renderFormattedPreview(match[9]);
+      plainOut += inner.plain;
+      parts.push(<em key={keyIdx++}>{inner.node}</em>);
+    } else if (match[10] !== undefined) {
+      const inner = renderFormattedPreview(match[10]);
+      plainOut += inner.plain;
+      parts.push(<em key={keyIdx++}>{inner.node}</em>);
+    }
+
+    remaining = remaining.slice(match.index + match[0].length);
+  }
+
+  return {
+    node: parts.length === 1 ? parts[0] : <>{parts}</>,
+    plain: plainOut,
+  };
+};
+
 const parseCallDuration = (text?: string | null, durationSec?: number | null) => {
   if (typeof durationSec === 'number' && durationSec > 0) {
     const totalSecs = Math.floor(durationSec);
@@ -130,19 +238,9 @@ export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, i
       return renderFallback(rawFallback, true);
     }
 
-    const plain = rawFallback
-      .replace(/^↩\s(?:\[id:.+?\]\s)?.+?:.+?,\s\d{2}:\d{2}\n?/, '')
-      .replace(/\*\*(.*?)\*\*/g, '$1')
-      .replace(/\*(.*?)\*/g, '$1')
-      .replace(/~~(.*?)~~/g, '$1')
-      .replace(/`([^`]+)`/g, '$1')
-      .replace(/\|\|(.*?)\|\|/g, '$1')
-      .replace(/^>\s?(.*)$/gm, '$1')
-      .replace(/\n+/g, ' ')
-      .trim();
-
-    const isLink = /^(?:https?:\/\/|ftp:\/\/|[a-zA-Z0-9-]+\.[a-zA-Z]{2,})/i.test(plain);
-    return renderFallback(plain || t('common.no_messages'), isLink);
+    const formatted = renderFormattedPreview(rawFallback);
+    const isLink = /^(?:https?:\/\/|ftp:\/\/|[a-zA-Z0-9-]+\.[a-zA-Z]{2,})/i.test(formatted.plain);
+    return renderFallback(formatted.plain ? formatted.node : t('common.no_messages'), isLink);
   }
 
   if (lastMsg.mediaType === 'system' || lastMsg.sender === 'system' || (lastMsg as any).systemType) {
@@ -211,8 +309,8 @@ export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, i
 
   if (lastMsg?.mediaItems && lastMsg.mediaItems.length > 0) {
     if (lastMsg.text && lastMsg.text.trim()) {
-      const cleanText = lastMsg.text.replace(/^↩\s.+?:.+?,\s\d{2}:\d{2}\n/, '').replace(/\n/g, ' ');
-      return cleanText ? renderWithPrefix(cleanText) : null;
+      const formatted = renderFormattedPreview(lastMsg.text);
+      return formatted.plain ? renderWithPrefix(formatted.node) : null;
     }
 
     const items = lastMsg.mediaItems;
@@ -357,18 +455,9 @@ export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, i
       const fileName = match ? match[1] : t('chatWindow.file');
       return renderWithPrefix(fileName, true);
     }
-    const plain = cleanText
-      .replace(/^↩\s(?:\[id:.+?\]\s)?.+?:.+?,\s\d{2}:\d{2}\n?/, '')
-      .replace(/\*\*(.*?)\*\*/g, '$1')
-      .replace(/\*(.*?)\*/g, '$1')
-      .replace(/~~(.*?)~~/g, '$1')
-      .replace(/`([^`]+)`/g, '$1')
-      .replace(/\|\|(.*?)\|\|/g, '$1')
-      .replace(/^>\s?(.*)$/gm, '$1')
-      .replace(/\n+/g, ' ')
-      .trim();
-    const isLink = /^(?:https?:\/\/|ftp:\/\/|[a-zA-Z0-9-]+\.[a-zA-Z]{2,})/i.test(plain);
-    return renderWithPrefix(plain || t('common.no_messages'), isLink);
+    const formatted = renderFormattedPreview(cleanText);
+    const isLink = /^(?:https?:\/\/|ftp:\/\/|[a-zA-Z0-9-]+\.[a-zA-Z]{2,})/i.test(formatted.plain);
+    return renderWithPrefix(formatted.plain ? formatted.node : t('common.no_messages'), isLink);
   }
 
   return renderWithPrefix(t('common.no_messages'));

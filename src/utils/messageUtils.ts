@@ -72,6 +72,10 @@ export function formatPreviewText(
     /^(?:голосовое\s+сообщение|голосовое|voice\s+message)$/i.test(clean);
   if (isVoice) return t('chatWindow.voice_message', 'Голосовое сообщение');
 
+  if (mediaType === 'video_note' || /^\[VideoNote\]/i.test(clean)) {
+    return t('chatWindow.video_note', 'Видеосообщение');
+  }
+
   if (mediaType === 'gif' || /^\[GIF\]/i.test(clean)) return 'GIF';
 
   if (mediaType === 'photo' || /^\[(?:Photo|Image)\]/i.test(clean)) {

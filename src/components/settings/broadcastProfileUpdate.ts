@@ -79,21 +79,19 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
     profileMusic: updates.profileMusic !== undefined || clearedSet.has('profileMusic') ? finalMusic : (finalMusic || undefined),
   };
 
-  const persistenceTasks: Promise<unknown>[] = [];
+  let primaryTask: Promise<void> | null = null;
   const publicCode = myCode || currentUserId;
   if (publicCode) {
-    persistenceTasks.push(
-      supabaseService.publishPublicProfile(
-        publicCode,
-        finalNickname,
-        finalAvatar,
-        null,
-        serverBio,
-        serverUsername,
-        serverBirthday,
-        serverBanner,
-        serverMusic
-      )
+    primaryTask = supabaseService.publishPublicProfile(
+      publicCode,
+      finalNickname,
+      finalAvatar,
+      null,
+      serverBio,
+      serverUsername,
+      serverBirthday,
+      serverBanner,
+      serverMusic
     );
   }
 
@@ -120,20 +118,18 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
 
   const chats = useChatStore.getState().chats;
   chats.forEach((chat) => {
-    if (chat.type === 'private' && chat.id !== 'notes') {
-      persistenceTasks.push(
-        supabaseService.saveProfileUpdate(
-          chat.id,
-          finalNickname,
-          finalAvatar,
-          myCode,
-          serverBio,
-          serverUsername,
-          serverBirthday,
-          serverBanner,
-          serverMusic
-        )
-      );
+    if (chat.type === 'private' && chat.id !== 'notes' && chat.id !== 'system_support' && !chat.isOfficial) {
+      supabaseService.saveProfileUpdate(
+        chat.id,
+        finalNickname,
+        finalAvatar,
+        myCode,
+        serverBio,
+        serverUsername,
+        serverBirthday,
+        serverBanner,
+        serverMusic
+      ).catch(() => {});
       ablyService.sendMessage(chat.id, payload).catch(() => {});
       const pusher = getPusher();
       const channel = pusher.subscribe(`private-chat-${chat.id}`);
@@ -209,17 +205,15 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
     }
   });
 
-  if (persistenceTasks.length > 0) {
-    const results = await Promise.allSettled(persistenceTasks);
-    const rejected = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
-    if (rejected) {
-      const msg = rejected.reason instanceof Error ? rejected.reason.message : '';
+  if (primaryTask) {
+    try {
+      await primaryTask;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
       if (msg === 'USERNAME_TAKEN') {
         useToastStore.getState().showToast(i18n.t('profile.username_taken', 'Это имя пользователя уже занято'), 'text');
-      } else {
-        useToastStore.getState().showToast(i18n.t('profile.save_error', 'Не удалось сохранить профиль'), 'text');
+        return false;
       }
-      return false;
     }
   }
   return true;

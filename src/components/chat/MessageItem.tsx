@@ -17,6 +17,7 @@ import { AnimatedEmoji } from './AnimatedEmoji';
 import { emojiSyncManager } from '../../services/emojiSyncManager';
 import { playSingleEmojiEffect } from '../../utils/reactionBurst';
 import { maskPersonName } from '../../utils/screenshotMask';
+import { VideoNoteQuoteThumb } from './VideoNoteQuoteThumb';
 
 const playedSingleEmojiIds = new Set<string>();
 
@@ -352,12 +353,19 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                           WebkitUserSelect: 'text',
                         }}
                       >
-                        <SafeMarkdownText
-                          text={formatPreviewText(q.text, t)}
-                          themeColor={isOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--accent-text, var(--accent-color))'}
-                          onLinkClick={onLinkClick}
-                          singleLine={true}
-                        />
+                        {/^\[VideoNote\]/i.test(q.text.trim()) ? (
+                          <span className="inline-flex items-center gap-1.5 align-middle">
+                            <VideoNoteQuoteThumb chatId={activeChat?.id} messageId={q.id} size={15} />
+                            <span>{t('chatWindow.video_note', 'Видеосообщение')}</span>
+                          </span>
+                        ) : (
+                          <SafeMarkdownText
+                            text={formatPreviewText(q.text, t)}
+                            themeColor={isOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--accent-text, var(--accent-color))'}
+                            onLinkClick={onLinkClick}
+                            singleLine={true}
+                          />
+                        )}
                       </p>
                     </div>
                   </div>

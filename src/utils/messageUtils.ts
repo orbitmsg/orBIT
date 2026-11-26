@@ -259,45 +259,130 @@ export function htmlToMarkdown(node: Node): string {
   return inner;
 }
 
-export function markdownToHtml(md: string, themeColor: string = '#7C3AED', disableLinks: boolean = false): string {
-  if (!md) return '';
-  let html = md
+function isValidCssVar(value: string): boolean {
+  if (!value.startsWith('var(--') || !value.endsWith(')')) return false;
+  if (/[;"'<>\\{}\r\n]/.test(value)) return false;
+  if (/(?:url|expression)\s*\(/i.test(value)) return false;
+  if (!/^var\(--[a-zA-Z0-9_-]+(?:\s*,|\)$)/.test(value)) return false;
+  let depth = 0;
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i];
+    if (ch === '(') {
+      depth++;
+    } else if (ch === ')') {
+      depth--;
+      if (depth < 0) return false;
+      if (depth === 0 && i !== value.length - 1) return false;
+    }
+  }
+  return depth === 0;
+}
+
+export function sanitizeThemeColor(themeColor?: string, fallback: string = '#7C3AED'): string {
+  if (typeof themeColor !== 'string') return fallback;
+  const trimmed = themeColor.trim();
+  if (!trimmed) return fallback;
+  if (/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(trimmed)) {
+    return trimmed;
+  }
+  if (trimmed === 'inherit') {
+    return 'inherit';
+  }
+  if (/^currentColor$/i.test(trimmed)) {
+    return 'currentColor';
+  }
+  if (isValidCssVar(trimmed)) {
+    return trimmed;
+  }
+  return fallback;
+}
+
+export function sanitizeLinkUrl(rawUrl: string): string | null {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  const cleaned = rawUrl.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  if (!cleaned) return null;
+  const schemeProbe = cleaned.replace(/\s+/g, '');
+  if (/^(?:javascript|vbscript|data):/i.test(schemeProbe)) {
+    return null;
+  }
+  if (!/^(?:https?:\/\/|ftp:\/\/)/i.test(cleaned)) {
+    return null;
+  }
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'ftp:') {
+      return cleaned;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function escapeHtmlChars(str: string): string {
+  return str
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function decodeBasicEntities(str: string): string {
+  return str
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&gt;/g, '>')
+    .replace(/&lt;/g, '<')
+    .replace(/&amp;/g, '&');
+}
+
+export function markdownToHtml(md: string, themeColor: string = '#7C3AED', disableLinks: boolean = false): string {
+  if (!md) return '';
+  const safeThemeColor = sanitizeThemeColor(themeColor, '#7C3AED');
+  let html = escapeHtmlChars(md.replace(/\u0000/g, ''));
 
   const links: string[] = [];
-  const addLink = (href: string, label: string) => {
+  const addLink = (href: string, label: string, isMention: boolean = false) => {
     if (disableLinks) {
       return label;
     }
-    const safeHref = href.replace(/"/g, '&quot;');
-    const linkHtml = `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" style="color:${themeColor};text-decoration:none;cursor:pointer;">${label}</a>`;
+    let safeHref: string;
+    if (isMention) {
+      if (!/^@[a-zA-Z0-9_]{3,32}$/.test(href)) {
+        return label;
+      }
+      safeHref = escapeHtmlChars(href);
+    } else {
+      const validated = sanitizeLinkUrl(decodeBasicEntities(href));
+      if (!validated) {
+        return label;
+      }
+      safeHref = escapeHtmlChars(validated);
+    }
+    const linkHtml = `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" style="color:${safeThemeColor};text-decoration:none;cursor:pointer;">${label}</a>`;
     links.push(linkHtml);
-    return `___LINK_PLACEHOLDER_${links.length - 1}___`;
+    return `\u0000LINK_${links.length - 1}\u0000`;
   };
 
-  // 1. Handle [text](url) or [text](domain.com) links
-  html = html.replace(/\[([^\]]+)\]\(((?:https?:\/\/|ftp:\/\/|[a-zA-Z0-9-]+\.[a-zA-Z]{2,})[^\s)]*)\)/gi, (_match, label, url) => {
-    const href = url.match(/^(https?:\/\/|ftp:\/\/)/i) ? url : `http://${url}`;
+  html = html.replace(/\[([^\]]+)\]\(((?:https?:\/\/|ftp:\/\/|[a-zA-Z0-9-]+\.[a-zA-Z]{2,})(?:(?!&quot;|&#39;|&lt;|&gt;)[^\s)\u0000])*)\)/gi, (_match, label, url) => {
+    const href = /^(https?:\/\/|ftp:\/\/)/i.test(url) ? url : `http://${url}`;
     return addLink(href, label);
   });
 
-  // 2. Handle raw scheme URLs (https://, http://, ftp://)
-  html = html.replace(/(?:https?:\/\/|ftp:\/\/)[^\s<>"'\)]+/gi, (match) => {
+  html = html.replace(/(?:https?:\/\/|ftp:\/\/)(?:(?!&quot;|&#39;|&lt;|&gt;)[^\s<>"'\)\u0000])+/gi, (match) => {
     return addLink(match, match);
   });
 
-  html = html.replace(/\b(?:[a-zA-Z0-9-]+\.)+(?:com|ru|org|net|io|dev|app|me|co|uk|de|fr|by|kz|info|biz|cc|tv|store|online|site|tech|xyz|top|live|pro|space|fun|cloud|link|[a-zA-Z]{2,63})(?:\/[^\s<>"'\)]*)?/gi, (match) => {
+  html = html.replace(/\b(?:[a-zA-Z0-9-]+\.)+(?:com|ru|org|net|io|dev|app|me|co|uk|de|fr|by|kz|info|biz|cc|tv|store|online|site|tech|xyz|top|live|pro|space|fun|cloud|link|[a-zA-Z]{2,63})(?:\/(?:(?!&quot;|&#39;|&lt;|&gt;)[^\s<>"'\)\u0000])*)?/gi, (match) => {
     const href = `http://${match}`;
     return addLink(href, match);
   });
 
   html = html.replace(/(?<![\w@])@[a-zA-Z0-9_]{3,32}\b/gi, (match) => {
-    return addLink(match, match);
+    return addLink(match, match, true);
   });
 
-  // Restore allowed formatting HTML tags
   html = html
     .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>')
     .replace(/\*(.*?)\*/g, '<i>$1</i>')
@@ -305,11 +390,10 @@ export function markdownToHtml(md: string, themeColor: string = '#7C3AED', disab
     .replace(/&lt;u&gt;(.*?)&lt;\/u&gt;/gi, '<u>$1</u>')
     .replace(/`([^`]+)`/g, '<code style="font-family:monospace;background:rgba(255,255,255,0.12);padding:2px 4px;border-radius:4px;">$1</code>')
     .replace(/\|\|(.*?)\|\|/g, '<span class="spoiler" data-spoiler="true" style="background:rgba(255,255,255,0.18);filter:blur(3px);padding:0 3px;border-radius:4px;cursor:pointer;">$1</span>')
-    .replace(/^&gt;\s?(.*)$/gm, `<blockquote style="border-left:3px solid ${themeColor};padding-left:8px;margin:4px 0;">$1</blockquote>`)
+    .replace(/^&gt;\s?(.*)$/gm, `<blockquote style="border-left:3px solid ${safeThemeColor};padding-left:8px;margin:4px 0;">$1</blockquote>`)
     .replace(/\n/g, '<br>');
 
-  // Restore generated link tags
-  html = html.replace(/___LINK_PLACEHOLDER_(\d+)___/g, (_match, index) => {
+  html = html.replace(/\u0000LINK_(\d+)\u0000/g, (_match, index) => {
     return links[parseInt(index, 10)] || '';
   });
 

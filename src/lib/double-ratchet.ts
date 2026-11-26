@@ -2,6 +2,7 @@ import { generateKeyPair as x25519GenKeyPair, sharedKey as x25519SharedKey } fro
 import { HKDF } from '@stablelib/hkdf';
 import { SHA256 } from '@stablelib/sha256';
 import { HMAC } from '@stablelib/hmac';
+import { rustEncryptAesGcm, rustDecryptAesGcm } from './rustCryptoBridge';
 
 export interface SkippedKey {
   key: Uint8Array | string;
@@ -236,12 +237,15 @@ export class DoubleRatchet {
     return this.state.ourDHPublic;
   }
 
-  async encrypt(plaintext: string, associatedData: Uint8Array = new Uint8Array(0)): Promise<{
-    ciphertext: string;
-    index: number;
-    dhPublicKey: string;
-    prevChainCount: number;
-  }> {
+  private async encryptWithCipher(
+    plaintext: string,
+    associatedData: Uint8Array,
+    cipherEncrypt: (
+      keyBytes: Uint8Array,
+      plaintextBytes: Uint8Array,
+      ad: Uint8Array,
+    ) => Promise<{ ciphertext: Uint8Array; nonce: Uint8Array; tag: Uint8Array }>,
+  ): Promise<EncryptedMessage> {
     if (!this.state.sendChainKey) {
       throw new Error(
         '[DoubleRatchet] No sending chain key available. ' +
@@ -257,9 +261,18 @@ export class DoubleRatchet {
 
     const plaintextBytes = new TextEncoder().encode(plaintext);
     const paddedBytes = padMessage(plaintextBytes);
-    const { ciphertext, nonce, tag } = await aesGcmEncrypt(msgKey, paddedBytes, associatedData);
-    zeroize(msgKey);
-    zeroize(paddedBytes);
+    let ciphertext: Uint8Array;
+    let nonce: Uint8Array;
+    let tag: Uint8Array;
+    try {
+      const encrypted = await cipherEncrypt(msgKey, paddedBytes, associatedData);
+      ciphertext = encrypted.ciphertext;
+      nonce = encrypted.nonce;
+      tag = encrypted.tag;
+    } finally {
+      zeroize(msgKey);
+      zeroize(paddedBytes);
+    }
 
     const combined = new Uint8Array(nonce.length + ciphertext.length + tag.length);
     combined.set(nonce, 0);
@@ -274,12 +287,34 @@ export class DoubleRatchet {
     };
   }
 
-  async decrypt(
+  async encrypt(plaintext: string, associatedData: Uint8Array = new Uint8Array(0)): Promise<{
+    ciphertext: string;
+    index: number;
+    dhPublicKey: string;
+    prevChainCount: number;
+  }> {
+    return this.encryptWithCipher(plaintext, associatedData, aesGcmEncrypt);
+  }
+
+  async encryptAsync(plaintext: string, associatedData: Uint8Array = new Uint8Array(0)): Promise<EncryptedMessage> {
+    return this.encryptWithCipher(plaintext, associatedData, (key, data, ad) =>
+      rustEncryptAesGcm(key, data, undefined, ad),
+    );
+  }
+
+  private async decryptWithCipher(
     combinedHex: string,
     index: number,
     dhPublicKeyHex: string,
-    prevChainCount?: number,
-    associatedData: Uint8Array = new Uint8Array(0)
+    prevChainCount: number | undefined,
+    associatedData: Uint8Array,
+    cipherDecrypt: (
+      keyBytes: Uint8Array,
+      nonce: Uint8Array,
+      ciphertext: Uint8Array,
+      tag: Uint8Array,
+      ad: Uint8Array,
+    ) => Promise<Uint8Array | null>,
   ): Promise<string | null> {
     try {
       const combined = hexDecode(combinedHex);
@@ -294,10 +329,17 @@ export class DoubleRatchet {
       if (skippedEntry) {
         delete this.state.skippedKeys[`${dhPublicKeyHex}:${index}`];
         const msgKey = getSkippedKeyBytes(skippedEntry);
-        const decryptedBytes = await aesGcmDecrypt(msgKey, nonce, ciphertext, tag, associatedData);
-        zeroize(msgKey);
+        let decryptedBytes: Uint8Array | null;
+        try {
+          decryptedBytes = await cipherDecrypt(msgKey, nonce, ciphertext, tag, associatedData);
+        } finally {
+          zeroize(msgKey);
+        }
+        if (!decryptedBytes) return null;
         const unpadded = unpadMessage(decryptedBytes);
-        return new TextDecoder().decode(unpadded);
+        const text = new TextDecoder().decode(unpadded);
+        zeroize(decryptedBytes);
+        return text;
       }
 
       if (dhPublicKeyHex !== this.state.theirDHPublic) {
@@ -319,14 +361,48 @@ export class DoubleRatchet {
       this.state.recvChainKey = hexEncode(nextChainKey);
       this.state.recvIndex = index + 1;
 
-      const decryptedBytes = await aesGcmDecrypt(msgKey, nonce, ciphertext, tag, associatedData);
-      zeroize(msgKey);
+      let decryptedBytes: Uint8Array | null;
+      try {
+        decryptedBytes = await cipherDecrypt(msgKey, nonce, ciphertext, tag, associatedData);
+      } finally {
+        zeroize(msgKey);
+      }
+      if (!decryptedBytes) return null;
       const unpadded = unpadMessage(decryptedBytes);
-      return new TextDecoder().decode(unpadded);
+      const text = new TextDecoder().decode(unpadded);
+      zeroize(decryptedBytes);
+      return text;
     } catch (err) {
       console.error('[DoubleRatchet] Decryption failed:', err);
       return null;
     }
+  }
+
+  async decrypt(
+    combinedHex: string,
+    index: number,
+    dhPublicKeyHex: string,
+    prevChainCount?: number,
+    associatedData: Uint8Array = new Uint8Array(0)
+  ): Promise<string | null> {
+    return this.decryptWithCipher(combinedHex, index, dhPublicKeyHex, prevChainCount, associatedData, aesGcmDecrypt);
+  }
+
+  async decryptAsync(
+    combinedHex: string,
+    index: number,
+    dhPublicKeyHex: string,
+    prevChainCount?: number,
+    associatedData: Uint8Array = new Uint8Array(0)
+  ): Promise<string | null> {
+    return this.decryptWithCipher(
+      combinedHex,
+      index,
+      dhPublicKeyHex,
+      prevChainCount,
+      associatedData,
+      (key, nonce, ciphertext, tag, ad) => rustDecryptAesGcm(key, ciphertext, nonce, tag, ad),
+    );
   }
 
   private cleanSkippedKeys(): void {
@@ -441,7 +517,7 @@ async function aesGcmEncrypt(
   plaintextBytes: Uint8Array,
   associatedData: Uint8Array = new Uint8Array(0)
 ): Promise<{ ciphertext: Uint8Array; nonce: Uint8Array; tag: Uint8Array }> {
-  if (window.orbita?.rustEncryptMessage && associatedData.length === 0) {
+  if (typeof window !== 'undefined' && window.orbita?.rustEncryptMessage && associatedData.length === 0) {
     try {
       const res = await window.orbita.rustEncryptMessage(keyBytes, plaintextBytes);
       if (res && res.ciphertext && res.nonce && res.tag) {
@@ -487,7 +563,7 @@ async function aesGcmDecrypt(
   tag: Uint8Array,
   associatedData: Uint8Array = new Uint8Array(0)
 ): Promise<Uint8Array> {
-  if (window.orbita?.rustDecryptMessage && associatedData.length === 0) {
+  if (typeof window !== 'undefined' && window.orbita?.rustDecryptMessage && associatedData.length === 0) {
     try {
       const decrypted = await window.orbita.rustDecryptMessage(keyBytes, ciphertext, nonce, tag);
       if (decrypted) return new Uint8Array(decrypted);

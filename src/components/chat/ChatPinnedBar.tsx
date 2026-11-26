@@ -2,7 +2,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { type Message, type Chat } from '../../store/useChatStore';
-import { markdownToHtml, formatPreviewText, parseReplyChain } from '../../utils/messageUtils';
+import { formatPreviewText, parseReplyChain } from '../../utils/messageUtils';
+import { SafeMarkdownText } from '../common/SafeMarkdownText';
 
 interface ChatPinnedBarProps {
   pinnedMessage: Message | null | undefined;
@@ -53,25 +54,17 @@ export const ChatPinnedBar: React.FC<ChatPinnedBarProps> = ({
           <span
             className="truncate mt-0.5"
             style={{ color: 'var(--text-main)', fontSize: '13px', lineHeight: '1.3' }}
-            dangerouslySetInnerHTML={{
-              __html: markdownToHtml(
-                formatPreviewText(
-                  parseReplyChain(pinnedMessage.text || '').body.trim() || pinnedMessage.text,
-                  t
-                ),
-                'var(--accent-color)'
-              ).replace(/<br\s*\/?>/gi, ' ')
-            }}
-            onClick={(e) => {
-              const target = e.target as HTMLElement;
-              if (target.tagName.toLowerCase() === 'a') {
-                e.preventDefault();
-                e.stopPropagation();
-                const url = target.getAttribute('href');
-                if (url && onLinkClick) onLinkClick(url);
-              }
-            }}
-          />
+          >
+            <SafeMarkdownText
+              text={formatPreviewText(
+                parseReplyChain(pinnedMessage.text || '').body.trim() || pinnedMessage.text,
+                t
+              )}
+              themeColor="var(--accent-color)"
+              onLinkClick={onLinkClick}
+              singleLine={true}
+            />
+          </span>
         </div>
       </div>
 

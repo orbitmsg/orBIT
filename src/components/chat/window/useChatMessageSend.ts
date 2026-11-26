@@ -1036,7 +1036,7 @@ export const useChatMessageSend = ({
         }
 
         const plaintext = JSON.stringify(messageData);
-        const { ciphertext, index, dhPublicKey, prevChainCount } = await ratchet.encrypt(plaintext);
+        const { ciphertext, index, dhPublicKey, prevChainCount } = await ratchet.encryptAsync(plaintext);
 
         updateChat(targetChatId, { ratchetState: ratchet.getState() });
 

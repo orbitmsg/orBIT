@@ -370,7 +370,8 @@
         notifEl = notifObj.el;
         activeNotifs.splice(idx, 1);
       } else {
-        notifEl = document.querySelector(`.notif[data-id="${id}"]`);
+        const safeId = String(id);
+        notifEl = Array.from(document.querySelectorAll('.notif')).find(n => n.dataset.id === safeId) || null;
       }
 
       updateHideAllVisibility();
@@ -408,62 +409,140 @@
       }
     }
 
-    function getOrbitaLogoSvg() {
-      if (iconData) {
-        return `<img src="${iconData}" alt="orBIT" class="notif-logo-img" style="width:72%;height:72%;object-fit:contain;border-radius:0;display:block;" />`;
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
+    function createSvgEl(tag, attrs = {}) {
+      const node = document.createElementNS(SVG_NS, tag);
+      for (const [key, val] of Object.entries(attrs)) {
+        node.setAttribute(key, String(val));
       }
-      return `
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 800 800" width="42" height="42" class="notif-logo-svg" style="width:72%;height:72%;display:block;">
-          <defs>
-            <linearGradient id="orbNotifLogoGrad" x1="75%" y1="15%" x2="20%" y2="85%">
-              <stop offset="0%" stop-color="#a894d1" />
-              <stop offset="50%" stop-color="#917bbd" />
-              <stop offset="100%" stop-color="#755f9f" />
-            </linearGradient>
-          </defs>
-          <g>
-            <path d="M 678.5 239.0 A 340 340 0 1 0 816.0 376.5 L 780.7 411.8 A 290 290 0 1 1 643.2 274.3 Z" fill="url(#orbNotifLogoGrad)" />
-            <path d="M 603.7 313.8 A 240 240 0 1 0 741.2 451.3 L 705.2 487.3 A 190 190 0 1 1 567.7 349.8 Z" fill="url(#orbNotifLogoGrad)" />
-            <rect x="605" y="355" width="85" height="85" fill="#FFFFFF" />
-            <rect x="690" y="270" width="85" height="85" fill="#FFFFFF" />
-            <rect x="775" y="185" width="85" height="85" fill="#FFFFFF" />
-          </g>
-        </svg>
-      `;
+      return node;
     }
 
-    function getLetterAvatar(name, accentColor = '#9b7dd4') {
+    function sanitizeCssColor(color, fallback = '#9b7dd4') {
+      if (typeof color !== 'string') return fallback;
+      const trimmed = color.trim();
+      if (/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(trimmed)) return trimmed;
+      if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/i.test(trimmed)) return trimmed;
+      return fallback;
+    }
+
+    function createOrbitaLogoEl() {
+      const safeIconUrl = sanitizeMediaUrl(iconData);
+      if (safeIconUrl) {
+        const img = document.createElement('img');
+        img.src = safeIconUrl;
+        img.alt = 'orBIT';
+        img.className = 'notif-logo-img';
+        img.style.width = '72%';
+        img.style.height = '72%';
+        img.style.objectFit = 'contain';
+        img.style.borderRadius = '0';
+        img.style.display = 'block';
+        return img;
+      }
+
+      const svg = createSvgEl('svg', {
+        xmlns: SVG_NS,
+        viewBox: '100 100 800 800',
+        width: '42',
+        height: '42',
+        class: 'notif-logo-svg',
+      });
+      svg.style.width = '72%';
+      svg.style.height = '72%';
+      svg.style.display = 'block';
+
+      const defs = createSvgEl('defs');
+      const grad = createSvgEl('linearGradient', {
+        id: 'orbNotifLogoGrad',
+        x1: '75%',
+        y1: '15%',
+        x2: '20%',
+        y2: '85%',
+      });
+      grad.append(
+        createSvgEl('stop', { offset: '0%', 'stop-color': '#a894d1' }),
+        createSvgEl('stop', { offset: '50%', 'stop-color': '#917bbd' }),
+        createSvgEl('stop', { offset: '100%', 'stop-color': '#755f9f' })
+      );
+      defs.appendChild(grad);
+
+      const g = createSvgEl('g');
+      g.append(
+        createSvgEl('path', {
+          d: 'M 678.5 239.0 A 340 340 0 1 0 816.0 376.5 L 780.7 411.8 A 290 290 0 1 1 643.2 274.3 Z',
+          fill: 'url(#orbNotifLogoGrad)',
+        }),
+        createSvgEl('path', {
+          d: 'M 603.7 313.8 A 240 240 0 1 0 741.2 451.3 L 705.2 487.3 A 190 190 0 1 1 567.7 349.8 Z',
+          fill: 'url(#orbNotifLogoGrad)',
+        }),
+        createSvgEl('rect', { x: '605', y: '355', width: '85', height: '85', fill: '#FFFFFF' }),
+        createSvgEl('rect', { x: '690', y: '270', width: '85', height: '85', fill: '#FFFFFF' }),
+        createSvgEl('rect', { x: '775', y: '185', width: '85', height: '85', fill: '#FFFFFF' })
+      );
+
+      svg.append(defs, g);
+      return svg;
+    }
+
+    function createLetterAvatarEl(name, accentColor = '#9b7dd4') {
       const isOrb = !name || String(name).toLowerCase().includes('orbit');
       if (isOrb) {
-        return getOrbitaLogoSvg();
+        return createOrbitaLogoEl();
       }
       const initial = (name && String(name).trim().length > 0) ? String(name).trim().charAt(0).toUpperCase() : 'O';
-      return `
-        <div style="width:100%;height:100%;border-radius:50%;background:linear-gradient(135deg, ${accentColor}, #3c2468);display:flex;align-items:center;justify-content:center;color:#ffffff;font-size:23px;font-weight:600;user-select:none;">
-          ${escapeHtml(initial)}
-        </div>
-      `;
+      const safeAccent = sanitizeCssColor(accentColor, '#9b7dd4');
+      const div = document.createElement('div');
+      div.style.width = '100%';
+      div.style.height = '100%';
+      div.style.borderRadius = '50%';
+      div.style.background = `linear-gradient(135deg, ${safeAccent}, #3c2468)`;
+      div.style.display = 'flex';
+      div.style.alignItems = 'center';
+      div.style.justifyContent = 'center';
+      div.style.color = '#ffffff';
+      div.style.fontSize = '23px';
+      div.style.fontWeight = '600';
+      div.style.userSelect = 'none';
+      div.textContent = initial;
+      return div;
     }
 
-    function getDefaultAvatarSvg(accentColor = '#9b7dd4', accentLight = '#b89fee') {
-      return `
-        <svg viewBox="0 0 58 58" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <radialGradient id="planeBg" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stop-color="#382d56" />
-              <stop offset="100%" stop-color="#1e182e" />
-            </radialGradient>
-          </defs>
-          <circle cx="29" cy="29" r="29" fill="url(#planeBg)" />
-          <path d="M29 0 L31.5 29 L26.5 29 Z" fill="rgba(155,125,212,0.15)" />
-          <path d="M10 10 L29 29 L22 31.5 Z" fill="rgba(155,125,212,0.10)" />
-          <path d="M48 10 L36 31.5 L29 29 Z" fill="rgba(155,125,212,0.10)" />
-          <path d="M15.5 40 L29 15.5 L25 34 Z" fill="${accentLight}" />
-          <path d="M42.5 40 L29 15.5 L33 34 Z" fill="#e8deff" />
-          <path d="M29 15.5 L25 34 L33 34 Z" fill="#ffffff" />
-          <path d="M25 34 L29 40 L33 34 Z" fill="${accentColor}" />
-        </svg>
-      `;
+    function createGroupIconSvg(accentColor = '#9b7dd4') {
+      const svg = createSvgEl('svg', {
+        width: '15',
+        height: '15',
+        viewBox: '0 0 24 24',
+        fill: 'currentColor',
+        xmlns: SVG_NS,
+      });
+      svg.style.flexShrink = '0';
+      svg.style.color = sanitizeCssColor(accentColor, '#9b7dd4');
+      svg.style.marginRight = '1px';
+      svg.appendChild(
+        createSvgEl('path', {
+          fill: 'currentColor',
+          d: 'M1 17.2q0-.85.438-1.562T2.6 14.55q1.55-.775 3.15-1.162T9 13t3.25.388t3.15 1.162q.725.375 1.163 1.088T17 17.2v.8q0 .825-.587 1.413T15 20H3q-.825 0-1.412-.587T1 18zM18.45 20q.275-.45.413-.962T19 18v-1q0-1.1-.612-2.113T16.65 13.15q1.275.15 2.4.513t2.1.887q.9.5 1.375 1.112T23 17v1q0 .825-.587 1.413T21 20zM6.175 10.825Q5 9.65 5 8t1.175-2.825T9 4t2.825 1.175T13 8t-1.175 2.825T9 12t-2.825-1.175m11.65 0Q16.65 12 15 12q-.275 0-.7-.062t-.7-.138q.675-.8 1.038-1.775T15 8t-.362-2.025T13.6 4.2q.35-.125.7-.163T15 4q1.65 0 2.825 1.175T19 8t-1.175 2.825',
+        })
+      );
+      return svg;
+    }
+
+    function createCloseIconSvg() {
+      const svg = createSvgEl('svg', {
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'stroke-width': '2.2',
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+      });
+      svg.append(
+        createSvgEl('line', { x1: '18', y1: '6', x2: '6', y2: '18' }),
+        createSvgEl('line', { x1: '6', y1: '6', x2: '18', y2: '18' })
+      );
+      return svg;
     }
 
     function showNotification({ id, title, body, chatId, position, theme, hideContent, hideAvatar, colors, fontFamily, soundEnabled, volume, avatarUrl, isGroup }) {
@@ -471,7 +550,6 @@
       applyStackDirection(position);
 
       const accent = colors?.accent || '#9b7dd4';
-      const accentLight = colors?.accentLight || '#b89fee';
 
       if (colors) {
         if (colors.accent)      document.documentElement.style.setProperty('--notif-accent', colors.accent);
@@ -518,54 +596,76 @@
         finalBody = 'Голосовое сообщение';
       }
 
-      let avatarHtml;
       const isOrbitaTitle = !finalTitle || String(finalTitle).toLowerCase().includes('orbit');
       const safeAvatarUrl = sanitizeMediaUrl(avatarUrl);
+
+      const avatarEl = document.createElement('div');
+      avatarEl.className = 'notif-avatar';
+
       if (isHidden || (isOrbitaTitle && !safeAvatarUrl)) {
-        avatarHtml = getOrbitaLogoSvg();
+        avatarEl.appendChild(createOrbitaLogoEl());
       } else if (safeAvatarUrl) {
         const cleanUrl = safeAvatarUrl.split('?')[0];
         const ext = cleanUrl.split('.').pop().toLowerCase();
         const isVideo = ['mp4', 'mov', 'avi', 'webm', 'mkv', 'm4v'].includes(ext);
         if (isVideo) {
-          avatarHtml = `<video src="${escapeHtml(safeAvatarUrl)}" autoplay muted loop playsinline></video>`;
+          const videoEl = document.createElement('video');
+          videoEl.src = safeAvatarUrl;
+          videoEl.autoplay = true;
+          videoEl.muted = true;
+          videoEl.loop = true;
+          videoEl.playsInline = true;
+          avatarEl.appendChild(videoEl);
         } else {
-          avatarHtml = `<img src="${escapeHtml(safeAvatarUrl)}" alt="Avatar" class="notif-avatar-img" />`;
+          const avatarImg = document.createElement('img');
+          avatarImg.src = safeAvatarUrl;
+          avatarImg.alt = 'Avatar';
+          avatarImg.className = 'notif-avatar-img';
+          avatarImg.addEventListener('error', () => {
+            if (avatarImg.parentElement) {
+              avatarImg.parentElement.replaceChildren(createLetterAvatarEl(finalTitle, accent));
+            }
+          });
+          avatarEl.appendChild(avatarImg);
         }
       } else {
-        avatarHtml = getLetterAvatar(finalTitle, accent);
+        avatarEl.appendChild(createLetterAvatarEl(finalTitle, accent));
       }
 
       const el = document.createElement('div');
       el.className = `notif ${themeClass} ${animClass}`;
       el.dataset.id = String(id);
 
-      const groupIconSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="flex-shrink:0;color:${accent};margin-right:1px;" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" d="M1 17.2q0-.85.438-1.562T2.6 14.55q1.55-.775 3.15-1.162T9 13t3.25.388t3.15 1.162q.725.375 1.163 1.088T17 17.2v.8q0 .825-.587 1.413T15 20H3q-.825 0-1.412-.587T1 18zM18.45 20q.275-.45.413-.962T19 18v-1q0-1.1-.612-2.113T16.65 13.15q1.275.15 2.4.513t2.1.887q.9.5 1.375 1.112T23 17v1q0 .825-.587 1.413T21 20zM6.175 10.825Q5 9.65 5 8t1.175-2.825T9 4t2.825 1.175T13 8t-1.175 2.825T9 12t-2.825-1.175m11.65 0Q16.65 12 15 12q-.275 0-.7-.062t-.7-.138q.675-.8 1.038-1.775T15 8t-.362-2.025T13.6 4.2q.35-.125.7-.163T15 4q1.65 0 2.825 1.175T19 8t-1.175 2.825"/></svg>`;
+      const bodyEl = document.createElement('div');
+      bodyEl.className = 'notif-body';
 
-      el.innerHTML = `
-        <div class="notif-body">
-          <div class="notif-avatar">${avatarHtml}</div>
-          <div class="notif-content">
-            <div class="notif-title">${isGroup ? groupIconSvg : ''}<span>${escapeHtml(finalTitle)}</span></div>
-            <div class="notif-message">${escapeHtml(finalBody)}</div>
-          </div>
-        </div>
-        <div class="notif-close" role="button" tabindex="-1" aria-label="Закрыть">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </div>
-      `;
+      const contentEl = document.createElement('div');
+      contentEl.className = 'notif-content';
 
-      const avatarImg = el.querySelector('.notif-avatar-img');
-      if (avatarImg) {
-        avatarImg.addEventListener('error', () => {
-          if (avatarImg.parentElement) {
-            avatarImg.parentElement.innerHTML = getLetterAvatar(finalTitle, accent);
-          }
-        });
+      const titleEl = document.createElement('div');
+      titleEl.className = 'notif-title';
+      if (isGroup) {
+        titleEl.appendChild(createGroupIconSvg(accent));
       }
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = finalTitle;
+      titleEl.appendChild(titleSpan);
+
+      const messageEl = document.createElement('div');
+      messageEl.className = 'notif-message';
+      messageEl.textContent = finalBody;
+
+      contentEl.append(titleEl, messageEl);
+      bodyEl.append(avatarEl, contentEl);
+
+      const closeBtn = document.createElement('div');
+      closeBtn.className = 'notif-close';
+      closeBtn.setAttribute('role', 'button');
+      closeBtn.setAttribute('tabindex', '-1');
+      closeBtn.setAttribute('aria-label', 'Закрыть');
+      closeBtn.appendChild(createCloseIconSvg());
+
+      el.append(bodyEl, closeBtn);
 
       const notifObj = {
         id,
@@ -612,21 +712,18 @@
       el.addEventListener('pointerup', onCardClick);
       el.addEventListener('click', onCardClick);
 
-      const closeBtn = el.querySelector('.notif-close');
-      if (closeBtn) {
-        let isClosed = false;
-        const onCloseClick = (e) => {
-          if (isClosed) return;
-          isClosed = true;
-          if (e) {
-            e.preventDefault();
-            e.stopPropagation();
-          }
-          removeNotifInstant(id, getExitAnimClass(position));
-        };
-        closeBtn.addEventListener('pointerup', onCloseClick);
-        closeBtn.addEventListener('click', onCloseClick);
-      }
+      let isClosed = false;
+      const onCloseClick = (e) => {
+        if (isClosed) return;
+        isClosed = true;
+        if (e) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        removeNotifInstant(id, getExitAnimClass(position));
+      };
+      closeBtn.addEventListener('pointerup', onCloseClick);
+      closeBtn.addEventListener('click', onCloseClick);
 
       const container = document.getElementById('notifs-container') || root;
       container.appendChild(el);
@@ -654,15 +751,6 @@
         return trimmed;
       }
       return null;
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
     }
 
     const hideAllBarEl = document.getElementById('hide-all-bar');

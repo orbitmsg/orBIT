@@ -57,12 +57,14 @@ pub fn rust_media_save(
     message_id: Option<String>,
     local_key_hex: String,
 ) -> Result<String> {
-    let key_vec = hex::decode(&local_key_hex)
-        .map_err(|e| Error::new(Status::InvalidArg, format!("Invalid key hex: {}", e)))?;
-    if key_vec.len() != 32 {
+    let key_hex_buf = SensitiveBuffer(local_key_hex.into_bytes());
+    let sensitive_key_vec = SensitiveBuffer(
+        hex::decode(&key_hex_buf.0)
+            .map_err(|e| Error::new(Status::InvalidArg, format!("Invalid key hex: {}", e)))?
+    );
+    if sensitive_key_vec.0.len() != 32 {
         return Err(Error::new(Status::InvalidArg, "Key must be 32 bytes"));
     }
-    let sensitive_key_vec = SensitiveBuffer(key_vec);
     let mut key_bytes = SensitiveKey([0u8; 32]);
     key_bytes.0.copy_from_slice(&sensitive_key_vec.0);
 
@@ -139,11 +141,14 @@ pub fn rust_media_get(
             return Ok(None);
         }
 
-        let key_vec = match hex::decode(&local_key_hex) {
-            Ok(k) if k.len() == 32 => k,
-            _ => return Err(Error::new(Status::InvalidArg, "Invalid local key hex")),
-        };
-        let sensitive_key_vec = SensitiveBuffer(key_vec);
+        let key_hex_buf = SensitiveBuffer(local_key_hex.into_bytes());
+        let sensitive_key_vec = SensitiveBuffer(
+            hex::decode(&key_hex_buf.0)
+                .map_err(|_| Error::new(Status::InvalidArg, "Invalid local key hex"))?
+        );
+        if sensitive_key_vec.0.len() != 32 {
+            return Err(Error::new(Status::InvalidArg, "Invalid local key hex"));
+        }
         let mut key_bytes = SensitiveKey([0u8; 32]);
         key_bytes.0.copy_from_slice(&sensitive_key_vec.0);
 
@@ -220,17 +225,18 @@ fn build_chunk_aad(chunk_index: u64, is_last: bool) -> [u8; 17] {
     aad
 }
 
-fn resolve_cipher_for_encryption(key_hex: &str) -> Result<Aes256Gcm> {
-    let key_vec = hex::decode(key_hex)
-        .map_err(|e| Error::new(Status::InvalidArg, format!("Invalid key hex: {}", e)))?;
-    let sensitive_key = SensitiveBuffer(key_vec);
+fn resolve_cipher_for_encryption(key_hex_bytes: &[u8]) -> Result<Aes256Gcm> {
+    let sensitive_key = SensitiveBuffer(
+        hex::decode(key_hex_bytes)
+            .map_err(|e| Error::new(Status::InvalidArg, format!("Invalid key hex: {}", e)))?
+    );
 
     let key_bytes = if sensitive_key.0.len() == 32 {
         let mut k = SensitiveKey([0u8; 32]);
         k.0.copy_from_slice(&sensitive_key.0);
         k
     } else {
-        crate::crypto::derive_file_key(key_hex)?
+        crate::crypto::derive_file_key_bytes(key_hex_bytes)?
     };
 
     Aes256Gcm::new_from_slice(&key_bytes.0)
@@ -238,15 +244,16 @@ fn resolve_cipher_for_encryption(key_hex: &str) -> Result<Aes256Gcm> {
 }
 
 fn resolve_cipher_for_decryption(
-    key_hex: &str,
+    key_hex_bytes: &[u8],
     first_chunk: &[u8],
     first_nonce_bytes: &[u8; 12],
     first_aad: &[u8],
 ) -> Result<Aes256Gcm> {
     let first_nonce = Nonce::from_slice(first_nonce_bytes);
-    let key_vec = hex::decode(key_hex)
-        .map_err(|e| Error::new(Status::InvalidArg, format!("Invalid key hex: {}", e)))?;
-    let sensitive_key = SensitiveBuffer(key_vec);
+    let sensitive_key = SensitiveBuffer(
+        hex::decode(key_hex_bytes)
+            .map_err(|e| Error::new(Status::InvalidArg, format!("Invalid key hex: {}", e)))?
+    );
 
     if sensitive_key.0.len() == 32 {
         let mut k = SensitiveKey([0u8; 32]);
@@ -256,18 +263,20 @@ fn resolve_cipher_for_decryption(
                 msg: first_chunk,
                 aad: first_aad,
             };
-            if cipher.decrypt(first_nonce, payload).is_ok() {
+            if let Ok(test_plain) = cipher.decrypt(first_nonce, payload) {
+                let _ = SensitiveBuffer(test_plain);
                 return Ok(cipher);
             }
         }
 
-        if let Ok(derived) = crate::crypto::derive_file_key(key_hex) {
+        if let Ok(derived) = crate::crypto::derive_file_key_bytes(key_hex_bytes) {
             if let Ok(cipher) = Aes256Gcm::new_from_slice(&derived.0) {
                 let payload = Payload {
                     msg: first_chunk,
                     aad: first_aad,
                 };
-                if cipher.decrypt(first_nonce, payload).is_ok() {
+                if let Ok(test_plain) = cipher.decrypt(first_nonce, payload) {
+                    let _ = SensitiveBuffer(test_plain);
                     return Ok(cipher);
                 }
             }
@@ -279,13 +288,14 @@ fn resolve_cipher_for_decryption(
         ));
     }
 
-    let derived = crate::crypto::derive_file_key(key_hex)?;
+    let derived = crate::crypto::derive_file_key_bytes(key_hex_bytes)?;
     Aes256Gcm::new_from_slice(&derived.0)
         .map_err(|e| Error::new(Status::GenericFailure, format!("Failed to create AES-GCM cipher: {}", e)))
 }
 
 #[napi]
 pub fn rust_encrypt_file_stream(source_path: String, target_path: String, key_hex: String) -> Result<bool> {
+    let key_hex_buf = SensitiveBuffer(key_hex.into_bytes());
     let src_path = Path::new(&source_path);
     let tgt_path = Path::new(&target_path);
 
@@ -299,7 +309,7 @@ pub fn rust_encrypt_file_stream(source_path: String, target_path: String, key_he
         }
     }
 
-    let cipher = resolve_cipher_for_encryption(&key_hex)?;
+    let cipher = resolve_cipher_for_encryption(&key_hex_buf.0)?;
 
     let source_file = File::open(src_path)
         .map_err(|e| Error::new(Status::GenericFailure, format!("Failed to open source file {}: {}", source_path, e)))?;
@@ -388,6 +398,7 @@ pub fn rust_encrypt_file_stream(source_path: String, target_path: String, key_he
 
 #[napi]
 pub fn rust_decrypt_file_stream(source_path: String, target_path: String, key_hex: String) -> Result<bool> {
+    let key_hex_buf = SensitiveBuffer(key_hex.into_bytes());
     let src_path = Path::new(&source_path);
     let tgt_path = Path::new(&target_path);
 
@@ -474,7 +485,7 @@ pub fn rust_decrypt_file_stream(source_path: String, target_path: String, key_he
     let first_aad = build_chunk_aad(0, first_is_last);
 
     let first_chunk_slice = &mmap_in[STREAM_HEADER_SIZE..STREAM_HEADER_SIZE + first_chunk_cipher_len];
-    let cipher = resolve_cipher_for_decryption(&key_hex, first_chunk_slice, &first_nonce_bytes, &first_aad)?;
+    let cipher = resolve_cipher_for_decryption(&key_hex_buf.0, first_chunk_slice, &first_nonce_bytes, &first_aad)?;
 
     let mut decrypt_loop = || -> Result<()> {
         let mut src_offset: usize = STREAM_HEADER_SIZE;
@@ -496,14 +507,16 @@ pub fn rust_decrypt_file_stream(source_path: String, target_path: String, key_he
                 aad: &aad,
             };
 
-            let decrypted = cipher
-                .decrypt(nonce, payload)
-                .map_err(|e| Error::new(Status::GenericFailure, format!("AES-GCM stream decryption failed at chunk {}: {}", chunk_index, e)))?;
+            let decrypted = SensitiveBuffer(
+                cipher
+                    .decrypt(nonce, payload)
+                    .map_err(|e| Error::new(Status::GenericFailure, format!("AES-GCM stream decryption failed at chunk {}: {}", chunk_index, e)))?
+            );
 
-            mmap_out[dst_offset..dst_offset + decrypted.len()].copy_from_slice(&decrypted);
+            mmap_out[dst_offset..dst_offset + decrypted.0.len()].copy_from_slice(&decrypted.0);
 
             src_offset += current_chunk_cipher_len;
-            dst_offset += decrypted.len();
+            dst_offset += decrypted.0.len();
             chunk_index += 1;
         }
 

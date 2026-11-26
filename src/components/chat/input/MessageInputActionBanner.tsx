@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { X, Forward } from 'lucide-react';
 import { CustomEditIcon, CustomReplyIcon } from '../ChatIcons';
 import { ChannelMegaphoneIcon } from '../../common/ChannelMegaphoneIcon';
-import { markdownToHtml, formatPreviewText } from '../../../utils/messageUtils';
+import { SafeMarkdownText } from '../../common/SafeMarkdownText';
+import { formatPreviewText } from '../../../utils/messageUtils';
 import { Message } from '../../../store/useChatStore';
 
 export const formatForwardPreview = (msg: Message, t: any): string => {
@@ -130,18 +131,17 @@ export const MessageInputActionBanner: React.FC<MessageInputActionBannerProps> =
                 t('forward.messages_count', { count: forwardingMessages.length })
               )
             ) : (
-              <span
-                dangerouslySetInnerHTML={{
-                  __html: markdownToHtml(
-                    formatPreviewText(
-                      editingIndex !== null ? (editingOriginalText || editText) : (replyingTo?.text || ''),
-                      t
-                    ),
-                    'inherit',
-                    true
-                  ).replace(/<br\s*\/?>/gi, ' '),
-                }}
-              />
+              <span>
+                <SafeMarkdownText
+                  text={formatPreviewText(
+                    editingIndex !== null ? (editingOriginalText || editText) : (replyingTo?.text || ''),
+                    t
+                  )}
+                  themeColor="inherit"
+                  disableLinks={true}
+                  singleLine={true}
+                />
+              </span>
             )}
           </div>
         </div>

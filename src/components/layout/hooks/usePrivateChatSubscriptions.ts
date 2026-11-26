@@ -312,7 +312,7 @@ export const usePrivateChatSubscriptions = ({
               return;
             }
             const ratchet = DoubleRatchet.fromState(currentChat.ratchetState);
-            const decrypted = await ratchet.decrypt(
+            const decrypted = await ratchet.decryptAsync(
               data.ciphertext,
               data.index,
               data.dhPublicKey ?? '',
@@ -506,7 +506,7 @@ export const usePrivateChatSubscriptions = ({
           const freshChat = useChatStore.getState().chats.find((c) => c.id === chatId) || chat;
           if (!freshChat?.ratchetState) return;
           const ratchet = DoubleRatchet.fromState(freshChat.ratchetState);
-          const decrypted = await ratchet.decrypt(
+          const decrypted = await ratchet.decryptAsync(
             data.text,
             data.index,
             data.dhPublicKey ?? '',

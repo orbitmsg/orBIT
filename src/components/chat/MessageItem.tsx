@@ -4,7 +4,8 @@ import { DeveloperBadge } from '../ui/DeveloperBadge';
 import { Pin } from 'lucide-react';
 import { Message, Chat, useChatStore } from '../../store/useChatStore';
 import { useAuthStore } from '../../store/useAuthStore';
-import { parseReplyChain, countEmojis, formatTimeOfDay, markdownToHtml, formatPreviewText } from '../../utils/messageUtils';
+import { parseReplyChain, countEmojis, formatTimeOfDay, formatPreviewText } from '../../utils/messageUtils';
+import { SafeMarkdownText } from '../common/SafeMarkdownText';
 import { isEmojiOnly } from '../../lib/emoji-data';
 import { MessageStatus } from '../MessageStatus';
 import { MessageReactions } from './ReactionBadge';
@@ -344,8 +345,14 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                           lineHeight: '1.35',
                           marginTop: '2px',
                         }}
-                        dangerouslySetInnerHTML={{ __html: markdownToHtml(formatPreviewText(q.text, t), isOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--accent-text, var(--accent-color))').replace(/<br\s*\/?>/gi, ' ') }}
-                      />
+                      >
+                        <SafeMarkdownText
+                          text={formatPreviewText(q.text, t)}
+                          themeColor={isOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--accent-text, var(--accent-color))'}
+                          onLinkClick={onLinkClick}
+                          singleLine={true}
+                        />
+                      </p>
                     </div>
                   </div>
                 ))}

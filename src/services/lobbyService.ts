@@ -4,6 +4,7 @@ import { encode as hexEncode, decode as hexDecode } from '@stablelib/hex';
 import { HKDF } from '@stablelib/hkdf';
 import { SHA256 } from '@stablelib/sha256';
 import { generateGroupCode } from '../lib/groupCrypto';
+import { sanitizePostgrestFilterValue, sanitizePostgrestLikeValue } from '../utils/postgrestUtils';
 
 async function deriveLobbyKey(secretHex: string): Promise<Uint8Array> {
   const enc = new TextEncoder();
@@ -212,8 +213,11 @@ export class LobbyService {
     }
 
     if (search && search.trim()) {
-      const s = `%${search.trim()}%`;
-      query = query.or(`name.ilike.${s},description.ilike.${s}`);
+      const safeSearch = sanitizePostgrestLikeValue(search);
+      if (safeSearch) {
+        const s = `%${safeSearch}%`;
+        query = query.or(`name.ilike.${s},description.ilike.${s}`);
+      }
     }
 
     const { data, error } = await query.limit(50);
@@ -222,7 +226,8 @@ export class LobbyService {
   }
 
   async getLobbyByCode(code: string): Promise<Lobby | null> {
-    const clean = code.trim();
+    const clean = sanitizePostgrestFilterValue(code);
+    if (!clean) return null;
     const { data, error } = await this.client
       .from('lobbies')
       .select('*')
@@ -297,12 +302,13 @@ export class LobbyService {
           .eq('lobby_id', lobbyId)
           .eq('id', uuidTarget);
       }
-      if (textTarget) {
+      const safeTarget = sanitizePostgrestFilterValue(textTarget);
+      if (safeTarget) {
         await this.client
           .from('lobby_members')
           .delete()
           .eq('lobby_id', lobbyId)
-          .or(`user_code.eq.${textTarget},nickname.eq.${textTarget}`);
+          .or(`user_code.eq.${safeTarget},nickname.eq.${safeTarget}`);
       }
     } catch (e) {
       console.error('Failed to remove lobby member:', e);
@@ -661,8 +667,9 @@ export class LobbyService {
       .eq('lobby_id', lobbyId);
 
     if (channelId) {
-      if (isDefaultChannel) {
-        query = query.or(`channel_id.eq.${channelId},channel_id.is.null`);
+      const safeChannelId = sanitizePostgrestFilterValue(channelId);
+      if (isDefaultChannel && safeChannelId) {
+        query = query.or(`channel_id.eq.${safeChannelId},channel_id.is.null`);
       } else {
         query = query.eq('channel_id', channelId);
       }
@@ -769,9 +776,11 @@ export class LobbyService {
     newNickname: string,
     newAvatarUrl: string | null
   ): Promise<void> {
+    const safeUserId = sanitizePostgrestFilterValue(userId);
+    const safeUserCode = sanitizePostgrestFilterValue(userCode);
     const filters: string[] = [];
-    if (userId) filters.push(`user_code.eq.${userId}`);
-    if (userCode && userCode !== userId) filters.push(`user_code.eq.${userCode}`);
+    if (safeUserId) filters.push(`user_code.eq.${safeUserId}`);
+    if (safeUserCode && safeUserCode !== safeUserId) filters.push(`user_code.eq.${safeUserCode}`);
     if (filters.length === 0) return;
 
     const patch: { nickname?: string; avatar_url: string | null } = {

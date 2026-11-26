@@ -1165,8 +1165,12 @@ export const useMainLayoutSync = ({
 
     const syncAll = async (force = false) => {
       if (isDestroyed || isSyncingRef.current) return;
+      if (!force && typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       const now = Date.now();
-      const minInterval = force ? 2000 : 30000;
+      const hasRealtime =
+        ablyService.getConnectionState() === 'connected' ||
+        getPusher().connection.state === 'connected';
+      const minInterval = force ? 2000 : (hasRealtime ? 300000 : 60000);
       if (now - lastSyncTimeRef.current < minInterval) return;
       const isInitialOrReconnecting = lastSyncTimeRef.current === 0 || !useConnectionStore.getState().isServerConnected;
       lastSyncTimeRef.current = now;
@@ -1262,7 +1266,7 @@ export const useMainLayoutSync = ({
 
     const handleFocus = () => {
       const now = Date.now();
-      if (now - lastSyncTimeRef.current >= 30000) {
+      if (now - lastSyncTimeRef.current >= 60000) {
         syncAll(true);
       }
     };
@@ -1281,8 +1285,8 @@ export const useMainLayoutSync = ({
     const handleVisibility = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         const now = Date.now();
-        if (now - lastSyncTimeRef.current >= 30000) {
-          syncAll(false);
+        if (now - lastSyncTimeRef.current >= 60000) {
+          syncAll(true);
         }
       }
     };
@@ -1293,9 +1297,10 @@ export const useMainLayoutSync = ({
     window.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('orbita:sync-now', handleSyncNow);
 
-    const interval = setInterval(() => syncAll(false), 45000);
+    const interval = setInterval(() => syncAll(false), 60000);
     const checkTimer = setInterval(() => {
       if (isDestroyed) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       const navOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
       if (!navOnline) {
         setIsNetworkOnline(false);
@@ -1313,7 +1318,7 @@ export const useMainLayoutSync = ({
         }
         useConnectionStore.getState().evaluateNetworkState(false);
       }
-    }, 15000);
+    }, 30000);
 
     return () => {
       isDestroyed = true;

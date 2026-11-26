@@ -29,10 +29,6 @@
       {
         "from": "index.node",
         "to": "./index.node"
-      },
-      {
-        "from": ".env",
-        "to": "./.env"
       }
     ],
     "asar": true,

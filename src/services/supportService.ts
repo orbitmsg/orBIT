@@ -142,7 +142,7 @@ class SupportService {
 
           this.setupAdminRealtime();
           this.fetchAdminTickets();
-          this.startSync(60000);
+          this.startSync(300000);
           return;
         }
       }
@@ -150,7 +150,7 @@ class SupportService {
 
     this.isAdmin = false;
     this.setupUserRealtime();
-    this.startSync(120000);
+    this.startSync(300000);
   }
 
   private setupAdminRealtime(): void {
@@ -241,8 +241,7 @@ class SupportService {
       if (this.adminToken) {
         headers['X-Admin-Token'] = this.adminToken;
       }
-      const tokenQuery = this.adminToken ? `&adminToken=${encodeURIComponent(this.adminToken)}` : '';
-      const res = await gatewayManager.fetch(`/support/admin/tickets?userCode=${encodeURIComponent(this.myCode)}${tokenQuery}`, { headers });
+      const res = await gatewayManager.fetch(`/support/admin/tickets?userCode=${encodeURIComponent(this.myCode)}`, { headers });
       if (res.ok) {
         const data = await res.json();
         const tickets: SupportTicketRecord[] = data.tickets || [];
@@ -462,7 +461,6 @@ class SupportService {
         body: JSON.stringify({
           ticketNumber,
           adminCode: this.myCode,
-          adminToken: this.adminToken,
         }),
       });
 
@@ -492,7 +490,6 @@ class SupportService {
           ticketNumber: ticketNum,
           adminReply: encryptedReply,
           adminCode: this.myCode,
-          adminToken: this.adminToken,
         }),
       });
 
@@ -756,9 +753,11 @@ class SupportService {
     store.updateChat(this.BOT_ID, { lastMsg: text });
   }
 
-  public startSync(intervalMs: number = 120000): void {
+  public startSync(intervalMs: number = 300000): void {
     if (this.syncInterval) clearInterval(this.syncInterval);
     this.syncInterval = setInterval(() => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       if (this.isAdmin) {
         this.fetchAdminTickets();
       } else if (this.activeTicketNumber) {

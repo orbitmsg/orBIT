@@ -12,6 +12,7 @@ import {
 import { useChatStore, type Message } from '../store/useChatStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { ablyService } from './ablyService';
+import { sanitizePostgrestFilterValue } from '../utils/postgrestUtils';
 
 export interface GroupMemberInfo {
   nickname: string;
@@ -165,8 +166,8 @@ class GroupService {
     if (!groupIdOrCode || groupIdOrCode.trim().startsWith('lobby_')) {
       return null;
     }
-    const raw = groupIdOrCode.trim();
-    const cleanCode = extractGroupCode(raw) || raw.replace(/^#/, '');
+    const raw = sanitizePostgrestFilterValue(groupIdOrCode);
+    const cleanCode = sanitizePostgrestFilterValue(extractGroupCode(raw) || raw.replace(/^#/, ''));
     const derivedId = deriveGroupId(cleanCode);
 
     try {
@@ -300,10 +301,13 @@ class GroupService {
     let groupRow: any = null;
 
     try {
+      const safeDerived = sanitizePostgrestFilterValue(derivedId);
+      const safeSecret = sanitizePostgrestFilterValue(secret);
+      const safeRaw = sanitizePostgrestFilterValue(raw);
       const { data } = await this.supabase
         .from('groups')
         .select('*')
-        .or(`id.eq.${derivedId},code.eq.${secret},code.eq.${raw}`)
+        .or(`id.eq.${safeDerived},code.eq.${safeSecret},code.eq.${safeRaw}`)
         .maybeSingle();
       if (data) {
         groupRow = data;
@@ -510,10 +514,11 @@ class GroupService {
   async resetInviteLink(groupId: string): Promise<string | null> {
     const newCode = generateGroupInviteCode();
     try {
+      const safeGroupId = sanitizePostgrestFilterValue(groupId);
       const { data: existing } = await this.supabase
         .from('groups')
         .select('id, creator_id')
-        .or(`id.eq.${groupId},code.eq.${groupId}`)
+        .or(`id.eq.${safeGroupId},code.eq.${safeGroupId}`)
         .maybeSingle();
 
       const realId = existing?.id || groupId;
@@ -625,10 +630,13 @@ class GroupService {
   }
 
   async leaveGroup(groupId: string, sharedSecret: string, nickname: string, userCode?: string, userId?: string): Promise<void> {
+    const safeUserCode = userCode ? sanitizePostgrestFilterValue(userCode) : '';
+    const safeUserId = userId ? sanitizePostgrestFilterValue(userId) : '';
+    const safeNick = nickname ? sanitizePostgrestFilterValue(nickname) : '';
     const orConditions: string[] = [];
-    if (userCode) orConditions.push(`user_code.eq.${userCode}`, `user_id.eq.${userCode}`);
-    if (userId && userId !== userCode) orConditions.push(`user_code.eq.${userId}`, `user_id.eq.${userId}`);
-    if (nickname) orConditions.push(`nickname.eq.${nickname}`);
+    if (safeUserCode) orConditions.push(`user_code.eq.${safeUserCode}`, `user_id.eq.${safeUserCode}`);
+    if (safeUserId && safeUserId !== safeUserCode) orConditions.push(`user_code.eq.${safeUserId}`, `user_id.eq.${safeUserId}`);
+    if (safeNick) orConditions.push(`nickname.eq.${safeNick}`);
 
     try {
       if (orConditions.length > 0) {
@@ -668,10 +676,13 @@ class GroupService {
   }
 
   async kickMember(groupId: string, sharedSecret: string, targetNickname: string, adminNickname: string, targetUserCode?: string, targetUserId?: string): Promise<void> {
+    const safeTargetCode = targetUserCode ? sanitizePostgrestFilterValue(targetUserCode) : '';
+    const safeTargetId = targetUserId ? sanitizePostgrestFilterValue(targetUserId) : '';
+    const safeTargetNick = targetNickname ? sanitizePostgrestFilterValue(targetNickname) : '';
     const orConditions: string[] = [];
-    if (targetUserCode) orConditions.push(`user_code.eq.${targetUserCode}`, `user_id.eq.${targetUserCode}`);
-    if (targetUserId && targetUserId !== targetUserCode) orConditions.push(`user_code.eq.${targetUserId}`, `user_id.eq.${targetUserId}`);
-    if (targetNickname) orConditions.push(`nickname.eq.${targetNickname}`);
+    if (safeTargetCode) orConditions.push(`user_code.eq.${safeTargetCode}`, `user_id.eq.${safeTargetCode}`);
+    if (safeTargetId && safeTargetId !== safeTargetCode) orConditions.push(`user_code.eq.${safeTargetId}`, `user_id.eq.${safeTargetId}`);
+    if (safeTargetNick) orConditions.push(`nickname.eq.${safeTargetNick}`);
 
     try {
       if (orConditions.length > 0) {
@@ -791,10 +802,13 @@ class GroupService {
     actorNickname?: string,
     targetUserId?: string
   ): Promise<boolean> {
+    const safeTargetCode = targetUserCode ? sanitizePostgrestFilterValue(targetUserCode) : '';
+    const safeTargetId = targetUserId ? sanitizePostgrestFilterValue(targetUserId) : '';
+    const safeTargetNick = targetNickname ? sanitizePostgrestFilterValue(targetNickname) : '';
     const orConditions: string[] = [];
-    if (targetUserCode) orConditions.push(`user_code.eq.${targetUserCode}`, `user_id.eq.${targetUserCode}`);
-    if (targetUserId && targetUserId !== targetUserCode) orConditions.push(`user_code.eq.${targetUserId}`, `user_id.eq.${targetUserId}`);
-    if (targetNickname) orConditions.push(`nickname.eq.${targetNickname}`);
+    if (safeTargetCode) orConditions.push(`user_code.eq.${safeTargetCode}`, `user_id.eq.${safeTargetCode}`);
+    if (safeTargetId && safeTargetId !== safeTargetCode) orConditions.push(`user_code.eq.${safeTargetId}`, `user_id.eq.${safeTargetId}`);
+    if (safeTargetNick) orConditions.push(`nickname.eq.${safeTargetNick}`);
 
     try {
       if (orConditions.length > 0) {
@@ -1116,14 +1130,16 @@ class GroupService {
     newNickname: string,
     newAvatarUrl: string | null
   ): Promise<void> {
+    const safeUserId = sanitizePostgrestFilterValue(userId);
+    const safeUserCode = sanitizePostgrestFilterValue(userCode);
     const filters: string[] = [];
-    if (userId) {
-      filters.push(`user_id.eq.${userId}`);
-      filters.push(`user_code.eq.${userId}`);
+    if (safeUserId) {
+      filters.push(`user_id.eq.${safeUserId}`);
+      filters.push(`user_code.eq.${safeUserId}`);
     }
-    if (userCode && userCode !== userId) {
-      filters.push(`user_code.eq.${userCode}`);
-      filters.push(`user_id.eq.${userCode}`);
+    if (safeUserCode && safeUserCode !== safeUserId) {
+      filters.push(`user_code.eq.${safeUserCode}`);
+      filters.push(`user_id.eq.${safeUserCode}`);
     }
     const updateData: { nickname?: string; avatar_url: string | null } = {
       avatar_url: newAvatarUrl || null,

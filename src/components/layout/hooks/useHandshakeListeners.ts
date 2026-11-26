@@ -761,8 +761,14 @@ export const useHandshakeListeners = ({
       unsubscribes.push(unsubscribe);
     });
 
-    const syncDbPresence = async () => {
+    let lastPresenceSyncAt = 0;
+    const syncDbPresence = async (force = false) => {
       if (peerCodesToQuery.length === 0) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      if (!force && typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (!force && now - lastPresenceSyncAt < 170000) return;
+      lastPresenceSyncAt = now;
       try {
         const excludeList = [currentMyCode, currentUserId].filter(Boolean) as string[];
         const presenceMap = await supabaseService.fetchPeersPresence(peerCodesToQuery, excludeList);
@@ -784,11 +790,25 @@ export const useHandshakeListeners = ({
       } catch {}
     };
 
-    syncDbPresence();
-    const intervalId = setInterval(syncDbPresence, 45000);
+    const handlePresenceVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        if (Date.now() - lastPresenceSyncAt >= 60000) {
+          syncDbPresence(true);
+        }
+      }
+    };
+
+    syncDbPresence(true);
+    const intervalId = setInterval(() => syncDbPresence(false), 180000);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handlePresenceVisibility);
+    }
 
     return () => {
       clearInterval(intervalId);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handlePresenceVisibility);
+      }
       unsubscribes.forEach((unsubscribe) => unsubscribe());
     };
   }, [chatPresenceKey, updateChat]);

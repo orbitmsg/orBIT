@@ -3,6 +3,7 @@ import { relayRouter } from './relayRouter';
 import { getVercelBaseUrl } from './gatewayManager';
 import { SUPPORT_AVATAR_URL } from './supportService';
 import { networkManager } from './networkManager';
+import { sanitizePostgrestFilterValue, sanitizePostgrestLikeValue } from '../utils/postgrestUtils';
 
 import type { ProfileMusic } from '../store/chat/types';
 
@@ -960,22 +961,24 @@ class SupabaseService {
     }
 
     if (this.client) {
-      const safeChatId = chatId.replace(/[,()]/g, '');
-      const { data, error } = await this.client
-        .from('profile_updates')
-        .select('*')
-        .or(`chat_id.eq.${safeChatId},sender_code.ilike.${safeChatId}`)
-        .order('updated_at', { ascending: false })
-        .limit(20);
+      const safeChatId = sanitizePostgrestFilterValue(chatId);
+      if (safeChatId) {
+        const { data, error } = await this.client
+          .from('profile_updates')
+          .select('*')
+          .or(`chat_id.eq.${safeChatId},sender_code.ilike.${safeChatId}`)
+          .order('updated_at', { ascending: false })
+          .limit(20);
 
-      if (error) {
-        console.error('[Supabase] Failed to fetch latest profile update:', error);
-      } else if (data && Array.isArray(data)) {
-        for (const row of data) {
-          const parsed = this.parseProfileRow(row);
-          if (!parsed) continue;
-          if (ex && parsed.sender_code && parsed.sender_code.toLowerCase() === ex) continue;
-          candidates.push(parsed);
+        if (error) {
+          console.error('[Supabase] Failed to fetch latest profile update:', error);
+        } else if (data && Array.isArray(data)) {
+          for (const row of data) {
+            const parsed = this.parseProfileRow(row);
+            if (!parsed) continue;
+            if (ex && parsed.sender_code && parsed.sender_code.toLowerCase() === ex) continue;
+            candidates.push(parsed);
+          }
         }
       }
     }
@@ -1580,16 +1583,19 @@ class SupabaseService {
 
     if (this.client) {
       try {
-        const filter = `username.ilike.${cleanQuery}%,sender_code.eq.${cleanQuery}`;
+        const safeLike = sanitizePostgrestLikeValue(cleanQuery);
+        const safeEq = sanitizePostgrestFilterValue(cleanQuery);
+        if (safeLike && safeEq) {
+          const filter = `username.ilike.${safeLike}%,sender_code.eq.${safeEq}`;
 
-        const { data, error } = await this.client
-          .from('profile_updates')
-          .select('*')
-          .or(filter)
-          .order('updated_at', { ascending: false })
-          .limit(limit);
+          const { data, error } = await this.client
+            .from('profile_updates')
+            .select('*')
+            .or(filter)
+            .order('updated_at', { ascending: false })
+            .limit(limit);
 
-        if (!error && data && Array.isArray(data)) {
+          if (!error && data && Array.isArray(data)) {
           for (const row of data) {
             const userCode = row.sender_code || row.chat_id;
             if (userCode && !seen.has(userCode)) {
@@ -1607,6 +1613,7 @@ class SupabaseService {
                 numeric_id: row.numeric_id || null,
                 public_key: row.public_key || null,
               });
+              }
             }
           }
         }
@@ -1846,11 +1853,13 @@ class SupabaseService {
     let disposed = false;
     const timer = setInterval(async () => {
       if (disposed) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       const codes = await this.getDeveloperCodes().catch(() => null);
       if (!disposed && codes) {
         onChange(codes);
       }
-    }, 5 * 60 * 1000);
+    }, 30 * 60 * 1000);
 
     return () => {
       disposed = true;
@@ -1963,13 +1972,31 @@ class SupabaseService {
     }
   }
 
+  private presenceRowCache = new Map<string, { id: string; cleanBio: string; cachedAt: number }>();
+
   async setUserPresence(userCode: string, isOnline: boolean): Promise<void> {
     if (!userCode || !userCode.trim() || !this.client) return;
-    const cleanCode = userCode.trim();
-    const nowIso = new Date().toISOString();
-    const presenceTag = `<!--presence:${isOnline ? '1' : '0'}:${Date.now()}-->`;
+    const cleanCode = sanitizePostgrestFilterValue(userCode);
+    if (!cleanCode) return;
+    const now = Date.now();
+    const nowIso = new Date(now).toISOString();
+    const presenceTag = `<!--presence:${isOnline ? '1' : '0'}:${now}-->`;
 
     try {
+      const cached = this.presenceRowCache.get(cleanCode);
+      if (cached && now - cached.cachedAt < 15 * 60 * 1000) {
+        const updatedBio = (cached.cleanBio + `\n${presenceTag}`).trim();
+        const { error } = await this.client
+          .from('profile_updates')
+          .update({
+            bio: updatedBio,
+            updated_at: nowIso,
+          })
+          .eq('id', cached.id);
+        if (!error) return;
+        this.presenceRowCache.delete(cleanCode);
+      }
+
       const { data: existing } = await this.client
         .from('profile_updates')
         .select('id, bio')
@@ -1979,7 +2006,9 @@ class SupabaseService {
       if (existing && existing.length > 0) {
         const row = existing[0];
         const rawBio = row.bio || '';
-        const updatedBio = (rawBio.replace(/<!--presence:.*?-->/g, '').trim() + `\n${presenceTag}`).trim();
+        const cleanBio = rawBio.replace(/<!--presence:.*?-->/g, '').trim();
+        const updatedBio = (cleanBio + `\n${presenceTag}`).trim();
+        this.presenceRowCache.set(cleanCode, { id: row.id, cleanBio, cachedAt: now });
         await this.client
           .from('profile_updates')
           .update({
@@ -1988,14 +2017,19 @@ class SupabaseService {
           })
           .eq('id', row.id);
       } else {
-        await this.client
+        const { data: inserted } = await this.client
           .from('profile_updates')
           .insert({
             chat_id: cleanCode,
             sender_code: cleanCode,
             bio: presenceTag,
             updated_at: nowIso,
-          });
+          })
+          .select('id')
+          .maybeSingle();
+        if (inserted?.id) {
+          this.presenceRowCache.set(cleanCode, { id: inserted.id, cleanBio: '', cachedAt: now });
+        }
       }
     } catch {}
   }
@@ -2006,8 +2040,9 @@ class SupabaseService {
     this.setUserPresence(userCode, true);
     this.presenceHeartbeatTimer = setInterval(() => {
       if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       this.setUserPresence(userCode, true);
-    }, 40000);
+    }, 120000);
   }
 
   stopPresenceHeartbeat(userCode?: string): void {
@@ -2057,7 +2092,7 @@ class SupabaseService {
             }
           }
           const recordTimestamp = Math.max(updatedTime, explicitTimestamp);
-          const isFresh = recordTimestamp > 0 && (now - recordTimestamp) < 90000;
+          const isFresh = recordTimestamp > 0 && (now - recordTimestamp) < 180000;
           const isOnline = Boolean(isExplicitOnline && isFresh);
           const lastSeen = isOnline ? now : (recordTimestamp > 0 ? recordTimestamp : 0);
           const existing = result.get(key);

@@ -66,15 +66,12 @@ if (typeof window !== 'undefined') {
   supabaseService.subscribeToDevelopers((newCodes) => {
     if (newCodes && newCodes.length > 0) {
       developerCodes = new Set(newCodes.map((c) => c.trim()));
+      lastFetchTime = Date.now();
       sqliteStorage.setJson(STORAGE_KEY, Array.from(developerCodes)).catch(() => {});
-      sqliteStorage.set(LAST_FETCH_KEY, String(Date.now())).catch(() => {});
+      sqliteStorage.set(LAST_FETCH_KEY, String(lastFetchTime)).catch(() => {});
       notifyListeners();
     }
   });
-
-  setInterval(() => {
-    loadDeveloperCodes(true);
-  }, 5 * 60 * 1000);
 }
 
 export const isDeveloper = (userId: string | undefined | null): boolean => {

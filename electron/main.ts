@@ -96,9 +96,6 @@ dotenv.config({ path: envPath });
 
 const VERCEL_URL = process.env.VITE_VERCEL_URL || 'https://orbitad.vercel.app';
 const {
-  CLOUDINARY_API_KEY = process.env.CLOUDINARY_API_KEY || '357947577811974',
-  CLOUDINARY_API_SECRET = process.env.CLOUDINARY_API_SECRET || '',
-  CLOUDINARY_CLOUD_NAME = process.env.CLOUDINARY_CLOUD_NAME || 'djyohgr19',
   SYNC_SERVER_PORT = '49832',
 } = process.env;
 
@@ -1581,40 +1578,26 @@ async function cloudinaryUploadWithProgress(event: Electron.IpcMainInvokeEvent, 
   let fields: Record<string, string>;
   let uploadUrl: string;
 
-  if (CLOUDINARY_API_KEY && CLOUDINARY_API_SECRET && CLOUDINARY_CLOUD_NAME) {
-    const timestamp = Math.floor(Date.now() / 1000).toString();
-    const strToSign = `public_id=${publicId}&timestamp=${timestamp}${CLOUDINARY_API_SECRET}`;
-    const signature = crypto.createHash('sha1').update(strToSign).digest('hex');
+  try {
+    const resp = await fetch(`${VERCEL_URL}/cloudinary/sign`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ publicId }),
+    });
+
+    if (!resp.ok) throw new Error(`Gateway signing failed: ${resp.statusText}`);
+    const signed = await resp.json();
 
     fields = {
       public_id: publicId,
-      timestamp,
-      api_key: CLOUDINARY_API_KEY,
-      signature,
+      timestamp: signed.timestamp,
+      api_key: signed.apiKey,
+      signature: signed.signature,
     };
-    uploadUrl = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/auto/upload`;
-  } else {
-    try {
-      const resp = await fetch(`${VERCEL_URL}/cloudinary/sign`, {
-        method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ publicId }),
-      });
-
-      if (!resp.ok) throw new Error(`Gateway signing failed: ${resp.statusText}`);
-      const signed = await resp.json();
-
-      fields = {
-        public_id: publicId,
-        timestamp: signed.timestamp,
-        api_key: signed.apiKey,
-        signature: signed.signature,
-      };
-      uploadUrl = signed.uploadUrl;
-    } catch (e: any) {
-      console.error('[Cloudinary] Failed to get signature from worker:', e);
-      return { success: false, error: `Failed to sign upload: ${e?.message || e}` };
-    }
+    uploadUrl = signed.uploadUrl;
+  } catch (e: any) {
+    console.error('[Cloudinary] Failed to get signature from worker:', e);
+    return { success: false, error: `Failed to sign upload: ${e?.message || e}` };
   }
 
   let lastErr: any = null;
@@ -2088,33 +2071,12 @@ ipcMain.handle('orbita:upload', async (event, { filePath, publicId }: { filePath
 ipcMain.handle('orbita:destroyCloudinaryMedia', async (_event, publicId: string, resourceType: string = 'image') => {
   if (!publicId) return { success: false };
   try {
-    if (CLOUDINARY_API_KEY && CLOUDINARY_API_SECRET && CLOUDINARY_CLOUD_NAME) {
-      const timestamp = Math.floor(Date.now() / 1000).toString();
-      const strToSign = `public_id=${publicId}&timestamp=${timestamp}${CLOUDINARY_API_SECRET}`;
-      const signature = crypto.createHash('sha1').update(strToSign).digest('hex');
-
-      const formData = new URLSearchParams();
-      formData.append('public_id', publicId);
-      formData.append('api_key', CLOUDINARY_API_KEY);
-      formData.append('timestamp', timestamp);
-      formData.append('signature', signature);
-
-      const rTypes = ['image', 'video', 'raw'];
-      for (const rt of rTypes) {
-        fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/${rt}/destroy`, {
-          method: 'POST',
-                body: formData,
-        }).catch(() => {});
-      }
-      return { success: true };
-    } else {
-      fetch(`${VERCEL_URL}/cloudinary/destroy`, {
-        method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ public_id: publicId, resourceType }),
-      }).catch(() => {});
-      return { success: true };
-    }
+    fetch(`${VERCEL_URL}/cloudinary/destroy`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ public_id: publicId, resourceType }),
+    }).catch(() => {});
+    return { success: true };
   } catch (e) {
     return { success: false, error: String(e) };
   }
@@ -2125,8 +2087,30 @@ ipcMain.handle('orbita:readFileAsDataURL', async (_event, filePath: string) => {
     if (!filePath || typeof filePath !== 'string' || !fs.existsSync(filePath)) return null;
     const resolved = path.resolve(filePath);
     const lower = resolved.toLowerCase();
-    const disallowedExts = ['.env', '.key', '.enc', '.db', '.sqlite', '.sqlite3', '.node', '.exe', '.bat', '.cmd', '.ps1', '.vbs', '.reg'];
-    if (disallowedExts.some((ext) => lower.endsWith(ext)) || lower.includes(path.sep + '.ssh' + path.sep) || lower.includes(path.sep + '.aws' + path.sep)) {
+    const baseName = path.basename(lower);
+    const userDataDir = path.resolve(app.getPath('userData')).toLowerCase();
+    if (lower === userDataDir || lower.startsWith(userDataDir + path.sep)) {
+      return null;
+    }
+    const disallowedDirs = ['.ssh', '.aws', '.gnupg', '.kube', '.docker', '.git'];
+    if (disallowedDirs.some((dir) => lower.includes(path.sep + dir + path.sep) || lower.endsWith(path.sep + dir))) {
+      return null;
+    }
+    const disallowedExts = [
+      '.env', '.key', '.enc', '.db', '.sqlite', '.sqlite3', '.node',
+      '.exe', '.bat', '.cmd', '.ps1', '.vbs', '.reg', '.dll', '.so', '.dylib',
+      '.pem', '.p12', '.pfx', '.crt', '.cer', '.der', '.jks', '.keystore', '.kdbx', '.ovpn',
+    ];
+    const disallowedNames = ['.npmrc', '.netrc', '.git-credentials', 'id_rsa', 'id_ed25519', 'id_ecdsa', 'id_dsa'];
+    if (
+      disallowedExts.some((ext) => lower.endsWith(ext)) ||
+      baseName.startsWith('.env') ||
+      disallowedNames.includes(baseName)
+    ) {
+      return null;
+    }
+    const stat = fs.statSync(resolved);
+    if (!stat.isFile() || stat.size > 32 * 1024 * 1024) {
       return null;
     }
     const buf = fs.readFileSync(resolved);

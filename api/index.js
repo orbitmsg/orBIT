@@ -74,6 +74,24 @@ function sendError(res, error, status = 400) {
   sendJson(res, { error }, status);
 }
 
+function sanitizeFilterVal(val) {
+  return String(val || '')
+    .replace(/[,()*\\]/g, '')
+    .replace(/[\r\n\0]/g, '')
+    .trim();
+}
+
+function safeTimingEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a || !b) return false;
+  const hashA = crypto.createHash('sha256').update(a).digest();
+  const hashB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+const VALID_PUBLIC_ID_RE = /^[a-zA-Z0-9_\-\/]{4,128}$/;
+const VALID_SOCKET_ID_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
+const ALLOWED_RESOURCE_TYPES = new Set(['image', 'video', 'raw']);
+
 function toUuid(id) {
   if (!id || typeof id !== 'string') return null;
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
@@ -756,8 +774,12 @@ module.exports = async function handler(req, res) {
 
     if (pathname === '/ably-auth' || pathname === '/ably/auth') {
       let clientId = query.clientId || body.clientId || undefined;
-      let capability = query.capability || body.capability || '{"*":["*"]}';
-      let ttl = parseInt(query.ttl || body.ttl || '3600000', 10);
+      if (clientId !== undefined) {
+        clientId = String(clientId).trim().slice(0, 128);
+      }
+      const capability = JSON.stringify({ '*': ['subscribe', 'publish', 'presence', 'history'] });
+      const rawTtl = parseInt(query.ttl || body.ttl || '3600000', 10);
+      const ttl = Number.isFinite(rawTtl) ? Math.min(Math.max(rawTtl, 60000), 3600000) : 3600000;
       const keyIndex = query.keyIndex || body.keyIndex || '0';
       const keyToUse = keyIndex === '1' ? (ENV.ABLY_API_KEY_2 || ENV.ABLY_API_KEY) : (ENV.ABLY_API_KEY || ENV.ABLY_API_KEY_2);
 
@@ -766,14 +788,20 @@ module.exports = async function handler(req, res) {
     }
 
     if (pathname === '/pusher/auth' || pathname === '/pusher-auth') {
-      const socketId = body.socket_id || body.socketId || query.socket_id || '';
-      const channelName = body.channel_name || body.channelName || query.channel_name || '';
+      const socketId = String(body.socket_id || body.socketId || query.socket_id || '').trim();
+      const channelName = String(body.channel_name || body.channelName || query.channel_name || '').trim();
       const userId = body.user_id || body.userId || '';
       const userInfo = body.user_info || body.userInfo || null;
       const requestedKey = body.pusher_key || body.key || query.pusher_key || '';
 
       if (!socketId || !channelName) {
         return sendError(res, 'Missing socket_id or channel_name', 400);
+      }
+      if (!VALID_SOCKET_ID_RE.test(socketId)) {
+        return sendError(res, 'Invalid socket_id', 400);
+      }
+      if (!/^(private-|presence-)[A-Za-z0-9_\-:.=@,]{1,192}$/.test(channelName) || channelName.includes('support-admin')) {
+        return sendError(res, 'Invalid channel_name', 403);
       }
 
       const allPusherServers = [...PUSHER_CONFIGS, ...GROUP_PUSHER_CONFIGS];
@@ -801,10 +829,14 @@ module.exports = async function handler(req, res) {
     }
 
     if (pathname === '/cloudinary/sign' || pathname === '/cloudinary-sign') {
-      const publicId = query.public_id || query.publicId || body.publicId || body.public_id || '';
-      const timestamp = (query.timestamp || body.timestamp || Math.floor(Date.now() / 1000)).toString();
+      const publicId = String(query.public_id || query.publicId || body.publicId || body.public_id || '').trim();
+      const rawTimestamp = String(query.timestamp || body.timestamp || Math.floor(Date.now() / 1000)).trim();
+      const timestamp = /^\d{9,12}$/.test(rawTimestamp) ? rawTimestamp : Math.floor(Date.now() / 1000).toString();
 
       if (!publicId) return sendError(res, 'Missing publicId parameter', 400);
+      if (!VALID_PUBLIC_ID_RE.test(publicId)) {
+        return sendError(res, 'Invalid publicId format', 400);
+      }
 
       const signResult = signCloudinaryUpload(
         ENV.CLOUDINARY_API_KEY,
@@ -818,7 +850,8 @@ module.exports = async function handler(req, res) {
 
     if (pathname === '/cloudinary/destroy' || pathname === '/cloudinary-destroy') {
       const publicId = String(body.public_id || body.publicId || query.public_id || query.publicId || '').trim();
-      const resourceType = body.resourceType || body.resource_type || 'image';
+      const rawResourceType = String(body.resourceType || body.resource_type || 'image').trim().toLowerCase();
+      const resourceType = ALLOWED_RESOURCE_TYPES.has(rawResourceType) ? rawResourceType : 'image';
       if (!publicId || !ENV.CLOUDINARY_API_KEY || !ENV.CLOUDINARY_API_SECRET || !ENV.CLOUDINARY_CLOUD_NAME) {
         return sendJson(res, { success: false });
       }
@@ -826,7 +859,7 @@ module.exports = async function handler(req, res) {
       if (lowerId.includes('support_avatar') || lowerId.includes('logo') || lowerId.startsWith('system/')) {
         return sendError(res, 'Forbidden: cannot delete protected assets', 403);
       }
-      if (!/^[a-zA-Z0-9_\-\/]{4,128}$/.test(publicId)) {
+      if (!VALID_PUBLIC_ID_RE.test(publicId)) {
         return sendError(res, 'Invalid public_id format', 400);
       }
       try {
@@ -1268,7 +1301,7 @@ module.exports = async function handler(req, res) {
     if (pathname === '/relay/search-users' && req.method === 'GET') {
       const supabase = getSupabaseClient();
       if (!supabase) return sendError(res, 'Database not configured', 500);
-      const rawQ = (query.q || '').replace(/^@+/, '').trim().replace(/[,()]/g, '');
+      const rawQ = sanitizeFilterVal((query.q || '').replace(/^@+/, '').replace(/[%_]/g, ''));
       const q = rawQ.toLowerCase();
       const limit = Math.max(1, parseInt(query.limit, 10) || 20);
       if (!q) return sendJson(res, { users: [] });
@@ -1476,7 +1509,7 @@ module.exports = async function handler(req, res) {
             }
             await supabase.from('messages').delete().eq('id', mid);
             await supabase.from('non_messages').delete().eq('id', mid);
-            if (chatId) {
+            if (chatId && typeof mid === 'string' && mid.length >= 6 && !/[%_*\\]/.test(mid)) {
               await supabase.from('non_messages').delete().eq('chat_id', chatId).ilike('ciphertext', `%${mid}%`);
               await supabase.from('messages').delete().eq('chat_id', chatId).ilike('ciphertext', `%${mid}%`);
             }
@@ -1543,7 +1576,8 @@ module.exports = async function handler(req, res) {
       const excludeCode = query.excludeCode;
       if (!chatId) return sendError(res, 'Missing chatId parameter', 400);
 
-      const safeChatId = String(chatId).replace(/[,()]/g, '');
+      const safeChatId = sanitizeFilterVal(chatId);
+      if (!safeChatId) return sendError(res, 'Invalid chatId parameter', 400);
       const { data, error } = await supabase
         .from('profile_updates')
         .select('*')
@@ -1691,19 +1725,28 @@ module.exports = async function handler(req, res) {
       const supabase = getSupabaseClient() || getChannelsSupabaseClient();
       if (!supabase) return sendError(res, 'Database not configured', 500);
       const { userCode, adminToken } = body;
-      if (!userCode || !adminToken) return sendError(res, 'Missing parameters', 400);
+      const currentAdminToken = req.headers['x-admin-token'] || body.currentAdminToken || '';
+      if (!userCode || typeof adminToken !== 'string' || adminToken.length < 32) {
+        return sendError(res, 'Missing or invalid parameters', 400);
+      }
 
       const adminRecord = await checkAdminAuthorization(supabase, userCode);
       if (!adminRecord) {
         return sendError(res, 'Access denied', 403);
       }
 
-      const { error: updateErr } = await supabase
-        .from('support_admins')
-        .update({ auth_token: adminToken })
-        .eq('user_code', userCode);
+      if (adminRecord.auth_token && !safeTimingEqual(adminRecord.auth_token, String(currentAdminToken || adminToken))) {
+        return sendError(res, 'Access denied: admin token already registered', 403);
+      }
 
-      if (updateErr) return sendError(res, updateErr.message, 500);
+      if (!adminRecord.auth_token) {
+        const { error: updateErr } = await supabase
+          .from('support_admins')
+          .update({ auth_token: adminToken })
+          .eq('user_code', userCode);
+
+        if (updateErr) return sendError(res, updateErr.message, 500);
+      }
       return sendJson(res, { status: 'ok' });
     }
 
@@ -1720,14 +1763,16 @@ module.exports = async function handler(req, res) {
       }
 
       if (adminRecord.auth_token) {
-        if (!adminToken || adminRecord.auth_token !== adminToken) {
+        if (!safeTimingEqual(adminRecord.auth_token, String(adminToken || ''))) {
           return sendError(res, 'Access denied: invalid admin token', 403);
         }
-      } else if (adminToken) {
+      } else if (typeof adminToken === 'string' && adminToken.length >= 32) {
         await supabase
           .from('support_admins')
           .update({ auth_token: adminToken })
           .eq('user_code', userCode);
+      } else {
+        return sendError(res, 'Access denied: missing admin token', 403);
       }
 
       const { data, error } = await supabase
@@ -1753,14 +1798,16 @@ module.exports = async function handler(req, res) {
       }
 
       if (adminRecord.auth_token) {
-        if (!adminToken || adminRecord.auth_token !== adminToken) {
+        if (!safeTimingEqual(adminRecord.auth_token, String(adminToken || ''))) {
           return sendError(res, 'Access denied: invalid admin token', 403);
         }
-      } else if (adminToken) {
+      } else if (typeof adminToken === 'string' && adminToken.length >= 32) {
         await supabase
           .from('support_admins')
           .update({ auth_token: adminToken })
           .eq('user_code', adminCode);
+      } else {
+        return sendError(res, 'Access denied: missing admin token', 403);
       }
 
       const { data: existingTicket } = await supabase
@@ -1840,14 +1887,16 @@ module.exports = async function handler(req, res) {
       }
 
       if (adminRecord.auth_token) {
-        if (!adminToken || adminRecord.auth_token !== adminToken) {
+        if (!safeTimingEqual(adminRecord.auth_token, String(adminToken || ''))) {
           return sendError(res, 'Access denied: invalid admin token', 403);
         }
-      } else if (adminToken) {
+      } else if (typeof adminToken === 'string' && adminToken.length >= 32) {
         await supabase
           .from('support_admins')
           .update({ auth_token: adminToken })
           .eq('user_code', adminCode);
+      } else {
+        return sendError(res, 'Access denied: missing admin token', 403);
       }
 
       const { data: existingTicket } = await supabase
@@ -2582,10 +2631,12 @@ module.exports = async function handler(req, res) {
       const supabase = getGroupsSupabaseClient();
       if (supabase) {
         try {
-          const target = code || id;
+          const target = sanitizeFilterVal(code || id);
+          const safeCode = sanitizeFilterVal(code || '');
+          const safeId = sanitizeFilterVal(id || '');
           let queryBuilder = supabase.from('groups').select('*');
-          if (code && id && code !== id) {
-            queryBuilder = queryBuilder.or(`id.eq.${code},id.eq.${code.toUpperCase()},code.eq.${code},id.eq.${id},id.eq.${id.toUpperCase()},code.eq.${id}`);
+          if (safeCode && safeId && safeCode !== safeId) {
+            queryBuilder = queryBuilder.or(`id.eq.${safeCode},id.eq.${safeCode.toUpperCase()},code.eq.${safeCode},id.eq.${safeId},id.eq.${safeId.toUpperCase()},code.eq.${safeId}`);
           } else {
             queryBuilder = queryBuilder.or(`id.eq.${target},id.eq.${target.toUpperCase()},code.eq.${target},code.eq.${target.toUpperCase()}`);
           }
@@ -2648,11 +2699,13 @@ module.exports = async function handler(req, res) {
       const supabase = getGroupsSupabaseClient();
       if (supabase) {
         try {
+          const safeId = sanitizeFilterVal(id);
+          const safeCode = sanitizeFilterVal(code);
           let queryBuilder = supabase.from('groups').select('*');
-          if (code && id) {
-            queryBuilder = queryBuilder.or(`id.eq.${id},code.eq.${code}`);
-          } else if (code) {
-            queryBuilder = queryBuilder.or(`id.eq.${code},code.eq.${code}`);
+          if (safeCode && safeId) {
+            queryBuilder = queryBuilder.or(`id.eq.${safeId},code.eq.${safeCode}`);
+          } else if (safeCode) {
+            queryBuilder = queryBuilder.or(`id.eq.${safeCode},code.eq.${safeCode}`);
           } else if (id) {
             queryBuilder = queryBuilder.eq('id', id);
           }
@@ -2685,8 +2738,9 @@ module.exports = async function handler(req, res) {
           const memberUserCode = userCode || candidateId || nickname;
 
           let memberQuery = supabase.from('group_members').select('*').eq('group_id', groupData.id);
-          if (candidateId) {
-            memberQuery = memberQuery.or(`user_code.eq.${candidateId},user_id.eq.${candidateId}`);
+          const safeCandidateId = sanitizeFilterVal(candidateId);
+          if (safeCandidateId) {
+            memberQuery = memberQuery.or(`user_code.eq.${safeCandidateId},user_id.eq.${safeCandidateId}`);
           } else {
             memberQuery = memberQuery.eq('user_code', memberUserCode);
           }
@@ -2761,10 +2815,13 @@ module.exports = async function handler(req, res) {
       const supabase = getGroupsSupabaseClient();
       if (supabase) {
         try {
+          const safeUserCode = sanitizeFilterVal(userCode);
+          const safeUserId = sanitizeFilterVal(userId);
+          const safeNickname = sanitizeFilterVal(nickname);
           const orConditions = [];
-          if (userCode) orConditions.push(`user_code.eq.${userCode}`, `user_id.eq.${userCode}`);
-          if (userId && userId !== userCode) orConditions.push(`user_code.eq.${userId}`, `user_id.eq.${userId}`);
-          if (nickname) orConditions.push(`nickname.eq.${nickname}`);
+          if (safeUserCode) orConditions.push(`user_code.eq.${safeUserCode}`, `user_id.eq.${safeUserCode}`);
+          if (safeUserId && safeUserId !== safeUserCode) orConditions.push(`user_code.eq.${safeUserId}`, `user_id.eq.${safeUserId}`);
+          if (safeNickname) orConditions.push(`nickname.eq.${safeNickname}`);
 
           let deleteQuery = supabase.from('group_members').delete().eq('group_id', groupId);
           if (orConditions.length > 0) {
@@ -2799,17 +2856,20 @@ module.exports = async function handler(req, res) {
       const supabase = getGroupsSupabaseClient();
       if (supabase) {
         try {
-          const adminId = adminUserCode || adminUserId;
+          const adminId = sanitizeFilterVal(adminUserCode || adminUserId);
           if (adminId) {
             const { data: adminMember } = await supabase.from('group_members').select('role').eq('group_id', groupId).or(`user_code.eq.${adminId},user_id.eq.${adminId}`).maybeSingle();
             if (adminMember && adminMember.role !== 'owner' && adminMember.role !== 'admin') {
               return sendError(res, 'Forbidden: insufficient permissions to kick member', 403);
             }
           }
+          const safeTargetCode = sanitizeFilterVal(targetUserCode);
+          const safeTargetId = sanitizeFilterVal(targetUserId);
+          const safeTargetNick = sanitizeFilterVal(targetNickname);
           const orConditions = [];
-          if (targetUserCode) orConditions.push(`user_code.eq.${targetUserCode}`, `user_id.eq.${targetUserCode}`);
-          if (targetUserId && targetUserId !== targetUserCode) orConditions.push(`user_code.eq.${targetUserId}`, `user_id.eq.${targetUserId}`);
-          if (targetNickname) orConditions.push(`nickname.eq.${targetNickname}`);
+          if (safeTargetCode) orConditions.push(`user_code.eq.${safeTargetCode}`, `user_id.eq.${safeTargetCode}`);
+          if (safeTargetId && safeTargetId !== safeTargetCode) orConditions.push(`user_code.eq.${safeTargetId}`, `user_id.eq.${safeTargetId}`);
+          if (safeTargetNick) orConditions.push(`nickname.eq.${safeTargetNick}`);
 
           let deleteQuery = supabase.from('group_members').delete().eq('group_id', groupId);
           if (orConditions.length > 0) {
@@ -2924,17 +2984,20 @@ module.exports = async function handler(req, res) {
       const supabase = getGroupsSupabaseClient();
       if (supabase) {
         try {
-          const adminId = adminUserCode || adminUserId;
+          const adminId = sanitizeFilterVal(adminUserCode || adminUserId);
           if (adminId) {
             const { data: adminMember } = await supabase.from('group_members').select('role').eq('group_id', groupId).or(`user_code.eq.${adminId},user_id.eq.${adminId}`).maybeSingle();
             if (adminMember && adminMember.role !== 'owner' && adminMember.role !== 'admin') {
               return sendError(res, 'Forbidden: insufficient permissions to change roles', 403);
             }
           }
+          const safeTargetCode = sanitizeFilterVal(targetUserCode);
+          const safeTargetId = sanitizeFilterVal(targetUserId);
+          const safeTargetNick = sanitizeFilterVal(targetNickname);
           const orConditions = [];
-          if (targetUserCode) orConditions.push(`user_code.eq.${targetUserCode}`, `user_id.eq.${targetUserCode}`);
-          if (targetUserId && targetUserId !== targetUserCode) orConditions.push(`user_code.eq.${targetUserId}`, `user_id.eq.${targetUserId}`);
-          if (targetNickname) orConditions.push(`nickname.eq.${targetNickname}`);
+          if (safeTargetCode) orConditions.push(`user_code.eq.${safeTargetCode}`, `user_id.eq.${safeTargetCode}`);
+          if (safeTargetId && safeTargetId !== safeTargetCode) orConditions.push(`user_code.eq.${safeTargetId}`, `user_id.eq.${safeTargetId}`);
+          if (safeTargetNick) orConditions.push(`nickname.eq.${safeTargetNick}`);
 
           let roleQuery = supabase.from('group_members').update({ role }).eq('group_id', groupId);
           if (orConditions.length > 0) {

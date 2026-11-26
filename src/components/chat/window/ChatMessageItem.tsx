@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { WebACheckIcon } from '../../common/WebAIcons';
+import { TDesktopSelectionCheck } from './TDesktopSelectionCheck';
 import { FileMessageIcon } from '../FileMessageIcon';
 import { useTranslation } from 'react-i18next';
 import { useChatStore, type Message, type MediaItem, isMessageOutgoing } from '../../../store/useChatStore';
@@ -611,10 +611,10 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
       : isHighlighted
       ? 'color-mix(in srgb, var(--accent-color) 22%, transparent)'
       : 'transparent',
-    borderRadius: isSelected ? '10px' : '0px',
-    transition: 'background-color 0.16s ease',
+    borderRadius: '0px',
+    transition: 'background-color 0.16s cubic-bezier(0.2, 0, 0, 1)',
     paddingTop: topGap,
-    paddingBottom: isSelected ? '2px' : '0px',
+    paddingBottom: '0px',
     paddingRight: '0px',
     paddingLeft: '0px',
     boxSizing: 'border-box',
@@ -624,40 +624,13 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
     WebkitUserSelect: isSelectionMode ? 'none' : undefined,
   };
 
-  const renderSelectionCircle = () => {
-    return (
-      <div
-        style={{
-          position: 'absolute',
-          left: '8px',
-          bottom: '4px',
-          width: '22px',
-          height: '22px',
-          borderRadius: '50%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: isSelected ? 'var(--accent-color, #7C3AED)' : 'rgba(255, 255, 255, 0.12)',
-          border: isSelected ? '2px solid var(--accent-color, #7C3AED)' : '2px solid rgba(255, 255, 255, 0.72)',
-          boxShadow: '0 1px 4px rgba(0, 0, 0, 0.25)',
-          transform: isSelectionMode ? (isSelected ? 'scale(1)' : 'scale(0.95)') : 'scale(0.75)',
-          opacity: isSelectionMode ? 1 : 0,
-          transition: 'background-color 0.14s ease, border-color 0.14s ease, transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.14s ease',
-          pointerEvents: 'none',
-          zIndex: 10,
-          boxSizing: 'border-box',
-        }}
-      >
-        {isSelected && (
-          <WebACheckIcon size={14} style={{ color: 'var(--accent-on-color, #ffffff)' }} />
-        )}
-      </div>
-    );
-  };
+  const renderSelectionCircle = () => (
+    <TDesktopSelectionCheck isSelectionMode={isSelectionMode} isSelected={isSelected} />
+  );
 
   const selectionShiftStyle: React.CSSProperties = {
     transform: isSelectionMode && !isOwn ? 'translateX(38px)' : 'translateX(0px)',
-    transition: 'transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1)',
+    transition: 'transform 0.2s cubic-bezier(0.2, 0, 0, 1)',
     pointerEvents: isSelectionMode ? 'none' : undefined,
   };
 

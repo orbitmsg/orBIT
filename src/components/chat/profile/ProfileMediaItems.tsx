@@ -120,18 +120,17 @@ export const ProfileMediaGridTile = memo(({
         borderRadius: '4px',
         position: 'relative',
         background: 'var(--surface-muted, rgba(255, 255, 255, 0.05))',
-        contain: 'strict',
+        contain: 'layout paint',
         cursor: 'pointer',
         userSelect: 'none',
       }}
-      className="group transition-opacity duration-150 hover:opacity-90"
     >
       {displaySrc ? (
         type === 'photos' ? (
           <img
             src={displaySrc}
             alt={item.name || ''}
-            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
             loading="lazy"
             decoding="async"
           />
@@ -172,7 +171,7 @@ export const ProfileMediaGridTile = memo(({
           <>
             <video
               src={displaySrc}
-              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
               muted
               preload="metadata"
               playsInline

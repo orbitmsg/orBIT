@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { Check, Trash2, RefreshCw, Database, Folder, ExternalLink, RotateCcw, Cpu } from 'lucide-react';
+import { Check, Trash2, RefreshCw, Database, Folder, ExternalLink, RotateCcw } from 'lucide-react';
 import { useChatStore, type Chat } from '../../store/useChatStore';
 import { Avatar } from '../common/Avatar';
 import { NotesAvatar } from '../common/NotesAvatar';
@@ -12,7 +12,7 @@ import { TelegramStorageChart, type StorageChartPart } from './TelegramStorageCh
 import { CacheClearingModal } from './CacheClearingModal';
 
 interface TelegramLimitSliderProps {
-  label: string;
+  label?: string;
   value: number;
   min: number;
   max: number;
@@ -21,10 +21,11 @@ interface TelegramLimitSliderProps {
   onChange?: (val: number) => void;
   onChangeCommitted?: (val: number) => void;
   compact?: boolean;
+  hideHeader?: boolean;
 }
 
 const TelegramLimitSlider: React.FC<TelegramLimitSliderProps> = ({
-  label,
+  label = '',
   value,
   min,
   max,
@@ -33,43 +34,46 @@ const TelegramLimitSlider: React.FC<TelegramLimitSliderProps> = ({
   onChange,
   onChangeCommitted,
   compact = false,
+  hideHeader = false,
 }) => {
   const [dragValue, setDragValue] = useState<number | null>(null);
   const effectiveVal = dragValue !== null ? dragValue : value;
   const pct = max > min ? Math.max(0, Math.min(100, ((effectiveVal - min) / (max - min)) * 100)) : 0;
 
   return (
-    <div style={{ padding: compact ? '6px 16px 12px' : '10px 16px 12px' }}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          marginBottom: compact ? 8 : 10,
-        }}
-      >
-        <span
+    <div style={{ padding: compact ? '0 16px 10px' : '10px 16px 12px' }}>
+      {!hideHeader && (
+        <div
           style={{
-            fontSize: compact ? 13 : 14,
-            fontWeight: 400,
-            color: compact ? MD3.onSurfaceVar : 'var(--md-on-surface, var(--text-main))',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            marginBottom: compact ? 8 : 10,
           }}
         >
-          {label}
-        </span>
-        <span
-          style={{
-            fontSize: compact ? 13 : 14,
-            fontWeight: 600,
-            color: 'var(--accent-text, var(--accent-color, #4EA8FF))',
-            fontVariantNumeric: 'tabular-nums',
-            flexShrink: 0,
-          }}
-        >
-          {formatValue(effectiveVal)}
-        </span>
-      </div>
+          <span
+            style={{
+              fontSize: compact ? 13 : 14,
+              fontWeight: 400,
+              color: compact ? MD3.onSurfaceVar : 'var(--md-on-surface, var(--text-main))',
+            }}
+          >
+            {label}
+          </span>
+          <span
+            style={{
+              fontSize: compact ? 13 : 14,
+              fontWeight: 600,
+              color: 'var(--accent-text, var(--accent-color, #4EA8FF))',
+              fontVariantNumeric: 'tabular-nums',
+              flexShrink: 0,
+            }}
+          >
+            {formatValue(effectiveVal)}
+          </span>
+        </div>
+      )}
 
       <div style={{ position: 'relative', height: 18, display: 'flex', alignItems: 'center' }}>
         <div
@@ -238,8 +242,6 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
   const [clearingChatId, setClearingChatId] = useState<string | null>(null);
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
   const [folderInfo, setFolderInfo] = useState<{ path: string; isDefault: boolean; exists: boolean } | null>(null);
-  const [ramUsage, setRamUsage] = useState<number | null>(null);
-  const [isOptimizingRam, setIsOptimizingRam] = useState(false);
 
   const [selectedCategories, setSelectedCategories] = useState<Record<string, boolean>>({
     photos: true,
@@ -483,16 +485,6 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
     } catch {}
   }, []);
 
-  const loadRamUsage = useCallback(async () => {
-    if (typeof window === 'undefined' || !window.orbita?.getMemoryInfo) return;
-    try {
-      const info = await window.orbita.getMemoryInfo();
-      if (info && typeof info.workingSetBytes === 'number') {
-        setRamUsage(info.workingSetBytes);
-      }
-    } catch {}
-  }, []);
-
   const showToast = (text: string) => {
     setFeedbackToast(text);
     setTimeout(() => setFeedbackToast(null), 3000);
@@ -525,30 +517,12 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
     } catch {}
   };
 
-  const handleOptimizeRam = async () => {
-    if (!window.orbita?.optimizeMemory || isOptimizingRam) return;
-    setIsOptimizingRam(true);
-    try {
-      const res = await window.orbita.optimizeMemory();
-      if (res?.memory?.workingSetBytes) {
-        setRamUsage(res.memory.workingSetBytes);
-      } else {
-        await loadRamUsage();
-      }
-      mediaManager.clearMemoryCache();
-      showToast(t('settings.memory_freed_success'));
-    } catch {} finally {
-      setIsOptimizingRam(false);
-    }
-  };
-
   useEffect(() => {
     loadStats();
     loadChatStats();
     loadDiskSpace();
     loadFolderInfo();
-    loadRamUsage();
-  }, [loadStats, loadChatStats, loadDiskSpace, loadFolderInfo, loadRamUsage]);
+  }, [loadStats, loadChatStats, loadDiskSpace, loadFolderInfo]);
 
   const categoryStats = useMemo(() => {
     const result: Record<string, { count: number; size: number }> = {
@@ -1097,37 +1071,6 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
         </div>
       </div>
 
-      <div style={{ marginBottom: 20 }}>
-        <div style={{ fontSize: 12, fontWeight: 600, color: MD3.onSurfaceVar, padding: '0 20px', marginBottom: 8 }}>
-          {t('settings.memory_management_title')}
-        </div>
-        <div style={{ backgroundColor: MD3.surface, borderRadius: 16, margin: '0 10px', padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-            <div style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(16, 185, 129, 0.15)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <Cpu size={18} />
-            </div>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--md-on-surface, var(--text-main))' }}>
-                {t('settings.current_ram_usage', { size: formatBytes(ramUsage || 0) })}
-              </div>
-              <div style={{ fontSize: 11.5, color: 'var(--text-dim, var(--md-on-surface-var))', marginTop: 2 }}>
-                {t('settings.memory_management_desc')}
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleOptimizeRam}
-            disabled={isOptimizingRam}
-            aria-label={t('settings.optimize_ram_action')}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 8, border: 'none', backgroundColor: 'var(--accent-color, #7c3aed)', color: 'var(--accent-on-color, #ffffff)', fontSize: 12.5, fontWeight: 500, cursor: isOptimizingRam ? 'default' : 'pointer', flexShrink: 0 }}
-          >
-            {isOptimizingRam ? <RefreshCw size={14} className="animate-spin" /> : <Cpu size={14} />}
-            <span>{t('settings.optimize_ram_action')}</span>
-          </button>
-        </div>
-      </div>
-
       <div style={{ marginTop: 8, marginBottom: 24 }}>
         <div
           style={{
@@ -1406,7 +1349,7 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
           </div>
 
           {autoLoadMedia && (
-            <div style={{ borderTop: '1px solid var(--border-color, rgba(128, 128, 128, 0.1))' }}>
+            <div style={{ paddingTop: 2 }}>
               {[
                 {
                   key: 'photos',
@@ -1452,38 +1395,42 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
                   step: 5,
                   setVal: setAutoLoadMaxFileSizeMb,
                 },
-              ].map((row, idx) => (
-                <div
-                  key={row.key}
-                  style={{
-                    borderTop: idx > 0 ? '1px solid var(--border-color, rgba(128, 128, 128, 0.08))' : 'none',
-                  }}
-                >
+              ].map((row) => (
+                <div key={row.key}>
                   <div
                     onClick={row.toggle}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      padding: '11px 16px',
+                      padding: row.checked ? '10px 16px 6px' : '11px 16px',
                       cursor: 'pointer',
+                      gap: 12,
                     }}
                   >
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                      <span style={{ fontSize: 14, fontWeight: 500, color: MD3.onSurface }}>
-                        {row.label}
-                      </span>
+                    <span style={{ fontSize: 14, fontWeight: 500, color: MD3.onSurface, flex: 1, minWidth: 0 }}>
+                      {row.label}
+                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
                       {row.checked && (
-                        <span style={{ fontSize: 12, color: MD3.onSurfaceVar }}>
+                        <span
+                          style={{
+                            fontSize: 13,
+                            fontWeight: 600,
+                            color: 'var(--accent-text, var(--accent-color, #4EA8FF))',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
                           {t('settings.auto_load_up_to', { size: row.val })}
                         </span>
                       )}
+                      <M3Switch checked={row.checked} onChange={row.toggle} />
                     </div>
-                    <M3Switch checked={row.checked} onChange={row.toggle} />
                   </div>
                   {row.checked && (
                     <TelegramLimitSlider
                       compact
+                      hideHeader
                       label={row.label}
                       value={row.val}
                       min={row.min}

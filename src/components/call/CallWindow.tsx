@@ -12,12 +12,10 @@ import { Avatar } from '../common/Avatar';
 import { CallVerificationBadge } from './CallVerificationBadge';
 import { ScreenSharePickerModal } from './ScreenSharePickerModal';
 import { generateKeyPair, generateChatId, getDirectChatId } from '../../lib/crypto';
-import { SignalStrengthIcon } from './SignalStrengthIcon';
 
 import { GroupParticipantTile, ExpandedGroupParticipantTile } from './GroupParticipantTiles';
-import { accentButtonStyle, rejectButtonStyle, neutralButtonStyle, StaticBackground } from './callButtonStyles';
 import { CallDualStreamView } from './CallDualStreamView';
-import { CallAvatarVoiceWave } from './CallAvatarVoiceWave';
+import { CallWindowControls } from './CallWindowControls';
 
 export const CallWindow = () => {
   const { t } = useTranslation();
@@ -41,7 +39,6 @@ export const CallWindow = () => {
   const toggleScreenShare = useCallStore((state) => state.toggleScreenShare);
   const myNickname = useCallStore((state) => state.myNickname);
   const remoteScreenShareTrack = useCallStore((state) => state.remoteScreenShareTrack);
-  const callAnimationsEnabled = useChatStore((state) => state.callAnimationsEnabled);
 
   const [isRemoteVideoActive, setIsRemoteVideoActive] = useState<boolean>(false);
   const [isLocalVideoActive, setIsLocalVideoActive] = useState<boolean>(false);
@@ -49,15 +46,6 @@ export const CallWindow = () => {
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [hasCamera, setHasCamera] = useState<boolean>(false);
   const [expandedShare, setExpandedShare] = useState<'remote' | 'local' | null>(null);
-  const [remoteConnectionQuality, setRemoteConnectionQuality] = useState<any>('excellent');
-
-  useEffect(() => {
-    const onQuality = (quality: any) => setRemoteConnectionQuality(quality);
-    liveKitService.on('connectionQuality', onQuality);
-    return () => {
-      liveKitService.off('connectionQuality', onQuality);
-    };
-  }, []);
 
   useEffect(() => {
     if (expandedShare === 'remote' && !isRemoteVideoActive && !isRemoteScreenShareActive) {
@@ -283,16 +271,6 @@ export const CallWindow = () => {
     if (el) {
       const track = liveKitService.getRemoteVideoTrack();
       if (track) track.attach(el);
-    }
-  }, []);
-
-  const attachBgVideo = useCallback((el: HTMLVideoElement | null) => {
-    bgVideoRef.current = el;
-    if (el) {
-      const rTrack = liveKitService.getRemoteVideoTrack();
-      if (rTrack && !rTrack.isMuted) {
-        rTrack.attach(el);
-      }
     }
   }, []);
 
@@ -682,275 +660,132 @@ export const CallWindow = () => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[400] flex flex-col justify-between overflow-hidden"
+          className="fixed inset-0 z-[400] flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm select-none"
           style={{
-            backgroundColor: 'var(--bg-primary)',
             userSelect: 'none',
             WebkitUserSelect: 'none',
           }}
         >
-          <StaticBackground />
-
-          <div style={{ height: '30px' }} className="w-full flex-shrink-0" />
-
           <div ref={remoteAudioContainerRef} style={{ display: 'none' }} />
-          <div className="flex flex-col items-center justify-center flex-1 relative z-10 p-6">
-            <div className="w-[150px] h-[150px] rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center select-none shadow-lg pointer-events-none">
-              <Avatar src={otherAvatar} alt={otherName} className="w-full h-full object-cover pointer-events-none" style={{ fontSize: '54px' }} />
+          <div
+            className="relative w-full max-w-[440px] h-[80vh] max-h-[640px] rounded-2xl overflow-hidden shadow-2xl flex flex-col items-center justify-between isolate"
+            style={{
+              background: 'linear-gradient(160deg, #1b2432 0%, #141720 100%)',
+            }}
+          >
+            <div className="absolute inset-0 z-0 pointer-events-none" style={{ transform: 'scale(1.1)' }}>
+              <Avatar
+                src={otherAvatar}
+                alt={otherName}
+                className="w-full h-full object-cover pointer-events-none"
+                style={{ fontSize: '120px', borderRadius: 0 }}
+              />
             </div>
-            <h2 className="mt-7 text-xl font-bold tracking-tight text-center" style={{ color: 'var(--text-main)' }}>
-              {otherName}
-            </h2>
-            <p className="mt-1 text-sm font-medium text-center" style={{ color: 'var(--text-dim)' }}>
-              {activeCall.callType === 'video' ? t('call.incoming_video_call') : t('call.incoming_audio_call')}
-            </p>
-          </div>
-
-          <div className="flex items-center justify-center gap-5 pb-5 pt-1 relative z-10">
-            <button
-              type="button"
-              onClick={() => useCallStore.getState().rejectCall()}
-              aria-label={t('call.reject')}
-              className="flex flex-col items-center gap-2 select-none bg-transparent border-0 p-0 outline-none cursor-pointer"
+            <div
+              className="absolute inset-0 z-[1] pointer-events-none"
+              style={{
+                background: 'linear-gradient(180deg, rgba(0, 0, 0, 0.36) 0%, rgba(0, 0, 0, 0.14) 45%, rgba(0, 0, 0, 0.56) 100%)',
+              }}
+            />
+            <div
+              className="relative z-10 w-full flex flex-col items-center pt-16 pb-8 px-6 text-white select-none"
+              style={{
+                background: 'linear-gradient(180deg, rgba(0, 0, 0, 0.24) 0%, transparent 100%)',
+              }}
             >
-              <div className="w-12 h-12 rounded-full flex items-center justify-center bg-white shadow-md">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="28" height="28" className="w-7 h-7 text-black">
-                  <path fill="currentColor" d="m4.51 15.48l2-1.59c.48-.38.76-.96.76-1.57v-2.6c3.02-.98 6.29-.99 9.32 0v2.61c0 .61.28 1.19.76 1.57l1.99 1.58c.8.63 1.94.57 2.66-.15l1.22-1.22c.8-.8.8-2.13-.05-2.88c-6.41-5.66-16.07-5.66-22.48 0c-.85.75-.85 2.08-.05 2.88l1.22 1.22c.71.72 1.85.78 2.65.15" />
-                </svg>
-              </div>
-              <span style={{ color: 'var(--text-dim)', fontSize: '11px', fontWeight: 500 }}>
-                {t('call.reject') || 'Отклонить'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => useCallStore.getState().answerCall(myNickname!)}
-              aria-label={t('call.answer')}
-              className="flex flex-col items-center gap-2 select-none bg-transparent border-0 p-0 outline-none cursor-pointer"
-            >
-              <div className="w-12 h-12 rounded-full flex items-center justify-center shadow-md" style={accentButtonStyle}>
-                {activeCall.callType === 'video' ? (
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="20" height="20" className="w-5 h-5 text-white">
-                    <path fill="currentColor" fillRule="evenodd" d="M0 5a2 2 0 0 1 2-2h7.5a2 2 0 0 1 1.983 1.738l3.11-1.382A1 1 0 0 1 16 4.269v7.462a1 1 0 0 1-1.406.913l-3.111-1.382A2 2 0 0 1 9.5 13H2a2 2 0 0 1-2-2z" />
-                  </svg>
-                ) : (
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="28" height="28" className="w-7 h-7 text-white">
-                    <path fill="currentColor" d="m19.23 15.26l-2.54-.29a1.99 1.99 0 0 0-1.64.57l-1.84 1.84a15.05 15.05 0 0 1-6.59-6.59l1.85-1.85c.43-.43.64-1.03.57-1.64l-.29-2.52a2 2 0 0 0-1.99-1.77H5.03c-1.13 0-2.07.94-2 2.07c.53 8.54 7.36 15.36 15.89 15.89c1.13.07 2.07-.87 2.07-2v-1.73c.01-1.01-.75-1.86-1.76-1.98" />
-                  </svg>
-                )}
-              </div>
-              <span style={{ color: 'var(--text-dim)', fontSize: '11px', fontWeight: 500 }}>
-                {t('call.answer') || 'Принять'}
-              </span>
-            </button>
+              <h2 className="text-2xl font-semibold tracking-tight text-white text-center drop-shadow-sm">
+                {otherName}
+              </h2>
+              <p className="mt-1.5 text-sm font-medium text-white/85 text-center drop-shadow-sm">
+                {activeCall.callType === 'video' ? t('call.incoming_video_call') : t('call.incoming_audio_call')}
+              </p>
+            </div>
+            <div className="relative z-20 pb-6 pt-2">
+              <CallWindowControls
+                isIncoming
+                isPreparing={false}
+                isRinging={false}
+                isConnecting={false}
+                isConnected={false}
+                isEnded={false}
+                isMicEnabled={isMicEnabled}
+                isVideoEnabled={isVideoEnabled}
+                hasLocalScreenShare={false}
+                sendAction={(act) => {
+                  if (act === 'answerCall' && myNickname) {
+                    useCallStore.getState().answerCall(myNickname);
+                  }
+                }}
+                handleToggleMic={() => toggleMic()}
+                handleToggleVideo={() => toggleVideo()}
+                handleToggleScreenShare={() => toggleScreenShare()}
+                handleHangupOrCancel={() => useCallStore.getState().rejectCall()}
+              />
+            </div>
           </div>
         </motion.div>
       </AnimatePresence>
     );
   }
 
+  const handleMinimizeModal = () => {
+    if (isEnded) {
+      handleCancel();
+    } else {
+      useCallStore.getState().setMinimized(true);
+    }
+  };
+
   return (
     <div
-      ref={callContainerRef}
-      className="fixed inset-0 z-[400] flex flex-col justify-between overflow-hidden select-none"
+      className={`fixed inset-0 z-[400] flex items-center justify-center select-none ${isFullscreen ? 'p-0 bg-black' : 'p-4 bg-black/55 backdrop-blur-sm'}`}
       style={{
         display: isMinimized ? 'none' : 'flex',
-        backgroundColor: 'var(--bg-primary)',
         userSelect: 'none',
         WebkitUserSelect: 'none',
       }}
+      onClick={handleMinimizeModal}
     >
-      {isRemoteVideoActive && !isRemoteScreenShareActive && !isMinimized && (
-        <div
-          className="fixed inset-0 pointer-events-none z-0 overflow-hidden select-none"
-          style={{ contain: 'strict' }}
-        >
-          <video
-            ref={attachBgVideo}
-            autoPlay
-            playsInline
-            muted
-            className="w-full h-full object-cover pointer-events-none"
-            style={{
-              filter: 'blur(16px)',
-              transform: 'scale(1.05) translate3d(0, 0, 0)',
-              willChange: 'transform',
-              opacity: 0.3,
-              backfaceVisibility: 'hidden',
-            }}
-          />
-          <div className="absolute inset-0 bg-black/45 pointer-events-none" />
-        </div>
-      )}
+      <div
+        ref={callContainerRef}
+        onClick={(e) => e.stopPropagation()}
+        className={`relative flex flex-col items-center justify-between overflow-hidden isolate shadow-2xl ${
+          isFullscreen
+            ? 'w-full h-full max-w-none max-h-none rounded-none'
+            : 'w-full max-w-[440px] h-[80vh] max-h-[640px] rounded-2xl'
+        }`}
+        style={{
+          background: 'linear-gradient(160deg, #1b2432 0%, #141720 100%)',
+        }}
+      >
+        <div ref={remoteAudioContainerRef} style={{ display: 'none' }} />
 
-      <div style={{ height: '30px' }} className="w-full flex-shrink-0" />
-
-      <div ref={remoteAudioContainerRef} style={{ display: 'none' }} />
-
-      {isConnected && activeCall?.verificationEmojis && activeCall.verificationEmojis.length === 4 && (
-        <div
-          className="select-none flex items-stretch"
-          style={{
-            position: 'absolute',
-            top: '55px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 30,
-            gap: '10px',
-          }}
-        >
-          <CallVerificationBadge emojis={activeCall.verificationEmojis} />
+        {!isGroupCall && (
           <div
-            className="inline-flex items-center justify-center px-3 rounded-full shadow-md"
+            className="absolute inset-0 z-0 pointer-events-none transition-all duration-300"
             style={{
-              backgroundColor: 'var(--surface-muted, rgba(255, 255, 255, 0.08))',
-              border: 'none',
-              outline: 'none',
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
+              transform: 'scale(1.1)',
+              filter: hasAnyActiveStream ? 'blur(10px)' : undefined,
             }}
           >
-            <SignalStrengthIcon level={remoteConnectionQuality} size={17} />
-          </div>
-        </div>
-      )}
-
-      {isConnected && isGroupCall && (
-        <div
-          className="select-none flex items-stretch"
-          style={{
-            position: 'absolute',
-            top: '55px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 30,
-          }}
-        >
-          <div
-            className="relative inline-flex flex-col items-center justify-center select-none px-4 py-1.5 rounded-full shadow-md"
-            style={{
-              backgroundColor: 'var(--surface-muted, rgba(255, 255, 255, 0.08))',
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
-              borderRadius: 9999,
-              minHeight: 46,
-              minWidth: 140,
-            }}
-          >
-            <div className="text-xs font-semibold text-white/90 truncate max-w-[200px] leading-tight text-center">
-              {chat?.name || t('call.group_call')}
-            </div>
-            <div className="text-[11px] font-medium text-white/75 leading-tight text-center mt-0.5 flex items-center justify-center gap-1.5">
-              <span>{formatParticipantsCount(allGroupParticipants.length)}</span>
-              <span className="text-white/40">·</span>
-              <span className="font-mono text-white/60">{formatDuration(duration)}</span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {!isGroupCall && isRemoteScreenShareActive && (
-        <div className="absolute top-14 left-16 z-30 flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl bg-black/60 backdrop-blur-md border border-white/10 shadow-lg select-none">
-          <span className="text-[12px] font-medium text-white/90">
-            {t('call.screen_of', { name: otherName })}
-          </span>
-          <button
-            type="button"
-            onClick={handleToggleFullscreen}
-            aria-label={isFullscreen ? t('call.exit_fullscreen') : t('call.fullscreen')}
-            className="p-1 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors border-0 bg-transparent cursor-pointer ml-1"
-          >
-            {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-          </button>
-        </div>
-      )}
-
-      <AnimatePresence>
-        {!isGroupCall && (isRemoteVideoActive || isRemoteScreenShareActive) && isLocalVideoActive && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.85 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.85 }}
-            drag
-            dragConstraints={{ top: 10, left: -600, right: 10, bottom: 400 }}
-            dragElastic={0.05}
-            className="absolute top-16 right-6 z-40 w-36 h-52 sm:w-44 sm:h-64 rounded-2xl overflow-hidden shadow-2xl border-0 bg-black/70 backdrop-blur-md cursor-grab active:cursor-grabbing select-none"
-          >
-            <video
-              ref={attachLocalVideo}
-              autoPlay
-              playsInline
-              muted
-              className="w-full h-full object-cover -scale-x-100"
+            <Avatar
+              src={otherAvatar}
+              alt={otherName}
+              className="w-full h-full object-cover pointer-events-none"
+              style={{ fontSize: '120px', borderRadius: 0 }}
             />
-            <div className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-[11px] font-semibold text-white/90 select-none pointer-events-none">
-              {t('call.you') || 'Вы'}
-            </div>
-          </motion.div>
+          </div>
         )}
-        {!isGroupCall && isVideoEnabled && !hasCamera && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9 }}
-            className="absolute top-16 right-6 z-40 w-48 h-36 rounded-2xl shadow-2xl bg-black/80 backdrop-blur-md p-4 flex flex-col items-center justify-center text-center border-0 select-none"
-          >
-            <VideoOff size={28} className="text-amber-400 mb-2" />
-            <span className="text-[13px] font-medium text-white/90 leading-snug">
-              {t('call.no_camera_available')}
-            </span>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
-      <div className="flex-1 flex flex-col items-center justify-center relative z-10 w-full px-4 min-h-0 overflow-hidden">
-        {isGroupCall ? (
-          expandedGroupParticipant ? (
-            <div className="fixed inset-0 z-40 bg-black flex items-center justify-center p-3 sm:p-5 select-none">
-              <div className="relative w-full h-full flex items-center justify-center">
-                <ExpandedGroupParticipantTile
-                  participant={expandedGroupParticipant}
-                  chatMembers={chat?.members}
-                  isLocalVideoActive={isLocalVideoActive}
-                  isScreenSharing={isScreenSharing}
-                  isMicEnabled={isMicEnabled}
-                  onAvatarClick={handleOpenChat}
-                />
-                <button
-                  type="button"
-                  onClick={() => setExpandedGroupParticipant(null)}
-                  aria-label={t('call.exit_fullscreen')}
-                  className="absolute top-4 right-4 z-50 p-2.5 rounded-xl bg-black/60 hover:bg-black/80 text-white/90 transition-all border-0 cursor-pointer"
-                >
-                  <Minimize2 size={20} />
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="w-full h-full flex-1 flex flex-col items-center justify-start sm:justify-center p-2 sm:p-4 min-h-0 overflow-y-auto custom-scrollbar">
-              <div className={`grid gap-3 sm:gap-4 w-full mx-auto items-center justify-center py-2 ${
-                allGroupParticipants.length <= 1 ? 'grid-cols-1 max-w-xl' :
-                allGroupParticipants.length <= 4 ? 'grid-cols-1 sm:grid-cols-2 max-w-4xl' :
-                'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 max-w-5xl'
-              }`}>
-                {allGroupParticipants.map((p) => (
-                  <GroupParticipantTile
-                    key={p.identity}
-                    participant={p}
-                    chatMembers={chat?.members}
-                    isLocalVideoActive={isLocalVideoActive}
-                    isScreenSharing={isScreenSharing}
-                    isMicEnabled={isMicEnabled}
-                    onTileClick={(part) => setExpandedGroupParticipant(part)}
-                    onAvatarClick={handleOpenChat}
-                  />
-                ))}
-              </div>
-            </div>
-          )
-        ) : (
-          <>
+        <div
+          className="absolute inset-0 z-[1] pointer-events-none"
+          style={{
+            background: 'linear-gradient(180deg, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0.14) 45%, rgba(0, 0, 0, 0.56) 100%)',
+          }}
+        />
+
+        {!isGroupCall && (isDualStream || hasRemoteStream || hasLocalScreenShare) && (
+          <div className="absolute inset-0 z-[2] flex items-center justify-center bg-black/85">
             {isDualStream ? (
               <CallDualStreamView
                 expandedShare={expandedShare}
@@ -963,338 +798,219 @@ export const CallWindow = () => {
                 attachLocalScreenShare={attachLocalScreenShare}
               />
             ) : hasRemoteStream ? (
-          <div
-            onClick={() => setExpandedShare(expandedShare === 'remote' ? null : 'remote')}
-            className={`relative z-20 cursor-pointer overflow-hidden transition-all duration-300 flex items-center justify-center bg-black ${
-              expandedShare === 'remote'
-                ? 'fixed inset-0 z-40 rounded-none w-full h-full max-w-none max-h-none p-3 sm:p-5'
-                : 'w-[86%] max-w-[760px] aspect-video rounded-3xl max-h-[55vh]'
-            }`}
-            style={{
-              borderRadius: expandedShare === 'remote' ? 0 : '24px',
-            }}
-          >
-            <video
-              ref={attachRemoteScreenShare}
-              autoPlay
-              playsInline
-              muted
-              className="w-full h-full max-w-full max-h-full object-contain"
-              style={{ display: isRemoteScreenShareActive ? 'block' : 'none' }}
-            />
-            <video
-              ref={attachRemoteVideo}
-              autoPlay
-              playsInline
-              muted
-              className={`w-full h-full max-w-full max-h-full ${expandedShare === 'remote' ? 'object-contain' : 'object-cover'}`}
-              style={{ display: !isRemoteScreenShareActive && isRemoteVideoActive ? 'block' : 'none' }}
-            />
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setExpandedShare(expandedShare === 'remote' ? null : 'remote');
-              }}
-              aria-label={expandedShare === 'remote' ? t('call.exit_fullscreen') : t('call.fullscreen')}
-              className="absolute top-3 right-3 z-30 p-2 rounded-xl bg-black/60 hover:bg-black/80 text-white/90 transition-all border-0 cursor-pointer"
-            >
-              {expandedShare === 'remote' ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-            </button>
-            <div className="absolute top-3 left-3 z-30 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md text-[11px] font-semibold text-white/90 select-none pointer-events-none">
-              {isRemoteScreenShareActive ? (otherName || t('call.screen_share_of_user')) : otherName}
-            </div>
-          </div>
-        ) : hasLocalScreenShare ? (
-          <div
-            onClick={() => setExpandedShare(expandedShare === 'local' ? null : 'local')}
-            className={`relative z-20 cursor-pointer overflow-hidden transition-all duration-300 flex items-center justify-center bg-black ${
-              expandedShare === 'local'
-                ? 'fixed inset-0 z-40 rounded-none w-full h-full max-w-none max-h-none p-3 sm:p-5'
-                : 'w-[86%] max-w-[760px] aspect-video rounded-3xl max-h-[55vh]'
-            }`}
-            style={{
-              borderRadius: expandedShare === 'local' ? 0 : '24px',
-            }}
-          >
-            <video
-              ref={attachLocalScreenShare}
-              autoPlay
-              playsInline
-              muted
-              className="w-full h-full max-w-full max-h-full object-contain"
-            />
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setExpandedShare(expandedShare === 'local' ? null : 'local');
-              }}
-              aria-label={expandedShare === 'local' ? t('call.exit_fullscreen') : t('call.fullscreen')}
-              className="absolute top-3 right-3 z-30 p-2 rounded-xl bg-black/60 hover:bg-black/80 text-white/90 transition-all border-0 cursor-pointer"
-            >
-              {expandedShare === 'local' ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-            </button>
-            <div className="absolute top-3 left-3 z-30 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md text-[11px] font-semibold text-white/90 select-none pointer-events-none flex items-center gap-1.5">
-              <span>{t('call.your_screen')}</span>
-            </div>
-          </div>
-        ) : null}
-
-        {hasAnyActiveStream && !expandedShare && (
-          <div className="flex flex-col items-center mt-3 select-none">
-            <h2 className="text-xl font-bold tracking-tight text-center truncate max-w-full text-white">
-              {otherName}
-            </h2>
-            <p
-              className="mt-0.5 text-sm tabular-nums font-semibold text-center"
-              style={{ color: 'var(--accent-light, #a995ec)' }}
-            >
-              {formatDuration(localDuration > 0 ? localDuration : duration)}
-            </p>
-          </div>
-        )}
-
-        {!hasAnyActiveStream && (
-          <>
-            <div className="relative w-[150px] h-[150px] flex items-center justify-center select-none">
-              {isConnected && (
-                <div
-                  className="absolute inset-0 rounded-full animate-ping opacity-20 pointer-events-none"
-                  style={{ backgroundColor: 'var(--accent-color, #7C3AED)' }}
+              <>
+                <video
+                  ref={attachRemoteScreenShare}
+                  autoPlay
+                  playsInline
+                  muted
+                  onClick={() => setExpandedShare(expandedShare === 'remote' ? null : 'remote')}
+                  className="w-full h-full object-contain cursor-pointer"
+                  style={{ display: isRemoteScreenShareActive ? 'block' : 'none' }}
                 />
-              )}
-              <div className="w-[150px] h-[150px] rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center select-none shadow-xl pointer-events-none border-2 border-white/10 relative z-10">
-                <Avatar src={otherAvatar} alt={otherName} className="w-full h-full object-cover pointer-events-none" style={{ fontSize: '54px' }} />
-              </div>
-            </div>
-
-            {callAnimationsEnabled && isConnected && (
-              <CallAvatarVoiceWave
-                isCallActive={isConnected}
-                isGroup={isGroupCall}
+                <video
+                  ref={attachRemoteVideo}
+                  autoPlay
+                  playsInline
+                  muted
+                  onClick={() => setExpandedShare(expandedShare === 'remote' ? null : 'remote')}
+                  className={`w-full h-full cursor-pointer ${expandedShare === 'remote' ? 'object-contain' : 'object-cover'}`}
+                  style={{ display: !isRemoteScreenShareActive && isRemoteVideoActive ? 'block' : 'none' }}
+                />
+              </>
+            ) : hasLocalScreenShare ? (
+              <video
+                ref={attachLocalScreenShare}
+                autoPlay
+                playsInline
+                muted
+                className="w-full h-full object-contain"
               />
-            )}
-
-            <h2 className={`${callAnimationsEnabled && isConnected ? 'mt-2' : 'mt-7'} text-2xl font-bold tracking-tight text-center px-4`} style={{ color: 'var(--text-main)' }}>
-              {otherName}
-            </h2>
-
-            {isPreparing ? (
-              <p className="mt-1.5 text-sm text-center max-w-sm px-4" style={{ color: 'var(--text-dim)' }}>
-                {t('call.video_call_hint')}
-              </p>
-            ) : isConnected ? (
-              <p className="mt-1.5 text-sm tabular-nums text-center" style={{ color: 'var(--accent-light)', fontWeight: 600 }}>
-                {formatDuration(localDuration > 0 ? localDuration : duration)}
-              </p>
-            ) : statusMessage ? (
-              <p className="mt-1.5 text-sm font-medium text-center" style={{ color: 'var(--text-dim, #8a96a3)' }}>
-                {statusMessage}
-              </p>
             ) : null}
-          </>
-        )}
-          </>
-        )}
-      </div>
-
-      <div className={`${(expandedShare && hasAnyActiveStream) ? 'fixed bottom-0 inset-x-0 z-50 pb-6 pt-8 bg-gradient-to-t from-black/90 via-black/50 to-transparent' : 'pb-5 pt-1 relative z-30'} flex flex-col items-center gap-3 select-none transition-all duration-300`}>
-        {hasLocalScreenShare && (
-          <div
-            className="relative inline-flex items-center justify-center select-none px-4 py-1.5 rounded-full shadow-md"
-            style={{
-              backgroundColor: 'var(--surface-muted, rgba(255, 255, 255, 0.08))',
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
-            }}
-          >
-            <span className="text-[12px] font-medium text-white/90">
-              {t('call.sharing_your_screen')}
-            </span>
           </div>
         )}
 
-        <div className="flex items-center justify-center gap-5">
-        {isPreparing ? (
-          <>
-            <button
-              type="button"
-              onClick={() => toggleVideo()}
-              aria-label={isVideoEnabled ? t('call.camera_off') : t('call.camera_on')}
-              className="w-16 flex flex-col items-center gap-2 select-none bg-transparent border-0 p-0 outline-none cursor-pointer"
-            >
-              <div
-                className="w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-transform active:scale-95 flex-shrink-0"
-                style={isVideoEnabled ? accentButtonStyle : neutralButtonStyle(false)}
-              >
-                {isVideoEnabled ? (
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="20" height="20" className="w-5 h-5 text-white">
-                    <path fill="currentColor" fillRule="evenodd" d="M0 5a2 2 0 0 1 2-2h7.5a2 2 0 0 1 1.983 1.738l3.11-1.382A1 1 0 0 1 16 4.269v7.462a1 1 0 0 1-1.406.913l-3.111-1.382A2 2 0 0 1 9.5 13H2a2 2 0 0 1-2-2z" />
-                  </svg>
-                ) : (
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="20" height="20" className="w-5 h-5 text-white">
-                    <path fill="currentColor" fillRule="evenodd" d="M10.961 12.365a2 2 0 0 0 .522-1.103l3.11 1.382A1 1 0 0 0 16 11.731V4.269a1 1 0 0 0-1.406-.913l-3.111 1.382A2 2 0 0 0 9.5 3H4.272zm-10.114-9A2 2 0 0 0 0 5v6a2 2 0 0 0 2 2h5.728zm9.746 11.925l-10-14l.814-.58l10 14z" />
-                  </svg>
-                )}
-              </div>
-              <span className="text-center truncate w-full" style={{ color: 'var(--text-dim)', fontSize: '11px', fontWeight: 500 }}>
-                {isVideoEnabled ? t('call.camera_off') : t('call.camera_on')}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleCancel}
-              aria-label={t('call.cancel')}
-              className="w-16 flex flex-col items-center gap-2 select-none bg-transparent border-0 p-0 outline-none cursor-pointer"
-            >
-              <div className="w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-transform active:scale-95 flex-shrink-0" style={rejectButtonStyle}>
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="28" height="28" className="w-7 h-7 text-white">
-                  <path fill="currentColor" d="m4.51 15.48l2-1.59c.48-.38.76-.96.76-1.57v-2.6c3.02-.98 6.29-.99 9.32 0v2.61c0 .61.28 1.19.76 1.57l1.99 1.58c.8.63 1.94.57 2.66-.15l1.22-1.22c.8-.8.8-2.13-.05-2.88c-6.41-5.66-16.07-5.66-22.48 0c-.85.75-.85 2.08-.05 2.88l1.22 1.22c.71.72 1.85.78 2.65.15" />
-                </svg>
-              </div>
-              <span className="text-center truncate w-full" style={{ color: 'var(--text-dim)', fontSize: '11px', fontWeight: 500 }}>
-                {t('call.cancel')}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleCall}
-              aria-label={t('call.call')}
-              className="w-16 flex flex-col items-center gap-2 select-none bg-transparent border-0 p-0 outline-none cursor-pointer"
-            >
-              <div
-                className="w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-transform active:scale-95 flex-shrink-0"
-                style={accentButtonStyle}
-              >
-                {isVideoEnabled ? (
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="28" height="28" className="w-7 h-7 text-white">
-                    <path fill="currentColor" fillRule="evenodd" d="M0 5a2 2 0 0 1 2-2h7.5a2 2 0 0 1 1.983 1.738l3.11-1.382A1 1 0 0 1 16 4.269v7.462a1 1 0 0 1-1.406.913l-3.111-1.382A2 2 0 0 1 9.5 13H2a2 2 0 0 1-2-2z" />
-                  </svg>
-                ) : (
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="28" height="28" className="w-7 h-7 text-white">
-                    <path fill="currentColor" d="m19.23 15.26l-2.54-.29a1.99 1.99 0 0 0-1.64.57l-1.84 1.84a15.05 15.05 0 0 1-6.59-6.59l1.85-1.85c.43-.43.64-1.03.57-1.64l-.29-2.52a2 2 0 0 0-1.99-1.77H5.03c-1.13 0-2.07.94-2 2.07c.53 8.54 7.36 15.36 15.89 15.89c1.13.07 2.07-.87 2.07-2v-1.73c.01-1.01-.75-1.86-1.76-1.98" />
-                  </svg>
-                )}
-              </div>
-              <span className="text-center truncate w-full" style={{ color: 'var(--text-dim)', fontSize: '11px', fontWeight: 500 }}>
-                {t('call.call')}
-              </span>
-            </button>
-          </>
-        ) : (isRinging || isConnecting || isConnected) ? (
-          <>
-            <button
-              type="button"
-              onClick={toggleMic}
-              aria-label={isMicEnabled ? t('call.mic') : t('call.mic_off')}
-              className="w-16 flex flex-col items-center gap-2 select-none bg-transparent border-0 p-0 outline-none cursor-pointer"
-            >
-              <div
-                className="w-12 h-12 rounded-full flex items-center justify-center shadow-lg backdrop-blur-md transition-transform active:scale-95 flex-shrink-0"
-                style={neutralButtonStyle(isMicEnabled)}
-              >
-                {isMicEnabled ? (
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="28" height="28" className="w-7 h-7 text-current">
-                    <g fill="currentColor">
-                      <path d="M13 5a1 1 0 0 1 1 1a6 6 0 0 1-5.005 5.915Q9 11.957 9 12v1h1a1 1 0 1 1 0 2H6a1 1 0 1 1 0-2h1v-1q0-.043.004-.085A6 6 0 0 1 2 6a1 1 0 0 1 2 0a4 4 0 1 0 8 0a1 1 0 0 1 1-1" />
-                      <path d="M8 1a3 3 0 0 1 3 3v2a3 3 0 0 1-6 0V4a3 3 0 0 1 3-3" />
-                    </g>
-                  </svg>
-                ) : (
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="28" height="28" className="w-7 h-7 text-current">
-                    <path fill="currentColor" d="M4.113 6.945a4 4 0 0 0 2.94 2.94L9.069 11.9l-.073.015Q9 11.957 9 12v1h1a1 1 0 1 1 0 2H6a1 1 0 1 1 0-2h1v-1q0-.043.004-.085A6 6 0 0 1 2 6a1 1 0 0 1 .382-.786zM8 1a3 3 0 0 1 3 3v2c0 .978-.47 1.843-1.195 2.39l.712.713A3.99 3.99 0 0 0 12 6a1 1 0 0 1 2 0a5.97 5.97 0 0 1-2.065 4.52l2.772 2.773a1 1 0 1 1-1.414 1.414l-12-12a1 1 0 1 1 1.414-1.414l2.318 2.318A3 3 0 0 1 8 1" />
-                  </svg>
-                )}
-              </div>
-              <span className="text-center truncate w-full" style={{ color: 'var(--text-dim)', fontSize: '11px', fontWeight: 500 }}>
-                {isMicEnabled ? t('call.mic') : t('call.mic_off')}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => toggleVideo()}
-              aria-label={isVideoEnabled ? t('call.camera_off') : t('call.camera_on')}
-              className="w-16 flex flex-col items-center gap-2 select-none bg-transparent border-0 p-0 outline-none cursor-pointer"
-            >
-              <div
-                className="w-12 h-12 rounded-full flex items-center justify-center shadow-lg backdrop-blur-md transition-transform active:scale-95 flex-shrink-0"
-                style={neutralButtonStyle(isVideoEnabled)}
-              >
-                {isVideoEnabled ? (
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="28" height="28" className="w-7 h-7 text-current">
-                    <path fill="currentColor" fillRule="evenodd" d="M0 5a2 2 0 0 1 2-2h7.5a2 2 0 0 1 1.983 1.738l3.11-1.382A1 1 0 0 1 16 4.269v7.462a1 1 0 0 1-1.406.913l-3.111-1.382A2 2 0 0 1 9.5 13H2a2 2 0 0 1-2-2z" />
-                  </svg>
-                ) : (
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="28" height="28" className="w-7 h-7 text-current">
-                    <path fill="currentColor" fillRule="evenodd" d="M10.961 12.365a2 2 0 0 0 .522-1.103l3.11 1.382A1 1 0 0 0 16 11.731V4.269a1 1 0 0 0-1.406-.913l-3.111 1.382A2 2 0 0 0 9.5 3H4.272zm-10.114-9A2 2 0 0 0 0 5v6a2 2 0 0 0 2 2h5.728zm9.746 11.925l-10-14l.814-.58l10 14z" />
-                  </svg>
-                )}
-              </div>
-              <span className="text-center truncate w-full" style={{ color: 'var(--text-dim)', fontSize: '11px', fontWeight: 500 }}>
-                {isVideoEnabled ? t('call.camera_off') : t('call.camera_on')}
-              </span>
-            </button>
-
-            {isConnected && (
-              <button
-                type="button"
-                onClick={toggleScreenShare}
-                aria-label={t('call.screen_share')}
-                className="w-16 flex flex-col items-center gap-2 select-none bg-transparent border-0 p-0 outline-none cursor-pointer"
-              >
-                <div
-                  className="w-12 h-12 rounded-full flex items-center justify-center shadow-lg backdrop-blur-md transition-transform active:scale-95 flex-shrink-0"
-                  style={neutralButtonStyle(hasLocalScreenShare)}
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -3 24 24" width="28" height="28" className="w-7 h-7 text-current">
-                    <path fill="currentColor" d="M3 2a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1zm0-2h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3V3a3 3 0 0 1 3-3m4 16h6a1 1 0 0 1 0 2H7a1 1 0 0 1 0-2" />
-                  </svg>
-                </div>
-                <span className="text-center truncate w-full" style={{ color: 'var(--text-dim)', fontSize: '11px', fontWeight: 500 }}>
-                  {t('call.screen_share')}
-                </span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={handleCancel}
-              aria-label={t('call.hang_up')}
-              className="w-16 flex flex-col items-center gap-2 select-none bg-transparent border-0 p-0 outline-none cursor-pointer"
-            >
-              <div className="w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-transform active:scale-95 flex-shrink-0" style={rejectButtonStyle}>
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="28" height="28" className="w-7 h-7 text-white">
-                  <path fill="currentColor" d="m4.51 15.48l2-1.59c.48-.38.76-.96.76-1.57v-2.6c3.02-.98 6.29-.99 9.32 0v2.61c0 .61.28 1.19.76 1.57l1.99 1.58c.8.63 1.94.57 2.66-.15l1.22-1.22c.8-.8.8-2.13-.05-2.88c-6.41-5.66-16.07-5.66-22.48 0c-.85.75-.85 2.08-.05 2.88l1.22 1.22c.71.72 1.85.78 2.65.15" />
-                </svg>
-              </div>
-              <span className="text-center truncate w-full" style={{ color: 'var(--text-dim)', fontSize: '11px', fontWeight: 500 }}>
-                {t('call.hang_up')}
-              </span>
-            </button>
-          </>
-        ) : isEnded ? (
+        <div className="absolute top-0 left-0 right-0 z-30 flex items-center justify-between p-3 pointer-events-none">
           <button
             type="button"
-            onClick={handleCancel}
-            aria-label={t('call.close')}
-            className="w-16 flex flex-col items-center gap-2 select-none bg-transparent border-0 p-0 outline-none cursor-pointer"
+            onClick={handleToggleFullscreen}
+            aria-label={isFullscreen ? t('call.exit_fullscreen') : t('call.fullscreen')}
+            className="pointer-events-auto w-9 h-9 rounded-full flex items-center justify-center border-0 outline-none cursor-pointer text-white transition-colors"
+            style={{ backgroundColor: 'rgba(0, 0, 0, 0.25)' }}
           >
-            <div className="w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-transform active:scale-95 flex-shrink-0" style={rejectButtonStyle}>
-              <X size={28} color="#ffffff" />
-            </div>
-            <span className="text-center truncate w-full" style={{ color: 'var(--text-dim)', fontSize: '11px', fontWeight: 500 }}>
-              {t('call.close')}
-            </span>
+            {isFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
           </button>
-        ) : null}
-        </div>
-      </div>
 
-      <ScreenSharePickerModal />
+          {isConnected && !isGroupCall && activeCall?.verificationEmojis && activeCall.verificationEmojis.length === 4 && (
+            <div className="pointer-events-auto">
+              <CallVerificationBadge emojis={activeCall.verificationEmojis} peerName={otherName} />
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleMinimizeModal}
+            aria-label={isEnded ? t('call.close') : t('call.minimize')}
+            className="pointer-events-auto w-9 h-9 rounded-full flex items-center justify-center border-0 outline-none cursor-pointer text-white transition-colors"
+            style={{ backgroundColor: 'rgba(0, 0, 0, 0.25)' }}
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <AnimatePresence>
+          {!isGroupCall && isLocalVideoActive && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.85 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.85 }}
+              drag
+              dragConstraints={{ top: -200, left: -240, right: 0, bottom: 0 }}
+              dragElastic={0.05}
+              className="absolute right-4 bottom-[6.75rem] z-[25] w-32 h-44 sm:w-36 sm:h-48 rounded-xl overflow-hidden shadow-2xl bg-black/75 cursor-grab active:cursor-grabbing select-none"
+            >
+              <video
+                ref={attachLocalVideo}
+                autoPlay
+                playsInline
+                muted
+                className="w-full h-full object-cover -scale-x-100"
+              />
+            </motion.div>
+          )}
+          {!isGroupCall && isVideoEnabled && !hasCamera && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              className="absolute top-16 right-4 z-[25] w-44 rounded-xl shadow-2xl bg-black/80 backdrop-blur-md p-3 flex flex-col items-center justify-center text-center select-none"
+            >
+              <VideoOff size={24} className="text-amber-400 mb-1.5" />
+              <span className="text-xs font-medium text-white/90 leading-snug">
+                {t('call.no_camera_available')}
+              </span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {isGroupCall ? (
+          <div className="relative z-10 w-full flex-1 flex flex-col items-center min-h-0 pt-14 px-3 overflow-hidden">
+            {isConnected && (
+              <div
+                className="inline-flex flex-col items-center justify-center select-none px-4 py-1.5 rounded-full mb-2"
+                style={{
+                  backgroundColor: 'rgba(0, 0, 0, 0.25)',
+                  backdropFilter: 'blur(12px)',
+                }}
+              >
+                <div className="text-xs font-semibold text-white truncate max-w-[200px] leading-tight">
+                  {chat?.name || t('call.group_call')}
+                </div>
+                <div className="text-[11px] font-medium text-white/75 flex items-center gap-1.5 mt-0.5">
+                  <span>{formatParticipantsCount(allGroupParticipants.length)}</span>
+                  <span className="opacity-50">·</span>
+                  <span className="font-mono">{formatDuration(localDuration > 0 ? localDuration : duration)}</span>
+                </div>
+              </div>
+            )}
+            {expandedGroupParticipant ? (
+              <div className="fixed inset-0 z-40 bg-black flex items-center justify-center p-3 sm:p-5 select-none">
+                <div className="relative w-full h-full flex items-center justify-center">
+                  <ExpandedGroupParticipantTile
+                    participant={expandedGroupParticipant}
+                    chatMembers={chat?.members}
+                    isLocalVideoActive={isLocalVideoActive}
+                    isScreenSharing={isScreenSharing}
+                    isMicEnabled={isMicEnabled}
+                    onAvatarClick={handleOpenChat}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setExpandedGroupParticipant(null)}
+                    aria-label={t('call.exit_fullscreen')}
+                    className="absolute top-4 right-4 z-50 p-2.5 rounded-xl bg-black/60 hover:bg-black/80 text-white/90 transition-all border-0 cursor-pointer"
+                  >
+                    <Minimize2 size={20} />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="w-full h-full flex-1 flex flex-col items-center justify-start sm:justify-center p-2 min-h-0 overflow-y-auto custom-scrollbar">
+                <div className={`grid gap-3 w-full mx-auto items-center justify-center py-2 ${
+                  allGroupParticipants.length <= 1 ? 'grid-cols-1 max-w-sm' :
+                  allGroupParticipants.length <= 4 ? 'grid-cols-1 sm:grid-cols-2 max-w-3xl' :
+                  'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 max-w-4xl'
+                }`}>
+                  {allGroupParticipants.map((p) => (
+                    <GroupParticipantTile
+                      key={p.identity}
+                      participant={p}
+                      chatMembers={chat?.members}
+                      isLocalVideoActive={isLocalVideoActive}
+                      isScreenSharing={isScreenSharing}
+                      isMicEnabled={isMicEnabled}
+                      onTileClick={(part) => setExpandedGroupParticipant(part)}
+                      onAvatarClick={handleOpenChat}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div
+            className="relative z-10 w-full flex flex-col items-center pt-16 pb-8 px-6 text-white pointer-events-none select-none"
+            style={{
+              background: 'linear-gradient(180deg, rgba(0, 0, 0, 0.24) 0%, transparent 100%)',
+            }}
+          >
+            <h1 className="text-2xl font-semibold tracking-tight text-white text-center truncate max-w-full drop-shadow-sm">
+              {otherName}
+            </h1>
+            <span className="mt-1 text-sm font-medium text-white/85 tabular-nums text-center drop-shadow-sm">
+              {isConnected
+                ? formatDuration(localDuration > 0 ? localDuration : duration)
+                : statusMessage || (isPreparing ? t('call.video_call_hint') : '')}
+            </span>
+          </div>
+        )}
+
+        <div className="relative z-30 w-full flex flex-col items-center gap-2 pb-5 pt-2">
+          {hasLocalScreenShare && (
+            <div
+              className="inline-flex items-center justify-center select-none px-4 py-1 rounded-full"
+              style={{
+                backgroundColor: 'rgba(0, 0, 0, 0.35)',
+                backdropFilter: 'blur(12px)',
+              }}
+            >
+              <span className="text-xs font-medium text-white/90">
+                {t('call.sharing_your_screen')}
+              </span>
+            </div>
+          )}
+          <CallWindowControls
+            isIncoming={false}
+            isPreparing={isPreparing}
+            isRinging={isRinging}
+            isConnecting={isConnecting}
+            isConnected={isConnected}
+            isEnded={isEnded}
+            isMicEnabled={isMicEnabled}
+            isVideoEnabled={isVideoEnabled}
+            hasLocalScreenShare={hasLocalScreenShare}
+            sendAction={(act) => {
+              if (act === 'initiateCall') handleCall();
+            }}
+            handleToggleMic={() => toggleMic()}
+            handleToggleVideo={() => toggleVideo()}
+            handleToggleScreenShare={() => toggleScreenShare()}
+            handleHangupOrCancel={() => handleCancel()}
+          />
+        </div>
+
+        <ScreenSharePickerModal />
+      </div>
     </div>
   );
 };

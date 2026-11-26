@@ -71,8 +71,13 @@ export const ActiveCallBar: React.FC<ActiveCallBarProps> = ({ className = '', st
       }}
       onClick={() => {
         try {
+          const useSeparate = useChatStore.getState().openCallInSeparateWindow;
           const orb = (window as any).orbita;
-          orb?.openCallWindow?.() || orb?.focusCallWindow?.();
+          if (useSeparate && orb?.openCallWindow) {
+            orb.openCallWindow() || orb.focusCallWindow?.();
+          } else {
+            useCallStore.getState().setMinimized(false);
+          }
         } catch {}
       }}
     >

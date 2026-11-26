@@ -104,6 +104,7 @@ export const chatStorePersistConfig: PersistOptions<ChatState, any> = {
     reactionSendAnimation: state.reactionSendAnimation,
     callAnimationsEnabled: state.callAnimationsEnabled,
     openMediaInSeparateWindow: state.openMediaInSeparateWindow,
+    openCallInSeparateWindow: state.openCallInSeparateWindow,
     f11FullscreenEnabled: state.f11FullscreenEnabled,
     maskDataOnScreenshot: state.maskDataOnScreenshot,
     draftsByChatId: state.draftsByChatId,

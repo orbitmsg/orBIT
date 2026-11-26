@@ -280,13 +280,15 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
         width: '100%',
         height: '48px',
         minHeight: '48px',
-        backgroundColor: '#212121',
+        backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.78))',
+        backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+        WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
         borderRadius: '9999px',
         padding: '4px 5px 4px 16px',
         boxSizing: 'border-box',
         position: 'relative',
         overflow: 'visible',
-        boxShadow: '0 2px 10px rgba(0, 0, 0, 0.2)',
+        boxShadow: 'var(--tg-menu-shadow, 0 2px 10px rgba(0, 0, 0, 0.2))',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>

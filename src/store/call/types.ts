@@ -12,6 +12,7 @@ export interface IncomingCall {
   roomName: string;
   timestamp: number;
   verificationSalt?: string;
+  ephemeralPublicKey?: string;
 }
 
 export interface ActiveCall {
@@ -29,6 +30,9 @@ export interface ActiveCall {
   verificationSecret?: string;
   verificationSalt?: string;
   verificationEmojis?: string[];
+  ephemeralPrivateKey?: string;
+  ephemeralPublicKey?: string;
+  peerEphemeralPublicKey?: string;
   token?: string;
   url?: string;
   chatType?: 'group' | 'private' | 'channel';
@@ -61,8 +65,8 @@ export interface CallStore {
   endCall: (forceClose?: boolean, remotesOverride?: number) => void;
   handleBusy: (roomName?: string) => void;
   handleReject: (roomName?: string) => void;
-  handleAccept: (roomName?: string) => Promise<void>;
-  handleConnected: (connectedAt?: number, roomName?: string) => void;
+  handleAccept: (roomName?: string, peerEphemeralPublicKey?: string) => Promise<void>;
+  handleConnected: (connectedAt?: number, roomName?: string, peerEphemeralPublicKey?: string) => void;
   handleCancel: (roomName?: string) => void;
   handleHangup: (roomName?: string) => void;
   toggleMic: () => Promise<void>;

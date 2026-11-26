@@ -727,17 +727,18 @@ export const usePrivateChatSubscriptions = ({
           roomName: data.roomName,
           timestamp: Date.now(),
           verificationSalt: data.verificationSalt,
+          ephemeralPublicKey: data.ephemeralPublicKey,
         });
         return;
       }
 
       if (data.type === 'call-accept') {
-        useCallStore.getState().handleAccept(data.roomName);
+        useCallStore.getState().handleAccept(data.roomName, data.ephemeralPublicKey);
         return;
       }
 
       if (data.type === 'call-connected') {
-        useCallStore.getState().handleConnected(data.connectedAt, data.roomName);
+        useCallStore.getState().handleConnected(data.connectedAt, data.roomName, data.ephemeralPublicKey);
         return;
       }
 

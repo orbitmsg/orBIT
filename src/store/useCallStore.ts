@@ -12,7 +12,7 @@ import { ablyService } from '../services/ablyService';
 import { groupService } from '../services/groupService';
 import { lobbyService } from '../services/lobbyService';
 import { deriveGroupKey } from '../lib/groupCrypto';
-import { generateKeyPair, generateChatId, getDirectChatId } from '../lib/crypto';
+import { generateKeyPair, generateChatId, getDirectChatId, deriveSharedSecret } from '../lib/crypto';
 import { sqliteStorage } from '../services/sqliteStorage';
 import i18n from '../i18n';
 
@@ -38,6 +38,43 @@ export type {
 };
 
 const LOG_PREFIX = '[CallStore]';
+
+function isSeparateCallWindowMode(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    !!(window as any).orbita?.openCallWindow &&
+    !!useChatStore.getState().openCallInSeparateWindow
+  );
+}
+
+function computeCallSessionSecret(
+  chat: any,
+  chatId: string,
+  roomName: string,
+  ephemeralPrivateKey?: string,
+  peerEphemeralPublicKey?: string,
+): string | undefined {
+  let ecdhSecret = '';
+  if (ephemeralPrivateKey && peerEphemeralPublicKey) {
+    try {
+      ecdhSecret = deriveSharedSecret(ephemeralPrivateKey, peerEphemeralPublicKey);
+    } catch {}
+  }
+  const chatSecret = chat?.sharedSecret || '';
+  if (ecdhSecret && chatSecret) {
+    return `${ecdhSecret}:${chatSecret}`;
+  }
+  if (ecdhSecret) {
+    return ecdhSecret;
+  }
+  if (chatSecret) {
+    return chatSecret;
+  }
+  if (chat?.ratchetState?.rootKey) {
+    return chat.ratchetState.rootKey;
+  }
+  return chatId ? deriveGroupKey(chatId) : deriveGroupKey(roomName);
+}
 const NO_ANSWER_TIMEOUT_MS = 60000;
 const INCOMING_AUTO_REJECT_MS = 60000;
 const CONNECTING_TIMEOUT_MS = 25000;
@@ -236,11 +273,17 @@ export const useCallStore = create<CallStore>((set, get) => {
       const chat = s.activeCall?.chatId ? useChatStore.getState().chats.find((c) => c.id === s.activeCall?.chatId || c.peerCode === s.activeCall?.chatId) : null;
       const isGroup = s.activeCall.chatType === 'group' || chat?.type === 'group';
       let emojis = s.activeCall.verificationEmojis;
-      const targetSecret = s.activeCall.verificationSecret || chat?.sharedSecret || chat?.ratchetState?.rootKey || (s.activeCall.chatId ? deriveGroupKey(s.activeCall.chatId) : (s.activeCall.roomName ? deriveGroupKey(s.activeCall.roomName) : undefined));
+      const targetSecret = s.activeCall.verificationSecret || computeCallSessionSecret(
+        chat,
+        s.activeCall.chatId,
+        s.activeCall.roomName,
+        s.activeCall.ephemeralPrivateKey,
+        s.activeCall.peerEphemeralPublicKey,
+      );
       const targetSalt = s.activeCall.verificationSalt || s.activeCall.roomName || (isGroup ? `group-salt-${s.activeCall.chatId}` : 'orbita-salt');
       if (!emojis && targetSecret && targetSalt) {
         try {
-          emojis = await generateCallVerificationEmojis(targetSecret + targetSalt);
+          emojis = await generateCallVerificationEmojis(`${targetSecret}:${targetSalt}:${s.activeCall.roomName}`);
         } catch (err) { console.error(`${LOG_PREFIX} Emoji gen error:`, err); }
       }
 
@@ -693,14 +736,15 @@ export const useCallStore = create<CallStore>((set, get) => {
       const isGroup = chat?.type === 'group';
       const isLobby = chatId.startsWith('lobby_');
       const roomName = customRoomName || (isLobby ? `lobby-voice-${chatId}` : (isGroup ? (chat?.activeCallRoom || `group-call-${chatId}`) : `call-${chatId}-${Date.now()}`));
-      const verificationSecret = chat?.sharedSecret || chat?.ratchetState?.rootKey || (chatId ? deriveGroupKey(chatId) : deriveGroupKey(roomName));
+      const callerEph = isGroup ? undefined : generateKeyPair();
+      const verificationSecret = computeCallSessionSecret(chat, chatId, roomName);
       const verificationSalt = isGroup ? `group-salt-${chatId}` : crypto.randomUUID().replace(/-/g, '');
       const isVideo = callType === 'video';
 
       let precomputedEmojis: string[] | undefined;
-      if (verificationSecret && verificationSalt) {
+      if (isGroup && verificationSecret && verificationSalt) {
         try {
-          precomputedEmojis = await generateCallVerificationEmojis(verificationSecret + verificationSalt);
+          precomputedEmojis = await generateCallVerificationEmojis(`${verificationSecret}:${verificationSalt}:${roomName}`);
         } catch {}
       }
 
@@ -798,7 +842,7 @@ export const useCallStore = create<CallStore>((set, get) => {
           }, 10000);
         }
 
-        const isElectronSeparateCallWindow = typeof window !== 'undefined' && !!(window as any).orbita?.openCallWindow;
+        const isElectronSeparateCallWindow = isSeparateCallWindowMode();
         if (!isElectronSeparateCallWindow && fetchedToken && fetchedUrl) {
           try {
             await groupLiveKitService.connect(roomName, fetchedToken, fetchedUrl, sessionKey);
@@ -826,7 +870,25 @@ export const useCallStore = create<CallStore>((set, get) => {
 
       set({
         myNickname,
-        activeCall: { chatId, roomName, direction: 'outgoing', callType, chatType: 'private', startTime: 0, participants: [], isMuted: false, isVideoEnabled: isVideo, isScreenSharing: false, connectionQuality: 'unknown', endedStatus: null, verificationSecret, verificationSalt, verificationEmojis: precomputedEmojis },
+        activeCall: {
+          chatId,
+          roomName,
+          direction: 'outgoing',
+          callType,
+          chatType: 'private',
+          startTime: 0,
+          participants: [],
+          isMuted: false,
+          isVideoEnabled: isVideo,
+          isScreenSharing: false,
+          connectionQuality: 'unknown',
+          endedStatus: null,
+          verificationSecret,
+          verificationSalt,
+          verificationEmojis: precomputedEmojis,
+          ephemeralPrivateKey: callerEph?.privateKey,
+          ephemeralPublicKey: callerEph?.publicKey,
+        },
         callState: 'preparing', isMicEnabled: true, isVideoEnabled: isVideo, isScreenSharing: false, isScreenPickerOpen: false, remoteScreenShareTrack: null, remoteScreenShareIdentity: null, connectionQuality: 'unknown', duration: 0, statusMessage: '', isEnding: false,
       });
     },
@@ -834,7 +896,7 @@ export const useCallStore = create<CallStore>((set, get) => {
     initiateCall: async () => {
       const state = get();
       if (!state.activeCall || state.callState !== 'preparing') return;
-      const { chatId, roomName, verificationSalt, verificationSecret, callType } = state.activeCall;
+      const { chatId, roomName, verificationSalt, verificationSecret, callType, ephemeralPublicKey } = state.activeCall;
       const myNickname = state.myNickname;
       if (!myNickname) return;
       try { useAudioStore.getState().pause(); } catch {}
@@ -850,7 +912,7 @@ export const useCallStore = create<CallStore>((set, get) => {
       } else {
         set({ callState: 'ringing', statusMessage: i18n.t('call.calling'), activeCall: { ...state.activeCall, callType: effectiveCallType } });
         callSoundService.play('outgoing');
-        const offerPayload = { type: 'call-offer', sender: myNickname, callType: effectiveCallType, roomName, verificationSalt, text: '' };
+        const offerPayload = { type: 'call-offer', sender: myNickname, callType: effectiveCallType, roomName, verificationSalt, ephemeralPublicKey, text: '' };
         sendCallSignal(chatId, offerPayload);
         if (ringingOfferIntervalTimer) { clearInterval(ringingOfferIntervalTimer); ringingOfferIntervalTimer = null; }
         ringingOfferIntervalTimer = setInterval(() => {
@@ -879,7 +941,7 @@ export const useCallStore = create<CallStore>((set, get) => {
         const { token, url } = await fetchLivekitToken(roomName, myLivekitIdentity, myLivekitName, isGroup);
         const act = get().activeCall;
         if (act) set({ activeCall: { ...act, token, url } });
-        const isElectronSeparateCallWindow = typeof window !== 'undefined' && !!(window as any).orbita?.openCallWindow;
+        const isElectronSeparateCallWindow = isSeparateCallWindowMode();
         if (!isElectronSeparateCallWindow) {
           await liveKitService.connect(roomName, token, url, sessionKey);
           if (isGroup) {
@@ -900,16 +962,23 @@ export const useCallStore = create<CallStore>((set, get) => {
       if (!state.incomingCall) return;
       if (state.activeCall) return;
       try { useAudioStore.getState().pause(); } catch {}
-      const { chatId, roomName, verificationSalt, callType } = state.incomingCall;
+      const { chatId, roomName, verificationSalt, callType, ephemeralPublicKey: peerEphemeralPublicKey } = state.incomingCall;
       if (incomingAutoRejectTimer) { clearTimeout(incomingAutoRejectTimer); incomingAutoRejectTimer = null; }
       const chat = useChatStore.getState().chats.find((c) => c.id === chatId || c.peerCode === chatId);
-      const verificationSecret = chat?.sharedSecret || chat?.ratchetState?.rootKey || (chatId ? deriveGroupKey(chatId) : deriveGroupKey(roomName));
+      const calleeEph = generateKeyPair();
+      const verificationSecret = computeCallSessionSecret(
+        chat,
+        chatId,
+        roomName,
+        calleeEph.privateKey,
+        peerEphemeralPublicKey,
+      );
       const effectiveSalt = verificationSalt || roomName;
       const isVideo = callType === 'video';
       let answeredEmojis: string[] | undefined;
       if (verificationSecret && effectiveSalt) {
         try {
-          answeredEmojis = await generateCallVerificationEmojis(verificationSecret + effectiveSalt);
+          answeredEmojis = await generateCallVerificationEmojis(`${verificationSecret}:${effectiveSalt}:${roomName}`);
         } catch {}
       }
       const { identity: myLivekitIdentity, name: myLivekitName } = getLivekitParticipantIdentity(myNickname);
@@ -933,6 +1002,9 @@ export const useCallStore = create<CallStore>((set, get) => {
           participants: [], isMuted: false, isVideoEnabled: isVideo, isScreenSharing: false,
           connectionQuality: 'unknown', endedStatus: null, verificationSecret, verificationSalt,
           verificationEmojis: answeredEmojis,
+          ephemeralPrivateKey: calleeEph.privateKey,
+          ephemeralPublicKey: calleeEph.publicKey,
+          peerEphemeralPublicKey,
           token: initialToken,
           url: initialUrl,
         },
@@ -941,7 +1013,7 @@ export const useCallStore = create<CallStore>((set, get) => {
       });
       callSoundService.stop();
 
-      sendCallSignalReliable(chatId, { type: 'call-accept', sender: myNickname, text: '', roomName });
+      sendCallSignalReliable(chatId, { type: 'call-accept', sender: myNickname, text: '', roomName, ephemeralPublicKey: calleeEph.publicKey });
 
       if (connectingTimeoutTimer) clearTimeout(connectingTimeoutTimer);
       connectingTimeoutTimer = setTimeout(() => {
@@ -964,7 +1036,7 @@ export const useCallStore = create<CallStore>((set, get) => {
           const actCurrent = get().activeCall;
           if (actCurrent) set({ activeCall: { ...actCurrent, token, url } });
         }
-        const isElectronSeparateCallWindow = typeof window !== 'undefined' && !!(window as any).orbita?.openCallWindow;
+        const isElectronSeparateCallWindow = isSeparateCallWindowMode();
         if (!isElectronSeparateCallWindow) {
           console.log(`${LOG_PREFIX} Answering, connecting to LiveKit:`, url);
           await liveKitService.connect(roomName, token, url, sessionKey);
@@ -1111,14 +1183,44 @@ export const useCallStore = create<CallStore>((set, get) => {
       get().endCall(false);
     },
 
-    handleAccept: async (roomName?: string) => {
+    handleAccept: async (roomName?: string, peerEphemeralPublicKey?: string) => {
       const state = get();
       if (!state.activeCall || (roomName && state.activeCall.roomName !== roomName)) return;
       clearSignalRetryTimers();
       if (ringingOfferIntervalTimer) { clearInterval(ringingOfferIntervalTimer); ringingOfferIntervalTimer = null; }
       console.log(`${LOG_PREFIX} handleAccept: callee accepted`);
       callSoundService.stop();
-      set({ callState: 'connecting', statusMessage: i18n.t('call.connecting') });
+
+      let nextVerificationSecret = state.activeCall.verificationSecret;
+      let nextEmojis = state.activeCall.verificationEmojis;
+      const effectivePeerKey = peerEphemeralPublicKey || state.activeCall.peerEphemeralPublicKey;
+      if (effectivePeerKey && state.activeCall.ephemeralPrivateKey) {
+        const chat = useChatStore.getState().chats.find((c) => c.id === state.activeCall?.chatId || c.peerCode === state.activeCall?.chatId);
+        nextVerificationSecret = computeCallSessionSecret(
+          chat,
+          state.activeCall.chatId,
+          state.activeCall.roomName,
+          state.activeCall.ephemeralPrivateKey,
+          effectivePeerKey,
+        );
+        const effectiveSalt = state.activeCall.verificationSalt || state.activeCall.roomName;
+        if (nextVerificationSecret && effectiveSalt) {
+          try {
+            nextEmojis = await generateCallVerificationEmojis(`${nextVerificationSecret}:${effectiveSalt}:${state.activeCall.roomName}`);
+          } catch {}
+        }
+      }
+
+      set({
+        callState: 'connecting',
+        statusMessage: i18n.t('call.connecting'),
+        activeCall: {
+          ...state.activeCall,
+          peerEphemeralPublicKey: effectivePeerKey,
+          verificationSecret: nextVerificationSecret,
+          verificationEmojis: nextEmojis,
+        },
+      });
       if (noAnswerTimer) { clearTimeout(noAnswerTimer); noAnswerTimer = null; }
 
       if (connectingTimeoutTimer) clearTimeout(connectingTimeoutTimer);
@@ -1131,10 +1233,10 @@ export const useCallStore = create<CallStore>((set, get) => {
         }
       }, CONNECTING_TIMEOUT_MS);
 
-      const isElectronSeparateCallWindow = typeof window !== 'undefined' && !!(window as any).orbita?.openCallWindow;
+      const isElectronSeparateCallWindow = isSeparateCallWindowMode();
       if (!isElectronSeparateCallWindow && liveKitService.status !== 'connected' && liveKitService.status !== 'connecting') {
         try {
-          const { roomName: actRoomName, verificationSalt, verificationSecret } = state.activeCall;
+          const { roomName: actRoomName, verificationSalt, verificationSecret } = get().activeCall || state.activeCall;
           const sessionKey = verificationSecret ? (verificationSalt ? `${verificationSecret}:${verificationSalt}` : verificationSecret) : undefined;
           const { identity: callerIdentity, name: callerName } = getLivekitParticipantIdentity(state.myNickname || 'YOU');
           const { token, url } = await fetchLivekitToken(actRoomName, callerIdentity, callerName);
@@ -1147,10 +1249,35 @@ export const useCallStore = create<CallStore>((set, get) => {
       if (!isElectronSeparateCallWindow && liveKitService.remoteParticipants.length > 0) activateConnected();
     },
 
-    handleConnected: (syncedConnectedAt?: number, roomName?: string) => {
+    handleConnected: (syncedConnectedAt?: number, roomName?: string, peerEphemeralPublicKey?: string) => {
       console.log(`${LOG_PREFIX} handleConnected with ts:`, syncedConnectedAt);
       const state = get();
       if (!state.activeCall || (roomName && state.activeCall.roomName !== roomName)) return;
+      if (peerEphemeralPublicKey && state.activeCall.ephemeralPrivateKey && !state.activeCall.peerEphemeralPublicKey) {
+        const chat = useChatStore.getState().chats.find((c) => c.id === state.activeCall?.chatId || c.peerCode === state.activeCall?.chatId);
+        const secret = computeCallSessionSecret(
+          chat,
+          state.activeCall.chatId,
+          state.activeCall.roomName,
+          state.activeCall.ephemeralPrivateKey,
+          peerEphemeralPublicKey,
+        );
+        const salt = state.activeCall.verificationSalt || state.activeCall.roomName;
+        if (secret && salt) {
+          generateCallVerificationEmojis(`${secret}:${salt}:${state.activeCall.roomName}`)
+            .then((emojis) => {
+              set((st) => st.activeCall ? {
+                activeCall: {
+                  ...st.activeCall,
+                  peerEphemeralPublicKey,
+                  verificationSecret: secret,
+                  verificationEmojis: emojis,
+                },
+              } : st);
+            })
+            .catch(() => {});
+        }
+      }
       if (connectingTimeoutTimer) { clearTimeout(connectingTimeoutTimer); connectingTimeoutTimer = null; }
       if (noAnswerTimer) { clearTimeout(noAnswerTimer); noAnswerTimer = null; }
       clearSignalRetryTimers();
@@ -1212,7 +1339,7 @@ export const useCallStore = create<CallStore>((set, get) => {
       if (state.isMicEnabled === enabled) return;
       set({ isMicEnabled: enabled });
       if (state.activeCall) set({ activeCall: { ...state.activeCall, isMuted: !enabled } });
-      const isElectronSeparateCallWindow = typeof window !== 'undefined' && !!(window as any).orbita?.openCallWindow;
+      const isElectronSeparateCallWindow = isSeparateCallWindowMode();
       if (!isElectronSeparateCallWindow) {
         try {
           const isGroup = state.activeCall?.chatType === 'group';
@@ -1237,7 +1364,7 @@ export const useCallStore = create<CallStore>((set, get) => {
       const next = typeof explicitVal === 'boolean' ? explicitVal : !state.isVideoEnabled;
       set({ isVideoEnabled: next });
       if (state.activeCall) set({ activeCall: { ...state.activeCall, isVideoEnabled: next } });
-      const isElectronSeparateCallWindow = typeof window !== 'undefined' && !!(window as any).orbita?.openCallWindow;
+      const isElectronSeparateCallWindow = isSeparateCallWindowMode();
       if (!isElectronSeparateCallWindow) {
         try {
           const isGroup = state.activeCall?.chatType === 'group';
@@ -1257,7 +1384,7 @@ export const useCallStore = create<CallStore>((set, get) => {
 
     startScreenShareWithOptions: async (options) => {
       set({ isScreenPickerOpen: false });
-      const isElectronSeparateCallWindow = typeof window !== 'undefined' && !!(window as any).orbita?.openCallWindow;
+      const isElectronSeparateCallWindow = isSeparateCallWindowMode();
       if (!isElectronSeparateCallWindow) {
         try {
           const isGroup = get().activeCall?.chatType === 'group';
@@ -1270,7 +1397,7 @@ export const useCallStore = create<CallStore>((set, get) => {
     },
 
     stopScreenShare: async () => {
-      const isElectronSeparateCallWindow = typeof window !== 'undefined' && !!(window as any).orbita?.openCallWindow;
+      const isElectronSeparateCallWindow = isSeparateCallWindowMode();
       if (!isElectronSeparateCallWindow) {
         try {
           const isGroup = get().activeCall?.chatType === 'group';
@@ -1361,16 +1488,19 @@ const syncCallState = (state: CallStore) => {
       sessionStorage.removeItem('orbita_active_call_state');
     }
   } catch {}
-  try { (window as any).orbita?.sendCallState?.(payload); } catch {}
-  try {
-    if (!persistentBc) persistentBc = new BroadcastChannel('orbita-call-channel');
-    persistentBc.postMessage({ type: 'CALL_STATE_UPDATE', payload });
-  } catch {}
+  const useSeparateWindow = isSeparateCallWindowMode();
+  if (useSeparateWindow) {
+    try { (window as any).orbita?.sendCallState?.(payload); } catch {}
+    try {
+      if (!persistentBc) persistentBc = new BroadcastChannel('orbita-call-channel');
+      persistentBc.postMessage({ type: 'CALL_STATE_UPDATE', payload });
+    } catch {}
+  }
   const prevCallState = lastKnownCallState;
   lastKnownCallState = state.callState;
-  if (state.callState !== 'idle' && state.callState !== 'ended' && prevCallState === 'idle') {
+  if (useSeparateWindow && state.callState !== 'idle' && state.callState !== 'ended' && prevCallState === 'idle') {
     try { (window as any).orbita?.openCallWindow?.(payload); } catch {}
-  } else if (state.callState === 'idle' || state.callState === 'ended') {
+  } else if (state.callState === 'idle' || state.callState === 'ended' || !useSeparateWindow) {
     try { (window as any).orbita?.closeCallWindow?.(); } catch {}
   }
 };

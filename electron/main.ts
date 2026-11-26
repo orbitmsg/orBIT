@@ -4153,18 +4153,19 @@ function resolveIconPath(iconName: string, ext: string): string | undefined {
 
 function loadNativeAppIcon(iconName?: string): Electron.NativeImage | undefined {
   try {
+    const normalized = iconName === 'default' ? 'orbita1' : iconName;
     const list: string[] = [];
-    if (iconName) {
+    if (normalized) {
       if (process.platform === 'win32') {
-        list.push(`${iconName}.ico`, `${iconName}.png`);
+        list.push(`${normalized}.png`, `${normalized}.ico`);
       } else if (process.platform === 'darwin') {
-        list.push(`${iconName}.icns`, `${iconName}.png`);
+        list.push(`${normalized}.icns`, `${normalized}.png`);
       } else {
-        list.push(`${iconName}.png`, `${iconName}.ico`);
+        list.push(`${normalized}.png`, `${normalized}.ico`);
       }
     }
     if (process.platform === 'win32') {
-      list.push('icon.ico', '256x256.png', '512x512.png', '1024x1024.png', 'orbita1.ico', 'orbita1.png');
+      list.push('256x256.png', '512x512.png', '1024x1024.png', 'orbita1.png', 'icon.ico', 'orbita1.ico');
     } else if (process.platform === 'darwin') {
       list.push('icon.icns', '1024x1024.png', '512x512.png', 'icon.ico', 'orbita1.png');
     } else {
@@ -4562,11 +4563,44 @@ function updateTrayIcon() {
 
 let activeAppliedAppIcon = '';
 
+function applyWindowTaskbarIcon(win: BrowserWindow | null, iconName: string) {
+  if (!win || win.isDestroyed()) return;
+  const effectiveName = !iconName || iconName === 'default' || iconName === 'icon' ? 'orbita1' : iconName;
+  const icoPath = getValidIcoPath(effectiveName);
+  const absIcoPath = icoPath ? path.resolve(icoPath) : '';
+  const icon = loadNativeAppIcon(effectiveName);
+
+  if (process.platform === 'win32') {
+    if (nativeModule?.rustSetWindowIcon && absIcoPath) {
+      try {
+        nativeModule.rustSetWindowIcon(win.getNativeWindowHandle(), absIcoPath);
+      } catch {}
+    }
+    if (icon && !icon.isEmpty()) {
+      win.setIcon(icon);
+    }
+    try {
+      const targetAppId = effectiveName === 'orbita1' ? 'com.saizzi.orbit' : `com.saizzi.orbit.${effectiveName}`;
+      const relaunchCommand = app.isPackaged
+        ? `"${process.execPath}"`
+        : `"${process.execPath}" "${path.resolve(__dirname, '..')}"`;
+      win.setAppDetails({
+        appId: targetAppId,
+        appIconPath: absIcoPath || undefined,
+        appIconIndex: 0,
+        relaunchCommand,
+        relaunchDisplayName: 'orBIT',
+      });
+    } catch {}
+  } else if (icon && !icon.isEmpty()) {
+    win.setIcon(icon);
+  }
+}
+
 ipcMain.on('orbita:set-app-icon', (_event, iconName: string) => {
   if (!iconName) return;
   const effectiveName = iconName === 'default' ? 'orbita1' : iconName;
-  if (activeAppliedAppIcon === effectiveName || currentAppIconName === effectiveName) {
-    activeAppliedAppIcon = effectiveName;
+  if (activeAppliedAppIcon === effectiveName && mainWindow && !mainWindow.isDestroyed()) {
     return;
   }
   activeAppliedAppIcon = effectiveName;
@@ -4574,33 +4608,11 @@ ipcMain.on('orbita:set-app-icon', (_event, iconName: string) => {
   currentNotifIconName = effectiveName;
   saveWindowSettings();
 
-  const icoPath = getValidIcoPath(effectiveName);
-  const absIcoPath = icoPath ? path.resolve(icoPath) : '';
-  const appId = 'com.saizzi.orbit';
-
   if (mainWindow && !mainWindow.isDestroyed()) {
-    const icon = loadNativeAppIcon(effectiveName);
-    if (icon && !icon.isEmpty()) {
-      mainWindow.setIcon(icon);
-    }
-    if (process.platform === 'win32') {
-      if (nativeModule?.rustSetWindowIcon && absIcoPath) {
-        try {
-          nativeModule.rustSetWindowIcon(mainWindow.getNativeWindowHandle(), absIcoPath);
-        } catch {}
-      }
-      try {
-        mainWindow.setAppDetails({
-          appId,
-          appIconPath: absIcoPath || undefined,
-          appIconIndex: 0,
-        });
-      } catch {}
-    }
+    applyWindowTaskbarIcon(mainWindow, effectiveName);
   }
-
-  if (process.platform === 'win32') {
-    updateWindowsShortcutsAndTaskbar(effectiveName);
+  if (callWindow && !callWindow.isDestroyed()) {
+    applyWindowTaskbarIcon(callWindow, effectiveName);
   }
 });
 
@@ -4663,7 +4675,6 @@ function loadWindowSettings() {
         if (typeof data.language === 'string') currentLanguage = data.language;
         if (typeof data.appIcon === 'string') {
           currentAppIconName = data.appIcon;
-          activeAppliedAppIcon = data.appIcon;
         }
       }
     }
@@ -5800,26 +5811,7 @@ function createMainWindow() {
     icon: loadNativeAppIcon(currentAppIconName),
   });
 
-  const icon = loadNativeAppIcon(currentAppIconName);
-  if (icon && !icon.isEmpty()) mainWindow.setIcon(icon);
-
-  if (process.platform === 'win32') {
-    const icoPath = getValidIcoPath(currentAppIconName);
-    if (icoPath) {
-      if (nativeModule?.rustSetWindowIcon) {
-        try {
-          nativeModule.rustSetWindowIcon(mainWindow.getNativeWindowHandle(), icoPath);
-        } catch {}
-      }
-      try {
-        mainWindow.setAppDetails({
-          appId: 'com.saizzi.orbit',
-          appIconPath: icoPath,
-          appIconIndex: 0,
-        });
-      } catch {}
-    }
-  }
+  applyWindowTaskbarIcon(mainWindow, currentAppIconName);
 
   Menu.setApplicationMenu(null);
   mainWindow.webContents.setWebRTCIPHandlingPolicy(currentWebRtcPolicy);

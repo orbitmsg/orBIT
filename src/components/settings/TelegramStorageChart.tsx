@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import lottie, { type AnimationItem } from 'lottie-web';
+import { loadAnimatedEmoji } from '../../services/animatedEmojiManager';
 
 export interface StorageChartPart {
   id: string;
@@ -13,6 +15,7 @@ interface TelegramStorageChartProps {
   parts: StorageChartPart[];
   totalSize: number;
   isLoaded: boolean;
+  isClearing?: boolean;
   centerValue: string;
   centerUnit: string;
   emptyLabel: string;
@@ -20,6 +23,17 @@ interface TelegramStorageChartProps {
   onSelectPart: (id: string | null) => void;
   getCountLabel: (id: string, count: number) => string;
   formatBytes: (bytes: number) => string;
+}
+
+const CLEANING_DUCK_TGS_URL = './assets/local_storage/cleaning_cache.tgs';
+
+function cloneDuckJson(data: any): any {
+  if (!data || typeof data !== 'object') return data;
+  try {
+    return typeof structuredClone === 'function' ? structuredClone(data) : JSON.parse(JSON.stringify(data));
+  } catch {
+    return data;
+  }
 }
 
 const CHART_BOX_SIZE = 212;
@@ -178,6 +192,7 @@ export const TelegramStorageChart: React.FC<TelegramStorageChartProps> = ({
   parts,
   totalSize,
   isLoaded,
+  isClearing = false,
   centerValue,
   centerUnit,
   emptyLabel,
@@ -187,6 +202,8 @@ export const TelegramStorageChart: React.FC<TelegramStorageChartProps> = ({
   formatBytes,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const duckRef = useRef<HTMLDivElement>(null);
+  const duckAnimRef = useRef<AnimationItem | null>(null);
   const hoveredIdxRef = useRef<number>(-1);
   const activeIdxRef = useRef<number>(-1);
   const [hoveredIdx, setHoveredIdx] = useState<number>(-1);
@@ -591,6 +608,69 @@ export const TelegramStorageChart: React.FC<TelegramStorageChartProps> = ({
     return { x: pt.x, y: pt.y, placement };
   })();
 
+  useEffect(() => {
+    if (!isClearing) {
+      if (duckAnimRef.current) {
+        try {
+          duckAnimRef.current.stop();
+          duckAnimRef.current.destroy();
+        } catch {}
+        duckAnimRef.current = null;
+      }
+      return;
+    }
+
+    let mounted = true;
+    loadAnimatedEmoji(CLEANING_DUCK_TGS_URL)
+      .then((raw) => {
+        if (!mounted || !raw || !duckRef.current) return;
+        if (duckAnimRef.current) {
+          try {
+            duckAnimRef.current.stop();
+            duckAnimRef.current.destroy();
+          } catch {}
+          duckAnimRef.current = null;
+        }
+        duckRef.current.innerHTML = '';
+        const dpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
+        const anim = lottie.loadAnimation({
+          container: duckRef.current,
+          renderer: 'canvas',
+          loop: true,
+          autoplay: true,
+          animationData: cloneDuckJson(raw),
+          rendererSettings: {
+            preserveAspectRatio: 'xMidYMid meet',
+            clearCanvas: true,
+            progressiveLoad: false,
+            dpr,
+          } as any,
+        });
+        anim.setSubframe(false);
+        anim.addEventListener('DOMLoaded', () => {
+          try {
+            anim.resize();
+          } catch {}
+        });
+        try {
+          anim.resize();
+        } catch {}
+        duckAnimRef.current = anim;
+      })
+      .catch(() => {});
+
+    return () => {
+      mounted = false;
+      if (duckAnimRef.current) {
+        try {
+          duckAnimRef.current.stop();
+          duckAnimRef.current.destroy();
+        } catch {}
+        duckAnimRef.current = null;
+      }
+    };
+  }, [isClearing]);
+
   return (
     <div
       style={{
@@ -607,10 +687,14 @@ export const TelegramStorageChart: React.FC<TelegramStorageChartProps> = ({
         style={{
           width: CHART_BOX_SIZE,
           height: CHART_BOX_SIZE,
-          cursor: hoveredIdx >= 0 ? 'pointer' : 'default',
+          cursor: !isClearing && hoveredIdx >= 0 ? 'pointer' : 'default',
           display: 'block',
+          opacity: isClearing ? 0 : 1,
+          transition: 'opacity 180ms ease',
+          pointerEvents: isClearing ? 'none' : 'auto',
         }}
         onMouseMove={(e) => {
+          if (isClearing) return;
           const hit = hitTestSlice(e.clientX, e.clientY);
           if (hit !== hoveredIdxRef.current) {
             hoveredIdxRef.current = hit;
@@ -622,6 +706,7 @@ export const TelegramStorageChart: React.FC<TelegramStorageChartProps> = ({
           setHoveredIdx(-1);
         }}
         onClick={(e) => {
+          if (isClearing) return;
           e.stopPropagation();
           const hit = hitTestSlice(e.clientX, e.clientY);
           if (hit >= 0) {
@@ -633,7 +718,20 @@ export const TelegramStorageChart: React.FC<TelegramStorageChartProps> = ({
         }}
       />
 
-      {totalSize > 0 && (
+      <div
+        ref={duckRef}
+        style={{
+          position: 'absolute',
+          width: 156,
+          height: 156,
+          opacity: isClearing ? 1 : 0,
+          transform: isClearing ? 'scale(1)' : 'scale(0.88)',
+          transition: 'opacity 180ms ease, transform 200ms cubic-bezier(0.2, 0, 0, 1)',
+          pointerEvents: 'none',
+        }}
+      />
+
+      {!isClearing && totalSize > 0 && (
         <div
           style={{
             position: 'absolute',
@@ -671,7 +769,7 @@ export const TelegramStorageChart: React.FC<TelegramStorageChartProps> = ({
       )}
 
       <AnimatePresence>
-        {inspectedPart && tooltipPos && totalSize > 0 && (
+        {!isClearing && inspectedPart && tooltipPos && totalSize > 0 && (
           <motion.div
             key={inspectedPart.id}
             initial={{ opacity: 0, scale: 0.92 }}
@@ -712,7 +810,7 @@ export const TelegramStorageChart: React.FC<TelegramStorageChartProps> = ({
         )}
       </AnimatePresence>
 
-      {isLoaded && totalSize <= 0 && (
+      {!isClearing && isLoaded && totalSize <= 0 && (
         <span
           aria-hidden="true"
           style={{

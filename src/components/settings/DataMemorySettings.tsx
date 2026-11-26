@@ -9,7 +9,6 @@ import { BotAvatar } from '../common/BotAvatar';
 import { mediaManager } from '../../services/mediaManager';
 import { M3Switch, MD3 } from '../chat/SettingsScreen';
 import { TelegramStorageChart, type StorageChartPart } from './TelegramStorageChart';
-import { CacheClearingModal } from './CacheClearingModal';
 
 interface TelegramLimitSliderProps {
   label?: string;
@@ -746,12 +745,6 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
 
   return (
     <div style={{ padding: '0 0 36px', userSelect: 'none' }}>
-      <CacheClearingModal
-        isOpen={isClearing}
-        title={t('settings.clearing_cache_title')}
-        subtitle={t('settings.clearing_cache_desc')}
-      />
-
       <div
         style={{
           display: 'flex',
@@ -768,6 +761,7 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
           parts={chartParts}
           totalSize={totalSize}
           isLoaded={statsLoaded}
+          isClearing={isClearing}
           centerValue={centerDisplay.val}
           centerUnit={centerDisplay.unit}
           emptyLabel={t('settings.cache_empty_title')}
@@ -779,14 +773,14 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
 
         <div
           style={{
-            marginTop: totalSize <= 0 && statsLoaded ? 20 : 12,
+            marginTop: totalSize <= 0 && statsLoaded && !isClearing ? 20 : 12,
             fontSize: 13,
-            color: 'var(--text-dim, var(--md-on-surface-var))',
+            color: isClearing ? 'var(--text-main)' : 'var(--text-dim, var(--md-on-surface-var))',
             textAlign: 'center',
-            fontWeight: 500,
+            fontWeight: isClearing ? 600 : 500,
           }}
         >
-          {diskUsageText}
+          {isClearing ? t('settings.clearing_cache_title') : diskUsageText}
         </div>
 
         <div

@@ -1344,14 +1344,14 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
   const profileCardStyle: React.CSSProperties = {
     position: 'relative',
     width: '100%',
-    height: isDocked ? '100%' : undefined,
-    maxWidth: isDocked ? '100%' : (isMobileView ? '100vw' : '420px'),
-    maxHeight: isDocked ? '100%' : (isMobileView ? 'calc(100vh - 30px)' : 'min(85vh, 750px)'),
+    height: isDocked ? '100%' : (isMobileView ? '100%' : undefined),
+    maxWidth: isDocked || isMobileView ? '100%' : '420px',
+    maxHeight: isDocked || isMobileView ? '100%' : 'min(85vh, 750px)',
     display: 'flex',
     flexDirection: 'column',
     margin: isDocked || isMobileView ? '0' : '0 16px',
-    marginTop: isDocked ? '0' : (isMobileView ? '30px' : '0'),
-    backgroundColor: isDocked ? 'var(--bg-secondary, #212121)' : 'var(--settings-surface, #232428)',
+    marginTop: 0,
+    backgroundColor: isDocked || isMobileView ? 'var(--bg-secondary, #212121)' : 'var(--settings-surface, #232428)',
     borderRadius: isDocked || isMobileView ? 0 : 18,
     boxShadow: isDocked || isMobileView ? 'none' : '0 20px 60px rgba(0,0,0,0.5)',
     color: 'var(--text-main, #fff)',
@@ -1423,7 +1423,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                 justifyContent: 'space-between',
                 padding: '0 12px',
                 zIndex: 30,
-                backgroundColor: isDocked ? 'var(--bg-secondary, #212121)' : 'var(--settings-surface, #232428)',
+                backgroundColor: isDocked || isMobileView ? 'var(--bg-secondary, #212121)' : 'var(--settings-surface, #232428)',
                 borderBottom: 'none',
                 boxSizing: 'border-box',
               }}
@@ -1437,25 +1437,27 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                   flex: 1,
                 }}
               >
-                {!isMobileView && (
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    aria-label={t('common.close', 'Закрыть')}
-                    className="tg-btn-icon"
-                    style={{
-                      color: 'var(--text-dim)',
-                      width: '34px',
-                      height: '34px',
-                      padding: 0,
-                      flexShrink: 0,
-                    }}
-                  >
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label={isMobileView ? t('common.back', 'Назад') : t('common.close', 'Закрыть')}
+                  className="tg-btn-icon"
+                  style={{
+                    color: isMobileView ? 'var(--text-main)' : 'var(--text-dim)',
+                    width: '34px',
+                    height: '34px',
+                    padding: 0,
+                    flexShrink: 0,
+                  }}
+                >
+                  {isMobileView ? (
+                    <ArrowLeft size={21} />
+                  ) : (
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22">
                       <path fill="currentColor" d="M6.225 4.811a1 1 0 0 0-1.414 1.414L10.586 12L4.81 17.775a1 1 0 1 0 1.414 1.414L12 13.414l5.775 5.775a1 1 0 0 0 1.414-1.414L13.414 12l5.775-5.775a1 1 0 0 0-1.414-1.414L12 10.586z" />
                     </svg>
-                  </button>
-                )}
+                  )}
+                </button>
                 <span
                   className="truncate"
                   style={{
@@ -1494,25 +1496,6 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                     }}
                   >
                     <Pencil size={18} />
-                  </button>
-                )}
-
-                {isMobileView && (
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    aria-label={t('common.close', 'Закрыть')}
-                    className="tg-btn-icon"
-                    style={{
-                      color: 'var(--text-dim)',
-                      width: '34px',
-                      height: '34px',
-                      padding: 0,
-                    }}
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22">
-                      <path fill="currentColor" d="M6.225 4.811a1 1 0 0 0-1.414 1.414L10.586 12L4.81 17.775a1 1 0 1 0 1.414 1.414L12 13.414l5.775 5.775a1 1 0 0 0 1.414-1.414L13.414 12l5.775-5.775a1 1 0 0 0-1.414-1.414L12 10.586z" />
-                    </svg>
                   </button>
                 )}
               </div>
@@ -1621,20 +1604,29 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     <div onClick={(e) => e.stopPropagation()} style={profileCardStyle}>
       {profileCardInner}
     </div>
+  ) : isMobileView ? (
+    <motion.div
+      onClick={(e) => e.stopPropagation()}
+      initial={{ x: '100%' }}
+      animate={{ x: 0 }}
+      exit={{ x: '100%' }}
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+      style={profileCardStyle}
+    >
+      {profileCardInner}
+    </motion.div>
   ) : (
     <motion.div
       onClick={(e) => e.stopPropagation()}
       initial={{
         opacity: 1,
         scale: 1,
-        height: isMobileView ? 'calc(100vh - 30px)' : (typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750),
+        height: typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750,
       }}
       animate={{
         opacity: 1,
         scale: 1,
-        height: isMobileView
-          ? 'calc(100vh - 30px)'
-          : isEditingChannel
+        height: isEditingChannel
           ? (typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750)
           : targetHeight !== null
           ? Math.min(targetHeight, typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750)
@@ -1655,6 +1647,22 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     <>
       {isDocked ? (
         profileCardContent
+      ) : isMobileView ? (
+        <div
+          style={{
+            position: 'fixed',
+            top: 28,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: 200,
+            display: 'flex',
+            backgroundColor: 'var(--bg-secondary, #212121)',
+            overflow: 'hidden',
+          }}
+        >
+          {profileCardContent}
+        </div>
       ) : (
         <div
           style={{
@@ -1662,13 +1670,13 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
             inset: 0,
             zIndex: 200,
             display: 'flex',
-            alignItems: isMobileView ? 'stretch' : 'flex-start',
+            alignItems: 'flex-start',
             justifyContent: 'center',
             backgroundColor: 'rgba(0, 0, 0, 0.55)',
             backdropFilter: 'none',
             WebkitBackdropFilter: 'none',
             border: 'none',
-            padding: isMobileView ? '0' : 'min(7.5vh, 64px) 16px 16px',
+            padding: 'min(7.5vh, 64px) 16px 16px',
           }}
           onClick={onClose}
         >

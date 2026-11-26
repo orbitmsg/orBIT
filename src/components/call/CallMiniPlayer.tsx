@@ -41,7 +41,7 @@ export const CallMiniPlayer = ({ isMobileView = false }: CallMiniPlayerProps) =>
     <div
       className="w-full flex-shrink-0 pointer-events-none select-none"
       style={{
-        padding: isMobileView ? 0 : '8px 16px 0 16px',
+        padding: isMobileView ? '8px 10px 0 10px' : '8px 16px 0 16px',
         boxSizing: 'border-box',
       }}
     >
@@ -54,7 +54,7 @@ export const CallMiniPlayer = ({ isMobileView = false }: CallMiniPlayerProps) =>
           margin: '0 auto',
           height: '48px',
           minHeight: '48px',
-          borderRadius: isMobileView ? '16px' : '9999px',
+          borderRadius: '9999px',
           backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
           backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
           WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',

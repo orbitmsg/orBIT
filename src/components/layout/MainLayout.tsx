@@ -1394,8 +1394,8 @@ export const MainLayout = () => {
                     />
                   ) : (
                     <>
-                      <div style={{ padding: isMobileView ? 0 : '8px 16px 0 16px', boxSizing: 'border-box', width: '100%' }}>
-                        <ActiveCallBar style={{ margin: '0 auto', ...(isMobileView ? { borderRadius: 0 } : {}) }} />
+                      <div style={{ padding: isMobileView ? '8px 10px 0 10px' : '8px 16px 0 16px', boxSizing: 'border-box', width: '100%' }}>
+                        <ActiveCallBar style={{ margin: '0 auto' }} />
                       </div>
                       <ChatPlaceholder
                         onConnectRequest={handleConnectRequest}

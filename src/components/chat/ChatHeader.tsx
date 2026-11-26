@@ -93,7 +93,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
         overflow: 'visible',
         userSelect: 'none',
         WebkitUserSelect: 'none',
-        padding: isMobileView ? 0 : '8px 16px 0 16px',
+        padding: isMobileView ? '8px 10px 0 10px' : '8px 16px 0 16px',
       }}
     >
       <header
@@ -116,10 +116,10 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
             boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.35))',
             border: 'none',
-            borderRadius: isMobileView ? '0' : '9999px',
-            padding: isMobileView ? '6px 12px' : '4px 14px 4px 5px',
+            borderRadius: '9999px',
+            padding: isMobileView ? '4px 6px 4px 6px' : '4px 14px 4px 5px',
             minHeight: '48px',
-            height: isMobileView ? undefined : '48px',
+            height: '48px',
             margin: '0 auto',
             boxSizing: 'border-box',
             transform: 'translateZ(0)',
@@ -210,7 +210,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                   </span>
                 )}
               </div>
-              <div className="select-none leading-[16px]" style={{ userSelect: 'none', WebkitUserSelect: 'none' }}>
+              <div className="select-none leading-[16px] truncate whitespace-nowrap overflow-hidden min-w-0" style={{ userSelect: 'none', WebkitUserSelect: 'none' }}>
                 {activeChatId === 'notes' ? null : activeChat?.type === 'channel' ? (
                   <span className="text-[12.5px] font-normal text-[var(--text-dim,#aaaaaa)]">
                     {activeChat.subscribersCount
@@ -365,8 +365,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           style={{
             maxWidth: isMobileView ? '100%' : '720px',
             width: '100%',
-            margin: isMobileView ? '0 auto' : '6px auto 0 auto',
-            ...(isMobileView ? { borderRadius: 0 } : {}),
+            margin: '6px auto 0 auto',
           }}
         />
       )}

@@ -552,7 +552,20 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
       try {
         cleanupAnimation(animRef.current, containerRef.current);
 
-        const activeRenderer = renderer || 'canvas';
+        const hasTrackMatte = (data: any): boolean => {
+          if (!data || typeof data !== 'object') return false;
+          const checkLayers = (layers: any): boolean =>
+            Array.isArray(layers) && layers.some((l: any) => Boolean(l?.tt || l?.td));
+          if (checkLayers(data.layers)) return true;
+          if (Array.isArray(data.assets)) {
+            for (const asset of data.assets) {
+              if (checkLayers(asset?.layers)) return true;
+            }
+          }
+          return false;
+        };
+
+        const activeRenderer = hasTrackMatte(animData) ? 'svg' : (renderer || 'canvas');
         const dpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
         const anim = lottie.loadAnimation({
           container: containerRef.current,

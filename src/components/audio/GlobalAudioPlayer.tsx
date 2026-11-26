@@ -386,7 +386,7 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
     <div
       className="w-full flex-shrink-0 pointer-events-none select-none"
       style={{
-        padding: isMobileView ? 0 : '8px 16px 0 16px',
+        padding: isMobileView ? '8px 10px 0 10px' : '8px 16px 0 16px',
         boxSizing: 'border-box',
       }}
     >
@@ -405,7 +405,7 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
           backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
           WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
           boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.35))',
-          borderRadius: isMobileView ? '16px' : '9999px',
+          borderRadius: '9999px',
           border: 'none',
           overflow: 'hidden',
           position: 'relative',

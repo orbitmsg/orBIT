@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { type AttachedFile } from '../FileAttachmentModal';
-import { stripExifMetadata } from '../../../lib/exifStripper';
+import { stripExifMetadataAsync } from '../../../lib/exifStripper';
 import { type AudioMetadata } from './chatWindowHelpers';
 
 export interface UseChatDragDropProps {
@@ -211,7 +211,7 @@ export const useChatDragDrop = ({
             if (bPreview) blurPreview = bPreview;
           } catch {}
         }
-        const safeBuffer = stripExifMetadata(arrayBuffer);
+        const safeBuffer = await stripExifMetadataAsync(arrayBuffer, file.type || file.name);
         const safeBase64 = await new Promise<string>((resolve) => {
           const reader = new FileReader();
           reader.onload = () => resolve((reader.result as string).split(',')[1]);

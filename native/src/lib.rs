@@ -15,6 +15,7 @@ pub mod preview;
 pub mod memory;
 pub mod cache;
 pub mod emoji;
+pub mod network;
 
 pub use types::*;
 pub use crypto::*;
@@ -30,3 +31,4 @@ pub use preview::*;
 pub use memory::*;
 pub use cache::*;
 pub use emoji::*;
+pub use network::*;

@@ -465,6 +465,160 @@ pub fn rust_storage_get_all_recent_messages(
 }
 
 #[napi]
+pub fn rust_storage_get_messages_objects(
+    db_path: String,
+    chat_id: String,
+    master_key_hex: String,
+    limit: Option<i64>,
+    offset: Option<i64>,
+) -> Result<Vec<serde_json::Value>> {
+    let cipher = internal_get_cipher(&master_key_hex)?;
+    let conn = open_storage_db(&db_path)?;
+
+    let is_account_2 = chat_id.starts_with("account_2:::");
+    let is_account_1 = chat_id.starts_with("account_1:::");
+    let order_dir = if limit.is_some() { "DESC" } else { "ASC" };
+
+    let mut sql = if is_account_2 {
+        format!("SELECT id, message_data FROM messages WHERE chat_id = ?1 ORDER BY created_at {}", order_dir)
+    } else {
+        format!("SELECT id, message_data FROM messages WHERE chat_id IN (?1, ?2) ORDER BY created_at {}", order_dir)
+    };
+
+    if let Some(l) = limit {
+        sql.push_str(&format!(" LIMIT {}", l.max(0)));
+    }
+    if let Some(o) = offset {
+        sql.push_str(&format!(" OFFSET {}", o.max(0)));
+    }
+
+    let mut stmt = conn
+        .prepare(&sql)
+        .map_err(|e| Error::new(Status::GenericFailure, format!("Prepare failed: {}", e)))?;
+
+    let p1 = chat_id.clone();
+    let p2 = if is_account_1 {
+        chat_id.replace("account_1:::", "")
+    } else {
+        format!("account_1:::{}", chat_id)
+    };
+
+    let mut raw_rows = Vec::new();
+    if is_account_2 {
+        let rows = stmt
+            .query_map(params![p1], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+            .map_err(|e| Error::new(Status::GenericFailure, format!("Query failed: {}", e)))?;
+        for r in rows {
+            if let Ok(pair) = r {
+                raw_rows.push(pair);
+            }
+        }
+    } else {
+        let rows = stmt
+            .query_map(params![p1, p2], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+            .map_err(|e| Error::new(Status::GenericFailure, format!("Query failed: {}", e)))?;
+        for r in rows {
+            if let Ok(pair) = r {
+                raw_rows.push(pair);
+            }
+        }
+    }
+
+    if limit.is_some() {
+        raw_rows.reverse();
+    }
+
+    let mut seen_ids = HashSet::new();
+    let mut results = Vec::with_capacity(raw_rows.len());
+
+    for (id, enc_b64) in raw_rows {
+        let clean_id = id.trim_start_matches("account_1:::").trim_start_matches("account_2:::").to_string();
+        if !seen_ids.insert(clean_id) {
+            continue;
+        }
+        if let Ok(enc_bytes) = BASE64_STANDARD.decode(enc_b64.trim()) {
+            if let Ok(dec_bytes) = internal_decrypt_data(&enc_bytes, &cipher) {
+                if let Ok(mut val) = serde_json::from_slice::<serde_json::Value>(&dec_bytes) {
+                    sanitize_message_value(&mut val);
+                    results.push(val);
+                }
+            }
+        }
+    }
+
+    Ok(results)
+}
+
+#[napi]
+pub fn rust_storage_get_all_recent_messages_objects(
+    db_path: String,
+    scope_prefix: Option<String>,
+    limit_per_chat: i64,
+    master_key_hex: String,
+) -> Result<serde_json::Value> {
+    let cipher = internal_get_cipher(&master_key_hex)?;
+    let conn = open_storage_db(&db_path)?;
+
+    let is_account_2 = scope_prefix.as_deref() == Some("account_2");
+    let sql = if is_account_2 {
+        "SELECT id, chat_id, message_data, created_at FROM messages WHERE chat_id LIKE 'account_2:::%' ORDER BY created_at ASC"
+    } else {
+        "SELECT id, chat_id, message_data, created_at FROM messages WHERE chat_id LIKE 'account_1:::%' OR chat_id NOT LIKE 'account_%:::%' ORDER BY created_at ASC"
+    };
+
+    let mut stmt = conn
+        .prepare(sql)
+        .map_err(|e| Error::new(Status::GenericFailure, format!("Prepare failed: {}", e)))?;
+
+    let rows = stmt
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        })
+        .map_err(|e| Error::new(Status::GenericFailure, format!("Query failed: {}", e)))?;
+
+    let mut seen_ids = HashSet::new();
+    let mut map: std::collections::HashMap<String, Vec<serde_json::Value>> = std::collections::HashMap::new();
+
+    for row in rows {
+        if let Ok((id, chat_id, enc_b64)) = row {
+            let clean_id = id.trim_start_matches("account_1:::").trim_start_matches("account_2:::").to_string();
+            if !seen_ids.insert(clean_id) {
+                continue;
+            }
+            if let Ok(enc_bytes) = BASE64_STANDARD.decode(enc_b64.trim()) {
+                if let Ok(dec_bytes) = internal_decrypt_data(&enc_bytes, &cipher) {
+                    if let Ok(mut val) = serde_json::from_slice::<serde_json::Value>(&dec_bytes) {
+                        sanitize_message_value(&mut val);
+                        let mut raw_chat_id = chat_id;
+                        if raw_chat_id.starts_with("account_1:::") {
+                            raw_chat_id = raw_chat_id.replacen("account_1:::", "", 1);
+                        } else if raw_chat_id.starts_with("account_2:::") {
+                            raw_chat_id = raw_chat_id.replacen("account_2:::", "", 1);
+                        }
+                        map.entry(raw_chat_id).or_default().push(val);
+                    }
+                }
+            }
+        }
+    }
+
+    let limit = if limit_per_chat > 0 { limit_per_chat as usize } else { 30 };
+    for list in map.values_mut() {
+        if list.len() > limit {
+            let start = list.len() - limit;
+            *list = list[start..].to_vec();
+        }
+    }
+
+    serde_json::to_value(&map)
+        .map_err(|e| Error::new(Status::GenericFailure, format!("JSON value convert failed: {}", e)))
+}
+
+#[napi]
 pub fn rust_storage_delete_messages(db_path: String, chat_id: String) -> Result<bool> {
     let conn = open_storage_db(&db_path)?;
     let is_account_2 = chat_id.starts_with("account_2:::");

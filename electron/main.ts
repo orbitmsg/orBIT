@@ -1974,6 +1974,154 @@ ipcMain.handle('native:decrypt-file-stream', async (_event, sourcePath: string, 
   return false;
 });
 
+ipcMain.handle('native:strip-exif', async (_event, dataBuffer: Uint8Array | ArrayBuffer, mime?: string) => {
+  if (nativeModule && typeof nativeModule.rustStripExifBuffer === 'function') {
+    try {
+      const buf = Buffer.isBuffer(dataBuffer) ? dataBuffer : Buffer.from(dataBuffer as any);
+      return nativeModule.rustStripExifBuffer(buf, mime || null);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+});
+
+ipcMain.handle('native:prepare-image-file', async (_event, params: {
+  sourcePath: string;
+  destPath?: string;
+  maxWidth?: number;
+  maxHeight?: number;
+  quality?: number;
+  format?: string;
+  encryptionKeyHex?: string;
+  includeBlur?: boolean;
+}) => {
+  if (nativeModule && typeof nativeModule.rustPrepareImageFile === 'function') {
+    try {
+      const targetPath = params.destPath && params.destPath.trim()
+        ? params.destPath
+        : path.join(os.tmpdir(), `orbita_prep_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.dat`);
+      return nativeModule.rustPrepareImageFile(
+        params.sourcePath,
+        targetPath,
+        params.maxWidth ?? null,
+        params.maxHeight ?? null,
+        params.quality ?? null,
+        params.format ?? null,
+        params.encryptionKeyHex ?? null,
+        params.includeBlur ?? true
+      );
+    } catch {
+      return null;
+    }
+  }
+  return null;
+});
+
+ipcMain.handle('native:download-decrypt-media', async (_event, params: {
+  url: string;
+  decryptionKeyHex?: string;
+  cacheKey?: string;
+  mimeType?: string;
+  chatId?: string;
+  messageId?: string;
+  destPath?: string;
+  timeoutMs?: number;
+}) => {
+  if (nativeModule && typeof nativeModule.rustDownloadAndDecryptMedia === 'function') {
+    try {
+      const masterKey = getMasterKey();
+      const targetPath = params.destPath && params.destPath.trim()
+        ? params.destPath
+        : path.join(os.tmpdir(), `orbita_media_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.bin`);
+      return await nativeModule.rustDownloadAndDecryptMedia(
+        params.url,
+        params.decryptionKeyHex ?? null,
+        targetPath,
+        getMediaDbPath(),
+        configuredMediaDir,
+        params.cacheKey ?? null,
+        params.mimeType ?? null,
+        params.chatId ?? null,
+        params.messageId ?? null,
+        masterKey ? masterKey.toString('hex') : null,
+        params.timeoutMs ?? null
+      );
+    } catch {
+      return null;
+    }
+  }
+  return null;
+});
+
+ipcMain.handle('orbita:rustDenoiseAudioFrame', async (_event, samples: Float32Array, sessionId?: string, strength?: number) => {
+  if (nativeModule && typeof nativeModule.rustDenoiseAudioFrame === 'function') {
+    try {
+      const arr = samples instanceof Float32Array ? samples : new Float32Array(samples);
+      return nativeModule.rustDenoiseAudioFrame(arr, sessionId ?? null, strength ?? null);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+});
+
+ipcMain.handle('orbita:rustDenoisePcm16', async (_event, pcmData: Uint8Array | ArrayBuffer, strength?: number) => {
+  if (nativeModule && typeof nativeModule.rustDenoisePcm16Buffer === 'function') {
+    try {
+      const buf = Buffer.isBuffer(pcmData) ? pcmData : Buffer.from(pcmData as any);
+      return nativeModule.rustDenoisePcm16Buffer(buf, strength ?? null);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+});
+
+ipcMain.handle('orbita:rustResetAudioDenoiser', async (_event, sessionId?: string) => {
+  if (nativeModule && typeof nativeModule.rustResetAudioDenoiser === 'function') {
+    try {
+      return nativeModule.rustResetAudioDenoiser(sessionId ?? null);
+    } catch {
+      return false;
+    }
+  }
+  return false;
+});
+
+ipcMain.handle('network:probe-gateways', async (_event, urls: string[], timeoutMs?: number) => {
+  if (nativeModule && typeof nativeModule.rustProbeGateways === 'function') {
+    try {
+      return await nativeModule.rustProbeGateways(urls, timeoutMs ?? null);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+});
+
+ipcMain.handle('network:download-file', async (_event, url: string, destPath: string, timeoutMs?: number, maxRetries?: number) => {
+  if (nativeModule && typeof nativeModule.rustDownloadFileResumable === 'function') {
+    try {
+      return await nativeModule.rustDownloadFileResumable(url, destPath, timeoutMs ?? null, maxRetries ?? null);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+});
+
+ipcMain.handle('network:upload-multipart', async (_event, url: string, filePath: string, fieldsJson: string, fileFieldName?: string, timeoutMs?: number) => {
+  if (nativeModule && typeof nativeModule.rustUploadMultipartFile === 'function') {
+    try {
+      return await nativeModule.rustUploadMultipartFile(url, filePath, fieldsJson, fileFieldName ?? null, timeoutMs ?? null);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+});
+
 ipcMain.handle('orbita:rustReadFileFast', async (_event, filePath: string) => {
   try {
     if (!filePath || typeof filePath !== 'string') return null;

@@ -579,6 +579,62 @@ contextBridge.exposeInMainWorld('orbita', {
     ipcRenderer.invoke('orbita:rustEncryptMessage', key, plaintext, nonce, associatedData),
   rustDecryptMessage: (key: Uint8Array, ciphertext: Uint8Array, nonce: Uint8Array, tag: Uint8Array, associatedData?: Uint8Array) =>
     ipcRenderer.invoke('orbita:rustDecryptMessage', key, ciphertext, nonce, tag, associatedData),
+  rustRatchetInitSymmetric: (rootKeyHex: string, ourDHPrivateHex: string, ourDHPublicHex: string, theirDHPublicHex: string) =>
+    ipcRenderer.invoke('orbita:rustRatchetInitSymmetric', rootKeyHex, ourDHPrivateHex, ourDHPublicHex, theirDHPublicHex),
+  rustRatchetEncrypt: (stateJson: string, plaintext: string, associatedData?: Uint8Array) =>
+    ipcRenderer.invoke('orbita:rustRatchetEncrypt', stateJson, plaintext, associatedData),
+  rustRatchetDecryptBatch: (
+    stateJson: string,
+    items: Array<{ ciphertext: string; index: number; dhPublicKey: string; prevChainCount?: number; associatedData?: Uint8Array }>
+  ) => ipcRenderer.invoke('orbita:rustRatchetDecryptBatch', stateJson, items),
+  rustX3dhInitiatorSecret: (
+    ourIdentityPrivHex: string,
+    ourEphemeralPrivHex: string,
+    theirIdentityPubHex: string,
+    theirSignedPrekeyPubHex: string,
+    theirOneTimePrekeyPubHex?: string
+  ) => ipcRenderer.invoke('orbita:rustX3dhInitiatorSecret', ourIdentityPrivHex, ourEphemeralPrivHex, theirIdentityPubHex, theirSignedPrekeyPubHex, theirOneTimePrekeyPubHex),
+  rustX3dhResponderSecret: (
+    ourIdentityPrivHex: string,
+    ourSignedPrekeyPrivHex: string,
+    theirIdentityPubHex: string,
+    theirEphemeralPubHex: string,
+    ourOneTimePrekeyPrivHex?: string
+  ) => ipcRenderer.invoke('orbita:rustX3dhResponderSecret', ourIdentityPrivHex, ourSignedPrekeyPrivHex, theirIdentityPubHex, theirEphemeralPubHex, ourOneTimePrekeyPrivHex),
+  rustStripExif: (data: Uint8Array | ArrayBuffer, mime?: string) =>
+    ipcRenderer.invoke('native:strip-exif', data, mime),
+  rustPrepareImageFile: (params: {
+    sourcePath: string;
+    destPath?: string;
+    maxWidth?: number;
+    maxHeight?: number;
+    quality?: number;
+    format?: string;
+    encryptionKeyHex?: string;
+    includeBlur?: boolean;
+  }) => ipcRenderer.invoke('native:prepare-image-file', params),
+  rustDownloadAndDecryptMedia: (params: {
+    url: string;
+    decryptionKeyHex?: string;
+    cacheKey?: string;
+    mimeType?: string;
+    chatId?: string;
+    messageId?: string;
+    destPath?: string;
+    timeoutMs?: number;
+  }) => ipcRenderer.invoke('native:download-decrypt-media', params),
+  rustDenoiseAudioFrame: (samples: Float32Array, sessionId?: string, strength?: number) =>
+    ipcRenderer.invoke('orbita:rustDenoiseAudioFrame', samples, sessionId, strength),
+  rustDenoisePcm16: (pcmData: Uint8Array | ArrayBuffer, strength?: number) =>
+    ipcRenderer.invoke('orbita:rustDenoisePcm16', pcmData, strength),
+  rustResetAudioDenoiser: (sessionId?: string) =>
+    ipcRenderer.invoke('orbita:rustResetAudioDenoiser', sessionId),
+  rustProbeGateways: (urls: string[], timeoutMs?: number) =>
+    ipcRenderer.invoke('network:probe-gateways', urls, timeoutMs),
+  rustDownloadFileResumable: (url: string, destPath: string, timeoutMs?: number, maxRetries?: number) =>
+    ipcRenderer.invoke('network:download-file', url, destPath, timeoutMs, maxRetries),
+  rustUploadMultipartFile: (url: string, filePath: string, fieldsJson: string, fileFieldName?: string, timeoutMs?: number) =>
+    ipcRenderer.invoke('network:upload-multipart', url, filePath, fieldsJson, fileFieldName, timeoutMs),
   rustProcessAudioWaveform: (data: Uint8Array | ArrayBuffer, numBars: number) =>
     ipcRenderer.invoke('orbita:rustProcessAudioWaveform', data, numBars),
   rustResizeImage: (data: Uint8Array | ArrayBuffer, maxWidth: number, maxHeight: number, quality?: number) =>

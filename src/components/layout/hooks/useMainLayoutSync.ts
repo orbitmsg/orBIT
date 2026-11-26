@@ -314,6 +314,7 @@ export const useMainLayoutSync = ({
         const deliveredIds: string[] = [];
         const readReceiptsToSend: Array<{ chatId: string; msgId: string }> = [];
         const ratchetStateUpdates = new Map<string, any>();
+        const preDecryptedByRecordId = new Map<string, string | null>();
         const receiptUpdates = new Map<string, { targetIds: Set<string>; targetTime?: number; readAt: number }>();
         const deleteActions: Array<{ chatId: string; messageId: string }> = [];
         const profileCache = new Map<string, any>();
@@ -483,17 +484,48 @@ export const useMainLayoutSync = ({
               continue;
             }
 
-            const ratchet = DoubleRatchet.fromState(activeRatchetState);
-            const decrypted = await ratchet.decrypt(
-              record.ciphertext,
-              record.message_index,
-              record.dh_public_key,
-              record.prev_chain_count ?? undefined,
-            );
+            let decrypted: string | null | undefined = preDecryptedByRecordId.get(record.id);
+            if (decrypted === undefined) {
+              const currentIdx = batch.indexOf(record);
+              const batchForChat = batch
+                .slice(currentIdx)
+                .filter((r) => {
+                  if (processedMessageIds.current.has(r.id) || preDecryptedByRecordId.has(r.id)) return false;
+                  if (r.dh_public_key === 'PRE_HANDSHAKE' || (!r.dh_public_key && r.ciphertext?.startsWith('{'))) return false;
+                  return r.chat_id === record.chat_id || r.chat_id === targetChatId || (r.sender_id && (r.sender_id === chat!.peerCode || r.sender_id === chat!.originalPeerCode));
+                });
+
+              if (batchForChat.length > 1) {
+                const batchRes = await DoubleRatchet.decryptBatchWithState(
+                  activeRatchetState,
+                  batchForChat.map((r) => ({
+                    ciphertext: r.ciphertext,
+                    index: r.message_index,
+                    dhPublicKey: r.dh_public_key,
+                    prevChainCount: r.prev_chain_count ?? undefined,
+                  }))
+                );
+                batchForChat.forEach((r, idx) => {
+                  preDecryptedByRecordId.set(r.id, batchRes.plaintexts[idx] ?? null);
+                });
+                ratchetStateUpdates.set(targetChatId, batchRes.state);
+                decrypted = batchRes.plaintexts[0] ?? null;
+              } else {
+                const ratchet = DoubleRatchet.fromState(activeRatchetState);
+                decrypted = await ratchet.decrypt(
+                  record.ciphertext,
+                  record.message_index,
+                  record.dh_public_key,
+                  record.prev_chain_count ?? undefined,
+                );
+                if (decrypted !== null) {
+                  ratchetStateUpdates.set(targetChatId, ratchet.getState());
+                }
+              }
+            }
             if (decrypted === null) {
               continue;
             }
-            ratchetStateUpdates.set(targetChatId, ratchet.getState());
 
             try {
               messageData = JSON.parse(decrypted);

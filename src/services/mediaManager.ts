@@ -98,6 +98,22 @@ interface QueuedItem {
 }
 
 class MediaManager {
+  private toArrayBuffer(data: string | Uint8Array | ArrayBuffer): ArrayBuffer {
+    if (data instanceof Uint8Array) {
+      return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
+    }
+    if (data instanceof ArrayBuffer) {
+      return data;
+    }
+    if (typeof data === 'string') {
+      const bin = atob(data);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes.buffer as ArrayBuffer;
+    }
+    const raw = data as any;
+    return (raw.buffer || raw) as ArrayBuffer;
+  }
   private memoryCache = new Map<string, DecryptedMedia>();
   public locallySavedUrls = new Set<string>();
   private totalMemorySize = 0;
@@ -500,24 +516,11 @@ class MediaManager {
     if (url) saveTargets.add(url);
     if (originalUrl) saveTargets.add(originalUrl);
 
-    if (diskCache && diskCache.data) {
+      if (diskCache && diskCache.data) {
       for (const target of saveTargets) {
         this.locallySavedUrls.add(target);
       }
-      let rawBytes: ArrayBuffer;
-      if (diskCache.data instanceof Uint8Array) {
-        rawBytes = diskCache.data.buffer.slice(diskCache.data.byteOffset, diskCache.data.byteOffset + diskCache.data.byteLength) as ArrayBuffer;
-      } else if (diskCache.data instanceof ArrayBuffer) {
-        rawBytes = diskCache.data;
-      } else if (typeof diskCache.data === 'string') {
-        const bin = atob(diskCache.data);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        rawBytes = bytes.buffer as ArrayBuffer;
-      } else {
-        const raw = diskCache.data as any;
-        rawBytes = (raw.buffer || raw) as ArrayBuffer;
-      }
+      const rawBytes = this.toArrayBuffer(diskCache.data);
 
       const cachedMime = diskCache.mime || '';
       const isPlaintext = this.isPlaintextMedia(new Uint8Array(rawBytes.slice(0, 16)));
@@ -597,6 +600,36 @@ class MediaManager {
       }
 
       console.log('[MediaManager] Disk cache MISS. Fetching from network:', url);
+      if (
+        typeof window !== 'undefined' &&
+        window.orbita?.rustDownloadAndDecryptMedia &&
+        window.orbita?.mediaGet &&
+        url.startsWith('https://') &&
+        sharedSecret &&
+        sharedSecret.trim()
+      ) {
+        try {
+          const rustDl = await window.orbita.rustDownloadAndDecryptMedia({
+            url,
+            decryptionKeyHex: sharedSecret,
+            cacheKey,
+            mimeType: forcedMime,
+            chatId,
+            messageId,
+          });
+          if (rustDl && rustDl.cached) {
+            const cachedFromDisk = await window.orbita.mediaGet(cacheKey);
+            if (cachedFromDisk && cachedFromDisk.data) {
+              const diskRaw = this.toArrayBuffer(cachedFromDisk.data);
+              const detectedMime = forcedMime || (cachedFromDisk.mime && cachedFromDisk.mime !== 'application/octet-stream' ? cachedFromDisk.mime : this.detectMime(new Uint8Array(diskRaw.slice(0, 16)), fileName));
+              const blob = new Blob([diskRaw], { type: detectedMime });
+              this.locallySavedUrls.add(cacheKey);
+              return this.setDirectDecryptedMedia(url, sharedSecret, blob, detectedMime, chatId, messageId);
+            }
+          }
+        } catch {}
+      }
+
       const mainSignal = this.getAbortSignal(cacheKey);
       let response: Response | null = null;
       let lastFetchErr: any = null;

@@ -210,6 +210,53 @@ declare global {
       rustDerivePublicKey?: (privateKeyHex: string) => Promise<string | null>;
       rustEncryptMessage?: (key: Uint8Array, plaintext: Uint8Array, nonce?: Uint8Array, associatedData?: Uint8Array) => Promise<{ ciphertext: Uint8Array; nonce: Uint8Array; tag: Uint8Array } | null>;
       rustDecryptMessage?: (key: Uint8Array, ciphertext: Uint8Array, nonce: Uint8Array, tag: Uint8Array, associatedData?: Uint8Array) => Promise<Uint8Array | null>;
+      rustRatchetInitSymmetric?: (rootKeyHex: string, ourDHPrivateHex: string, ourDHPublicHex: string, theirDHPublicHex: string) => Promise<string | null>;
+      rustRatchetEncrypt?: (stateJson: string, plaintext: string, associatedData?: Uint8Array) => Promise<{ ciphertext: string; index: number; dhPublicKey: string; prevChainCount: number; stateJson: string } | null>;
+      rustRatchetDecryptBatch?: (
+        stateJson: string,
+        items: Array<{ ciphertext: string; index: number; dhPublicKey: string; prevChainCount?: number; associatedData?: Uint8Array }>
+      ) => Promise<{ plaintexts: Array<string | null>; stateJson: string } | null>;
+      rustX3dhInitiatorSecret?: (
+        ourIdentityPrivHex: string,
+        ourEphemeralPrivHex: string,
+        theirIdentityPubHex: string,
+        theirSignedPrekeyPubHex: string,
+        theirOneTimePrekeyPubHex?: string
+      ) => Promise<string | null>;
+      rustX3dhResponderSecret?: (
+        ourIdentityPrivHex: string,
+        ourSignedPrekeyPrivHex: string,
+        theirIdentityPubHex: string,
+        theirEphemeralPubHex: string,
+        ourOneTimePrekeyPrivHex?: string
+      ) => Promise<string | null>;
+      rustStripExif?: (data: Uint8Array | ArrayBuffer, mime?: string) => Promise<Uint8Array | null>;
+      rustPrepareImageFile?: (params: {
+        sourcePath: string;
+        destPath?: string;
+        maxWidth?: number;
+        maxHeight?: number;
+        quality?: number;
+        format?: string;
+        encryptionKeyHex?: string;
+        includeBlur?: boolean;
+      }) => Promise<{ outputPath: string; width: number; height: number; mime: string; size: number; blurPreview?: string; encrypted: boolean } | null>;
+      rustDownloadAndDecryptMedia?: (params: {
+        url: string;
+        decryptionKeyHex?: string;
+        cacheKey?: string;
+        mimeType?: string;
+        chatId?: string;
+        messageId?: string;
+        destPath?: string;
+        timeoutMs?: number;
+      }) => Promise<{ localPath: string; fileSize: number; mimeType: string; cached: boolean } | null>;
+      rustDenoiseAudioFrame?: (samples: Float32Array, sessionId?: string, strength?: number) => Promise<Float32Array | null>;
+      rustDenoisePcm16?: (pcmData: Uint8Array | ArrayBuffer, strength?: number) => Promise<Uint8Array | null>;
+      rustResetAudioDenoiser?: (sessionId?: string) => Promise<boolean>;
+      rustProbeGateways?: (urls: string[], timeoutMs?: number) => Promise<Array<{ url: string; ok: boolean; status: number; latencyMs: number }> | null>;
+      rustDownloadFileResumable?: (url: string, destPath: string, timeoutMs?: number, maxRetries?: number) => Promise<{ path: string; bytes: number; status: number; resumed: boolean } | null>;
+      rustUploadMultipartFile?: (url: string, filePath: string, fieldsJson: string, fileFieldName?: string, timeoutMs?: number) => Promise<{ status: number; body: string } | null>;
       rustProcessAudioWaveform?: (data: Uint8Array | ArrayBuffer, numBars: number) => Promise<number[] | null>;
       rustResizeImage?: (data: Uint8Array | ArrayBuffer, maxWidth: number, maxHeight: number, quality?: number) => Promise<Uint8Array | null>;
       rustFastTextSearch?: (haystack: string[], query: string) => Promise<number[] | null>;

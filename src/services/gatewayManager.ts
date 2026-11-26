@@ -102,6 +102,37 @@ class GatewayManager {
       }).catch(() => {});
     };
 
+    if (typeof window !== 'undefined' && window.orbita?.rustProbeGateways && this.gateways.length > 0) {
+      try {
+        const probes = await window.orbita.rustProbeGateways(
+          this.gateways.map((g) => g.url),
+          timeoutMs
+        );
+        if (Array.isArray(probes) && probes.length > 0) {
+          const now = Date.now();
+          let bestHealthy: GatewayEndpoint | null = null;
+          for (const g of this.gateways) {
+            const normUrl = g.url.replace(/\/+$/, '');
+            const match = probes.find((p) => p.url === normUrl);
+            if (match) {
+              g.lastChecked = now;
+              g.status = match.ok ? 'healthy' : 'unhealthy';
+              g.ping = match.ok ? match.latencyMs : null;
+              if (match.ok && (!bestHealthy || (match.latencyMs < (bestHealthy.ping ?? Infinity)))) {
+                bestHealthy = g;
+              }
+            }
+          }
+          if (bestHealthy) {
+            this.activeGatewayId = bestHealthy.id;
+            notifyReachable();
+            return true;
+          }
+          return false;
+        }
+      } catch {}
+    }
+
     const active = this.getActiveGateway();
     try {
       const res = await networkManager.safeFetch(`${active.url.replace(/\/+$/, '')}/health`, { method: 'GET' }, timeoutMs, 0);

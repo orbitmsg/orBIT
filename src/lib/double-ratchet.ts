@@ -293,10 +293,46 @@ export class DoubleRatchet {
     dhPublicKey: string;
     prevChainCount: number;
   }> {
+    if (typeof window !== 'undefined' && window.orbita?.rustRatchetEncrypt) {
+      try {
+        const res = await window.orbita.rustRatchetEncrypt(
+          JSON.stringify(this.state),
+          plaintext,
+          associatedData.length > 0 ? associatedData : undefined
+        );
+        if (res && res.stateJson) {
+          this.state = JSON.parse(res.stateJson);
+          return {
+            ciphertext: res.ciphertext,
+            index: res.index,
+            dhPublicKey: res.dhPublicKey,
+            prevChainCount: res.prevChainCount,
+          };
+        }
+      } catch {}
+    }
     return this.encryptWithCipher(plaintext, associatedData, aesGcmEncrypt);
   }
 
   async encryptAsync(plaintext: string, associatedData: Uint8Array = new Uint8Array(0)): Promise<EncryptedMessage> {
+    if (typeof window !== 'undefined' && window.orbita?.rustRatchetEncrypt) {
+      try {
+        const res = await window.orbita.rustRatchetEncrypt(
+          JSON.stringify(this.state),
+          plaintext,
+          associatedData.length > 0 ? associatedData : undefined
+        );
+        if (res && res.stateJson) {
+          this.state = JSON.parse(res.stateJson);
+          return {
+            ciphertext: res.ciphertext,
+            index: res.index,
+            dhPublicKey: res.dhPublicKey,
+            prevChainCount: res.prevChainCount,
+          };
+        }
+      } catch {}
+    }
     return this.encryptWithCipher(plaintext, associatedData, (key, data, ad) =>
       rustEncryptAesGcm(key, data, undefined, ad),
     );
@@ -385,6 +421,21 @@ export class DoubleRatchet {
     prevChainCount?: number,
     associatedData: Uint8Array = new Uint8Array(0)
   ): Promise<string | null> {
+    if (typeof window !== 'undefined' && window.orbita?.rustRatchetDecryptBatch) {
+      try {
+        const res = await window.orbita.rustRatchetDecryptBatch(JSON.stringify(this.state), [{
+          ciphertext: combinedHex,
+          index,
+          dhPublicKey: dhPublicKeyHex,
+          prevChainCount,
+          associatedData: associatedData.length > 0 ? associatedData : undefined,
+        }]);
+        if (res && res.stateJson && Array.isArray(res.plaintexts)) {
+          this.state = JSON.parse(res.stateJson);
+          return res.plaintexts[0] ?? null;
+        }
+      } catch {}
+    }
     return this.decryptWithCipher(combinedHex, index, dhPublicKeyHex, prevChainCount, associatedData, aesGcmDecrypt);
   }
 
@@ -395,6 +446,21 @@ export class DoubleRatchet {
     prevChainCount?: number,
     associatedData: Uint8Array = new Uint8Array(0)
   ): Promise<string | null> {
+    if (typeof window !== 'undefined' && window.orbita?.rustRatchetDecryptBatch) {
+      try {
+        const res = await window.orbita.rustRatchetDecryptBatch(JSON.stringify(this.state), [{
+          ciphertext: combinedHex,
+          index,
+          dhPublicKey: dhPublicKeyHex,
+          prevChainCount,
+          associatedData: associatedData.length > 0 ? associatedData : undefined,
+        }]);
+        if (res && res.stateJson && Array.isArray(res.plaintexts)) {
+          this.state = JSON.parse(res.stateJson);
+          return res.plaintexts[0] ?? null;
+        }
+      } catch {}
+    }
     return this.decryptWithCipher(
       combinedHex,
       index,
@@ -403,6 +469,49 @@ export class DoubleRatchet {
       associatedData,
       (key, nonce, ciphertext, tag, ad) => rustDecryptAesGcm(key, ciphertext, nonce, tag, ad),
     );
+  }
+
+  static async decryptBatchWithState(
+    state: RatchetState,
+    items: Array<{
+      ciphertext: string;
+      index: number;
+      dhPublicKey: string;
+      prevChainCount?: number;
+      associatedData?: Uint8Array;
+    }>
+  ): Promise<{ plaintexts: Array<string | null>; state: RatchetState }> {
+    if (items.length === 0) {
+      return { plaintexts: [], state };
+    }
+    if (typeof window !== 'undefined' && window.orbita?.rustRatchetDecryptBatch) {
+      try {
+        const res = await window.orbita.rustRatchetDecryptBatch(JSON.stringify(state), items);
+        if (res && res.stateJson && Array.isArray(res.plaintexts)) {
+          return {
+            plaintexts: res.plaintexts,
+            state: JSON.parse(res.stateJson),
+          };
+        }
+      } catch {}
+    }
+    const ratchet = DoubleRatchet.fromState(state);
+    const plaintexts: Array<string | null> = [];
+    for (const item of items) {
+      plaintexts.push(
+        await ratchet.decrypt(
+          item.ciphertext,
+          item.index,
+          item.dhPublicKey,
+          item.prevChainCount,
+          item.associatedData
+        )
+      );
+    }
+    return {
+      plaintexts,
+      state: ratchet.getState(),
+    };
   }
 
   private cleanSkippedKeys(): void {

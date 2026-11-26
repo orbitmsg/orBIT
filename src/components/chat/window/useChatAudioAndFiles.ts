@@ -4,7 +4,7 @@ import { useUploadProgressStore } from '../../../store/useUploadProgressStore';
 import { useAuthStore } from '../../../store/useAuthStore';
 import { ensureValidUuid } from '../../../lib/crypto';
 import { mediaManager } from '../../../services/mediaManager';
-import { stripExifMetadata } from '../../../lib/exifStripper';
+import { stripExifMetadataAsync } from '../../../lib/exifStripper';
 import { generateEphemeralKey, encryptFile, MAX_FILE_MB, type AudioMetadata } from './chatWindowHelpers';
 import { type AttachedFile } from '../FileAttachmentModal';
 import { useAudioRecorder } from '../../../hooks/useAudioRecorder';
@@ -815,93 +815,133 @@ export const useChatAudioAndFiles = ({
           }
         }
 
-        let fileArrayBuffer: ArrayBuffer | null = null;
-        if (window.orbita?.rustReadFileFast) {
-          try {
-            const binary = await window.orbita.rustReadFileFast(effectiveFilePath);
-            if (binary) {
-              let processBinary = binary;
-              if (!asFile && !isTranscodedTemp && file.fileType === 'photo') {
-                const isUnderThreshold = binary.byteLength <= 1.2 * 1024 * 1024;
-                if (!isUnderThreshold) {
-                  if (window.orbita?.compressImageNative) {
-                    try {
-                      const comp = await window.orbita.compressImageNative(binary, 2048, 2048, 80);
-                      if (comp && comp.data && comp.data.length < binary.length) {
-                        processBinary = comp.data;
-                        if (comp.width && comp.height) {
-                          file.width = comp.width;
-                          file.height = comp.height;
-                        }
-                      }
-                    } catch (e) {
-                      console.warn('[Rust] Image compressImageNative failed, falling back:', e);
-                    }
-                  } else if (window.orbita?.rustResizeImage) {
-                    try {
-                      const resized = await window.orbita.rustResizeImage(binary, 1920, 1920, 80);
-                      if (resized && resized.length < binary.length) processBinary = resized;
-                    } catch (e) {
-                      console.warn('[Rust] Image resize failed, falling back to original:', e);
-                    }
-                  }
-                }
-              }
-              fileArrayBuffer = (processBinary.buffer as ArrayBuffer).slice(
-                processBinary.byteOffset,
-                processBinary.byteOffset + processBinary.byteLength
-              );
-            }
-          } catch (e) {
-            console.warn('[ChatWindow] rustReadFileFast error, falling back:', e);
-          }
-        }
-
-        if (!fileArrayBuffer && (window.orbita as any)?.readFileAsArrayBuffer) {
-          try {
-            fileArrayBuffer = await (window.orbita as any).readFileAsArrayBuffer(effectiveFilePath);
-          } catch {}
-        }
-
-        if (!fileArrayBuffer && window.orbita?.readFileAsDataURL) {
-          try {
-            const dataUrl = await window.orbita.readFileAsDataURL(effectiveFilePath);
-            if (dataUrl) {
-              const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
-              const binaryStr = atob(base64);
-              fileArrayBuffer = new ArrayBuffer(binaryStr.length);
-              const view = new Uint8Array(fileArrayBuffer);
-              for (let j = 0; j < binaryStr.length; j++) view[j] = binaryStr.charCodeAt(j);
-            }
-          } catch (e) {
-            console.warn('[ChatWindow] readFileAsDataURL fallback error:', e);
-          }
-        }
-
-        if (isTranscodedTemp && effectiveFilePath) {
-          window.orbita?.deleteTempFile?.(effectiveFilePath);
-        }
-
-        if (!fileArrayBuffer) {
-          console.error('[ChatWindow:Upload] Failed to read file bytes into ArrayBuffer:', effectiveFilePath);
-          return null;
-        }
-
-        const cleanedBuffer = stripExifMetadata(fileArrayBuffer, isTranscodedTemp ? 'video' : (file.fileType || file.name));
         let fileKey: string | undefined = undefined;
         let tempPath: string | null = null;
-        let uploadTotalBytes = cleanedBuffer.byteLength;
+        let cleanedBuffer: ArrayBuffer | null = null;
+        let uploadTotalBytes = 0;
         const isPublic = isChannel || isBotChat;
         const ext = isTranscodedTemp ? 'mp4' : (file.name?.match(/\.([^.]+)$/) || [])[1]?.toLowerCase();
 
-        if (isPublic) {
-          tempPath = await window.orbita?.writeTempFile(new Uint8Array(cleanedBuffer), ext);
-        } else {
-          fileKey = generateEphemeralKey();
-          const encryptedBlob = await encryptFile(cleanedBuffer, fileKey);
-          const encryptedAb = await encryptedBlob.arrayBuffer();
-          uploadTotalBytes = encryptedAb.byteLength;
-          tempPath = await window.orbita?.writeTempFile(new Uint8Array(encryptedAb), undefined);
+        if (!asFile && !isTranscodedTemp && file.fileType === 'photo' && effectiveFilePath && window.orbita?.rustPrepareImageFile) {
+          try {
+            if (!isPublic) {
+              fileKey = generateEphemeralKey();
+            }
+            const shouldCompress = (file.sizeMb || 0) > 1.2;
+            const prepImg = await window.orbita.rustPrepareImageFile({
+              sourcePath: effectiveFilePath,
+              maxWidth: shouldCompress ? 2048 : undefined,
+              maxHeight: shouldCompress ? 2048 : undefined,
+              quality: shouldCompress ? 80 : undefined,
+              encryptionKeyHex: isPublic ? undefined : fileKey,
+              includeBlur: !file.blurPreview,
+            });
+            if (prepImg && prepImg.outputPath) {
+              tempPath = prepImg.outputPath;
+              uploadTotalBytes = prepImg.size;
+              if (prepImg.width && prepImg.height) {
+                file.width = prepImg.width;
+                file.height = prepImg.height;
+              }
+              if (prepImg.blurPreview && !file.blurPreview) {
+                file.blurPreview = prepImg.blurPreview;
+              }
+            } else {
+              fileKey = undefined;
+            }
+          } catch {
+            fileKey = undefined;
+            tempPath = null;
+          }
+        }
+
+        if (!tempPath) {
+          let fileArrayBuffer: ArrayBuffer | null = null;
+          if (window.orbita?.rustReadFileFast) {
+            try {
+              const binary = await window.orbita.rustReadFileFast(effectiveFilePath);
+              if (binary) {
+                let processBinary = binary;
+                if (!asFile && !isTranscodedTemp && file.fileType === 'photo') {
+                  const isUnderThreshold = binary.byteLength <= 1.2 * 1024 * 1024;
+                  if (!isUnderThreshold) {
+                    if (window.orbita?.compressImageNative) {
+                      try {
+                        const comp = await window.orbita.compressImageNative(binary, 2048, 2048, 80);
+                        if (comp && comp.data && comp.data.length < binary.length) {
+                          processBinary = comp.data;
+                          if (comp.width && comp.height) {
+                            file.width = comp.width;
+                            file.height = comp.height;
+                          }
+                        }
+                      } catch (e) {
+                        console.warn('[Rust] Image compressImageNative failed, falling back:', e);
+                      }
+                    } else if (window.orbita?.rustResizeImage) {
+                      try {
+                        const resized = await window.orbita.rustResizeImage(binary, 1920, 1920, 80);
+                        if (resized && resized.length < binary.length) processBinary = resized;
+                      } catch (e) {
+                        console.warn('[Rust] Image resize failed, falling back to original:', e);
+                      }
+                    }
+                  }
+                }
+                fileArrayBuffer = (processBinary.buffer as ArrayBuffer).slice(
+                  processBinary.byteOffset,
+                  processBinary.byteOffset + processBinary.byteLength
+                );
+              }
+            } catch (e) {
+              console.warn('[ChatWindow] rustReadFileFast error, falling back:', e);
+            }
+          }
+
+          if (!fileArrayBuffer && (window.orbita as any)?.readFileAsArrayBuffer) {
+            try {
+              fileArrayBuffer = await (window.orbita as any).readFileAsArrayBuffer(effectiveFilePath);
+            } catch {}
+          }
+
+          if (!fileArrayBuffer && window.orbita?.readFileAsDataURL) {
+            try {
+              const dataUrl = await window.orbita.readFileAsDataURL(effectiveFilePath);
+              if (dataUrl) {
+                const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+                const binaryStr = atob(base64);
+                fileArrayBuffer = new ArrayBuffer(binaryStr.length);
+                const view = new Uint8Array(fileArrayBuffer);
+                for (let j = 0; j < binaryStr.length; j++) view[j] = binaryStr.charCodeAt(j);
+              }
+            } catch (e) {
+              console.warn('[ChatWindow] readFileAsDataURL fallback error:', e);
+            }
+          }
+
+          if (isTranscodedTemp && effectiveFilePath) {
+            window.orbita?.deleteTempFile?.(effectiveFilePath);
+          }
+
+          if (!fileArrayBuffer) {
+            console.error('[ChatWindow:Upload] Failed to read file bytes into ArrayBuffer:', effectiveFilePath);
+            return null;
+          }
+
+          cleanedBuffer = await stripExifMetadataAsync(fileArrayBuffer, isTranscodedTemp ? 'video' : (file.fileType || file.name));
+          uploadTotalBytes = cleanedBuffer.byteLength;
+
+          if (isPublic) {
+            tempPath = await window.orbita?.writeTempFile(new Uint8Array(cleanedBuffer), ext);
+          } else {
+            fileKey = generateEphemeralKey();
+            const encryptedBlob = await encryptFile(cleanedBuffer, fileKey);
+            const encryptedAb = await encryptedBlob.arrayBuffer();
+            uploadTotalBytes = encryptedAb.byteLength;
+            tempPath = await window.orbita?.writeTempFile(new Uint8Array(encryptedAb), undefined);
+          }
+        } else if (isTranscodedTemp && effectiveFilePath) {
+          window.orbita?.deleteTempFile?.(effectiveFilePath);
         }
 
         if (!tempPath) {
@@ -952,11 +992,13 @@ export const useChatAudioAndFiles = ({
         const finalName = (finalType === 'gif' && isTranscodedTemp)
           ? file.name.replace(/\.gif$/i, '.mp4')
           : file.name;
-        const localBlob = new Blob([cleanedBuffer], { type: itemMime });
-        mediaManager.setDirectDecryptedMedia(result.secure_url, fileKey || '', localBlob, itemMime, activeChatId);
-        if (file.filePath) {
-          mediaManager.setDirectDecryptedMedia(file.filePath, fileKey || '', localBlob, itemMime, activeChatId);
-          mediaManager.setDirectDecryptedMedia(file.filePath, '', localBlob, itemMime, activeChatId);
+        if (cleanedBuffer) {
+          const localBlob = new Blob([cleanedBuffer], { type: itemMime });
+          mediaManager.setDirectDecryptedMedia(result.secure_url, fileKey || '', localBlob, itemMime, activeChatId);
+          if (file.filePath) {
+            mediaManager.setDirectDecryptedMedia(file.filePath, fileKey || '', localBlob, itemMime, activeChatId);
+            mediaManager.setDirectDecryptedMedia(file.filePath, '', localBlob, itemMime, activeChatId);
+          }
         }
 
         return {
@@ -966,7 +1008,7 @@ export const useChatAudioAndFiles = ({
           name: finalName,
           mime: itemMime,
           audioMetadata: file.audioMetadata,
-          size: uploadTotalBytes || cleanedBuffer.byteLength || (file.sizeMb ? Math.round(file.sizeMb * 1024 * 1024) : file.audioMetadata?.size),
+          size: uploadTotalBytes || cleanedBuffer?.byteLength || (file.sizeMb ? Math.round(file.sizeMb * 1024 * 1024) : file.audioMetadata?.size),
           width: file.width,
           height: file.height,
           duration: file.duration || file.audioMetadata?.duration,

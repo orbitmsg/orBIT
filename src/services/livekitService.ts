@@ -15,6 +15,7 @@ import { EventEmitter } from 'events';
 import { useChatStore } from '../store/useChatStore';
 import { useDevicePermissionStore } from '../store/useDevicePermissionStore';
 import type { NoiseSuppressionMode } from './neuralAudioProcessor';
+import { createRustDenoisedAudioTrack, type DenoisedTrackHandle } from './rustAudioDenoiserService';
 
 export type CallStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
@@ -387,6 +388,15 @@ class LiveKitService extends EventEmitter {
   public async setE2EEKey(_secret: string): Promise<void> {}
 
   private currentRoomId = 0;
+  private rustDenoiserHandle: DenoisedTrackHandle | null = null;
+  private rawMicTrack: MediaStreamTrack | null = null;
+
+  private cleanupRustDenoiser(): void {
+    if (this.rustDenoiserHandle) {
+      this.rustDenoiserHandle.cleanup();
+      this.rustDenoiserHandle = null;
+    }
+  }
 
   private async cleanupRoom(): Promise<void> {
     const roomToDisconnect = this.room;
@@ -415,6 +425,9 @@ class LiveKitService extends EventEmitter {
         oldScreenShareTrack.stop();
       } catch {}
     }
+
+    this.cleanupRustDenoiser();
+    this.rawMicTrack = null;
 
     if (oldAudioTrack) {
       try { await oldAudioTrack.stop(); } catch {}
@@ -565,9 +578,32 @@ class LiveKitService extends EventEmitter {
     }
 
     if (this.localAudioTrack && this.localAudioTrack.mediaStreamTrack) {
+      const mode = useChatStore.getState().noiseSuppressionMode || 'standard';
       try {
+        if (mode === 'krisp') {
+          const baseTrack = this.rawMicTrack && this.rawMicTrack.readyState === 'live'
+            ? this.rawMicTrack
+            : this.localAudioTrack.mediaStreamTrack;
+          this.rawMicTrack = baseTrack;
+          this.cleanupRustDenoiser();
+          const handle = createRustDenoisedAudioTrack(baseTrack, {
+            sessionId: 'livekit-call',
+            strength: 0.82,
+          });
+          if (handle && typeof (this.localAudioTrack as any).replaceTrack === 'function') {
+            this.rustDenoiserHandle = handle;
+            await (this.localAudioTrack as any).replaceTrack(handle.track, false);
+            return;
+          }
+          handle?.cleanup();
+        } else {
+          if (this.rawMicTrack && this.rawMicTrack.readyState === 'live' && typeof (this.localAudioTrack as any).replaceTrack === 'function' && this.rustDenoiserHandle) {
+            await (this.localAudioTrack as any).replaceTrack(this.rawMicTrack, false);
+          }
+          this.cleanupRustDenoiser();
+        }
         await this.localAudioTrack.mediaStreamTrack.applyConstraints({
-          noiseSuppression: true,
+          noiseSuppression: mode !== 'none',
           echoCancellation: true,
           autoGainControl: true,
           channelCount: 1,

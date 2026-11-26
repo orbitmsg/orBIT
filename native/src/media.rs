@@ -535,3 +535,108 @@ pub fn rust_decrypt_file_stream(source_path: String, target_path: String, key_he
 
     Ok(true)
 }
+
+#[napi(object)]
+pub struct RustMediaPipelineResult {
+    pub local_path: String,
+    pub file_size: i64,
+    pub mime_type: String,
+    pub cached: bool,
+}
+
+#[napi]
+pub async fn rust_download_and_decrypt_media(
+    url: String,
+    decryption_key_hex: Option<String>,
+    dest_path: String,
+    db_path: Option<String>,
+    cache_dir: Option<String>,
+    cache_key: Option<String>,
+    mime_type: Option<String>,
+    chat_id: Option<String>,
+    message_id: Option<String>,
+    local_cache_key_hex: Option<String>,
+    timeout_ms: Option<u32>,
+) -> Result<RustMediaPipelineResult> {
+    let parsed = url::Url::parse(url.trim())
+        .map_err(|e| Error::new(Status::InvalidArg, format!("Invalid URL: {}", e)))?;
+    if parsed.scheme() != "https" && parsed.scheme() != "http" {
+        return Err(Error::new(Status::InvalidArg, "Unsupported URL scheme"));
+    }
+
+    let tmp_enc = format!("{}.dl.tmp", dest_path);
+    let _dl = crate::network::rust_download_file_resumable(
+        parsed.to_string(),
+        tmp_enc.clone(),
+        timeout_ms,
+        Some(3),
+    )
+    .await?;
+
+    let enc_bytes = tokio::fs::read(&tmp_enc)
+        .await
+        .map_err(|e| Error::new(Status::GenericFailure, format!("Read downloaded temp failed: {}", e)))?;
+
+    let plain_bytes: Vec<u8> = if let Some(key_hex) = decryption_key_hex.filter(|k| !k.trim().is_empty()) {
+        if enc_bytes.len() >= STREAM_HEADER_SIZE && &enc_bytes[0..8] == STREAM_MAGIC {
+            let dec_tmp = format!("{}.dec.tmp", dest_path);
+            let ok = rust_decrypt_file_stream(tmp_enc.clone(), dec_tmp.clone(), key_hex)?;
+            let _ = tokio::fs::remove_file(&tmp_enc).await;
+            if !ok {
+                return Err(Error::new(Status::GenericFailure, "Stream decryption failed"));
+            }
+            let out = tokio::fs::read(&dec_tmp)
+                .await
+                .map_err(|e| Error::new(Status::GenericFailure, format!("Read decrypted temp failed: {}", e)))?;
+            let _ = tokio::fs::remove_file(&dec_tmp).await;
+            out
+        } else {
+            let _ = tokio::fs::remove_file(&tmp_enc).await;
+            let buf = crate::crypto::decrypt_file(enc_bytes.into(), key_hex)?;
+            buf.to_vec()
+        }
+    } else {
+        let _ = tokio::fs::remove_file(&tmp_enc).await;
+        enc_bytes
+    };
+
+    let resolved_mime = mime_type.unwrap_or_else(|| "application/octet-stream".to_string());
+    let plain_len = plain_bytes.len() as i64;
+
+    if let (Some(db), Some(ck), Some(lkey)) = (db_path, cache_key, local_cache_key_hex) {
+        if !db.is_empty() && !ck.is_empty() && !lkey.is_empty() {
+            let saved = crate::cache::manager::save_media_internal(
+                &db,
+                cache_dir.as_deref(),
+                &ck,
+                &plain_bytes,
+                &resolved_mime,
+                chat_id.as_deref(),
+                message_id.as_deref(),
+                &lkey,
+            )?;
+            return Ok(RustMediaPipelineResult {
+                local_path: saved.local_path,
+                file_size: saved.file_size,
+                mime_type: resolved_mime,
+                cached: true,
+            });
+        }
+    }
+
+    if let Some(parent) = Path::new(&dest_path).parent() {
+        if !parent.as_os_str().is_empty() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+    }
+    tokio::fs::write(&dest_path, &plain_bytes)
+        .await
+        .map_err(|e| Error::new(Status::GenericFailure, format!("Write decrypted media failed: {}", e)))?;
+
+    Ok(RustMediaPipelineResult {
+        local_path: dest_path,
+        file_size: plain_len,
+        mime_type: resolved_mime,
+        cached: false,
+    })
+}

@@ -23,6 +23,21 @@ export async function x3dhInitiator(
     }
   }
 
+  if (typeof window !== 'undefined' && window.orbita?.rustX3dhInitiatorSecret) {
+    try {
+      const rustRes = await window.orbita.rustX3dhInitiatorSecret(
+        ourIdentityKey.privateKey,
+        ourEphemeralKey.privateKey,
+        theirIdentityKeyPublic,
+        theirSignedPreKeyPublic,
+        theirOneTimePreKeyPublic
+      );
+      if (rustRes && rustRes.length === 64) {
+        return rustRes;
+      }
+    } catch {}
+  }
+
   const dh1 = x25519SharedKey(hexDecode(ourIdentityKey.privateKey), hexDecode(theirSignedPreKeyPublic));
   const dh2 = x25519SharedKey(hexDecode(ourEphemeralKey.privateKey), hexDecode(theirIdentityKeyPublic));
   const dh3 = x25519SharedKey(hexDecode(ourEphemeralKey.privateKey), hexDecode(theirSignedPreKeyPublic));
@@ -59,6 +74,21 @@ export async function x3dhResponder(
   theirEphemeralKeyPublic: string,
   ourOneTimePreKey?: { publicKey: string; privateKey: string }
 ): Promise<string> {
+  if (typeof window !== 'undefined' && window.orbita?.rustX3dhResponderSecret) {
+    try {
+      const rustRes = await window.orbita.rustX3dhResponderSecret(
+        ourIdentityKey.privateKey,
+        ourSignedPreKey.privateKey,
+        theirIdentityKeyPublic,
+        theirEphemeralKeyPublic,
+        ourOneTimePreKey?.privateKey
+      );
+      if (rustRes && rustRes.length === 64) {
+        return rustRes;
+      }
+    } catch {}
+  }
+
   // Compute DH outputs
   const dh1 = x25519SharedKey(hexDecode(ourSignedPreKey.privateKey), hexDecode(theirIdentityKeyPublic));
   const dh2 = x25519SharedKey(hexDecode(ourIdentityKey.privateKey), hexDecode(theirEphemeralKeyPublic));

@@ -152,4 +152,111 @@ export function registerRustCryptoIpcHandlers(getNativeModule: () => any): void 
     }
     return null;
   });
+
+  ipcMain.handle('orbita:rustRatchetInitSymmetric', async (_event, rootKeyHex: string, ourDHPrivateHex: string, ourDHPublicHex: string, theirDHPublicHex: string) => {
+    const nativeModule = getNativeModule();
+    if (nativeModule && nativeModule.rustRatchetInitSymmetric) {
+      try {
+        return nativeModule.rustRatchetInitSymmetric(rootKeyHex, ourDHPrivateHex, ourDHPublicHex, theirDHPublicHex);
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
+
+  ipcMain.handle('orbita:rustRatchetEncrypt', async (_event, stateJson: string, plaintext: string, associatedData?: Uint8Array) => {
+    const nativeModule = getNativeModule();
+    if (nativeModule && nativeModule.rustRatchetEncrypt) {
+      try {
+        return nativeModule.rustRatchetEncrypt(
+          stateJson,
+          plaintext,
+          associatedData ? Buffer.from(associatedData) : null
+        );
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
+
+  ipcMain.handle('orbita:rustRatchetDecryptBatch', async (
+    _event,
+    stateJson: string,
+    items: Array<{
+      ciphertext: string;
+      index: number;
+      dhPublicKey: string;
+      prevChainCount?: number;
+      associatedData?: Uint8Array;
+    }>
+  ) => {
+    const nativeModule = getNativeModule();
+    if (nativeModule && nativeModule.rustRatchetDecryptBatch) {
+      try {
+        const mapped = items.map((it) => ({
+          ciphertext: it.ciphertext,
+          index: it.index,
+          dhPublicKey: it.dhPublicKey,
+          prevChainCount: it.prevChainCount ?? null,
+          associatedData: it.associatedData ? Buffer.from(it.associatedData) : null,
+        }));
+        return nativeModule.rustRatchetDecryptBatch(stateJson, mapped);
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
+
+  ipcMain.handle('orbita:rustX3dhInitiatorSecret', async (
+    _event,
+    ourIdentityPrivHex: string,
+    ourEphemeralPrivHex: string,
+    theirIdentityPubHex: string,
+    theirSignedPrekeyPubHex: string,
+    theirOneTimePrekeyPubHex?: string
+  ) => {
+    const nativeModule = getNativeModule();
+    if (nativeModule && nativeModule.rustX3dhInitiatorSecret) {
+      try {
+        return nativeModule.rustX3dhInitiatorSecret(
+          ourIdentityPrivHex,
+          ourEphemeralPrivHex,
+          theirIdentityPubHex,
+          theirSignedPrekeyPubHex,
+          theirOneTimePrekeyPubHex || null
+        );
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
+
+  ipcMain.handle('orbita:rustX3dhResponderSecret', async (
+    _event,
+    ourIdentityPrivHex: string,
+    ourSignedPrekeyPrivHex: string,
+    theirIdentityPubHex: string,
+    theirEphemeralPubHex: string,
+    ourOneTimePrekeyPrivHex?: string
+  ) => {
+    const nativeModule = getNativeModule();
+    if (nativeModule && nativeModule.rustX3dhResponderSecret) {
+      try {
+        return nativeModule.rustX3dhResponderSecret(
+          ourIdentityPrivHex,
+          ourSignedPrekeyPrivHex,
+          theirIdentityPubHex,
+          theirEphemeralPubHex,
+          ourOneTimePrekeyPrivHex || null
+        );
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
 }

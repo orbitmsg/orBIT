@@ -471,6 +471,20 @@ export function getMessages(chatId: string, limit?: number, offset?: number): Pr
     return Promise.resolve([]);
   }
   const nativeModule = getNativeModuleRef();
+  if (nativeModule && nativeModule.rustStorageGetMessagesObjects) {
+    try {
+      const items: any[] = nativeModule.rustStorageGetMessagesObjects(
+        getAppDbPath(),
+        chatId,
+        masterKey.toString('hex'),
+        limit !== undefined ? limit : null,
+        offset !== undefined ? offset : null
+      );
+      if (Array.isArray(items)) {
+        return Promise.resolve(items);
+      }
+    } catch {}
+  }
   if (nativeModule && nativeModule.rustStorageGetMessages) {
     try {
       const jsonList: string[] = nativeModule.rustStorageGetMessages(
@@ -634,6 +648,19 @@ export function getAllRecentMessages(scopePrefix?: string, limitPerChat: number 
     return Promise.resolve({});
   }
   const nativeModule = getNativeModuleRef();
+  if (nativeModule && nativeModule.rustStorageGetAllRecentMessagesObjects) {
+    try {
+      const result = nativeModule.rustStorageGetAllRecentMessagesObjects(
+        getAppDbPath(),
+        scopePrefix || null,
+        limitPerChat,
+        masterKey.toString('hex')
+      );
+      if (result && typeof result === 'object') {
+        return Promise.resolve(result);
+      }
+    } catch {}
+  }
   if (nativeModule && nativeModule.rustStorageGetAllRecentMessages) {
     try {
       const jsonStr: string = nativeModule.rustStorageGetAllRecentMessages(

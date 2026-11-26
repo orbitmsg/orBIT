@@ -121,3 +121,15 @@ export function stripExifMetadata(buffer: ArrayBuffer, mimeOrName?: string): Arr
     return buffer;
   }
 }
+
+export async function stripExifMetadataAsync(buffer: ArrayBuffer, mimeOrName?: string): Promise<ArrayBuffer> {
+  if (typeof window !== 'undefined' && window.orbita?.rustStripExif) {
+    try {
+      const stripped = await window.orbita.rustStripExif(buffer, mimeOrName);
+      if (stripped && stripped.byteLength > 0) {
+        return stripped.buffer.slice(stripped.byteOffset, stripped.byteOffset + stripped.byteLength) as ArrayBuffer;
+      }
+    } catch {}
+  }
+  return stripExifMetadata(buffer, mimeOrName);
+}

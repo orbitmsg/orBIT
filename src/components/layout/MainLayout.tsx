@@ -41,7 +41,7 @@ const lazyRetry = <T,>(fn: () => Promise<T>, retries = 2, interval = 500): Promi
 };
 
 const SettingsScreen = lazy(() => lazyRetry(() => import('../chat/SettingsScreen')).then(m => ({ default: m.SettingsScreen })));
-import { ProfileScreen } from '../chat/ProfileScreen';
+const ProfileScreen = lazy(() => lazyRetry(() => import('../chat/ProfileScreen')).then(m => ({ default: m.ProfileScreen })));
 import { MainLayoutModals } from './MainLayoutModals';
 import { useAccountStore } from '../../services/accountManager';
 import { ChatListItem } from './sidebar/ChatListItems';
@@ -54,8 +54,8 @@ import { usePrivateChatSubscriptions } from './hooks/usePrivateChatSubscriptions
 import { useHandshakeListeners } from './hooks/useHandshakeListeners';
 import { useMainLayoutSync } from './hooks/useMainLayoutSync';
 import { useConnectRequestHandler } from './hooks/useConnectRequestHandler';
-import { CreateLobbyModal } from '../lobby/CreateLobbyModal';
-import { ExploreLobbiesView } from '../lobby/ExploreLobbiesView';
+const CreateLobbyModal = lazy(() => lazyRetry(() => import('../lobby/CreateLobbyModal')).then(m => ({ default: m.CreateLobbyModal })));
+const ExploreLobbiesView = lazy(() => lazyRetry(() => import('../lobby/ExploreLobbiesView')).then(m => ({ default: m.ExploreLobbiesView })));
 import { TelegramWallpaperLayer } from '../common/TelegramWallpaperLayer';
 
 interface ChatContextMenu {
@@ -1386,7 +1386,9 @@ export const MainLayout = () => {
               <div className="flex flex-col flex-1 min-h-0 relative">
                 <div className="relative flex flex-col flex-1 min-h-0">
                   {currentView === 'explore' ? (
-                    <ExploreLobbiesView />
+                    <Suspense fallback={null}>
+                      <ExploreLobbiesView />
+                    </Suspense>
                   ) : activeChatId && chats.some(c => c.id === activeChatId) ? (
                     <ChatWindow
                       isMobileView={isMobileView}
@@ -1441,13 +1443,15 @@ export const MainLayout = () => {
                       isolation: 'isolate',
                     }}
                   >
-                    <ProfileScreen
-                      chatId={activeProfileChatId}
-                      isDocked={true}
-                      onClose={() => setActiveProfileChatId(null)}
-                      isMobileView={false}
-                      onLinkClick={handleProfileLinkClick}
-                    />
+                    <Suspense fallback={null}>
+                      <ProfileScreen
+                        chatId={activeProfileChatId}
+                        isDocked={true}
+                        onClose={() => setActiveProfileChatId(null)}
+                        isMobileView={false}
+                        onLinkClick={handleProfileLinkClick}
+                      />
+                    </Suspense>
                   </div>
                 </motion.aside>
               )}
@@ -1458,12 +1462,14 @@ export const MainLayout = () => {
 
         <AnimatePresence>
           {isMobileView && activeProfileChatId && (
-            <ProfileScreen
-              chatId={activeProfileChatId}
-              onClose={() => setActiveProfileChatId(null)}
-              isMobileView={isMobileView}
-              onLinkClick={handleProfileLinkClick}
-            />
+            <Suspense fallback={null}>
+              <ProfileScreen
+                chatId={activeProfileChatId}
+                onClose={() => setActiveProfileChatId(null)}
+                isMobileView={isMobileView}
+                onLinkClick={handleProfileLinkClick}
+              />
+            </Suspense>
           )}
         </AnimatePresence>
         <AnimatePresence>
@@ -1484,10 +1490,14 @@ export const MainLayout = () => {
             </motion.div>
           )}
         </AnimatePresence>
-        <CreateLobbyModal
-          isOpen={isCreateLobbyOpen}
-          onClose={() => setIsCreateLobbyOpen(false)}
-        />
+        {isCreateLobbyOpen && (
+          <Suspense fallback={null}>
+            <CreateLobbyModal
+              isOpen={isCreateLobbyOpen}
+              onClose={() => setIsCreateLobbyOpen(false)}
+            />
+          </Suspense>
+        )}
 
         <MainLayoutModals
           groupInviteUrl={groupInviteUrl}

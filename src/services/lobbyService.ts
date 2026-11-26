@@ -106,7 +106,14 @@ export class LobbyService {
   private client: SupabaseClient;
 
   constructor() {
-    this.client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    this.client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+        storageKey: 'orbita-lobby-auth',
+      },
+    });
   }
 
   private generateSharedSecret(): string {

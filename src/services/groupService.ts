@@ -45,7 +45,12 @@ const GROUPS_SUPABASE_KEY = 'sb_publishable_x6OPhg68nS-xBcPn4K47NQ_2nSS4Kfu';
 
 class GroupService {
   private supabase = createClient(GROUPS_SUPABASE_URL, GROUPS_SUPABASE_KEY, {
-    auth: { persistSession: false },
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      storageKey: 'orbita-groups-auth',
+    },
   });
 
   private getWorkerUrl(): string {

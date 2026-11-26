@@ -1843,21 +1843,18 @@ class SupabaseService {
 
   subscribeToDevelopers(onChange: (codes: string[]) => void): () => void {
     if (!this.client) return () => {};
-
-    const channel = this.client
-      .channel('realtime:developers')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'developers' },
-        async () => {
-          const codes = await this.getDeveloperCodes();
-          onChange(codes);
-        }
-      )
-      .subscribe();
+    let disposed = false;
+    const timer = setInterval(async () => {
+      if (disposed) return;
+      const codes = await this.getDeveloperCodes().catch(() => null);
+      if (!disposed && codes) {
+        onChange(codes);
+      }
+    }, 5 * 60 * 1000);
 
     return () => {
-      this.client?.removeChannel(channel);
+      disposed = true;
+      clearInterval(timer);
     };
   }
 

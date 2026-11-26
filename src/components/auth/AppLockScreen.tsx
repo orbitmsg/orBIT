@@ -70,6 +70,14 @@ const LockMonkey: React.FC<{ isCovering: boolean; isPeeking: boolean }> = ({
       } as any,
     });
     anim.setSubframe(false);
+    anim.addEventListener('DOMLoaded', () => {
+      try {
+        anim.resize();
+      } catch {}
+    });
+    try {
+      anim.resize();
+    } catch {}
     animRef.current = anim;
     activeKindRef.current = kind;
     return true;
@@ -163,14 +171,14 @@ const LockMonkey: React.FC<{ isCovering: boolean; isPeeking: boolean }> = ({
           src={MONKEY_PREVIEW_URL}
           alt=""
           aria-hidden="true"
-          className="w-full h-full object-contain pointer-events-none select-none"
+          className="absolute inset-0 w-full h-full object-contain pointer-events-none select-none"
           draggable={false}
         />
       )}
       <div
         ref={containerRef}
         className="w-full h-full"
-        style={{ display: loaded ? 'block' : 'none' }}
+        style={{ opacity: loaded ? 1 : 0 }}
       />
     </div>
   );
@@ -186,7 +194,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
+  const [hasError, setHasError] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUsbMode, setIsUsbMode] = useState(false);
   const [usbError, setUsbError] = useState('');
@@ -230,7 +238,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
     if (!password || isSubmitting) return;
 
     setIsSubmitting(true);
-    setErrorMsg('');
+    setHasError(false);
 
     const isValid = await securityService.verifyPassword(password);
     setIsSubmitting(false);
@@ -238,7 +246,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
     if (isValid) {
       onUnlocked();
     } else {
-      setErrorMsg(t('appLock.wrong_password', 'Неверный пароль. Попробуйте еще раз.'));
+      setHasError(true);
       setPassword('');
       inputRef.current?.focus();
     }
@@ -247,7 +255,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   const handleWindowsHello = async () => {
     if (!isHelloAvailable || isSubmitting) return;
     setIsSubmitting(true);
-    setErrorMsg('');
+    setHasError(false);
     try {
       if (typeof window !== 'undefined' && (window as any).orbita?.verifyWindowsHello) {
         const res = await (window as any).orbita.verifyWindowsHello(
@@ -257,11 +265,11 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
           onUnlocked();
           return;
         } else if (res?.status && res.status !== 'Canceled') {
-          setErrorMsg(t('appLock.wrong_password', 'Неверный пароль. Попробуйте еще раз.'));
+          setHasError(true);
         }
       }
     } catch {
-      setErrorMsg(t('common.error', 'Ошибка'));
+      setHasError(true);
     } finally {
       setIsSubmitting(false);
     }
@@ -426,7 +434,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
-                    if (errorMsg) setErrorMsg('');
+                    if (hasError) setHasError(false);
                   }}
                   onFocus={() => setIsFocused(true)}
                   onBlur={() => setIsFocused(false)}
@@ -436,7 +444,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                     color: 'var(--text-main, #ffffff)',
                     border: 'none',
                     borderBottom: `2px solid ${
-                      errorMsg
+                      hasError
                         ? '#ef4444'
                         : isFocused
                         ? 'var(--accent-color, #7C3AED)'
@@ -466,16 +474,6 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 )}
               </div>
             </div>
-
-            {errorMsg && (
-              <motion.p
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="text-xs text-red-400 text-center font-medium"
-              >
-                {errorMsg}
-              </motion.p>
-            )}
 
             <button
               type="submit"

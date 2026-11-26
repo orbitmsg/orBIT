@@ -2,6 +2,7 @@ import React, { useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useChatStore } from '../../../store/useChatStore';
 import { SendIcon, MicIcon } from './MessageInputIcons';
+import { TDesktopBlobs } from '../../../utils/tdesktopBlobs';
 
 interface MessageInputVoiceRecorderProps {
   recordingTime: number;
@@ -20,100 +21,45 @@ const formatDurationWithTenths = (totalSeconds: number) => {
   return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')},${tenths}`;
 };
 
-const drawCircularWaveLayer = (
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  baseR: number,
-  amplitude: number,
-  phase: number,
-  seed: number,
-  colorRgb: [number, number, number],
-  alpha: number
-) => {
-  const steps = 64;
-  ctx.beginPath();
-  for (let i = 0; i <= steps; i++) {
-    const theta = (i / steps) * Math.PI * 2;
-    const h1 = Math.sin(theta * 2 + phase * 1.1 + seed) * 0.28;
-    const h2 = Math.cos(theta * 3 - phase * 0.85 + seed * 1.5) * 0.24;
-    const h3 = Math.sin(theta * 5 + phase * 0.65 + seed * 2.3) * 0.16;
-    const h4 = Math.cos(theta * 4 - phase * 0.45 + seed * 0.9) * 0.12;
-    const sum = h1 + h2 + h3 + h4;
-    const norm = Math.max(0, Math.min(1, (sum + 0.80) / 1.60));
-    const elevation = amplitude * (0.45 + 0.55 * norm);
-    const r = baseR + elevation;
-    const x = cx + r * Math.cos(theta);
-    const y = cy + r * Math.sin(theta);
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
+const RECORD_BLOB_MAX_LEVEL = 65;
+const RECORD_BLOB_ALPHA = 76 / 255;
+const RECORD_BLOB_MAX_SPEED = 5.0;
+const RECORD_BLOB_LEVEL_DURATION = 100 + 500 * 0.33;
+const RECORD_BLOBS_SCALE_ENTER_DURATION = 250;
+const RECORD_MAIN_BLOB_MIN_RADIUS = 19;
+const RECORD_MAIN_BLOB_MAX_RADIUS = 29;
+const RECORD_CANVAS_SIZE = 120;
 
-  const [r, g, b] = colorRgb;
-  const maxR = baseR + amplitude + 3;
-  const grad = ctx.createRadialGradient(cx, cy, Math.max(0, baseR * 0.65), cx, cy, maxR);
-  grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${alpha})`);
-  grad.addColorStop(0.62, `rgba(${r}, ${g}, ${b}, ${alpha * 0.78})`);
-  grad.addColorStop(0.92, `rgba(${r}, ${g}, ${b}, ${alpha * 0.22})`);
-  grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
-  ctx.fillStyle = grad;
-  ctx.fill();
-};
+const createRecordBlobs = () =>
+  new TDesktopBlobs(
+    [
+      {
+        segmentsCount: 9,
+        minScale: 0.605229,
+        minRadius: 34,
+        maxRadius: 42,
+        speedScale: 1,
+        alpha: RECORD_BLOB_ALPHA,
+        maxSpeed: RECORD_BLOB_MAX_SPEED,
+      },
+      {
+        segmentsCount: 12,
+        minScale: 0.553943,
+        minRadius: 37,
+        maxRadius: 46,
+        speedScale: 1,
+        alpha: RECORD_BLOB_ALPHA,
+        maxSpeed: RECORD_BLOB_MAX_SPEED,
+      },
+    ],
+    RECORD_BLOB_LEVEL_DURATION,
+    RECORD_BLOB_MAX_LEVEL
+  );
 
-const parseHexColor = (hex: string): [number, number, number] | null => {
-  const clean = hex.replace('#', '').trim();
-  if (clean.length === 6) {
-    const num = parseInt(clean, 16);
-    return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
-  }
-  return null;
-};
-
-const renderCircularWaves = (
-  canvas: HTMLCanvasElement,
-  vol: number,
-  phase: number
-) => {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
-  const targetSize = Math.round(120 * dpr);
-  if (canvas.width !== targetSize || canvas.height !== targetSize) {
-    canvas.width = targetSize;
-    canvas.height = targetSize;
-  }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, 120, 120);
-
-  const cx = 60;
-  const cy = 60;
-
-  let rgb: [number, number, number] = [124, 58, 237];
-  if (typeof document !== 'undefined') {
-      const val = getComputedStyle(document.documentElement).getPropertyValue('--accent-color').trim();
-      const parsed = parseHexColor(val);
-      if (parsed) rgb = parsed;
-  }
-  const [r, g, b] = rgb;
-
-  const pulse = Math.sin(phase * 0.6) * 1.0;
-  const baseR = 17;
-  const dynamicExpansion = vol * 16;
-
-  const rOuter = baseR + 3.0 + dynamicExpansion * 0.85 + pulse * 1.2;
-  const ampOuter = 6.0 + dynamicExpansion * 0.70;
-
-  const rMid = baseR + 1.5 + dynamicExpansion * 0.60 + pulse * 0.8;
-  const ampMid = 4.5 + dynamicExpansion * 0.50;
-
-  const rCore = baseR + dynamicExpansion * 0.35 + pulse * 0.5;
-  const ampCore = 3.0 + dynamicExpansion * 0.30;
-
-  drawCircularWaveLayer(ctx, cx, cy, rOuter, ampOuter, phase * 0.65, 0, [r, g, b], 0.20 + vol * 0.15);
-  drawCircularWaveLayer(ctx, cx, cy, rMid, ampMid, -phase * 0.50 + 1.7, 2.1, [Math.min(255, r + 15), Math.min(255, g + 15), Math.min(255, b + 15)], 0.38 + vol * 0.22);
-  drawCircularWaveLayer(ctx, cx, cy, rCore, ampCore, phase * 0.85 + 3.2, 4.3, [Math.min(255, r + 30), Math.min(255, g + 30), Math.min(255, b + 30)], 0.65 + vol * 0.25);
+const resolveRecordBlobColor = (): string => {
+  if (typeof document === 'undefined') return '#7C3AED';
+  const val = getComputedStyle(document.documentElement).getPropertyValue('--accent-color').trim();
+  return val || '#7C3AED';
 };
 
 export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps> = ({
@@ -127,35 +73,88 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
   const { t } = useTranslation();
   const chatElementAnimations = useChatStore((state) => state.chatElementAnimations);
   const waveCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const wavePhaseRef = useRef(0);
-  const smoothedVolRef = useRef(0.04);
+  const recordBlobsRef = useRef<TDesktopBlobs | null>(null);
+  const blobsLastUpdateRef = useRef<number>(0);
+  const startedAtRef = useRef<number>(0);
   const ampRef = useRef(recordingAmplitude);
 
   useEffect(() => {
     ampRef.current = recordingAmplitude;
+    recordBlobsRef.current?.setLevel(recordingAmplitude || 0);
   }, [recordingAmplitude]);
 
   useEffect(() => {
+    const canvas = waveCanvasRef.current;
     if (chatElementAnimations === false) {
-      if (waveCanvasRef.current) {
-        const ctx = waveCanvasRef.current.getContext('2d');
-        if (ctx) ctx.clearRect(0, 0, waveCanvasRef.current.width, waveCanvasRef.current.height);
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+          const targetSize = Math.round(RECORD_CANVAS_SIZE * dpr);
+          if (canvas.width !== targetSize || canvas.height !== targetSize) {
+            canvas.width = targetSize;
+            canvas.height = targetSize;
+          }
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, RECORD_CANVAS_SIZE, RECORD_CANVAS_SIZE);
+          ctx.fillStyle = resolveRecordBlobColor();
+          ctx.beginPath();
+          ctx.arc(RECORD_CANVAS_SIZE / 2, RECORD_CANVAS_SIZE / 2, RECORD_MAIN_BLOB_MIN_RADIUS, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       return;
     }
 
+    if (!recordBlobsRef.current) {
+      recordBlobsRef.current = createRecordBlobs();
+    }
+    const blobs = recordBlobsRef.current;
+    blobs.resetLevel();
+    blobs.setLevel(ampRef.current || 0);
+    startedAtRef.current = performance.now();
+    blobsLastUpdateRef.current = startedAtRef.current;
+
     let animId: number | null = null;
 
-    const render = () => {
-      const canvas = waveCanvasRef.current;
-      if (!canvas) return;
+    const render = (now: number) => {
+      const targetCanvas = waveCanvasRef.current;
+      if (!targetCanvas) return;
 
-      const target = Math.max(0.06, Math.min(1, (ampRef.current || 0) / 100));
-      smoothedVolRef.current += (target - smoothedVolRef.current) * 0.18;
-      const vol = smoothedVolRef.current;
+      const dt = blobsLastUpdateRef.current > 0 ? (now - blobsLastUpdateRef.current) : 16;
+      blobsLastUpdateRef.current = now;
+      blobs.updateLevel(dt);
 
-      wavePhaseRef.current += 0.022 + vol * 0.032;
-      renderCircularWaves(canvas, vol, wavePhaseRef.current);
+      const showProgress = Math.min(1, Math.max(0, (now - startedAtRef.current) / RECORD_BLOBS_SCALE_ENTER_DURATION));
+      const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+      const targetSize = Math.round(RECORD_CANVAS_SIZE * dpr);
+      if (targetCanvas.width !== targetSize || targetCanvas.height !== targetSize) {
+        targetCanvas.width = targetSize;
+        targetCanvas.height = targetSize;
+      }
+
+      const ctx = targetCanvas.getContext('2d');
+      if (ctx) {
+        const center = RECORD_CANVAS_SIZE / 2;
+        const fillColor = resolveRecordBlobColor();
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, RECORD_CANVAS_SIZE, RECORD_CANVAS_SIZE);
+
+        blobs.paint(ctx, center, center, fillColor, showProgress);
+
+        const mainRadius = (
+          RECORD_MAIN_BLOB_MIN_RADIUS +
+          (RECORD_MAIN_BLOB_MAX_RADIUS - RECORD_MAIN_BLOB_MIN_RADIUS) * blobs.currentLevel()
+        ) * showProgress;
+
+        ctx.save();
+        ctx.fillStyle = fillColor;
+        ctx.beginPath();
+        ctx.arc(center, center, Math.max(0, mainRadius), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       animId = requestAnimationFrame(render);
     };
@@ -164,6 +163,7 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
 
     return () => {
       if (animId !== null) cancelAnimationFrame(animId);
+      blobs.resetLevel();
       if (waveCanvasRef.current) {
         const ctx = waveCanvasRef.current.getContext('2d');
         if (ctx) ctx.clearRect(0, 0, waveCanvasRef.current.width, waveCanvasRef.current.height);
@@ -365,11 +365,11 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
               width: '38px',
               height: '38px',
               borderRadius: '50%',
-              backgroundColor: 'var(--accent-color, #7C3AED)',
+              backgroundColor: 'transparent',
               color: '#ffffff',
               border: 'none',
               outline: 'none',
-              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.28)',
+              boxShadow: 'none',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',

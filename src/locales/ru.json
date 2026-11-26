@@ -1888,7 +1888,7 @@
     },
     "forward": {
       "title": "Переслать",
-      "forward_to": "Переслать в...",
+      "forward_to": "Переслать в",
       "forward_messages": "Переслать сообщения",
       "forwarded_from": "Переслано от",
       "forwarded_message": "Пересланное сообщение",
@@ -1900,7 +1900,7 @@
       "messages_count_few": "{{count}} сообщения",
       "messages_count_many": "{{count}} сообщений",
       "forwarded_success": "Сообщения пересланы",
-      "search_placeholder": "Поиск чата...",
+      "search_placeholder": "Поиск",
       "no_chats": "Чаты не найдены",
       "notes": "Избранное",
       "current": "текущий",

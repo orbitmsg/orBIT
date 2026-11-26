@@ -1046,8 +1046,8 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                 left: 0,
                 right: 0,
                 bottom: 0,
-                height: statusText ? '110px' : '90px',
-                background: 'linear-gradient(to top, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.66) 35%, rgba(0, 0, 0, 0.28) 68%, rgba(0, 0, 0, 0) 100%)',
+                height: statusText ? '122px' : '100px',
+                background: 'linear-gradient(to top, rgba(0, 0, 0, 0.94) 0%, rgba(0, 0, 0, 0.78) 38%, rgba(0, 0, 0, 0.42) 70%, rgba(0, 0, 0, 0) 100%)',
                 pointerEvents: 'none',
               }}
             />

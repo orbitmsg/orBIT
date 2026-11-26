@@ -170,6 +170,12 @@ export const ChatWindowModals: React.FC<ChatWindowModalsProps> = ({
 }) => {
   const { t } = useTranslation();
 
+  const [forwardMounted, setForwardMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    if (isForwardModalOpen) setForwardMounted(true);
+  }, [isForwardModalOpen]);
+
   return (
     <>
       <Suspense fallback={null}>
@@ -355,7 +361,7 @@ export const ChatWindowModals: React.FC<ChatWindowModalsProps> = ({
         )
       }
 
-      {isForwardModalOpen && (
+      {forwardMounted && (
         <Suspense fallback={null}>
           <ForwardModal
             isOpen={isForwardModalOpen}

@@ -205,8 +205,6 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
     return { text: formatLastSeen(c.lastSeen, t) };
   };
 
-  if (!isOpen) return null;
-
   const selectedCount = selectedIds.length;
   const showComposer = selectedCount >= 2;
   const hasSearch = Boolean(searchQuery.trim());
@@ -215,7 +213,27 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
 
   const content = (
     <AnimatePresence>
-      <div className="weba-forward-modal">
+      {isOpen && (
+      <motion.div
+        key="weba-forward-backdrop"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.2, ease: 'easeInOut' }}
+        className="weba-forward-modal fixed inset-0 z-[500] flex items-center justify-center p-4 select-none"
+        style={{
+          backgroundColor: 'rgba(0, 0, 0, 0.72)',
+        }}
+        onMouseDown={(e) => {
+          backdropMouseDownRef.current = e.target === e.currentTarget;
+        }}
+        onClick={(e) => {
+          if (backdropMouseDownRef.current && e.target === e.currentTarget) {
+            onClose();
+          }
+          backdropMouseDownRef.current = false;
+        }}
+      >
         <style>{`
           @keyframes picker-chip-appear {
             from {
@@ -240,30 +258,11 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
             transition: opacity 0.15s ease;
           }
         `}</style>
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.14 }}
-          className="fixed inset-0 z-[500] flex items-center justify-center p-4 select-none"
-          style={{
-            backgroundColor: 'rgba(0, 0, 0, 0.72)',
-          }}
-          onMouseDown={(e) => {
-            backdropMouseDownRef.current = e.target === e.currentTarget;
-          }}
-          onClick={(e) => {
-            if (backdropMouseDownRef.current && e.target === e.currentTarget) {
-              onClose();
-            }
-            backdropMouseDownRef.current = false;
-          }}
-        >
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
+            initial={{ opacity: 0, y: -16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            transition={{ duration: 0.2, ease: 'easeInOut' }}
             onMouseDown={(e) => {
               backdropMouseDownRef.current = false;
               e.stopPropagation();
@@ -337,7 +336,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                   whiteSpace: 'nowrap',
                 }}
               >
-                {t('forward.forward_to', 'Переслать...')}
+                {t('forward.forward_to', 'Переслать в')}
               </div>
             </div>
 
@@ -357,9 +356,9 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                   flexShrink: 0,
                   gap: '0.5rem',
                   alignItems: 'center',
-                  minHeight: '3rem',
+                  minHeight: '2.375rem',
                   maxHeight: '5.5rem',
-                  padding: '0.375rem 0.625rem',
+                  padding: '0.25rem 0.625rem',
                   borderRadius: '1.5rem',
                   backgroundColor: 'rgba(255, 255, 255, 0.06)',
                   boxShadow: '0 1px 4px rgba(0, 0, 0, 0.08)',
@@ -965,7 +964,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
             </div>
           </motion.div>
         </motion.div>
-      </div>
+      )}
     </AnimatePresence>
   );
 

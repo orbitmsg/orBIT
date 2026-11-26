@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, Component, ReactNode } from 'react';
+import { useState, useEffect, useRef, Component, ReactNode } from 'react';
 import { ThemeProvider, CssBaseline } from '@mui/material';
 import { AnimatePresence, motion } from 'framer-motion';
 import md3Theme, { applyThemeToRoot, resolveThemeVars } from './theme';
@@ -457,52 +457,124 @@ function App() {
   const tgThemePresetId = useChatStore((state) => state.tgThemePresetId);
   const increaseContrast = useChatStore((state) => state.increaseContrast);
 
-  const lockAppearanceSnapshot = useMemo(() => {
+  const [resolvedSnapshot, setResolvedSnapshot] = useState<any>(() => {
     try {
       const raw = localStorage.getItem('orbita_lock_appearance');
-      return raw ? JSON.parse(raw) : null;
+      if (raw) return JSON.parse(raw);
+      const chatRaw = localStorage.getItem('orbita-chat-storage');
+      if (chatRaw) {
+        const parsed = JSON.parse(chatRaw);
+        if (parsed?.state) {
+          const st = parsed.state;
+          return {
+            currentTheme: st.currentTheme,
+            chatColor: st.chatColor,
+            themeTintId: st.themeTintId,
+            tgThemePresetId: st.tgThemePresetId,
+            increaseContrast: st.increaseContrast,
+            chatBackground: st.chatBackground,
+          };
+        }
+      }
+      return null;
     } catch {
       return null;
     }
-  }, [isAppLocked, isHydrated]);
+  });
 
   useEffect(() => {
     if (!isHydrated) return;
     try {
       const resolved = resolveThemeVars(currentTheme, chatColor, themeTintId, tgThemePresetId, increaseContrast);
-      localStorage.setItem(
-        'orbita_lock_appearance',
-        JSON.stringify({
-          currentTheme,
-          chatColor,
-          themeTintId,
-          tgThemePresetId,
-          increaseContrast,
-          chatBackground,
-          vars: resolved.vars,
-        })
-      );
+      const snapshot = {
+        currentTheme,
+        chatColor,
+        themeTintId,
+        tgThemePresetId,
+        increaseContrast,
+        chatBackground,
+        vars: resolved.vars,
+      };
+      setResolvedSnapshot(snapshot);
+      const serialized = JSON.stringify(snapshot);
+      localStorage.setItem('orbita_lock_appearance', serialized);
+      sqliteStorage.set('orbita_lock_appearance', serialized).catch(() => {});
     } catch {}
   }, [isHydrated, currentTheme, chatColor, themeTintId, tgThemePresetId, increaseContrast, chatBackground]);
 
   useEffect(() => {
-    if (!isAppLocked || isHydrated) return;
-    if (lockAppearanceSnapshot?.vars) {
-      const root = document.documentElement;
-      Object.entries(lockAppearanceSnapshot.vars).forEach(([k, v]) => {
-        if (typeof v === 'string') root.style.setProperty(k, v);
-      });
-    } else if (window.orbita?.getCurrentTheme) {
-      window.orbita.getCurrentTheme().then((res: any) => {
-        if (res?.themeVars && typeof res.themeVars === 'object') {
-          const root = document.documentElement;
-          Object.entries(res.themeVars).forEach(([k, v]) => {
-            if (typeof v === 'string') root.style.setProperty(k, v);
-          });
-        }
-      }).catch(() => {});
+    if (isHydrated) return;
+    let active = true;
+    const applySnapshotAppearance = (snap: any) => {
+      if (!snap || !active) return;
+      if (snap.currentTheme || snap.chatColor || snap.tgThemePresetId) {
+        applyThemeToRoot(
+          snap.currentTheme || 'night',
+          snap.chatColor || '#8774E1',
+          snap.themeTintId,
+          snap.tgThemePresetId || '',
+          Boolean(snap.increaseContrast)
+        );
+      } else if (snap.vars && typeof snap.vars === 'object') {
+        const root = document.documentElement;
+        Object.entries(snap.vars).forEach(([k, v]) => {
+          if (typeof v === 'string') root.style.setProperty(k, v);
+        });
+      }
+    };
+
+    if (resolvedSnapshot) {
+      applySnapshotAppearance(resolvedSnapshot);
     }
-  }, [isAppLocked, isHydrated, lockAppearanceSnapshot]);
+
+    (async () => {
+      try {
+        const rawLock = await sqliteStorage.get('orbita_lock_appearance');
+        if (rawLock && active) {
+          const parsed = JSON.parse(rawLock);
+          setResolvedSnapshot(parsed);
+          applySnapshotAppearance(parsed);
+          return;
+        }
+      } catch {}
+
+      try {
+        const rawChat = await sqliteStorage.get('orbita-chat-storage');
+        if (rawChat && active) {
+          const parsed = JSON.parse(rawChat);
+          const st = parsed?.state || parsed;
+          if (st && (st.currentTheme || st.chatBackground || st.chatColor || st.tgThemePresetId)) {
+            const snap = {
+              currentTheme: st.currentTheme,
+              chatColor: st.chatColor,
+              themeTintId: st.themeTintId,
+              tgThemePresetId: st.tgThemePresetId,
+              increaseContrast: st.increaseContrast,
+              chatBackground: st.chatBackground,
+            };
+            setResolvedSnapshot(snap);
+            applySnapshotAppearance(snap);
+            return;
+          }
+        }
+      } catch {}
+
+      if (window.orbita?.getCurrentTheme && active) {
+        try {
+          const res: any = await window.orbita.getCurrentTheme();
+          if (res?.themeVars && active) {
+            const snap = { currentTheme: res.themeId || 'night', vars: res.themeVars };
+            setResolvedSnapshot((prev: any) => prev || snap);
+            applySnapshotAppearance(snap);
+          }
+        } catch {}
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [isHydrated]);
   const timeFormat = useChatStore((state) => state.timeFormat);
   const f11FullscreenEnabled = useChatStore((state) => state.f11FullscreenEnabled);
   const maskDataOnScreenshot = useChatStore((state) => state.maskDataOnScreenshot);
@@ -549,13 +621,14 @@ function App() {
   }, [timeFormat]);
 
   useEffect(() => {
+    if (!isHydrated) return;
     if (typeof window !== 'undefined' && window.orbita?.setThemeForElectron) {
       try {
         const resolved = resolveThemeVars(currentTheme, chatColor, themeTintId, tgThemePresetId, increaseContrast);
         window.orbita.setThemeForElectron(resolved.resolvedMode, resolved.vars);
       } catch (err) {}
     }
-  }, [currentTheme, chatColor, themeTintId, tgThemePresetId, increaseContrast]);
+  }, [isHydrated, currentTheme, chatColor, themeTintId, tgThemePresetId, increaseContrast]);
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -669,8 +742,9 @@ function App() {
   }, [setLanguage, i18n, language, isHydrated]);
 
   useEffect(() => {
+    if (!isHydrated) return;
     applyThemeToRoot(currentTheme, chatColor, themeTintId, tgThemePresetId, increaseContrast);
-  }, [currentTheme, chatColor, themeTintId, tgThemePresetId, increaseContrast]);
+  }, [isHydrated, currentTheme, chatColor, themeTintId, tgThemePresetId, increaseContrast]);
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -837,9 +911,9 @@ function App() {
           {isAppLocked && (
             <AppLockScreen
               onUnlocked={handleUnlockApp}
-              overrideBackground={lockAppearanceSnapshot?.chatBackground}
-              overrideThemePresetId={lockAppearanceSnapshot?.tgThemePresetId}
-              overrideTheme={lockAppearanceSnapshot?.currentTheme}
+              overrideBackground={resolvedSnapshot?.chatBackground ?? null}
+              overrideThemePresetId={resolvedSnapshot?.tgThemePresetId ?? ''}
+              overrideTheme={resolvedSnapshot?.currentTheme}
             />
           )}
         </div>
@@ -861,9 +935,9 @@ function App() {
         {isAppLocked && (
           <AppLockScreen
             onUnlocked={handleUnlockApp}
-            overrideBackground={isHydrated ? chatBackground : lockAppearanceSnapshot?.chatBackground}
-            overrideThemePresetId={isHydrated ? tgThemePresetId : lockAppearanceSnapshot?.tgThemePresetId}
-            overrideTheme={isHydrated ? currentTheme : lockAppearanceSnapshot?.currentTheme}
+            overrideBackground={isHydrated ? chatBackground : (resolvedSnapshot?.chatBackground ?? null)}
+            overrideThemePresetId={isHydrated ? tgThemePresetId : (resolvedSnapshot?.tgThemePresetId ?? '')}
+            overrideTheme={isHydrated ? currentTheme : resolvedSnapshot?.currentTheme}
           />
         )}
 

@@ -1703,6 +1703,12 @@ export const useMainLayoutSync = ({
         useConnectionStore.getState().setSyncing(true);
       }
 
+      const syncingSafetyTimer = setTimeout(() => {
+        if (!isDestroyed) {
+          useConnectionStore.getState().setSyncing(false);
+        }
+      }, 4000);
+
       try {
         const navOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
         if (!navOnline) {
@@ -1711,13 +1717,7 @@ export const useMainLayoutSync = ({
           return;
         }
 
-        const fastestGateway = await gatewayManager.selectFastestGateway(force && !useConnectionStore.getState().isServerConnected);
-        const isGatewayHealthy = Boolean(fastestGateway && fastestGateway.status !== 'unhealthy');
-
-        if (isGatewayHealthy) {
-          setIsNetworkOnline(true);
-          useConnectionStore.getState().markServerReachable();
-        }
+        setIsNetworkOnline(true);
 
         const pusher = getPusher();
         if (pusher.connection.state === 'disconnected' || pusher.connection.state === 'unavailable' || pusher.connection.state === 'failed') {
@@ -1735,23 +1735,40 @@ export const useMainLayoutSync = ({
           ablyService.connect(myCode || nickname || '').catch(() => {});
         }
 
-        await loadPendingHandshakesRef.current();
+        if (pusher.connection.state === 'connected' || ablyState === 'connected') {
+          useConnectionStore.getState().markServerReachable();
+        }
+
+        const gatewayPromise = gatewayManager.selectFastestGateway(false).then((gw) => {
+          const healthy = Boolean(gw && gw.status !== 'unhealthy');
+          if (healthy) {
+            setIsNetworkOnline(true);
+            useConnectionStore.getState().markServerReachable();
+          }
+          return healthy;
+        });
+
         await Promise.allSettled([
+          loadPendingHandshakesRef.current(),
           loadPendingMessagesRef.current(),
           loadPendingGroupsRef.current(),
-          reconcileSelfProfileRef.current(),
-          syncOfflineProfilesRef.current(),
+          gatewayPromise,
         ]);
 
-        if (isGatewayHealthy) {
-          useConnectionStore.getState().markServerReachable();
-        } else {
-          await useConnectionStore.getState().evaluateNetworkState(false);
-        }
+        clearTimeout(syncingSafetyTimer);
+        useConnectionStore.getState().setSyncing(false);
+
+        Promise.allSettled([
+          reconcileSelfProfileRef.current(),
+          syncOfflineProfilesRef.current(),
+        ]).catch(() => {});
+
+        await useConnectionStore.getState().evaluateNetworkState(false);
       } catch (err) {
         console.warn('[SyncManager] Sync cycle warning:', err);
         await useConnectionStore.getState().evaluateNetworkState(false);
       } finally {
+        clearTimeout(syncingSafetyTimer);
         isSyncingRef.current = false;
         useConnectionStore.getState().setSyncing(false);
       }

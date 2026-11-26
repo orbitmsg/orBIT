@@ -612,6 +612,13 @@ export const useMainLayoutSync = ({
             continue;
           }
 
+          if (messageData?.type === 'media-listened' && messageData.messageId) {
+            processedMessageIds.current.add(record.id);
+            useChatStore.getState().markVoiceListened(targetChatId, messageData.messageId);
+            deliveredIds.push(record.id);
+            continue;
+          }
+
           if (messageData?.type === 'receipt' || messageData?.type === 'read' || messageData?.receiptType === 'read') {
             processedMessageIds.current.add(record.id);
             const rawIds: unknown[] = messageData.messageIds || [messageData.messageId];
@@ -925,6 +932,13 @@ export const useMainLayoutSync = ({
                   (window as any).orbita.storageAddMessage(record.chat_id, updatedMsg.id, updatedMsg).catch(() => {});
                 }
               }
+              nonDeliveredIds.push(record.id);
+              continue;
+            }
+
+            if (messageData?.type === 'media-listened' && messageData.messageId) {
+              processedMessageIds.current.add(record.id);
+              useChatStore.getState().markVoiceListened(record.chat_id, messageData.messageId);
               nonDeliveredIds.push(record.id);
               continue;
             }
@@ -1419,9 +1433,6 @@ export const useMainLayoutSync = ({
     const PROFILE_TTL = 900000;
 
     for (const chat of privateChats) {
-      if (chat.name && chat.name !== 'Unknown' && chat.avatarUrl) {
-        continue;
-      }
       const lastCheck = lastProfileCheckTimeRef.current.get(chat.id) || 0;
       if (now - lastCheck < PROFILE_TTL) {
         continue;
@@ -1474,6 +1485,7 @@ export const useMainLayoutSync = ({
           bio?: string | null;
           numeric_id?: string | null;
           user_code?: string | null;
+          profile_music?: any;
         }> = [];
 
         if (pub) {
@@ -1516,6 +1528,19 @@ export const useMainLayoutSync = ({
         const nextNumericId = pickBestString((s) => s.numeric_id);
         const nextPeerCode = pickBestString((s) => s.user_code);
 
+        let hasMusicCandidate = false;
+        let bestMusic: any = undefined;
+        let bestMusicTs = -1;
+        for (const src of sources) {
+          if (src.profile_music !== undefined) {
+            if (!hasMusicCandidate || src.ts > bestMusicTs || (src.ts === bestMusicTs && src.profile_music && !bestMusic)) {
+              bestMusic = src.profile_music || null;
+              bestMusicTs = src.ts;
+              hasMusicCandidate = true;
+            }
+          }
+        }
+
         if (nextNick && nextNick !== chat.name) updates.name = nextNick;
         if (nextAvatar && nextAvatar !== chat.avatarUrl) updates.avatarUrl = nextAvatar;
         if (nextBanner && nextBanner !== chat.bannerUrl) updates.bannerUrl = nextBanner;
@@ -1523,6 +1548,9 @@ export const useMainLayoutSync = ({
         if (nextBirthday && nextBirthday !== chat.birthday) updates.birthday = nextBirthday;
         if (nextBio && nextBio !== chat.description) updates.description = nextBio;
         if (nextNumericId && nextNumericId !== chat.numericId) updates.numericId = nextNumericId;
+        if (hasMusicCandidate && JSON.stringify(bestMusic || null) !== JSON.stringify(chat.profileMusic || null)) {
+          updates.profileMusic = bestMusic || null;
+        }
         if (nextPeerCode && (!myCode || nextPeerCode !== myCode) && !chat.peerCode) {
           updates.peerCode = nextPeerCode;
           if (!chat.originalPeerCode) {

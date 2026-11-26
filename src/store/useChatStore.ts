@@ -1062,10 +1062,12 @@ export const useChatStore = create<ChatState>()(
         const messages = state.messagesByChatId[chatId];
         if (!messages) return;
         let updatedAny = false;
+        let updatedMsg: Message | null = null;
         const updated = messages.map((m) => {
           if (m.id === messageId && !m.isListened) {
             updatedAny = true;
-            return { ...m, isListened: true };
+            updatedMsg = { ...m, isListened: true };
+            return updatedMsg;
           }
           return m;
         });
@@ -1076,6 +1078,9 @@ export const useChatStore = create<ChatState>()(
               [chatId]: updated,
             },
           });
+          if (updatedMsg && typeof window !== 'undefined' && (window as any).orbita?.storageAddMessage) {
+            (window as any).orbita.storageAddMessage(chatId, messageId, updatedMsg).catch(() => {});
+          }
         }
       },
       updateMessageStatus: (chatId, messageId, status) => {

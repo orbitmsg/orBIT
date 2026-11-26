@@ -48,13 +48,14 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
       ...chat,
       name: patch.name || chat.name,
       avatarUrl: patch.avatarUrl || chat.avatarUrl,
-      bannerUrl: chat.bannerUrl || patch.bannerUrl,
-      username: chat.username || patch.username,
-      description: chat.description || patch.description,
-      birthday: chat.birthday || patch.birthday,
-      numericId: chat.numericId || patch.numericId,
-      peerCode: chat.peerCode || patch.peerCode,
-      originalPeerCode: chat.originalPeerCode || patch.originalPeerCode,
+      bannerUrl: patch.bannerUrl || chat.bannerUrl,
+      username: patch.username || chat.username,
+      description: patch.description || chat.description,
+      birthday: patch.birthday || chat.birthday,
+      numericId: patch.numericId || chat.numericId,
+      peerCode: patch.peerCode || chat.peerCode,
+      originalPeerCode: patch.originalPeerCode || chat.originalPeerCode,
+      profileMusic: patch.profileMusic !== undefined ? patch.profileMusic : chat.profileMusic,
     };
   }, [chat, fetchedState]);
 
@@ -66,9 +67,8 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
     const resolved = resolveProfileId(chat, chat.id);
     const targetCode = resolved && resolved !== myCode ? resolved : undefined;
 
-    const needsFetch = !chat.description || !chat.birthday || !chat.username;
     const fetchKey = `${chat.id}|${targetCode || ''}|${chat.username || ''}`;
-    if (!needsFetch || completedFetchKeysRef.current.has(fetchKey)) {
+    if (completedFetchKeysRef.current.has(fetchKey)) {
       return;
     }
 
@@ -127,6 +127,20 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
         const nextBio = validUpdate?.bio || pub?.bio || pubByUname?.bio || undefined;
         const nextNumericId = validUpdate?.numeric_id || pub?.numeric_id || pubByUname?.numeric_id || undefined;
 
+        let hasMusicCandidate = false;
+        let nextMusic: any = undefined;
+        let bestMusicTs = -1;
+        for (const src of [validUpdate, pub, pubByUname]) {
+          if (src && src.profile_music !== undefined) {
+            const ts = src.updated_at ? (Date.parse(src.updated_at) || 0) : 0;
+            if (!hasMusicCandidate || ts > bestMusicTs || (ts === bestMusicTs && src.profile_music && !nextMusic)) {
+              nextMusic = src.profile_music || null;
+              bestMusicTs = ts;
+              hasMusicCandidate = true;
+            }
+          }
+        }
+
         const latestChat = useChatStore.getState().chats.find((c) => c.id === chat.id) || chat;
         const chatUpdates: Partial<Chat> = {};
 
@@ -160,6 +174,9 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
         }
         if (nextBanner && nextBanner !== latestChat.bannerUrl) {
           chatUpdates.bannerUrl = nextBanner;
+        }
+        if (hasMusicCandidate && JSON.stringify(nextMusic || null) !== JSON.stringify(latestChat.profileMusic || null)) {
+          chatUpdates.profileMusic = nextMusic || null;
         }
 
         const hasFetchError =

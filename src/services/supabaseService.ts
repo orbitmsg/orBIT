@@ -1443,6 +1443,7 @@ class SupabaseService {
                 username: parsed?.username || data.user.username,
                 bio: parsed?.bio || data.user.bio,
                 birthday: data.user.birthday,
+                profile_music: parsed?.profile_music || data.user.profile_music || null,
                 updated_at: data.user.updated_at,
               };
               networkManager.setCache(cacheKey, profile, 60000);
@@ -1466,7 +1467,7 @@ class SupabaseService {
               .map((r) => this.parseProfileRow(r))
               .filter((r): r is ProfileUpdateRecord => r !== null);
             const merged = this.coalesceProfileRecords(parsedRows);
-            if (merged && (merged.nickname || merged.username || merged.birthday || merged.avatar_url || merged.bio || merged.banner_url)) {
+            if (merged && (merged.nickname || merged.username || merged.birthday || merged.avatar_url || merged.bio || merged.banner_url || merged.profile_music)) {
               const profile: UserDirectoryRecord = {
                 user_code: merged.sender_code || merged.chat_id,
                 numeric_id: merged.numeric_id || null,
@@ -1476,6 +1477,7 @@ class SupabaseService {
                 username: merged.username,
                 bio: merged.bio,
                 birthday: merged.birthday,
+                profile_music: merged.profile_music || null,
                 updated_at: merged.updated_at,
               };
               networkManager.setCache(cacheKey, profile, 60000);

@@ -178,7 +178,7 @@ export const formatVideoDuration = (seconds?: number) => {
 };
 
 export const isVoiceMessage = (msg: Message) => {
-  if (msg.mediaType === 'voice') return true;
+  if (msg.mediaType === 'voice' || msg.mediaType === 'video_note') return true;
   if (
     msg.mime === 'audio/ogg' ||
     msg.mime === 'audio/opus' ||
@@ -192,6 +192,7 @@ export const isVoiceMessage = (msg: Message) => {
   if (
     msg.mediaName &&
     (/^voice_.*\.(ogg|opus|webm|mp3|wav|m4a)$/i.test(msg.mediaName) ||
+      /^video_note_/i.test(msg.mediaName) ||
       /\.ogg$/i.test(msg.mediaName) ||
       /\.opus$/i.test(msg.mediaName) ||
       /^voice_/i.test(msg.mediaName))
@@ -201,6 +202,7 @@ export const isVoiceMessage = (msg: Message) => {
   if (
     msg.text &&
     (/^\[Audio\]\s+voice_/i.test(msg.text) ||
+      /^\[VideoNote\]/i.test(msg.text) ||
       /^voice_\d+\.ogg/i.test(msg.text.trim()) ||
       /\.ogg(\?.*)?$/i.test(msg.text.trim()) ||
       /^\[Audio\]\s+\S+\.ogg/i.test(msg.text))

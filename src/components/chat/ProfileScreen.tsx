@@ -456,8 +456,21 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
         let updateUsername: string | undefined = undefined;
         let updateBirthday: string | undefined = undefined;
         let updateBio: string | undefined = undefined;
+        let updateMusic = chat.profileMusic;
+        let hasMusicResult = false;
+        let bestMusicTs = -1;
         let pubNumericId: string | null | undefined = undefined;
         let pubByUnameUserCode: string | undefined = undefined;
+
+        const considerMusic = (musicVal: any, updatedAt?: string | null) => {
+          if (musicVal === undefined) return;
+          const ts = updatedAt ? (Date.parse(updatedAt) || 0) : 0;
+          if (!hasMusicResult || ts > bestMusicTs || (ts === bestMusicTs && musicVal && !updateMusic)) {
+            updateMusic = musicVal || null;
+            bestMusicTs = ts;
+            hasMusicResult = true;
+          }
+        };
 
         const update = await supabaseService.getLatestProfileUpdate(chat.id, myCode || undefined);
         const myUserId = useAuthStore.getState().userId;
@@ -489,6 +502,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           if (validUpdate.username) updateUsername = validUpdate.username;
           if (validUpdate.birthday) updateBirthday = validUpdate.birthday;
           if (validUpdate.bio) updateBio = validUpdate.bio;
+          considerMusic(validUpdate.profile_music, validUpdate.updated_at);
         }
 
         if (targetCode) {
@@ -500,6 +514,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           if (pub?.birthday && !updateBirthday) updateBirthday = pub.birthday;
           if (pub?.bio && !updateBio) updateBio = pub.bio;
           if (pub?.numeric_id) pubNumericId = pub.numeric_id;
+          if (pub) considerMusic(pub.profile_music, pub.updated_at);
         }
 
         if (chat.username) {
@@ -512,6 +527,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           if (pubByUname?.bio && !updateBio) updateBio = pubByUname.bio;
           if (pubByUname?.numeric_id && !pubNumericId) pubNumericId = pubByUname.numeric_id;
           if (pubByUname?.user_code && pubByUname.user_code !== myCode) pubByUnameUserCode = pubByUname.user_code;
+          if (pubByUname) considerMusic(pubByUname.profile_music, pubByUname.updated_at);
         }
 
         if (!isMounted) return;
@@ -549,6 +565,9 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
         }
         if (updateBanner && updateBanner !== chat.bannerUrl) {
           chatUpdates.bannerUrl = updateBanner;
+        }
+        if (hasMusicResult && JSON.stringify(updateMusic || null) !== JSON.stringify(chat.profileMusic || null)) {
+          chatUpdates.profileMusic = updateMusic || null;
         }
         if (Object.keys(chatUpdates).length > 0) {
           updateChat(chat.id, chatUpdates);
@@ -1308,7 +1327,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                     return <ProfileAudioListItem key={msg.id} msg={msg} sharedSecret={chat.sharedSecret || ''} i18nLang={i18n.language} />;
                   }
                   if (activeMediaTab === 'voice') {
-                    return <ProfileVoiceListItem key={msg.id} msg={msg} sharedSecret={chat.sharedSecret || ''} i18nLang={i18n.language} />;
+                    return <ProfileVoiceListItem key={msg.id} msg={msg} sharedSecret={chat.sharedSecret || ''} i18nLang={i18n.language} chatId={chat.id} />;
                   }
                   return <ProfileLinkListItem key={msg.id} msg={msg} onLinkClick={onLinkClick} />;
                 })}

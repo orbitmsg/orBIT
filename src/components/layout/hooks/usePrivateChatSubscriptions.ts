@@ -178,6 +178,19 @@ export const usePrivateChatSubscriptions = ({
         return;
       }
 
+      if (data.type === 'media-listened' && data.messageId) {
+        const myCode = useChatStore.getState().myCode;
+        const myUserId = useAuthStore.getState().userId;
+        const isSelf = Boolean(
+          (myUserId && (data.senderUserId === myUserId || data.userId === myUserId || data.senderId === myUserId)) ||
+          (myCode && (data.senderCode === myCode || data.senderId === myCode))
+        );
+        if (!isSelf) {
+          useChatStore.getState().markVoiceListened(targetChatId, data.messageId);
+        }
+        return;
+      }
+
       if (data.type === 'message-ack') {
         messageQueue.handleAcknowledgment({
           messageId: data.messageId,
@@ -315,6 +328,16 @@ export const usePrivateChatSubscriptions = ({
             } catch {
               return;
             }
+          }
+
+          if (messageData?.type === 'media-listened' && messageData.messageId) {
+            useChatStore.getState().markVoiceListened(actualChatId, messageData.messageId);
+            try {
+              if (data.messageId) {
+                supabaseService.markMessageDelivered(data.messageId).catch(() => {});
+              }
+            } catch {}
+            return;
           }
 
           if (messageData?.type === 'receipt' || messageData?.type === 'read' || messageData?.receiptType === 'read') {

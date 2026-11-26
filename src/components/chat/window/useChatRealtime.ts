@@ -838,6 +838,17 @@ export const useChatRealtime = ({
         return;
       }
 
+      if (data.type === 'media-listened' && data.messageId) {
+        const isSelf = Boolean(
+          (myUserId && (data.senderUserId === myUserId || data.userId === myUserId || data.senderId === myUserId)) ||
+          (myCode && (data.senderCode === myCode || data.senderId === myCode))
+        );
+        if (!isSelf) {
+          useChatStore.getState().markVoiceListened(activeChatId, data.messageId);
+        }
+        return;
+      }
+
       if (data.type === 'delivered') {
         const isSelf = Boolean(
           (myUserId && (data.senderUserId === myUserId || data.userId === myUserId || data.senderId === myUserId)) ||

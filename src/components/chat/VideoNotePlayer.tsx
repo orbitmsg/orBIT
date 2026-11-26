@@ -7,6 +7,7 @@ import { useUploadProgressStore } from '../../store/useUploadProgressStore';
 import { useDecryptedMedia } from '../../lib/media-utils';
 import { MessageReactions } from './ReactionBadge';
 import { appVisibility } from '../../utils/appVisibility';
+import { sendMediaListenedReceipt } from '../../services/receiptService';
 
 interface VideoNotePlayerProps {
   url: string;
@@ -90,13 +91,33 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const scrubCircleRef = useRef<HTMLDivElement | null>(null);
   const progressCircleRef = useRef<SVGCircleElement | null>(null);
   const durationLabelRef = useRef<HTMLSpanElement | null>(null);
   const lastResyncAtRef = useRef<number>(0);
   const wasPlayingRef = useRef<boolean>(false);
+  const isScrubbingRef = useRef<boolean>(false);
+  const suppressClickRef = useRef<boolean>(false);
+  const scrubCleanupRef = useRef<(() => void) | null>(null);
   const [localDuration, setLocalDuration] = useState<number>(msg?.duration || 0);
   const [isInView, setIsInView] = useState(true);
   const [isVideoReady, setIsVideoReady] = useState(false);
+
+  useEffect(() => {
+    if (isActivePlaying && chatId && trackId && (!isOwn || chatId === 'notes') && !msg?.isListened) {
+      markVoiceListened(chatId, trackId);
+      if (!isOwn) {
+        sendMediaListenedReceipt(chatId, trackId).catch(() => {});
+      }
+    }
+  }, [isActivePlaying, chatId, trackId, isOwn, msg?.isListened, markVoiceListened]);
+
+  useEffect(() => {
+    return () => {
+      scrubCleanupRef.current?.();
+      scrubCleanupRef.current = null;
+    };
+  }, []);
 
   const effectiveDuration = (isCurrentTrack && globalDuration > 0)
     ? globalDuration
@@ -190,36 +211,38 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
 
     let rafId: number | null = null;
     const renderProgress = () => {
-      const state = useAudioStore.getState();
-      const dur = (state.duration && state.duration > 0)
-        ? state.duration
-        : (videoRef.current?.duration && isFinite(videoRef.current.duration) ? videoRef.current.duration : effectiveDuration);
-      const liveTime = state.getLiveTime ? state.getLiveTime() : state.currentTime;
-      const clampedDur = Math.max(0.1, dur || 1);
-      const clampedTime = Math.max(0, Math.min(liveTime || 0, clampedDur));
-      const ratio = clampedTime / clampedDur;
+      if (!isScrubbingRef.current) {
+        const state = useAudioStore.getState();
+        const dur = (state.duration && state.duration > 0)
+          ? state.duration
+          : (videoRef.current?.duration && isFinite(videoRef.current.duration) ? videoRef.current.duration : effectiveDuration);
+        const liveTime = state.getLiveTime ? state.getLiveTime() : state.currentTime;
+        const clampedDur = Math.max(0.1, dur || 1);
+        const clampedTime = Math.max(0, Math.min(liveTime || 0, clampedDur));
+        const ratio = clampedTime / clampedDur;
 
-      if (progressCircleRef.current) {
-        progressCircleRef.current.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratio));
-      }
-      if (durationLabelRef.current) {
-        const remaining = state.isPlaying ? Math.max(0, Math.ceil(clampedDur - clampedTime)) : Math.floor(clampedTime);
-        durationLabelRef.current.textContent = formatRoundDuration(state.isPlaying ? remaining : (clampedDur - remaining > 0.2 ? clampedTime : clampedDur));
-      }
+        if (progressCircleRef.current) {
+          progressCircleRef.current.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratio));
+        }
+        if (durationLabelRef.current) {
+          const remaining = state.isPlaying ? Math.max(0, Math.ceil(clampedDur - clampedTime)) : Math.floor(clampedTime);
+          durationLabelRef.current.textContent = formatRoundDuration(state.isPlaying ? remaining : (clampedDur - remaining > 0.2 ? clampedTime : clampedDur));
+        }
 
-      const vid = videoRef.current;
-      if (vid && state.isPlaying && !state.isSeeking) {
-        if (vid.playbackRate !== state.playbackRate) {
-          vid.playbackRate = state.playbackRate;
-        }
-        if (vid.paused && clampedTime > 0.05) {
-          vid.play().catch(() => {});
-        }
-        const now = performance.now();
-        const drift = Math.abs(vid.currentTime - clampedTime);
-        if (clampedTime > 0.15 && drift > 0.7 && now - lastResyncAtRef.current > 1200 && clampedTime < (vid.duration || clampedDur) - 0.1) {
-          lastResyncAtRef.current = now;
-          vid.currentTime = clampedTime;
+        const vid = videoRef.current;
+        if (vid && state.isPlaying && !state.isSeeking) {
+          if (vid.playbackRate !== state.playbackRate) {
+            vid.playbackRate = state.playbackRate;
+          }
+          if (vid.paused && clampedTime > 0.05) {
+            vid.play().catch(() => {});
+          }
+          const now = performance.now();
+          const drift = Math.abs(vid.currentTime - clampedTime);
+          if (clampedTime > 0.15 && drift > 0.7 && now - lastResyncAtRef.current > 1200 && clampedTime < (vid.duration || clampedDur) - 0.1) {
+            lastResyncAtRef.current = now;
+            vid.currentTime = clampedTime;
+          }
         }
       }
 
@@ -258,6 +281,10 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
 
   const handleTogglePlay = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
     if (isUploading) return;
     if (!blobUrl) {
       load().catch(() => {});
@@ -269,6 +296,12 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
         pauseTrack();
       } else {
         playTrack();
+        if (chatId && trackId && (!isOwn || chatId === 'notes')) {
+          markVoiceListened(chatId, trackId);
+          if (!isOwn) {
+            sendMediaListenedReceipt(chatId, trackId).catch(() => {});
+          }
+        }
       }
       return;
     }
@@ -290,10 +323,128 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
       message: msg,
     });
 
-    if (chatId && trackId) {
+    if (chatId && trackId && (!isOwn || chatId === 'notes')) {
       markVoiceListened(chatId, trackId);
+      if (!isOwn) {
+        sendMediaListenedReceipt(chatId, trackId).catch(() => {});
+      }
     }
-  }, [isUploading, blobUrl, load, isCurrentTrack, isActivePlaying, pauseTrack, playTrack, effectiveDuration, trackId, chatId, msg, t, url, effectiveSecret, markVoiceListened]);
+  }, [isUploading, blobUrl, load, isCurrentTrack, isActivePlaying, pauseTrack, playTrack, effectiveDuration, trackId, chatId, msg, t, url, effectiveSecret, markVoiceListened, isOwn]);
+
+  const handleRingPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || isUploading || !blobUrl) return;
+    const vidDur = videoRef.current?.duration && isFinite(videoRef.current.duration)
+      ? videoRef.current.duration
+      : effectiveDuration;
+    if (!vidDur || vidDur <= 0) return;
+
+    const circleEl = scrubCircleRef.current;
+    if (!circleEl) return;
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let didScrub = false;
+    let targetTime = 0;
+    let lastPreviewSync = 0;
+
+    const computeRatio = (clientX: number, clientY: number) => {
+      const rect = circleEl.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let angle = Math.atan2(clientX - cx, -(clientY - cy));
+      if (angle < 0) angle += Math.PI * 2;
+      return Math.max(0, Math.min(1, angle / (Math.PI * 2)));
+    };
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      scrubCleanupRef.current = null;
+    };
+
+    const onMove = (moveEvent: PointerEvent) => {
+      if (!didScrub) {
+        if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 6) {
+          return;
+        }
+        didScrub = true;
+        isScrubbingRef.current = true;
+        suppressClickRef.current = true;
+        if (useAudioStore.getState().currentTrack?.id === trackId) {
+          useAudioStore.getState().setSeeking(true);
+        }
+      }
+
+      const ratio = computeRatio(moveEvent.clientX, moveEvent.clientY);
+      targetTime = ratio * vidDur;
+
+      if (progressCircleRef.current) {
+        progressCircleRef.current.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratio));
+      }
+      if (durationLabelRef.current) {
+        durationLabelRef.current.textContent = formatRoundDuration(targetTime);
+      }
+      const now = performance.now();
+      if (videoRef.current && now - lastPreviewSync > 45) {
+        lastPreviewSync = now;
+        try {
+          videoRef.current.currentTime = targetTime;
+        } catch {}
+      }
+    };
+
+    const onUp = () => {
+      cleanup();
+      if (!didScrub) return;
+
+      isScrubbingRef.current = false;
+      setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 80);
+
+      if (chatId && trackId && (!isOwn || chatId === 'notes')) {
+        markVoiceListened(chatId, trackId);
+        if (!isOwn) {
+          sendMediaListenedReceipt(chatId, trackId).catch(() => {});
+        }
+      }
+
+      if (videoRef.current) {
+        try {
+          videoRef.current.currentTime = targetTime;
+        } catch {}
+      }
+
+      const audioState = useAudioStore.getState();
+      if (audioState.currentTrack?.id === trackId) {
+        audioState.setSeeking(false);
+        audioState.seek(targetTime);
+      } else {
+        playTrack({
+          id: trackId,
+          chatId: chatId || msg?.id || '',
+          title: t('chatWindow.video_note', 'Видеосообщение'),
+          artist: msg?.sender || '',
+          duration: vidDur,
+          cover: msg?.thumbnail || null,
+          url,
+          sharedSecret: effectiveSecret || '',
+          mediaType: 'video_note',
+          message: msg,
+        });
+        setTimeout(() => {
+          useAudioStore.getState().seek(targetTime);
+        }, 60);
+      }
+    };
+
+    scrubCleanupRef.current?.();
+    scrubCleanupRef.current = cleanup;
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  }, [isUploading, blobUrl, effectiveDuration, trackId, chatId, isOwn, markVoiceListened, playTrack, msg, t, url, effectiveSecret]);
 
   const posterSrc = msg?.thumbnail || msg?.blurPreview || undefined;
 
@@ -308,6 +459,8 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
       }}
     >
       <div
+        ref={scrubCircleRef}
+        onPointerDown={handleRingPointerDown}
         onClick={handleTogglePlay}
         role="button"
         tabIndex={0}
@@ -323,6 +476,7 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
           width: `${CIRCLE_SIZE}px`,
           height: `${CIRCLE_SIZE}px`,
           cursor: isUploading ? 'default' : 'pointer',
+          touchAction: 'none',
         }}
       >
         <div
@@ -548,7 +702,7 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
           }}
         >
           <span ref={durationLabelRef}>{formatRoundDuration(effectiveDuration)}</span>
-          {!isListened && !isCurrentTrack && (
+          {!isListened && (
             <span
               style={{
                 width: '5px',

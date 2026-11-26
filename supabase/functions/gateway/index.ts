@@ -646,6 +646,7 @@ Deno.serve(async (req: Request) => {
           username: merged.username || null,
           bio: merged.bio || null,
           birthday: merged.birthday || null,
+          profile_music: merged.profile_music || null,
           updated_at: merged.updated_at,
         });
       }
@@ -682,6 +683,7 @@ Deno.serve(async (req: Request) => {
           username: merged.username || null,
           bio: merged.bio || null,
           birthday: merged.birthday || null,
+          profile_music: merged.profile_music || null,
           updated_at: merged.updated_at,
         }
       });

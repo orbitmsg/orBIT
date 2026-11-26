@@ -8,6 +8,7 @@ import { mediaManager } from '../../services/mediaManager';
 import { AudioCoverWithPlay, AudioCoverState } from '../audio/AudioCoverWithPlay';
 import { MessageReactions } from './ReactionBadge';
 import { appVisibility } from '../../utils/appVisibility';
+import { sendMediaListenedReceipt } from '../../services/receiptService';
 
 export const formatVoiceTime = (seconds: number) => {
   if (!seconds || !isFinite(seconds) || seconds < 0) return '0:00';
@@ -279,7 +280,7 @@ export const VoiceMessagePlayer = memo(({
   const [localDuration, setLocalDuration] = useState<number>(msg?.duration || 0);
   const [isDragging, setIsDragging] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [hasPlayedLocally, setHasPlayedLocally] = useState<boolean>(Boolean(msg?.isListened));
+  const [hasPlayedLocally, setHasPlayedLocally] = useState<boolean>(false);
 
   const waveformRef = useRef<HTMLDivElement>(null);
   const waveformCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -330,7 +331,17 @@ export const VoiceMessagePlayer = memo(({
   const effectiveDuration = isCurrentTrack && globalDuration > 0 ? globalDuration : (localDuration || msg?.duration || 0);
   const isPlaying = isCurrentTrack && isGlobalPlaying;
   const isLoaded = Boolean(blobUrl || isLocallySaved);
-  const isUnplayed = !msg?.isListened && !hasPlayedLocally;
+  const isUnplayed = (!isOwn || chatId === 'notes') ? (!msg?.isListened && !hasPlayedLocally) : !msg?.isListened;
+
+  useEffect(() => {
+    if (isPlaying && chatId && trackId && (!isOwn || chatId === 'notes') && !msg?.isListened) {
+      markVoiceListened(chatId, trackId);
+      setHasPlayedLocally(true);
+      if (!isOwn) {
+        sendMediaListenedReceipt(chatId, trackId).catch(() => {});
+      }
+    }
+  }, [isPlaying, chatId, trackId, isOwn, msg?.isListened, markVoiceListened]);
 
   useEffect(() => {
     if (!blobUrl || (localDuration > 0 && isFinite(localDuration))) return;
@@ -398,10 +409,13 @@ export const VoiceMessagePlayer = memo(({
         pauseTrack();
       } else {
         playTrack();
-        if (chatId && trackId) {
+        if (chatId && trackId && (!isOwn || chatId === 'notes')) {
           markVoiceListened(chatId, trackId);
+          setHasPlayedLocally(true);
+          if (!isOwn) {
+            sendMediaListenedReceipt(chatId, trackId).catch(() => {});
+          }
         }
-        setHasPlayedLocally(true);
       }
     } else {
       const voiceTitle = t('chatWindow.voice_message');
@@ -418,12 +432,15 @@ export const VoiceMessagePlayer = memo(({
         mediaType: 'voice',
         message: msg,
       });
-      if (chatId && trackId) {
+      if (chatId && trackId && (!isOwn || chatId === 'notes')) {
         markVoiceListened(chatId, trackId);
+        setHasPlayedLocally(true);
+        if (!isOwn) {
+          sendMediaListenedReceipt(chatId, trackId).catch(() => {});
+        }
       }
-      setHasPlayedLocally(true);
     }
-  }, [isCurrentTrack, isPlaying, pauseTrack, playTrack, chatId, trackId, markVoiceListened, t, msg, effectiveDuration, url, effectiveSecret]);
+  }, [isCurrentTrack, isPlaying, pauseTrack, playTrack, chatId, trackId, markVoiceListened, t, msg, effectiveDuration, url, effectiveSecret, isOwn]);
 
   const handleAction = async () => {
     if (isUploading) return;
@@ -479,10 +496,13 @@ export const VoiceMessagePlayer = memo(({
     setDragProgressRatio(null);
     const newTime = dragStateRef.current.targetTime;
 
-    if (chatId && trackId) {
+    if (chatId && trackId && (!isOwn || chatId === 'notes')) {
       markVoiceListened(chatId, trackId);
+      setHasPlayedLocally(true);
+      if (!isOwn) {
+        sendMediaListenedReceipt(chatId, trackId).catch(() => {});
+      }
     }
-    setHasPlayedLocally(true);
 
     if (isCurrentTrack) {
       seekTrack(newTime);
@@ -502,7 +522,7 @@ export const VoiceMessagePlayer = memo(({
       });
       setTimeout(() => seekTrack(newTime), 50);
     }
-  }, [effectiveDuration, isCurrentTrack, seekTrack, playTrack, trackId, chatId, msg, t, url, effectiveSecret, markVoiceListened]);
+  }, [effectiveDuration, isCurrentTrack, seekTrack, playTrack, trackId, chatId, msg, t, url, effectiveSecret, markVoiceListened, isOwn]);
 
   const handleMouseDown = (e: React.MouseEvent) => {
     e.stopPropagation();

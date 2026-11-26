@@ -227,6 +227,18 @@ export const useGroupSubscriptions = ({
         }
         return;
       }
+      if (data.type === 'media-listened' && data.messageId) {
+        const myCode = useChatStore.getState().myCode;
+        const currentUserId = useAuthStore.getState().userId;
+        const isSelf = Boolean(
+          (currentUserId && (data.senderUserId === currentUserId || data.userId === currentUserId || data.senderId === currentUserId)) ||
+          (myCode && (data.senderCode === myCode || data.senderId === myCode))
+        );
+        if (!isSelf) {
+          useChatStore.getState().markVoiceListened(chatId, data.messageId);
+        }
+        return;
+      }
       if (data.type === 'member-profile-updated' || data.type === 'profile-update') {
         const currentChat = useChatStore.getState().chats.find((c) => c.id === chatId);
         if (!currentChat) return;

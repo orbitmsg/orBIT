@@ -6,7 +6,9 @@ import { useAudioStore } from '../../../store/useAudioStore';
 import { AudioCoverWithPlay } from '../../audio/AudioCoverWithPlay';
 import { getDomainHost } from '../../../utils/linkPreviewUtils';
 import { getAvatarGradient } from '../../common/Avatar';
-import type { Message } from '../../../store/useChatStore';
+import { useChatStore, type Message } from '../../../store/useChatStore';
+import { useAuthStore } from '../../../store/useAuthStore';
+import { sendMediaListenedReceipt } from '../../../services/receiptService';
 import {
   type MediaGridItem,
   formatTelegramDate,
@@ -401,11 +403,23 @@ export const ProfileAudioListItem = memo(({ msg, sharedSecret, i18nLang }: { msg
   );
 });
 
-export const ProfileVoiceListItem = memo(({ msg, sharedSecret, i18nLang }: { msg: Message; sharedSecret: string; i18nLang: string }) => {
+export const ProfileVoiceListItem = memo(({ msg, sharedSecret, i18nLang, chatId = '' }: { msg: Message; sharedSecret: string; i18nLang: string; chatId?: string }) => {
   const { t } = useTranslation();
+  const isVideoNote =
+    msg.mediaType === 'video_note' ||
+    Boolean(msg.mediaName && /^video_note_/i.test(msg.mediaName)) ||
+    Boolean(msg.text && /^\[VideoNote\]/i.test(msg.text));
   const effectiveSecret = msg.mediaKey || sharedSecret;
   const mediaUrl = msg.mediaUrl || (msg.text?.match(/https?:\/\/[^\s]+/)?.[0] ?? '');
-  const { blobUrl } = useDecryptedMedia(mediaUrl, effectiveSecret, msg.mediaName);
+  const { blobUrl } = useDecryptedMedia(
+    mediaUrl,
+    effectiveSecret,
+    msg.mediaName,
+    isVideoNote ? (msg.mime || 'video/mp4') : msg.mime,
+    chatId || (msg as any).chatId || '',
+    msg.id,
+    true
+  );
 
   const isCurrentTrack = useAudioStore((s) => s.currentTrack?.id === (msg.id || String(msg.time)));
   const isPlaying = useAudioStore((s) => (isCurrentTrack ? s.isPlaying : false));
@@ -417,6 +431,7 @@ export const ProfileVoiceListItem = memo(({ msg, sharedSecret, i18nLang }: { msg
 
   const dateStr = formatTelegramDate(msg.time, i18nLang);
   const senderName = msg.sender || '~/user';
+  const posterSrc = msg.thumbnail || msg.blurPreview || null;
 
   const [audioDuration, setAudioDuration] = useState<number>(() => {
     return msg.audioMetadata?.duration || msg.duration || 0;
@@ -433,6 +448,22 @@ export const ProfileVoiceListItem = memo(({ msg, sharedSecret, i18nLang }: { msg
   useEffect(() => {
     if (!blobUrl || audioDuration > 0) return;
     let cancelled = false;
+    if (isVideoNote) {
+      const video = document.createElement('video');
+      video.preload = 'metadata';
+      video.muted = true;
+      video.onloadedmetadata = () => {
+        if (!cancelled && video.duration && isFinite(video.duration)) {
+          setAudioDuration(Math.round(video.duration));
+        }
+        video.src = '';
+      };
+      video.src = blobUrl;
+      return () => {
+        cancelled = true;
+        video.src = '';
+      };
+    }
     const audio = new Audio(blobUrl);
     audio.addEventListener('loadedmetadata', () => {
       if (!cancelled && audio.duration && isFinite(audio.duration)) {
@@ -443,7 +474,7 @@ export const ProfileVoiceListItem = memo(({ msg, sharedSecret, i18nLang }: { msg
     return () => {
       cancelled = true;
     };
-  }, [blobUrl, audioDuration]);
+  }, [blobUrl, audioDuration, isVideoNote]);
 
   const totalDuration = duration > 0 ? duration : audioDuration;
 
@@ -452,27 +483,49 @@ export const ProfileVoiceListItem = memo(({ msg, sharedSecret, i18nLang }: { msg
     : `${dateStr}, ${formatAudioDuration(totalDuration)}`;
 
   const handlePlayClick = () => {
-    if (!blobUrl) return;
+    if (!blobUrl && !mediaUrl) return;
     if (isPlaying) {
       pause();
     } else {
       play({
         id: msg.id || String(msg.time),
-        chatId: '',
-        title: t('chatWindow.voice_message', 'Голосовое сообщение'),
+        chatId,
+        title: isVideoNote
+          ? t('chatWindow.video_note', 'Видеосообщение')
+          : t('chatWindow.voice_message', 'Голосовое сообщение'),
         artist: senderName,
         duration: totalDuration,
-        cover: null,
-        url: blobUrl,
+        cover: posterSrc,
+        url: mediaUrl || blobUrl || '',
         sharedSecret: effectiveSecret,
-        mediaType: 'voice',
+        mediaType: isVideoNote ? 'video_note' : 'voice',
         message: msg,
       });
+      const targetMsgId = msg.id;
+      const resolvedChatId = chatId || (msg as any).chatId;
+      if (resolvedChatId && targetMsgId) {
+        const myCode = useChatStore.getState().myCode;
+        const myUserId = useAuthStore.getState().userId;
+        const isOwnMsg = Boolean(
+          msg.isOutgoing ||
+          (msg as any).outgoing ||
+          (msg as any).isOwn ||
+          (myCode && msg.senderId === myCode) ||
+          (myUserId && msg.senderId === myUserId)
+        );
+        if (!isOwnMsg || resolvedChatId === 'notes') {
+          useChatStore.getState().markVoiceListened(resolvedChatId, targetMsgId);
+          if (!isOwnMsg) {
+            sendMediaListenedReceipt(resolvedChatId, targetMsgId).catch(() => {});
+          }
+        }
+      }
     }
   };
 
   return (
     <div
+      onClick={handlePlayClick}
       className="group flex items-center gap-3 transition-colors hover:bg-[var(--surface-container-strong,rgba(255,255,255,0.06))]"
       style={{
         minHeight: '52px',
@@ -485,16 +538,82 @@ export const ProfileVoiceListItem = memo(({ msg, sharedSecret, i18nLang }: { msg
         boxSizing: 'border-box',
       }}
     >
-      <AudioCoverWithPlay
-        cover={null}
-        isPlayingTrack={isPlaying}
-        size={40}
-        onClick={handlePlayClick}
-      />
+      {isVideoNote ? (
+        <div
+          style={{
+            position: 'relative',
+            width: '42px',
+            height: '42px',
+            borderRadius: '50%',
+            overflow: 'hidden',
+            flexShrink: 0,
+            backgroundColor: '#111111',
+            boxShadow: isPlaying
+              ? '0 0 0 2px var(--accent-color, #8774E1)'
+              : '0 0 0 1px rgba(255, 255, 255, 0.14)',
+          }}
+        >
+          {posterSrc ? (
+            <img
+              src={posterSrc}
+              alt=""
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                display: 'block',
+              }}
+            />
+          ) : blobUrl ? (
+            <video
+              src={blobUrl}
+              muted
+              playsInline
+              preload="metadata"
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                display: 'block',
+                pointerEvents: 'none',
+              }}
+            />
+          ) : null}
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: isPlaying ? 'rgba(0, 0, 0, 0.42)' : 'rgba(0, 0, 0, 0.28)',
+              color: '#ffffff',
+            }}
+          >
+            {isPlaying ? (
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="5" width="4" height="14" rx="1" />
+                <rect x="14" y="5" width="4" height="14" rx="1" />
+              </svg>
+            ) : (
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ marginLeft: '2px' }}>
+                <polygon points="6,4 20,12 6,20" />
+              </svg>
+            )}
+          </div>
+        </div>
+      ) : (
+        <AudioCoverWithPlay
+          cover={null}
+          isPlayingTrack={isPlaying}
+          size={40}
+          onClick={handlePlayClick}
+        />
+      )}
 
       <div className="flex-1 min-w-0 flex flex-col justify-center">
         <span className="truncate text-[13.5px] font-medium text-[var(--text-main)] leading-tight">
-          {senderName}
+          {isVideoNote ? `${senderName} · ${t('chatWindow.video_note', 'Видеосообщение')}` : senderName}
         </span>
         <div className="text-[11.5px] text-[var(--text-dim)] flex items-center gap-2 mt-0.5">
           <span>{timeDisplay}</span>

@@ -68,7 +68,12 @@ export const computeMediaGroups = (
 
         if (itemIsSticker) return;
 
+        const itemIsVideoNote =
+          (item as any).type === 'video_note' ||
+          Boolean(item.name && /^video_note_/i.test(item.name));
+
         const itemIsVoice =
+          itemIsVideoNote ||
           (item as any).type === 'voice' ||
           item.mime === 'audio/ogg' ||
           item.mime?.includes('ogg') ||
@@ -111,11 +116,13 @@ export const computeMediaGroups = (
             ...msg,
             id: `${msg.id || msg.time}_${idx}`,
             mediaUrl: item.url,
-            mediaName: item.name || `voice_${formatTelegramDate(msg.time, i18nLang)}`,
-            mime: item.mime || 'audio/ogg',
-            duration: item.duration,
+            mediaName: item.name || (itemIsVideoNote ? `video_note_${msg.time}.mp4` : `voice_${formatTelegramDate(msg.time, i18nLang)}`),
+            mime: item.mime || (itemIsVideoNote ? 'video/mp4' : 'audio/ogg'),
+            duration: item.duration ?? msg.duration,
+            thumbnail: (item as any).thumbnail || msg.thumbnail || msg.blurPreview,
+            blurPreview: msg.blurPreview || (item as any).thumbnail,
             mediaKey: item.key || msg.mediaKey,
-            mediaType: 'voice',
+            mediaType: itemIsVideoNote ? 'video_note' : 'voice',
           });
           groups.voice.count++;
         } else if (itemIsAudio) {

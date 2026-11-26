@@ -28,7 +28,7 @@ import * as os from 'os';
 import * as crypto from 'crypto';
 import * as sqlite3 from 'sqlite3';
 import { autoUpdater } from 'electron-updater';
-import { spawn, execFile } from 'child_process';
+import { spawn, execFile, execFileSync } from 'child_process';
 import { getLocalKey, setNativeModule } from './localKey';
 import { DANGEROUS_EXTENSIONS, isDangerousExecutable } from './downloads';
 import {
@@ -81,6 +81,12 @@ protocol.registerSchemesAsPrivileged([
 
 const dotenv = require('dotenv');
 const jsmediatags = require('jsmediatags');
+
+if (process.platform === 'win32' && !app.isPackaged) {
+  try {
+    execFileSync('cmd.exe', ['/d', '/c', 'chcp 65001 >nul'], { stdio: 'inherit', windowsHide: true });
+  } catch {}
+}
 
 // Load environment variables
 const envPath = app.isPackaged

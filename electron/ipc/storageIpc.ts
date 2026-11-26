@@ -800,6 +800,57 @@ export function deleteMessagesByIds(ids: string[]): Promise<void> {
 async function migrateFromLocalStorage(): Promise<void> {
 }
 
+function safeLogSlice(value: string, maxLength: number): string {
+  if (!value || value.length <= maxLength) return value;
+  let end = maxLength;
+  const lastCode = value.charCodeAt(end - 1);
+  if (lastCode >= 0xd800 && lastCode <= 0xdbff) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
+export async function migrateChatMessages(fromChatId: string, toChatId: string): Promise<void> {
+  if (!fromChatId || !toChatId || fromChatId === toChatId) return;
+  const normalizeAccount1 = (id: string) =>
+    id.startsWith('account_1:::') ? id.slice('account_1:::'.length) : id;
+  if (normalizeAccount1(fromChatId) === normalizeAccount1(toChatId)) return;
+  let masterKey: Buffer | null = null;
+  try {
+    masterKey = resolveMasterKey();
+  } catch {
+    return;
+  }
+  if (!masterKey) return;
+
+  const fromMsgs = await getMessages(fromChatId);
+  if (fromMsgs.length > 0) {
+    const toMsgs = await getMessages(toChatId);
+    const existingIds = new Set(toMsgs.map((m) => m?.id).filter(Boolean));
+    const scopeMatch = toChatId.match(/^(account_\d+:::)/);
+    const scopePrefix = scopeMatch ? scopeMatch[1] : '';
+    const batch: Array<{ id: string; messageData: any }> = [];
+
+    for (const msg of fromMsgs) {
+      const msgId = msg?.id;
+      if (!msgId || existingIds.has(msgId)) continue;
+      existingIds.add(msgId);
+      const idStr = String(msgId);
+      const scopedId =
+        idStr.startsWith('account_1:::') || idStr.startsWith('account_2:::')
+          ? idStr
+          : `${scopePrefix}${idStr}`;
+      batch.push({ id: scopedId, messageData: msg });
+    }
+
+    if (batch.length > 0) {
+      await addMessagesBatch(toChatId, batch);
+    }
+  }
+
+  await deleteMessagesByChat(fromChatId);
+}
+
 export function appendDebugLog(msg: string) {
   try {
     const logPath = path.join(app.getPath('userData'), 'orbita_debug.log');
@@ -869,7 +920,7 @@ export function registerStorageIpcHandlers(deps?: StorageIpcDeps): void {
   });
   ipcMain.handle('storage:set', async (_event, key: string, value: string) => {
     const safeValue = autoSanitizeKvPayload(key, value) || value;
-    appendDebugLog(`[Storage IPC] SET "${key}" -> len ${safeValue ? safeValue.length : 0} preview: ${safeValue ? safeValue.slice(0, 120) : ''}`);
+    appendDebugLog(`[Storage IPC] SET "${key}" -> len ${safeValue ? safeValue.length : 0} preview: ${safeValue ? safeLogSlice(safeValue, 120) : ''}`);
     await setKvValue(key, safeValue);
     return { ok: true };
   });
@@ -901,6 +952,9 @@ export function registerStorageIpcHandlers(deps?: StorageIpcDeps): void {
   });
   ipcMain.handle('storage:delete-messages-by-ids', async (_event, messageIds: string[]) => {
     await deleteMessagesByIds(messageIds);
+  });
+  ipcMain.handle('storage:migrate-chat', async (_event, fromChatId: string, toChatId: string) => {
+    await migrateChatMessages(fromChatId, toChatId);
   });
   ipcMain.handle('storage:search-messages', async (_event, query: string, limit?: number) => {
     const nativeModule = getNativeModuleRef();

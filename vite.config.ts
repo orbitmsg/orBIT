@@ -3,6 +3,13 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import electron from 'vite-plugin-electron'
+import { execFileSync } from 'child_process'
+
+if (process.platform === 'win32') {
+  try {
+    execFileSync('cmd.exe', ['/d', '/c', 'chcp 65001 >nul'], { stdio: 'inherit', windowsHide: true })
+  } catch {}
+}
 
 export default defineConfig({
   base: './',

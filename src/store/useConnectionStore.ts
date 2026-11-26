@@ -55,6 +55,7 @@ export interface ConnectionState {
   connectionStatus: 'connected' | 'connecting' | 'disconnected' | 'error';
   isServerConnected: boolean;
   isSyncing: boolean;
+  isStatusMinimized: boolean;
   networkStatus: NetworkConnectivityStatus;
   lastConnectedAt: number;
   errorMessage: string | null;
@@ -62,6 +63,8 @@ export interface ConnectionState {
   initConnection: () => Promise<void>;
   setServerConnected: (connected: boolean) => void;
   setSyncing: (syncing: boolean) => void;
+  setIsStatusMinimized: (minimized: boolean) => void;
+  toggleStatusMinimized: () => void;
   setNetworkStatus: (status: NetworkConnectivityStatus) => void;
   setLastConnectedAt: (timestamp: number) => void;
   checkCriticalServices: (force?: boolean) => Promise<boolean>;
@@ -521,6 +524,7 @@ export const useConnectionStore = create<ConnectionState>((set, get) => ({
   connectionStatus: 'disconnected',
   isServerConnected: false,
   isSyncing: false,
+  isStatusMinimized: false,
   networkStatus: (typeof navigator !== 'undefined' && !navigator.onLine) ? 'offline' : 'connecting',
   lastConnectedAt: (() => {
     try {
@@ -538,6 +542,16 @@ export const useConnectionStore = create<ConnectionState>((set, get) => ({
     if (get().isSyncing !== syncing) {
       set({ isSyncing: syncing });
     }
+  },
+
+  setIsStatusMinimized: (minimized: boolean) => {
+    if (get().isStatusMinimized !== minimized) {
+      set({ isStatusMinimized: minimized });
+    }
+  },
+
+  toggleStatusMinimized: () => {
+    set((s) => ({ isStatusMinimized: !s.isStatusMinimized }));
   },
 
   setServerConnected: (connected: boolean) => {

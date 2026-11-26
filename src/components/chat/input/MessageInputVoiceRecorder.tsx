@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useChatStore } from '../../../store/useChatStore';
 import { SendIcon, MicIcon } from './MessageInputIcons';
@@ -8,17 +8,18 @@ interface MessageInputVoiceRecorderProps {
   recordingTime: number;
   recordingAmplitude?: number;
   isLocked: boolean;
+  isCancelIntent?: boolean;
   lockProgress: number;
   onCancel?: () => void;
   onStop: () => void;
 }
 
-const formatDurationWithTenths = (totalSeconds: number) => {
-  const totalTenths = Math.floor(Math.max(0, totalSeconds) * 10);
-  const m = Math.floor(totalTenths / 600);
-  const s = Math.floor((totalTenths % 600) / 10);
-  const tenths = totalTenths % 10;
-  return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')},${tenths}`;
+const formatDurationWithCentiseconds = (totalSeconds: number) => {
+  const totalCs = Math.floor(Math.max(0, totalSeconds) * 100);
+  const m = Math.floor(totalCs / 6000);
+  const s = Math.floor((totalCs % 6000) / 100);
+  const cs = totalCs % 100;
+  return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')},${cs.toString().padStart(2, '0')}`;
 };
 
 const RECORD_BLOB_MAX_LEVEL = 65;
@@ -26,6 +27,8 @@ const RECORD_BLOB_ALPHA = 76 / 255;
 const RECORD_BLOB_MAX_SPEED = 5.0;
 const RECORD_BLOB_LEVEL_DURATION = 100 + 500 * 0.33;
 const RECORD_BLOBS_SCALE_ENTER_DURATION = 250;
+const RECORD_COLOR_TRANSITION_DURATION = 200;
+const RECORD_STATE_MORPH_DURATION = 200;
 const RECORD_MAIN_BLOB_MIN_RADIUS = 19;
 const RECORD_MAIN_BLOB_MAX_RADIUS = 29;
 const RECORD_CANVAS_SIZE = 120;
@@ -56,6 +59,37 @@ const createRecordBlobs = () =>
     RECORD_BLOB_MAX_LEVEL
   );
 
+const parseColorToRgb = (color: string): [number, number, number] => {
+  const c = color.trim();
+  if (c.startsWith('#')) {
+    const hex = c.slice(1);
+    if (hex.length === 6) {
+      const n = parseInt(hex, 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+    if (hex.length === 3) {
+      return [
+        parseInt(hex[0] + hex[0], 16),
+        parseInt(hex[1] + hex[1], 16),
+        parseInt(hex[2] + hex[2], 16),
+      ];
+    }
+  }
+  const match = c.match(/rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
+  if (match) {
+    return [Number(match[1]), Number(match[2]), Number(match[3])];
+  }
+  return [124, 58, 237];
+};
+
+const lerpColorRgb = (a: [number, number, number], b: [number, number, number], t: number): string => {
+  const k = Math.max(0, Math.min(1, t));
+  const r = Math.round(a[0] + (b[0] - a[0]) * k);
+  const g = Math.round(a[1] + (b[1] - a[1]) * k);
+  const bl = Math.round(a[2] + (b[2] - a[2]) * k);
+  return `rgb(${r}, ${g}, ${bl})`;
+};
+
 const resolveRecordBlobColor = (): string => {
   if (typeof document === 'undefined') return '#7C3AED';
   const val = getComputedStyle(document.documentElement).getPropertyValue('--accent-color').trim();
@@ -66,6 +100,7 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
   recordingTime,
   recordingAmplitude = 0,
   isLocked,
+  isCancelIntent = false,
   lockProgress,
   onCancel,
   onStop,
@@ -73,15 +108,42 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
   const { t } = useTranslation();
   const chatElementAnimations = useChatStore((state) => state.chatElementAnimations);
   const waveCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const redDotRef = useRef<HTMLSpanElement | null>(null);
+  const iconWrapRef = useRef<HTMLSpanElement | null>(null);
   const recordBlobsRef = useRef<TDesktopBlobs | null>(null);
   const blobsLastUpdateRef = useRef<number>(0);
   const startedAtRef = useRef<number>(0);
   const ampRef = useRef(recordingAmplitude);
+  const cancelIntentRef = useRef(isCancelIntent);
+  const colorProgressRef = useRef(isCancelIntent ? 0 : 1);
+  const lastColorTickRef = useRef<number>(0);
+  const [displayedLocked, setDisplayedLocked] = useState(isLocked);
+  const iconMorphStartRef = useRef<number | null>(null);
+  const targetLockedRef = useRef(isLocked);
+  const displayedLockedRef = useRef(isLocked);
 
   useEffect(() => {
     ampRef.current = recordingAmplitude;
     recordBlobsRef.current?.setLevel(recordingAmplitude || 0);
   }, [recordingAmplitude]);
+
+  useEffect(() => {
+    cancelIntentRef.current = isCancelIntent;
+  }, [isCancelIntent]);
+
+  useEffect(() => {
+    if (isLocked === targetLockedRef.current) return;
+    targetLockedRef.current = isLocked;
+    if (chatElementAnimations === false) {
+      displayedLockedRef.current = isLocked;
+      setDisplayedLocked(isLocked);
+      if (iconWrapRef.current) {
+        iconWrapRef.current.style.transform = isLocked ? 'translate(2px, 0px) scale(1)' : 'scale(1)';
+      }
+      return;
+    }
+    iconMorphStartRef.current = performance.now();
+  }, [isLocked, chatElementAnimations]);
 
   useEffect(() => {
     const canvas = waveCanvasRef.current;
@@ -97,7 +159,7 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
           }
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           ctx.clearRect(0, 0, RECORD_CANVAS_SIZE, RECORD_CANVAS_SIZE);
-          ctx.fillStyle = resolveRecordBlobColor();
+          ctx.fillStyle = isCancelIntent ? '#ef4444' : resolveRecordBlobColor();
           ctx.beginPath();
           ctx.arc(RECORD_CANVAS_SIZE / 2, RECORD_CANVAS_SIZE / 2, RECORD_MAIN_BLOB_MIN_RADIUS, 0, Math.PI * 2);
           ctx.fill();
@@ -114,6 +176,7 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
     blobs.setLevel(ampRef.current || 0);
     startedAtRef.current = performance.now();
     blobsLastUpdateRef.current = startedAtRef.current;
+    lastColorTickRef.current = startedAtRef.current;
 
     let animId: number | null = null;
 
@@ -124,6 +187,40 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
       const dt = blobsLastUpdateRef.current > 0 ? (now - blobsLastUpdateRef.current) : 16;
       blobsLastUpdateRef.current = now;
       blobs.updateLevel(dt);
+
+      const colorTarget = cancelIntentRef.current ? 0 : 1;
+      const colorStep = (now - lastColorTickRef.current) / RECORD_COLOR_TRANSITION_DURATION;
+      lastColorTickRef.current = now;
+      if (colorProgressRef.current < colorTarget) {
+        colorProgressRef.current = Math.min(1, colorProgressRef.current + colorStep);
+      } else if (colorProgressRef.current > colorTarget) {
+        colorProgressRef.current = Math.max(0, colorProgressRef.current - colorStep);
+      }
+
+      if (redDotRef.current) {
+        const dotPulse = Math.abs(Math.sin((now - startedAtRef.current) / 400));
+        redDotRef.current.style.opacity = String(Math.max(0.15, 1 - dotPulse));
+      }
+
+      if (iconMorphStartRef.current !== null) {
+        const p = Math.min(1, (now - iconMorphStartRef.current) / RECORD_STATE_MORPH_DURATION);
+        if (p >= 0.5 && displayedLockedRef.current !== targetLockedRef.current) {
+          displayedLockedRef.current = targetLockedRef.current;
+          setDisplayedLocked(targetLockedRef.current);
+        }
+        const scale = (Math.cos(Math.PI * 2 * p) + 1) * 0.5;
+        if (iconWrapRef.current) {
+          const offset = displayedLockedRef.current ? 'translate(2px, 0px) ' : '';
+          iconWrapRef.current.style.transform = `${offset}scale(${scale})`;
+        }
+        if (p >= 1) {
+          iconMorphStartRef.current = null;
+          if (iconWrapRef.current) {
+            const offset = displayedLockedRef.current ? 'translate(2px, 0px) ' : '';
+            iconWrapRef.current.style.transform = `${offset}scale(1)`;
+          }
+        }
+      }
 
       const showProgress = Math.min(1, Math.max(0, (now - startedAtRef.current) / RECORD_BLOBS_SCALE_ENTER_DURATION));
       const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
@@ -136,7 +233,9 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
       const ctx = targetCanvas.getContext('2d');
       if (ctx) {
         const center = RECORD_CANVAS_SIZE / 2;
-        const fillColor = resolveRecordBlobColor();
+        const activeRgb = parseColorToRgb(resolveRecordBlobColor());
+        const cancelRgb: [number, number, number] = [239, 68, 68];
+        const fillColor = lerpColorRgb(cancelRgb, activeRgb, colorProgressRef.current);
 
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, RECORD_CANVAS_SIZE, RECORD_CANVAS_SIZE);
@@ -173,6 +272,7 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
 
   return (
     <div
+      className="td-record-bar-enter"
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -189,72 +289,89 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
         boxShadow: '0 2px 10px rgba(0, 0, 0, 0.2)',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
         <span
+          ref={redDotRef}
           style={{
-            width: '8px',
-            height: '8px',
+            width: '10px',
+            height: '10px',
             borderRadius: '50%',
             backgroundColor: '#ef4444',
             display: 'inline-block',
-            animation: 'pulse 1s infinite',
+            willChange: 'opacity',
           }}
         />
         <span
           style={{
             color: 'var(--text-main)',
-            fontSize: '14.5px',
+            fontSize: '13.5px',
             fontWeight: 600,
             fontVariantNumeric: 'tabular-nums',
+            letterSpacing: '0.01em',
           }}
         >
-          {formatDurationWithTenths(recordingTime)}
+          {formatDurationWithCentiseconds(recordingTime)}
         </span>
       </div>
 
-      {!isLocked ? (
+      <div
+        style={{
+          position: 'absolute',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          pointerEvents: isLocked ? 'auto' : 'none',
+        }}
+      >
         <div
           style={{
-            position: 'absolute',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            color: 'var(--text-dim, #8e9aa8)',
+            color: isCancelIntent ? '#ef4444' : 'var(--text-dim, #8e9aa8)',
             fontSize: '13px',
             whiteSpace: 'nowrap',
-            pointerEvents: 'none',
             userSelect: 'none',
             lineHeight: '40px',
+            opacity: isLocked ? 0 : 1,
+            transform: isLocked ? 'scale(0.92)' : 'scale(1)',
+            transition: 'color 180ms ease, opacity 150ms ease, transform 150ms ease',
+            pointerEvents: 'none',
           }}
         >
           {t('chatWindow.release_outside_to_cancel', 'Для отмены отпустите курсор вне поля')}
         </div>
-      ) : (
+
         <button
           type="button"
-          tabIndex={-1}
-          onClick={onCancel}
+          tabIndex={isLocked ? 0 : -1}
+          onClick={isLocked ? onCancel : undefined}
           aria-label={t('chatWindow.cancel_recording', 'Отмена')}
           style={{
             position: 'absolute',
-            left: '50%',
-            transform: 'translateX(-50%)',
+            minWidth: '100px',
             background: 'none',
             border: 'none',
             outline: 'none',
             boxShadow: 'none',
-            color: 'var(--accent-color, #7C3AED)',
+            color: 'var(--accent-text, var(--accent-color, #5288c1))',
             fontSize: '13.5px',
             fontWeight: 600,
-            cursor: 'pointer',
-            padding: '4px 12px',
-            borderRadius: '6px',
-            transition: 'background-color 0.15s ease',
-            height: '28px',
+            cursor: isLocked ? 'pointer' : 'default',
+            padding: '4px 16px',
+            borderRadius: '9999px',
+            transition: 'background-color 150ms ease, opacity 160ms ease, transform 160ms cubic-bezier(0.2, 0, 0, 1)',
+            height: '32px',
             display: 'flex',
             alignItems: 'center',
+            justifyContent: 'center',
+            opacity: isLocked ? 1 : 0,
+            transform: isLocked ? 'scale(1)' : 'scale(0.88)',
+            pointerEvents: isLocked ? 'auto' : 'none',
           }}
           onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--accent-color, #7C3AED) 12%, transparent)';
+            if (isLocked) {
+              e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--accent-color, #5288c1) 12%, transparent)';
+            }
           }}
           onMouseLeave={(e) => {
             e.currentTarget.style.backgroundColor = 'transparent';
@@ -262,7 +379,7 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
         >
           {t('chatWindow.cancel_recording', 'Отмена')}
         </button>
-      )}
+      </div>
 
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'visible', width: '38px', height: '38px', flexShrink: 0 }}>
         {!isLocked && (
@@ -378,12 +495,12 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
               flexShrink: 0,
             }}
           >
-            {isLocked ? (
-              <span style={{ display: 'inline-flex', transform: 'translate(1px, 1px) scale(0.85)' }}>
+            {displayedLocked ? (
+              <span ref={iconWrapRef} style={{ display: 'inline-flex', transform: 'translate(2px, 0px) scale(1)', willChange: 'transform' }}>
                 <SendIcon />
               </span>
             ) : (
-              <span style={{ display: 'inline-flex', transform: 'scale(0.85)' }}>
+              <span ref={iconWrapRef} style={{ display: 'inline-flex', transform: 'scale(1)', willChange: 'transform' }}>
                 <MicIcon />
               </span>
             )}

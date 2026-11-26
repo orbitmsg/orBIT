@@ -124,6 +124,7 @@ export const MessageInput = memo<MessageInputProps>(({
   const [isVideoCircleModalOpen, setIsVideoCircleModalOpen] = useState(false);
   const [isHoldingVoice, setIsHoldingVoice] = useState(false);
   const [isLockedRecording, setIsLockedRecording] = useState(false);
+  const [isCancelIntent, setIsCancelIntent] = useState(false);
   const [lockProgress, setLockProgress] = useState(0);
   const dragStartYRef = useRef(0);
   const dragStartXRef = useRef(0);
@@ -136,6 +137,7 @@ export const MessageInput = memo<MessageInputProps>(({
     if (!isRecording) {
       setIsHoldingVoice(false);
       setIsLockedRecording(false);
+      setIsCancelIntent(false);
       setLockProgress(0);
       hasLockedRef.current = false;
       recordingStartedRef.current = false;
@@ -171,15 +173,28 @@ export const MessageInput = memo<MessageInputProps>(({
       const progress = Math.min(1, Math.max(0, deltaY / 80));
       setLockProgress(progress);
 
+      const rect = inputContainerRef.current?.getBoundingClientRect();
+      const outside = Boolean(
+        deltaX < -90 ||
+        (rect &&
+          (e.clientX < rect.left - 40 ||
+            e.clientX > rect.right + 40 ||
+            e.clientY < rect.top - 120 ||
+            e.clientY > rect.bottom + 60))
+      );
+      setIsCancelIntent(outside);
+
       if (deltaY >= 80 && recordingStartedRef.current) {
         hasLockedRef.current = true;
         setIsLockedRecording(true);
+        setIsCancelIntent(false);
         setIsHoldingVoice(false);
       }
     };
 
     const handlePointerUp = (e: MouseEvent) => {
       setIsHoldingVoice(false);
+      setIsCancelIntent(false);
       if (holdDelayTimerRef.current) {
         clearTimeout(holdDelayTimerRef.current);
         holdDelayTimerRef.current = null;
@@ -1061,6 +1076,7 @@ export const MessageInput = memo<MessageInputProps>(({
             recordingTime={recordingTime}
             recordingAmplitude={recordingAmplitude}
             isLocked={isLockedRecording}
+            isCancelIntent={isHoldingVoice && !isLockedRecording && isCancelIntent}
             lockProgress={lockProgress}
             onCancel={() => {
               setHoverMic(false);

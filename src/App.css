@@ -1673,8 +1673,23 @@ body.tg-resizing-sidebar .chat-list-scrollbar * {
   }
 }
 
+@keyframes tdRecordBarEnter {
+  0% {
+    opacity: 0;
+    transform: translateX(10px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.td-record-bar-enter {
+  animation: tdRecordBarEnter 150ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
 .tg-updating-spinner {
-  animation: tgSpinnerRotate 1.35s linear infinite;
+  animation: tgSpinnerRotate 1s linear infinite;
   transform-origin: center;
   will-change: transform;
 }
@@ -1684,19 +1699,56 @@ body.tg-resizing-sidebar .chat-list-scrollbar * {
   animation: tgSpinnerDash 1.35s ease-in-out infinite;
 }
 
-.tg-updating-status-wrap {
-  display: grid;
-  grid-template-rows: 0fr;
+@keyframes tgWebASpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.tg-weba-spinner {
+  animation: tgWebASpin 1s linear infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.tg-connection-status-wrapper {
+  position: absolute;
+  z-index: 30;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 6px 8px 0 8px;
+  transform: translateY(-54px);
   opacity: 0;
-  transition: grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+  pointer-events: none;
+  transition: transform 300ms ease, opacity 300ms ease;
 }
 
-.tg-updating-status-wrap.is-open {
-  grid-template-rows: 1fr;
+.tg-connection-status-wrapper.is-open {
+  transform: translateY(0);
   opacity: 1;
+  pointer-events: auto;
 }
 
-.tg-updating-status-inner {
-  overflow: hidden;
-  min-height: 0;
+.tg-connection-status-overlay {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 44px;
+  padding: 0 10px 0 12px;
+  border-radius: 12px;
+  background-color: #f3c850;
+  color: #1c1c1e;
+  border: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.tg-connection-status-overlay:hover {
+  background-color: #f5cd5e;
 }

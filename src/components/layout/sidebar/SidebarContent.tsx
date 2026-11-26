@@ -5,7 +5,6 @@ import {
   X,
   ArrowLeft,
   RotateCw,
-  WifiOff,
   Menu,
   Search,
   Settings,
@@ -107,9 +106,16 @@ export const SidebarContent: React.FC<SidebarContentProps> = React.memo(({
   const activeFolderId = useChatStore((s) => s.activeFolderId);
   const isServerConnected = useConnectionStore((s) => s.isServerConnected);
   const isSyncing = useConnectionStore((s) => s.isSyncing);
+  const isStatusMinimized = useConnectionStore((s) => s.isStatusMinimized);
+  const setIsStatusMinimized = useConnectionStore((s) => s.setIsStatusMinimized);
   const isCallMinimized = useCallStore((s) => s.isMinimized);
   const isInChatSearch = Boolean(inChatSearch?.isOpen);
-  const showTgStatusBar = !isNetworkOnline || !isServerConnected || isSyncing;
+  const hasConnectionBanner = !isNetworkOnline || !isServerConnected || isSyncing;
+  const connectionBannerText = !isNetworkOnline
+    ? t('common.network_waiting', 'Ожидание сети...')
+    : !isServerConnected
+    ? t('common.network_connecting_title', 'Соединение...')
+    : t('common.updating', 'Обновление');
 
   const surfaceTint = 'var(--surface-container, #212121)';
 
@@ -263,7 +269,41 @@ export const SidebarContent: React.FC<SidebarContentProps> = React.memo(({
                   boxSizing: 'border-box',
                 }}
               >
-                <Search size={16} className="text-[var(--text-dim,#8e8e93)] shrink-0" />
+                <div className="relative flex items-center justify-center shrink-0" style={{ width: '20px', height: '20px' }}>
+                  {hasConnectionBanner && isStatusMinimized ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsStatusMinimized(false);
+                      }}
+                      aria-label={connectionBannerText}
+                      className="flex items-center justify-center p-0 border-none bg-transparent cursor-pointer"
+                      style={{ width: '20px', height: '20px', color: '#f3c850' }}
+                    >
+                      <svg
+                        className="tg-weba-spinner"
+                        viewBox="0 0 24 24"
+                        width="19"
+                        height="19"
+                        fill="none"
+                        aria-hidden="true"
+                      >
+                        <circle
+                          cx="12"
+                          cy="12"
+                          r="9"
+                          stroke="currentColor"
+                          strokeWidth="2.1"
+                          strokeLinecap="round"
+                          strokeDasharray="44 18"
+                        />
+                      </svg>
+                    </button>
+                  ) : (
+                    <Search size={16} className="text-[var(--text-dim,#8e8e93)] shrink-0" />
+                  )}
+                </div>
                 <input
                   type="text"
                   value={searchQuery}
@@ -286,54 +326,65 @@ export const SidebarContent: React.FC<SidebarContentProps> = React.memo(({
               </div>
             </div>
 
-            <div className={`tg-updating-status-wrap${showTgStatusBar ? ' is-open' : ''}`}>
-              <div className="tg-updating-status-inner">
-                <button
-                  type="button"
-                  onClick={handleBannerReconnect}
-                  aria-label={
-                    !isNetworkOnline
-                      ? t('common.network_waiting', 'Ожидание сети...')
-                      : isSyncing && isServerConnected
-                      ? t('common.updating', 'Обновление...')
-                      : t('common.network_connecting_title', 'Соединение...')
+            <div className={`tg-connection-status-wrapper${hasConnectionBanner && !isStatusMinimized ? ' is-open' : ''}`}>
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  setIsStatusMinimized(true);
+                  if (!isNetworkOnline || !isServerConnected) {
+                    handleBannerReconnect();
                   }
-                  className="w-full flex items-center justify-center gap-2 py-1 px-3 cursor-pointer select-none transition-colors hover:bg-white/[0.04] rounded-[10px]"
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setIsStatusMinimized(true);
+                  }
+                }}
+                aria-label={connectionBannerText}
+                className="tg-connection-status-overlay"
+              >
+                <svg
+                  className="tg-weba-spinner shrink-0"
+                  viewBox="0 0 24 24"
+                  width="22"
+                  height="22"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <circle
+                    cx="12"
+                    cy="12"
+                    r="9.2"
+                    stroke="#1c1c1e"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeDasharray="45 18"
+                  />
+                </svg>
+                <span
+                  className="flex-1 truncate"
                   style={{
-                    height: '28px',
-                    background: 'transparent',
-                    border: 'none',
-                    color: !isNetworkOnline ? '#f59e0b' : 'var(--accent-text, var(--accent-color, #8774E1))',
+                    marginLeft: '14px',
+                    fontSize: '14.5px',
+                    fontWeight: 500,
+                    color: '#1c1c1e',
                   }}
                 >
-                  {!isNetworkOnline ? (
-                    <WifiOff size={14} className="shrink-0" />
-                  ) : (
-                    <svg
-                      className="tg-updating-spinner shrink-0"
-                      viewBox="0 0 32 32"
-                      width="15"
-                      height="15"
-                      fill="none"
-                      aria-hidden="true"
-                    >
-                      <circle
-                        className="tg-updating-spinner-circle"
-                        cx="16"
-                        cy="16"
-                        r="12"
-                        stroke="currentColor"
-                        strokeWidth="2.8"
-                      />
-                    </svg>
-                  )}
-                  <span className="text-[12.5px] font-medium truncate">
-                    {!isNetworkOnline
-                      ? t('common.network_waiting', 'Ожидание сети...')
-                      : isSyncing && isServerConnected
-                      ? t('common.updating', 'Обновление...')
-                      : t('common.network_connecting_title', 'Соединение...')}
-                  </span>
+                  {connectionBannerText}
+                </span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsStatusMinimized(true);
+                  }}
+                  aria-label={t('common.close', 'Закрыть')}
+                  className="flex items-center justify-center rounded-full border-none bg-transparent cursor-pointer shrink-0 transition-colors hover:bg-black/10"
+                  style={{ width: '28px', height: '28px', color: '#1c1c1e' }}
+                >
+                  <X size={17} />
                 </button>
               </div>
             </div>

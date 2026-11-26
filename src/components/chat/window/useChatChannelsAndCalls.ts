@@ -12,7 +12,6 @@ import { getPusher, getGroupPusher } from '../../../utils/pusher';
 import { deriveChannelKey, decryptMessage, generateChatId, getDirectChatId, generateKeyPair } from '../../../lib/crypto';
 import { isValidGroupCode, extractGroupCode, isExternalNonOrbitaUrl } from '../../../lib/groupCrypto';
 import { parseOrbitaLink } from '../../../utils/inviteLink';
-import { evaluateLinkSafety } from '../../../utils/linkSafety';
 import { useDevicePermissionStore } from '../../../store/useDevicePermissionStore';
 import { mergeReactions } from './chatWindowHelpers';
 
@@ -248,15 +247,6 @@ export const useChatChannelsAndCalls = ({
         }
         return;
       }
-    }
-    const safety = evaluateLinkSafety(cleanUrl);
-    if (safety.level === 'trusted') {
-      if (window.orbita?.openExternal) {
-        window.orbita.openExternal(safety.normalizedUrl);
-      } else {
-        window.open(safety.normalizedUrl, '_blank', 'noopener,noreferrer');
-      }
-      return;
     }
     setUnsafeLinkData({ isOpen: true, url: cleanUrl });
   }, [t, setUnsafeLinkData, openUserByUsername]);

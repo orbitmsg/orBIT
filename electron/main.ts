@@ -4884,6 +4884,7 @@ let latestGitHubRelease: {
   releaseNotes?: string;
   downloadUrl?: string;
   fileName?: string;
+  size?: number;
 } | null = null;
 let downloadedInstallerPath: string | null = null;
 let isDownloadingUpdate = false;
@@ -4907,6 +4908,7 @@ async function fetchLatestGitHubRelease(): Promise<{
   releaseNotes?: string;
   downloadUrl?: string;
   fileName?: string;
+  size?: number;
 }> {
   const currentVersion = app.getVersion();
 
@@ -4931,6 +4933,7 @@ async function fetchLatestGitHubRelease(): Promise<{
           releaseNotes: typeof data?.body === 'string' ? data.body : undefined,
           downloadUrl: exeAsset?.browser_download_url || `https://github.com/orbitachat/orbita-desktop/releases/download/v${remoteTag}/setup_${remoteTag}.exe`,
           fileName: exeAsset?.name || `setup_${remoteTag}.exe`,
+          size: typeof exeAsset?.size === 'number' ? exeAsset.size : undefined,
         };
 
         const hasUpdate = compareVersions(remoteTag, currentVersion) > 0;
@@ -4940,6 +4943,7 @@ async function fetchLatestGitHubRelease(): Promise<{
           releaseNotes: latestGitHubRelease.releaseNotes,
           downloadUrl: latestGitHubRelease.downloadUrl,
           fileName: latestGitHubRelease.fileName,
+          size: latestGitHubRelease.size,
         };
       }
     }
@@ -5105,12 +5109,13 @@ function setupAutoUpdater() {
         sendUpdaterStatus({
           status: 'available',
           version: releaseInfo.version,
+          total: releaseInfo.size,
           releaseNotes: releaseInfo.releaseNotes,
         });
         if (autoDownloadEnabled && app.isPackaged && releaseInfo.downloadUrl) {
           void startManualDownload();
         }
-        return { status: 'available', version: releaseInfo.version };
+        return { status: 'available', version: releaseInfo.version, total: releaseInfo.size };
       } else {
         sendUpdaterStatus({
           status: 'not-available',
@@ -5166,6 +5171,7 @@ function setupAutoUpdater() {
             sendUpdaterStatus({
               status: 'available',
               version: info.version,
+              total: info.size,
               releaseNotes: info.releaseNotes,
             });
             if (autoDownloadEnabled && info.downloadUrl) {

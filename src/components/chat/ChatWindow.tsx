@@ -154,9 +154,18 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
   const prevScrollHeightRef = useRef<number | null>(null);
   const prevScrollTopRef = useRef<number | null>(null);
 
+  const prevMessagesLenRef = useRef<number>(messages.length);
+
   if (prevChatId !== effectiveChatKey) {
     setPrevChatId(effectiveChatKey);
     setRenderedCount(getOptimalMessageBatchSize());
+    prevMessagesLenRef.current = messages.length;
+  } else {
+    const deletedDelta = prevMessagesLenRef.current - messages.length;
+    if (deletedDelta > 0 && deletedDelta <= 12 && messages.length > renderedCount && renderedCount > 15) {
+      setRenderedCount(Math.max(15, renderedCount - deletedDelta));
+    }
+    prevMessagesLenRef.current = messages.length;
   }
 
   useEffect(() => {

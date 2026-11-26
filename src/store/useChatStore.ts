@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { runTelegramSlideDelete } from '../utils/telegramSlideDelete';
+import { runTelegramSlideDelete, runTelegramBatchDelete } from '../utils/telegramSlideDelete';
 import { persist } from 'zustand/middleware';
 import { ThemeId, applyThemeToRoot, resolveThemeMode } from '../theme';
 import { DEFAULT_THEME_TINT_ID, getThemeTintById } from '../themes';
@@ -975,7 +975,9 @@ export const useChatStore = create<ChatState>()(
         };
 
         if (state.messageDeleteAnimation !== false && typeof document !== 'undefined' && state.activeChatId === chatId) {
-          const domEl = document.querySelector(`[data-message-id="${messageId}"]`) as HTMLElement | null;
+          const safeId = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(messageId) : messageId;
+          const domEl = (document.querySelector(`[data-message-row="true"][data-message-id="${safeId}"]`) ||
+            document.querySelector(`[data-message-id="${safeId}"]`)) as HTMLElement | null;
           if (domEl) {
             const isOwn = domEl.getAttribute('data-is-own') === 'true' ||
               domEl.classList.contains('is-own') ||
@@ -1031,27 +1033,17 @@ export const useChatStore = create<ChatState>()(
         };
 
         if (cleanIds.length <= 12 && state.messageDeleteAnimation !== false && typeof document !== 'undefined' && state.activeChatId === chatId) {
-          const targets: Array<{ el: HTMLElement; isOwn: boolean }> = [];
+          const targets: HTMLElement[] = [];
           for (const messageId of cleanIds) {
-            const domEl = document.querySelector(`[data-message-id="${messageId}"]`) as HTMLElement | null;
+            const safeId = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(messageId) : messageId;
+            const domEl = (document.querySelector(`[data-message-row="true"][data-message-id="${safeId}"]`) ||
+              document.querySelector(`[data-message-id="${safeId}"]`)) as HTMLElement | null;
             if (domEl) {
-              const isOwn = domEl.getAttribute('data-is-own') === 'true' ||
-                domEl.classList.contains('is-own') ||
-                Boolean(domEl.querySelector('[data-is-own="true"]'));
-              targets.push({ el: domEl, isOwn });
+              targets.push(domEl);
             }
           }
           if (targets.length > 0) {
-            let finishedCount = 0;
-            const total = targets.length;
-            targets.forEach(({ el, isOwn }) => {
-              runTelegramSlideDelete(el, isOwn, () => {
-                finishedCount++;
-                if (finishedCount >= total) {
-                  executeDelete();
-                }
-              });
-            });
+            runTelegramBatchDelete(targets, executeDelete);
             return;
           }
         }

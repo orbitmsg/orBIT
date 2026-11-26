@@ -1,9 +1,8 @@
-import React from 'react';
+import React, { useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { evaluateLinkSafety } from '../../utils/linkSafety';
+import { splitUrlParts } from '../../utils/linkSafety';
 
 interface UnsafeLinkModalProps {
   isOpen: boolean;
@@ -17,21 +16,36 @@ export const UnsafeLinkModal: React.FC<UnsafeLinkModalProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation();
+  const { normalizedUrl, parts } = splitUrlParts(url);
+  const targetUrl = normalizedUrl || url;
 
-  if (!isOpen) return null;
-
-  const safety = evaluateLinkSafety(url);
-  const isDangerous = safety.level === 'dangerous';
-  const targetUrl = safety.normalizedUrl || url;
-
-  const handleOpen = () => {
+  const handleOpen = useCallback(() => {
     onClose();
     if (window.orbita?.openExternal) {
       window.orbita.openExternal(targetUrl);
     } else {
       window.open(targetUrl, '_blank', 'noopener,noreferrer');
     }
-  };
+  }, [onClose, targetUrl]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        handleOpen();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [isOpen, onClose, handleOpen]);
+
+  if (!isOpen) return null;
 
   return createPortal(
     <AnimatePresence>
@@ -65,76 +79,29 @@ export const UnsafeLinkModal: React.FC<UnsafeLinkModalProps> = ({
           onClick={(e) => e.stopPropagation()}
         >
           <div className="text-left">
-            {isDangerous ? (
-              <div className="flex items-start gap-2.5">
-                <span
-                  aria-hidden="true"
-                  style={{
-                    color: '#ff595a',
-                    display: 'inline-flex',
-                    marginTop: '2px',
-                    flexShrink: 0,
-                  }}
-                >
-                  <AlertTriangle size={19} />
-                </span>
-                <h3
-                  className="text-[15.5px] font-semibold leading-snug m-0"
-                  style={{ color: '#ff595a' }}
-                >
-                  {t('confirmModal.dangerous_link_title', 'Осторожно! Небезопасный ресурс')}
-                </h3>
-              </div>
-            ) : (
-              <h3
-                className="text-[15.5px] font-semibold leading-snug m-0"
-                style={{ color: 'var(--text-main, #ffffff)' }}
-              >
-                {t('confirmModal.open_link_title', 'Вы уверены, что хотите открыть эту ссылку в браузере?')}
-              </h3>
-            )}
+            <div
+              className="text-[15px] leading-snug m-0"
+              style={{
+                fontWeight: 400,
+                color: 'var(--text-main, #ffffff)',
+              }}
+            >
+              {t('confirmModal.open_this_link', 'Открыть эту ссылку?')}
+            </div>
 
             <div
-              className="text-[13px] mt-3.5 font-mono break-all px-3 py-2.5 rounded-[8px] border select-text cursor-text"
+              className="text-[14.5px] mt-3.5 break-all select-text cursor-text"
               style={{
-                borderRadius: '8px',
-                backgroundColor: isDangerous
-                  ? 'rgba(255, 89, 90, 0.08)'
-                  : 'rgba(255, 255, 255, 0.04)',
-                borderColor: isDangerous
-                  ? 'rgba(255, 89, 90, 0.35)'
-                  : 'rgba(255, 255, 255, 0.12)',
-                color: isDangerous
-                  ? 'rgba(255, 160, 160, 0.92)'
-                  : 'var(--accent-color, #9b7dd4)',
-                lineHeight: 1.4,
+                color: 'var(--text-main, #ffffff)',
+                lineHeight: 1.45,
                 userSelect: 'text',
                 WebkitUserSelect: 'text',
               }}
             >
-              <span>{safety.parts.prefix}</span>
-              <strong
-                style={{
-                  fontWeight: 700,
-                  color: isDangerous ? '#ff595a' : 'var(--accent-color, #9b7dd4)',
-                }}
-              >
-                {safety.parts.host}
-              </strong>
-              <span style={{ opacity: isDangerous ? 0.9 : 0.88 }}>{safety.parts.suffix}</span>
+              <span>{parts.prefix}</span>
+              <strong style={{ fontWeight: 700 }}>{parts.host}</strong>
+              <span>{parts.suffix}</span>
             </div>
-
-            {isDangerous && (
-              <p
-                className="text-[12.5px] leading-relaxed mt-3 mb-0"
-                style={{ color: 'var(--text-dim, #a1a1aa)' }}
-              >
-                {t(
-                  'confirmModal.dangerous_link_desc',
-                  'Этот сайт отмечен в локальном списке ненадёжных ресурсов. Переход может быть небезопасен для вашей приватности.'
-                )}
-              </p>
-            )}
           </div>
 
           <div className="flex justify-end items-center gap-2 mt-5">
@@ -162,29 +129,22 @@ export const UnsafeLinkModal: React.FC<UnsafeLinkModalProps> = ({
             <button
               type="button"
               onClick={handleOpen}
-              aria-label={
-                isDangerous
-                  ? t('confirmModal.open_anyway', 'Открыть всё равно')
-                  : t('common.open', 'Открыть')
-              }
+              aria-label={t('common.open', 'Открыть')}
               className="px-3.5 py-2 rounded-[8px] text-[14px] font-semibold transition-colors cursor-pointer"
               style={{
                 border: 'none',
                 backgroundColor: 'transparent',
-                color: isDangerous ? '#ff595a' : 'var(--accent-color, #9b7dd4)',
+                color: 'var(--accent-color, #9b7dd4)',
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = isDangerous
-                  ? 'rgba(255, 89, 90, 0.14)'
-                  : 'color-mix(in srgb, var(--accent-color, #9b7dd4) 12%, transparent)';
+                e.currentTarget.style.backgroundColor =
+                  'color-mix(in srgb, var(--accent-color, #9b7dd4) 12%, transparent)';
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.backgroundColor = 'transparent';
               }}
             >
-              {isDangerous
-                ? t('confirmModal.open_anyway', 'Открыть всё равно')
-                : t('common.open', 'Открыть')}
+              {t('common.open', 'Открыть')}
             </button>
           </div>
         </motion.div>

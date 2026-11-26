@@ -940,6 +940,8 @@ export const FileAttachmentModal = ({
               }}
               onClose={() => setShowEmojiPicker(false)}
               anchorEl={emojiBtnRef.current}
+              anchorMode="button"
+              emojiOnly
               recentEmojis={[]}
               onRecentUpdate={() => {}}
               zIndex={1200}

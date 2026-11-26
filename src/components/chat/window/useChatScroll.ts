@@ -176,9 +176,13 @@ export const useChatScroll = ({
         } else if (content && entry.target === content) {
           const currentContentHeight = content.scrollHeight || content.offsetHeight;
           if (Math.abs(currentContentHeight - prevContentHeight) > 1) {
+            const didGrow = currentContentHeight > prevContentHeight;
             prevContentHeight = currentContentHeight;
+            if (el.dataset.collapsingScroll === '1') {
+              return;
+            }
             const isRecentlySwitched = performance.now() - lastChatSwitchTimeRef.current < 1500;
-            const isCurrentlyAtBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 120;
+            const isCurrentlyAtBottom = didGrow && (el.scrollHeight - el.scrollTop - el.clientHeight <= 120);
             if (atBottomRef.current || isRecentlySwitched || isCurrentlyAtBottom) {
               el.scrollTop = el.scrollHeight;
               atBottomRef.current = true;

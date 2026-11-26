@@ -225,11 +225,21 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     status: 'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error' | 'dev-mode';
     version?: string;
     percent?: number;
+    transferred?: number;
+    total?: number;
     error?: string;
   }>({ status: 'idle' });
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.orbita?.setAutoDownloadUpdates?.(autoUpdate);
+      window.orbita?.getDownloadedUpdate?.().then((res) => {
+        if (res?.downloaded) {
+          setUpdateStatus({ status: 'downloaded', version: res.version || undefined });
+        }
+      }).catch(() => {});
+    }
     if (typeof window !== 'undefined' && window.orbita?.onUpdateStatus) {
       const unsub = window.orbita.onUpdateStatus((data) => {
         setUpdateStatus(data);

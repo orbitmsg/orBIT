@@ -18,7 +18,14 @@ export interface PreferencesTabProps {
   setCameraPermission: (val: boolean) => void;
   autoUpdate: boolean;
   handleToggleAutoUpdate: () => void;
-  updateStatus: { status: string; version?: string; percent?: number; error?: string };
+  updateStatus: {
+    status: string;
+    version?: string;
+    percent?: number;
+    transferred?: number;
+    total?: number;
+    error?: string;
+  };
   handleRestartAndInstall: () => void;
   handleDownloadUpdate: () => void;
   handleCheckForUpdates: () => void;
@@ -192,165 +199,222 @@ export const PreferencesTab = React.memo(({
                 checked={autoUpdate}
                 onChange={handleToggleAutoUpdate}
               />
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '14px 0',
-                  gap: 16,
-                }}
-              >
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, color: MD3.onSurfaceVar }}>
-                    {t('settings.current_version')}: <span style={{ fontWeight: 600, color: MD3.onSurface }}>v{appVersion || '1.0.3'}</span>
-                  </div>
-                  {updateStatus.status === 'checking' && (
-                    <div style={{ fontSize: 12, color: MD3.primary, marginTop: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <RefreshCw size={13} style={{ animation: 'spin 1.5s linear infinite' }} />
-                      {t('settings.checking_for_updates')}
-                    </div>
-                  )}
-                  {updateStatus.status === 'not-available' && (
-                    <div style={{ fontSize: 12, color: '#23a559', marginTop: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <Check size={13} />
-                      {t('settings.update_not_available')}
-                    </div>
-                  )}
-                  {updateStatus.status === 'available' && (
-                    <div style={{ fontSize: 12, color: MD3.primary, marginTop: 4 }}>
-                      {t('settings.update_available')}{updateStatus.version ? ` v${updateStatus.version}` : ''}
-                    </div>
-                  )}
-                  {updateStatus.status === 'downloading' && (
-                    <div style={{ marginTop: 6 }}>
-                      <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginBottom: 4, display: 'flex', justifyContent: 'space-between' }}>
-                        <span>{t('settings.update_downloading')}</span>
-                        <span>{updateStatus.percent || 0}%</span>
+              {(() => {
+                const totalMb = updateStatus.total && updateStatus.total > 0
+                  ? (updateStatus.total / (1024 * 1024)).toFixed(1)
+                  : '';
+                const transferredMb = updateStatus.transferred && updateStatus.transferred > 0
+                  ? (updateStatus.transferred / (1024 * 1024)).toFixed(1)
+                  : '0.0';
+                const percent = Math.min(100, Math.max(0, updateStatus.percent || 0));
+                const showManualDownload = updateStatus.status === 'available' && !autoUpdate;
+                const downloadBtnLabel = totalMb
+                  ? `${t('settings.download_update')} (${totalMb} MB)`
+                  : t('settings.download_update');
+
+                return (
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      padding: '12px 0 8px',
+                      gap: 10,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: '6px 12px',
+                      }}
+                    >
+                      <div style={{ fontSize: 13.5, color: MD3.onSurfaceVar, whiteSpace: 'nowrap' }}>
+                        {t('settings.current_version')}:{' '}
+                        <span style={{ fontWeight: 600, color: MD3.onSurface }}>
+                          v{appVersion || '2.3.1'}
+                        </span>
                       </div>
-                      <div style={{ width: '100%', height: 4, backgroundColor: 'var(--border-color)', borderRadius: 2, overflow: 'hidden' }}>
+
+                      {updateStatus.status === 'checking' && (
+                        <div style={{ fontSize: 12.5, color: MD3.primary, display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <RefreshCw size={13} style={{ animation: 'spin 1.2s linear infinite' }} />
+                          <span>{t('settings.checking_for_updates')}</span>
+                        </div>
+                      )}
+                      {updateStatus.status === 'not-available' && (
+                        <div style={{ fontSize: 12.5, color: '#23a559', display: 'flex', alignItems: 'center', gap: 5, fontWeight: 500 }}>
+                          <Check size={14} />
+                          <span>{t('settings.update_not_available')}</span>
+                        </div>
+                      )}
+                      {updateStatus.status === 'available' && (
+                        <div style={{ fontSize: 12.5, color: MD3.primary, fontWeight: 500 }}>
+                          {t('settings.update_available')}{updateStatus.version ? ` v${updateStatus.version}` : ''}
+                        </div>
+                      )}
+                      {updateStatus.status === 'downloading' && (
+                        <div style={{ fontSize: 12.5, color: MD3.primary, fontWeight: 500 }}>
+                          {t('settings.update_downloading')}
+                        </div>
+                      )}
+                      {updateStatus.status === 'downloaded' && (
+                        <div style={{ fontSize: 12.5, color: '#23a559', display: 'flex', alignItems: 'center', gap: 5, fontWeight: 500 }}>
+                          <CheckCircle2 size={14} />
+                          <span>{t('settings.update_downloaded')}</span>
+                        </div>
+                      )}
+                      {updateStatus.status === 'dev-mode' && (
+                        <div style={{ fontSize: 12.5, color: MD3.onSurfaceVar }}>
+                          {t('settings.update_dev_mode')}
+                        </div>
+                      )}
+                      {updateStatus.status === 'error' && (
+                        <div style={{ fontSize: 12.5, color: '#e55353' }}>
+                          {t('settings.update_error')}
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
+                      {updateStatus.status === 'downloaded' ? (
+                        <button
+                          type="button"
+                          onClick={handleRestartAndInstall}
+                          aria-label={t('settings.restart_and_install')}
+                          style={{
+                            width: '100%',
+                            padding: '9px 14px',
+                            borderRadius: 10,
+                            backgroundColor: MD3.primary,
+                            color: 'var(--accent-on-color, #ffffff)',
+                            fontSize: 13.5,
+                            fontWeight: 600,
+                            border: 'none',
+                            cursor: 'pointer',
+                            outline: 'none',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 7,
+                            transition: 'opacity 0.15s ease',
+                          }}
+                        >
+                          <Check size={15} />
+                          <span>{t('settings.restart_and_install')}</span>
+                        </button>
+                      ) : showManualDownload ? (
+                        <button
+                          type="button"
+                          onClick={handleDownloadUpdate}
+                          aria-label={downloadBtnLabel}
+                          style={{
+                            width: '100%',
+                            padding: '9px 14px',
+                            borderRadius: 10,
+                            backgroundColor: MD3.primary,
+                            color: 'var(--accent-on-color, #ffffff)',
+                            fontSize: 13.5,
+                            fontWeight: 600,
+                            border: 'none',
+                            cursor: 'pointer',
+                            outline: 'none',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 7,
+                            transition: 'opacity 0.15s ease',
+                          }}
+                        >
+                          <Download size={15} />
+                          <span>{downloadBtnLabel}</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isCheckingUpdate || updateStatus.status === 'downloading'}
+                          onClick={handleCheckForUpdates}
+                          aria-label={t('settings.check_for_updates')}
+                          style={{
+                            width: '100%',
+                            padding: '9px 14px',
+                            borderRadius: 10,
+                            backgroundColor: MD3.surfaceVar,
+                            color: MD3.onSurface,
+                            fontSize: 13.5,
+                            fontWeight: 600,
+                            border: 'none',
+                            cursor: isCheckingUpdate || updateStatus.status === 'downloading' ? 'default' : 'pointer',
+                            outline: 'none',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 7,
+                            opacity: isCheckingUpdate || updateStatus.status === 'downloading' ? 0.65 : 1,
+                            transition: 'background-color 0.15s ease, opacity 0.15s ease',
+                          }}
+                          onMouseEnter={(e) => {
+                            if (!isCheckingUpdate && updateStatus.status !== 'downloading') {
+                              e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
+                            }
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = MD3.surfaceVar;
+                          }}
+                        >
+                          <RefreshCw
+                            size={14}
+                            style={{
+                              animation: isCheckingUpdate ? 'spin 1s linear infinite' : 'none',
+                            }}
+                          />
+                          <span>{t('settings.check_for_updates')}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {updateStatus.status === 'downloading' && (
+                      <div style={{ paddingTop: 2 }}>
                         <div
                           style={{
-                            width: `${updateStatus.percent || 0}%`,
-                            height: '100%',
-                            backgroundColor: MD3.primary,
-                            borderRadius: 2,
-                            transition: 'width 0.2s ease',
+                            width: '100%',
+                            height: 4,
+                            backgroundColor: 'var(--border-color, rgba(255,255,255,0.12))',
+                            borderRadius: 999,
+                            overflow: 'hidden',
                           }}
-                        />
+                        >
+                          <div
+                            style={{
+                              width: `${percent}%`,
+                              height: '100%',
+                              backgroundColor: MD3.primary,
+                              borderRadius: 999,
+                              transition: 'width 0.2s ease',
+                            }}
+                          />
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 11.5,
+                            color: MD3.onSurfaceVar,
+                            marginTop: 5,
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <span>
+                            {totalMb ? `${transferredMb} / ${totalMb} MB` : `${percent}%`}
+                          </span>
+                          <span>{percent}%</span>
+                        </div>
                       </div>
-                    </div>
-                  )}
-                  {updateStatus.status === 'downloaded' && (
-                    <div style={{ fontSize: 12, color: '#23a559', marginTop: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <CheckCircle2 size={14} />
-                      {t('settings.update_downloaded')}
-                    </div>
-                  )}
-                  {updateStatus.status === 'dev-mode' && (
-                    <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 4 }}>
-                      {t('settings.update_dev_mode')}
-                    </div>
-                  )}
-                  {updateStatus.status === 'error' && (
-                    <div style={{ fontSize: 12, color: '#e55353', marginTop: 4 }}>
-                      {t('settings.update_error')}
-                    </div>
-                  )}
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-                  {updateStatus.status === 'downloaded' ? (
-                    <button
-                      type="button"
-                      onClick={handleRestartAndInstall}
-                      aria-label={t('settings.restart_and_install')}
-                      style={{
-                        padding: '8px 14px',
-                        borderRadius: 8,
-                        backgroundColor: MD3.primary,
-                        color: 'var(--accent-on-color, #ffffff)',
-                        fontSize: 12.5,
-                        fontWeight: 600,
-                        border: 'none',
-                        cursor: 'pointer',
-                        outline: 'none',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        transition: 'opacity 0.15s ease',
-                      }}
-                    >
-                      <Check size={14} />
-                      {t('settings.restart_and_install')}
-                    </button>
-                  ) : updateStatus.status === 'available' && !autoUpdate ? (
-                    <button
-                      type="button"
-                      onClick={handleDownloadUpdate}
-                      aria-label={t('settings.download_update')}
-                      style={{
-                        padding: '8px 14px',
-                        borderRadius: 8,
-                        backgroundColor: MD3.primary,
-                        color: 'var(--accent-on-color, #ffffff)',
-                        fontSize: 12.5,
-                        fontWeight: 600,
-                        border: 'none',
-                        cursor: 'pointer',
-                        outline: 'none',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        transition: 'opacity 0.15s ease',
-                      }}
-                    >
-                      <Download size={14} />
-                      {t('settings.download_update')}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={isCheckingUpdate || updateStatus.status === 'downloading'}
-                      onClick={handleCheckForUpdates}
-                      aria-label={t('settings.check_for_updates')}
-                      style={{
-                        padding: '8px 14px',
-                        borderRadius: 8,
-                        backgroundColor: MD3.surfaceVar,
-                        color: MD3.onSurface,
-                        fontSize: 12.5,
-                        fontWeight: 600,
-                        border: 'none',
-                        cursor: isCheckingUpdate || updateStatus.status === 'downloading' ? 'default' : 'pointer',
-                        outline: 'none',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        opacity: isCheckingUpdate || updateStatus.status === 'downloading' ? 0.6 : 1,
-                        transition: 'background-color 0.15s ease',
-                      }}
-                      onMouseEnter={(e) => {
-                        if (!isCheckingUpdate && updateStatus.status !== 'downloading') {
-                          e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
-                        }
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.backgroundColor = MD3.surfaceVar;
-                      }}
-                    >
-                      <RefreshCw
-                        size={13}
-                        style={{
-                          transform: isCheckingUpdate ? 'rotate(360deg)' : 'none',
-                          transition: isCheckingUpdate ? 'transform 1s linear infinite' : 'none',
-                        }}
-                      />
-                      {t('settings.check_for_updates')}
-                    </button>
-                  )}
-                </div>
-              </div>
+                    )}
+                  </div>
+                );
+              })()}
             </PreferencesGroup>
 
             <PreferencesGroup title={t('settings.preferences_hotkeys')}>

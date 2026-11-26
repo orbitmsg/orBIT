@@ -9,7 +9,6 @@ import { getAvatarGradient } from '../../common/Avatar';
 import { useChatStore, type Message } from '../../../store/useChatStore';
 import { useAuthStore } from '../../../store/useAuthStore';
 import { sendMediaListenedReceipt } from '../../../services/receiptService';
-import { evaluateLinkSafety } from '../../../utils/linkSafety';
 import {
   type MediaGridItem,
   formatTelegramDate,
@@ -680,12 +679,7 @@ export const ProfileLinkListItem = memo(({
       if (onLinkClick) {
         onLinkClick(fullUrl);
       } else {
-        const safety = evaluateLinkSafety(fullUrl);
-        if (safety.level === 'trusted' && (window as any).orbita?.openExternal) {
-          (window as any).orbita.openExternal(safety.normalizedUrl);
-        } else {
-          window.dispatchEvent(new CustomEvent('orbita:open-external-confirm', { detail: { url: safety.normalizedUrl } }));
-        }
+        window.dispatchEvent(new CustomEvent('orbita:open-external-confirm', { detail: { url: fullUrl } }));
       }
     }
   };

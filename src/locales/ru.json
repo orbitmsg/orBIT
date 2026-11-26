@@ -50,9 +50,7 @@
       "abort_upload_title": "Идёт загрузка медиа. Если вы покинете чат, отправка будет отменена. Выйти?",
       "abort_upload_confirm": "Выйти",
       "open_link_title": "Вы уверены, что хотите открыть эту ссылку в браузере?",
-      "dangerous_link_title": "Осторожно! Небезопасный ресурс",
-      "dangerous_link_desc": "Этот сайт отмечен в локальном списке ненадёжных ресурсов. Переход может быть небезопасен для вашей приватности.",
-      "open_anyway": "Открыть всё равно",
+      "open_this_link": "Открыть эту ссылку?",
       "cannot_be_undone": "Это действие нельзя будет отменить."
     },
     "security": {
@@ -1167,12 +1165,12 @@
       "auto_download_updates": "Автоматически скачивать обновления",
       "check_for_updates": "Проверить обновления",
       "checking_for_updates": "Проверка обновлений...",
-      "update_available": "Доступна новая версия",
-      "update_not_available": "У вас установлена последняя версия",
+      "update_available": "Доступно обновление",
+      "update_not_available": "Установлена свежая версия",
       "update_downloading": "Загрузка обновления...",
       "update_downloaded": "Обновление готово к установке",
-      "download_update": "Скачать",
-      "restart_and_install": "Перезапустить и обновить",
+      "download_update": "Загрузить",
+      "restart_and_install": "Обновить",
       "current_version": "Текущая версия",
       "update_error": "Ошибка проверки обновлений",
       "update_dev_mode": "Режим разработки (скачивание недоступно)",
@@ -1911,7 +1909,11 @@
       "dialog": "Диалог",
       "names_hidden": "Имена отправителей скрыты",
       "forward_from_author": "Переслано от: {{sender}}",
-      "forward_count": "Переслать сообщений: {{count}}"
+      "forward_count": "Переслать сообщений: {{count}}",
+      "select_chat": "Выберите чат",
+      "all_chats": "Все",
+      "saved_messages_sub": "Личные заметки",
+      "online": "в сети"
     },
     "system": {
       "group_created": "{{actor}} создал(а) лобби",

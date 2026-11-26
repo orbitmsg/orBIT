@@ -30,7 +30,6 @@ import { ActiveCallBar } from '../call/ActiveCallBar';
 import { useShallow } from 'zustand/react/shallow';
 import { type ConfirmActionType } from '../common/ActionConfirmModal';
 import { useConnectionStore } from '../../store/useConnectionStore';
-import { evaluateLinkSafety } from '../../utils/linkSafety';
 const GlobalUnsafeLinkModal = lazy(() => import('../chat/UnsafeLinkModal').then((m) => ({ default: m.UnsafeLinkModal })));
 const lazyRetry = <T,>(fn: () => Promise<T>, retries = 2, interval = 500): Promise<T> => {
   return fn().catch((err) => {
@@ -1254,13 +1253,6 @@ export const MainLayout = () => {
         }).catch(() => {
           useToastStore.getState().showToast(t('chatWindow.userNotFound'), 'text');
         });
-        return;
-      }
-      const safety = evaluateLinkSafety(cleanUrl);
-      if (safety.level === 'trusted') {
-        if ((window as any).orbita?.openExternal) {
-          (window as any).orbita.openExternal(safety.normalizedUrl);
-        }
         return;
       }
       setGlobalUnsafeLink({ isOpen: true, url: cleanUrl });

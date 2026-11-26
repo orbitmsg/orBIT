@@ -50,9 +50,7 @@
       "abort_upload_title": "Media upload in progress. If you leave the chat, the upload will be canceled. Leave?",
       "abort_upload_confirm": "Leave",
       "open_link_title": "Are you sure you want to open this link in your browser?",
-      "dangerous_link_title": "Warning: Unsafe website",
-      "dangerous_link_desc": "This domain is flagged in your local safety list as untrusted. Opening it may put your privacy at risk.",
-      "open_anyway": "Open anyway",
+      "open_this_link": "Open this link?",
       "cannot_be_undone": "This action cannot be undone."
     },
     "security": {
@@ -1169,12 +1167,12 @@
       "auto_download_updates": "Download updates automatically",
       "check_for_updates": "Check for updates",
       "checking_for_updates": "Checking for updates...",
-      "update_available": "New version available",
-      "update_not_available": "You have the latest version",
+      "update_available": "Update available",
+      "update_not_available": "Latest version installed",
       "update_downloading": "Downloading update...",
       "update_downloaded": "Update ready to install",
       "download_update": "Download",
-      "restart_and_install": "Restart and update",
+      "restart_and_install": "Update",
       "current_version": "Current version",
       "update_error": "Failed to check for updates",
       "update_dev_mode": "Developer mode (download disabled)",
@@ -1921,7 +1919,11 @@
       "dialog": "Direct chat",
       "names_hidden": "Sender names hidden",
       "forward_from_author": "Forwarded from: {{sender}}",
-      "forward_count": "Forward messages: {{count}}"
+      "forward_count": "Forward messages: {{count}}",
+      "select_chat": "Select chat",
+      "all_chats": "All",
+      "saved_messages_sub": "Personal cloud",
+      "online": "online"
     },
     "system": {
       "group_created": "{{actor}} created the lobby",

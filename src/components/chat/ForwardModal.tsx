@@ -31,6 +31,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const topPeersRef = useRef<HTMLDivElement>(null);
   const topPeersDragRef = useRef({ active: false, moved: false, startX: 0, startScrollLeft: 0 });
+  const backdropMouseDownRef = useRef(false);
   const [isDraggingTopPeers, setIsDraggingTopPeers] = useState(false);
 
   useEffect(() => {
@@ -246,15 +247,27 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
           transition={{ duration: 0.14 }}
           className="fixed inset-0 z-[500] flex items-center justify-center p-4 select-none"
           style={{
-            backgroundColor: 'rgba(0, 0, 0, 0.28)',
+            backgroundColor: 'rgba(0, 0, 0, 0.56)',
           }}
-          onClick={onClose}
+          onMouseDown={(e) => {
+            backdropMouseDownRef.current = e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            if (backdropMouseDownRef.current && e.target === e.currentTarget) {
+              onClose();
+            }
+            backdropMouseDownRef.current = false;
+          }}
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
+            onMouseDown={(e) => {
+              backdropMouseDownRef.current = false;
+              e.stopPropagation();
+            }}
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
@@ -709,14 +722,14 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                   overflowY: 'auto',
                   marginTop: '0.75rem',
                   marginBottom: '1rem',
-                  padding: '0.375rem 0.5rem 4.25rem',
+                  padding: '0.375rem 0.5rem 5.25rem',
                   borderRadius: '1.25rem',
                   backgroundColor: 'rgba(255, 255, 255, 0.04)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '2px',
-                  maskImage: 'linear-gradient(to bottom, #000 0%, #000 calc(100% - 5.25rem), rgba(0, 0, 0, 0.45) calc(100% - 3rem), transparent calc(100% - 0.5rem))',
-                  WebkitMaskImage: 'linear-gradient(to bottom, #000 0%, #000 calc(100% - 5.25rem), rgba(0, 0, 0, 0.45) calc(100% - 3rem), transparent calc(100% - 0.5rem))',
+                  maskImage: 'linear-gradient(to bottom, #000 0%, #000 calc(100% - 7rem), rgba(0, 0, 0, 0.35) calc(100% - 3.75rem), transparent calc(100% - 0.75rem))',
+                  WebkitMaskImage: 'linear-gradient(to bottom, #000 0%, #000 calc(100% - 7rem), rgba(0, 0, 0, 0.35) calc(100% - 3.75rem), transparent calc(100% - 0.75rem))',
                 }}
               >
                 {filteredChats.length === 0 ? (
@@ -858,8 +871,8 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                 right: 0,
                 bottom: 0,
                 left: 0,
-                padding: '2.25rem 1rem 1rem',
-                background: 'linear-gradient(to top, rgba(12, 12, 16, 0.88) 0%, rgba(12, 12, 16, 0.55) 58%, transparent 100%)',
+                padding: '3.25rem 1rem 1rem',
+                background: 'linear-gradient(to top, rgba(10, 10, 14, 0.96) 0%, rgba(10, 10, 14, 0.78) 52%, rgba(10, 10, 14, 0.28) 80%, transparent 100%)',
                 pointerEvents: 'none',
               }}
             >

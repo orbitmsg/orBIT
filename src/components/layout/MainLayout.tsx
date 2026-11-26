@@ -1260,9 +1260,9 @@ export const MainLayout = () => {
 
       {(!isMobileView || !activeChatId) && (
         <ResizableSidebar
-          defaultWidth={320}
-          minWidth={320}
-          maxWidth={520}
+          defaultWidth={370}
+          minWidth={370}
+          maxWidth={570}
           className="flex-none relative z-10"
           resizable={!isMobileView}
           onResizeEdgeEnter={handleChatListMouseLeave}

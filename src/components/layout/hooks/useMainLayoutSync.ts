@@ -600,11 +600,13 @@ export const useMainLayoutSync = ({
             continue;
           }
 
-          if (messageData?.type === 'delete-message' || messageData?.type === 'delete') {
+          if (messageData?.type === 'delete-message' || messageData?.type === 'delete' || messageData?.type === 'delete-messages') {
             processedMessageIds.current.add(record.id);
-            const targetId = messageData.targetMessageId || messageData.messageId;
-            if (targetId) {
-              deleteActions.push({ chatId: targetChatId, messageId: targetId });
+            const targetIds: string[] = Array.isArray(messageData.targetMessageIds) && messageData.targetMessageIds.length > 0
+              ? messageData.targetMessageIds
+              : (messageData.targetMessageId ? [messageData.targetMessageId] : (messageData.messageId ? [messageData.messageId] : []));
+            for (const tid of targetIds) {
+              if (tid) deleteActions.push({ chatId: targetChatId, messageId: tid });
             }
             deliveredIds.push(record.id);
             continue;
@@ -664,6 +666,7 @@ export const useMainLayoutSync = ({
               duration: messageData.duration || undefined,
               waveform: messageData.waveform || undefined,
               linkPreview: messageData.linkPreview || undefined,
+              forwardedFrom: messageData.forwardedFrom || undefined,
             },
           });
 
@@ -679,8 +682,20 @@ export const useMainLayoutSync = ({
           updateChat(chatId, { ratchetState: rState });
         }
 
-        for (const del of deleteActions) {
-          useChatStore.getState().deleteMessage(del.chatId, del.messageId);
+        if (deleteActions.length > 0) {
+          const delByChat = new Map<string, string[]>();
+          for (const del of deleteActions) {
+            const arr = delByChat.get(del.chatId) || [];
+            arr.push(del.messageId);
+            delByChat.set(del.chatId, arr);
+          }
+          for (const [dChatId, dIds] of delByChat.entries()) {
+            if (dIds.length === 1) {
+              useChatStore.getState().deleteMessage(dChatId, dIds[0]);
+            } else {
+              useChatStore.getState().deleteMessages(dChatId, dIds);
+            }
+          }
         }
 
         if (receiptUpdates.size > 0) {
@@ -966,10 +981,14 @@ export const useMainLayoutSync = ({
               continue;
             }
 
-          if (messageData?.type === 'delete-message' || messageData?.type === 'delete') {
-              const targetId = messageData.targetMessageId || messageData.messageId;
-              if (targetId) {
-                useChatStore.getState().deleteMessage(record.chat_id, targetId);
+          if (messageData?.type === 'delete-message' || messageData?.type === 'delete' || messageData?.type === 'delete-messages') {
+              const targetIds: string[] = Array.isArray(messageData.targetMessageIds) && messageData.targetMessageIds.length > 0
+                ? messageData.targetMessageIds
+                : (messageData.targetMessageId ? [messageData.targetMessageId] : (messageData.messageId ? [messageData.messageId] : []));
+              if (targetIds.length === 1) {
+                useChatStore.getState().deleteMessage(record.chat_id, targetIds[0]);
+              } else if (targetIds.length > 1) {
+                useChatStore.getState().deleteMessages(record.chat_id, targetIds);
               }
               nonDeliveredIds.push(record.id);
               continue;
@@ -992,6 +1011,7 @@ export const useMainLayoutSync = ({
               if (isValidProfileString(messageData.bio)) updates.description = messageData.bio.trim();
               if (isValidProfileString(messageData.username)) updates.username = messageData.username.trim();
               if (isValidProfileString(messageData.birthday)) updates.birthday = messageData.birthday.trim();
+              if (messageData.profileMusic !== undefined) updates.profileMusic = messageData.profileMusic || null;
               if (isValidProfileString(messageData.senderCode) && (!currentMyCode || messageData.senderCode !== currentMyCode)) {
                 updates.peerCode = messageData.senderCode.trim();
                 updates.originalPeerCode = messageData.senderCode.trim();
@@ -1047,6 +1067,7 @@ export const useMainLayoutSync = ({
                 duration: messageData.duration || undefined,
                 waveform: messageData.waveform || undefined,
                 linkPreview: messageData.linkPreview || undefined,
+                forwardedFrom: messageData.forwardedFrom || undefined,
                 width: messageData.width || undefined,
                 height: messageData.height || undefined,
               },
@@ -1070,6 +1091,8 @@ export const useMainLayoutSync = ({
                   bodyText = t('chatWindow.sticker') || 'Стикер';
                 } else if (item.message.mediaType === 'image' || item.message.mediaType === 'photo' || /^\[Photo\]/i.test(bodyText)) {
                   bodyText = t('chatWindow.photo') || 'Фотография';
+                } else if (item.message.mediaType === 'video_note' || /^\[VideoNote\]/i.test(bodyText)) {
+                  bodyText = t('chatWindow.video_note') || 'Видеосообщение';
                 } else if (item.message.mediaType === 'video' || /^\[Video\]/i.test(bodyText)) {
                   bodyText = t('chatWindow.video') || 'Видео';
                 } else if (item.message.mediaType === 'audio' || /^\[Audio\]/i.test(bodyText)) {
@@ -1235,6 +1258,9 @@ export const useMainLayoutSync = ({
             }
             if (isValidProfileString(profile.numeric_id)) {
               updates.numericId = profile.numeric_id.trim();
+            }
+            if (profile.profile_music !== undefined) {
+              updates.profileMusic = profile.profile_music || null;
             }
           }
         } catch {}
@@ -1644,6 +1670,7 @@ export const useMainLayoutSync = ({
       if (now - lastSyncTimeRef.current < minInterval) return;
       lastSyncTimeRef.current = now;
       isSyncingRef.current = true;
+      useConnectionStore.getState().setSyncing(true);
 
       try {
         const navOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
@@ -1694,6 +1721,7 @@ export const useMainLayoutSync = ({
         useConnectionStore.getState().setServerConnected(false);
       } finally {
         isSyncingRef.current = false;
+        useConnectionStore.getState().setSyncing(false);
       }
     };
 

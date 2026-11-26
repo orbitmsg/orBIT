@@ -20,8 +20,9 @@ import { supabaseService } from '../../services/supabaseService';
 import { formatBirthday } from '../../utils/birthday';
 import { formatLastSeen } from '../../utils/messageUtils';
 import { useConnectionStore } from '../../store/useConnectionStore';
-import { isStaticImageDataUrl, isStaticImageFile, MAX_AVATAR_BANNER_SIZE, isAnimatedMedia, getMediaInfoFromDataUrl, SUPPORTED_MEDIA_EXTENSIONS } from '../../utils/staticImageValidation';
+import { isStaticImageDataUrl, isStaticImageFile, MAX_AVATAR_BANNER_SIZE, MAX_PROFILE_MUSIC_SIZE, SUPPORTED_AUDIO_EXTENSIONS, isAnimatedMedia, getMediaInfoFromDataUrl, SUPPORTED_MEDIA_EXTENSIONS, isVideoAvatarUrl } from '../../utils/staticImageValidation';
 import { broadcastProfileUpdate } from '../settings/broadcastProfileUpdate';
+import { ProfileMusicBar } from '../profile/ProfileMusicBar';
 import { maskPersonName } from '../../utils/screenshotMask';
 
 const sendProfileUpdate = broadcastProfileUpdate;
@@ -42,17 +43,20 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
   const { t, i18n } = useTranslation();
   const isServerConnected = useConnectionStore((s) => s.isServerConnected);
   const lastConnectedAt = useConnectionStore((s) => s.lastConnectedAt);
-  const { nickname, avatarUrl, username, bio, birthday, userId, setNickname, setAvatarUrl } = useAuthStore(useShallow((s) => ({
+  const { nickname, avatarUrl, username, bio, birthday, profileMusic, userId, setNickname, setAvatarUrl, setProfileMusic } = useAuthStore(useShallow((s) => ({
     nickname: s.nickname,
     avatarUrl: s.avatarUrl,
     bannerUrl: s.bannerUrl,
     username: s.username,
     bio: s.bio,
     birthday: s.birthday,
+    profileMusic: s.profileMusic,
     userId: s.userId,
     setNickname: s.setNickname,
     setAvatarUrl: s.setAvatarUrl,
+    setProfileMusic: s.setProfileMusic,
   })));
+  const [isMusicUploading, setIsMusicUploading] = useState(false);
   const myCode = useChatStore((s) => s.myCode);
   const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
   const [copyToastOpen, setCopyToastOpen] = useState(false);
@@ -92,6 +96,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
         const serverBanner = upd?.banner_url || pub?.banner_url || null;
         const serverAvatar = upd?.avatar_url || pub?.avatar_url || null;
         const serverNickname = upd?.nickname || pub?.nickname || null;
+        const serverMusic = upd?.profile_music || pub?.profile_music || null;
 
         const authState = useAuthStore.getState();
         if (!authState.username && serverUsername) authState.setUsername(serverUsername);
@@ -100,6 +105,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
         if (!authState.bannerUrl && serverBanner) authState.setBannerUrl(serverBanner);
         if (!authState.avatarUrl && serverAvatar) authState.setAvatarUrl(serverAvatar);
         if (!authState.nickname && serverNickname) authState.setNickname(serverNickname);
+        if (!authState.profileMusic && serverMusic) authState.setProfileMusic(serverMusic);
 
         if (myCode && myCode !== authState.userId && (serverUsername || serverBirthday || serverBio || serverBanner || serverAvatar || serverNickname)) {
           useChatStore.getState().setUserProfile(myCode, {
@@ -298,7 +304,9 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
         if (!filePath) return;
 
         const sizeBytes = await window.orbita.getFileSize(filePath);
-        if (sizeBytes > MAX_AVATAR_BANNER_SIZE) {
+        const isAnimFile = /\.(gif|mp4|webm|mov|m4v)$/i.test(filePath);
+        const maxAllowedBytes = isAnimFile ? 25 * 1024 * 1024 : MAX_AVATAR_BANNER_SIZE;
+        if (sizeBytes > maxAllowedBytes) {
           alert(t('settings.file_too_large_3mb'));
           return;
         }
@@ -651,10 +659,10 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                                       id: `my_avatar_${avatarUrl || ''}`,
                                       url: avatarUrl,
                                       directUrl: avatarUrl,
-                                      type: 'photo',
+                                      type: isVideoAvatarUrl(avatarUrl) ? 'video' : 'photo',
                                       width: 600,
                                       height: 600,
-                                      name: `${myNick || 'Avatar'}.png`,
+                                      name: isVideoAvatarUrl(avatarUrl) ? `${myNick || 'Avatar'}.mp4` : `${myNick || 'Avatar'}.png`,
                                       sender: myNick || 'Я',
                                       senderId: myUid,
                                       isOwn: true,
@@ -936,6 +944,54 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                         >
                           {isServerConnected ? t('common.online') : formatLastSeen(lastConnectedAt, t)}
                         </p>
+
+                        <div style={{ width: '100%', marginTop: '10px' }}>
+                          <ProfileMusicBar
+                            music={profileMusic}
+                            chatId={userId || myCode || 'me'}
+                            ownerName={nickname || undefined}
+                            canEdit={true}
+                            isUploading={isMusicUploading}
+                            onPickMusic={async () => {
+                              if (isMusicUploading) return;
+                              try {
+                                const raw = await window.orbita?.pickFile?.(SUPPORTED_AUDIO_EXTENSIONS);
+                                if (!raw) return;
+                                const filePath = Array.isArray(raw) ? raw[0] : raw;
+                                if (!filePath) return;
+                                const sizeBytes = await window.orbita.getFileSize(filePath);
+                                if (sizeBytes > MAX_PROFILE_MUSIC_SIZE) {
+                                  alert(t('profile.music_too_large_10mb', 'Размер трека не должен превышать 10 МБ'));
+                                  return;
+                                }
+                                setIsMusicUploading(true);
+                                const meta = await window.orbita.getAudioMetadata(filePath);
+                                const publicId = `profile_music_${Date.now()}`;
+                                const uploadRes = await window.orbita.uploadToCloudinary(filePath, publicId);
+                                if (uploadRes?.success && uploadRes.secure_url) {
+                                  const nextMusic = {
+                                    url: uploadRes.secure_url,
+                                    title: meta?.title || filePath.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, '') || 'Track',
+                                    artist: meta?.artist || null,
+                                    duration: meta?.duration || 0,
+                                    size: sizeBytes,
+                                    cover: meta?.cover || null,
+                                  };
+                                  setProfileMusic(nextMusic);
+                                  await sendProfileUpdate({ profileMusic: nextMusic });
+                                }
+                              } catch {}
+                              finally {
+                                setIsMusicUploading(false);
+                              }
+                            }}
+                            onRemoveMusic={async () => {
+                              setProfileMusic(null);
+                              await sendProfileUpdate({ profileMusic: null, clearedFields: ['profileMusic'] });
+                            }}
+                            variant="modal"
+                          />
+                        </div>
                       </div>
 
                       {(username || bio || (myCode || userId) || birthday) && (
@@ -1139,10 +1195,10 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                 items={[{
                   id: `my_avatar_${avatarUrl || ''}`,
                   url: avatarUrl,
-                  type: 'photo',
+                  type: isVideoAvatarUrl(avatarUrl) ? 'video' : 'photo',
                   width: 600,
                   height: 600,
-                  name: `${nickname || 'Avatar'}.png`,
+                  name: isVideoAvatarUrl(avatarUrl) ? `${nickname || 'Avatar'}.mp4` : `${nickname || 'Avatar'}.png`,
                   sender: nickname || 'Я',
                   senderId: useAuthStore.getState().userId,
                   isOwn: true,

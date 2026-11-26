@@ -37,6 +37,7 @@ export type {
   ChatTypingUser,
   MediaItem,
   AudioMetadata,
+  ProfileMusic,
   LinkPreviewData,
   ForwardedFrom,
   ChatFolder,
@@ -986,13 +987,19 @@ export const useChatStore = create<ChatState>()(
       },
       deleteMessages: (chatId, messageIds) => {
         if (!chatId || !messageIds || messageIds.length === 0) return;
+        const cleanIds = Array.from(new Set(messageIds.filter((id): id is string => typeof id === 'string' && id.length > 0)));
+        if (cleanIds.length === 0) return;
         const state = get();
         const executeDelete = () => {
           const currentState = get();
           const baseChatId = chatId.includes(':') ? chatId.split(':')[0] : null;
           const messages = currentState.messagesByChatId[chatId] || [];
           const baseMessages = baseChatId ? (currentState.messagesByChatId[baseChatId] || []) : null;
-          const idSet = new Set(messageIds);
+          const idSet = new Set<string>();
+          for (const mid of cleanIds) {
+            idSet.add(mid);
+            idSet.add(mid.replace(/_part_\d+$/, ''));
+          }
           const updated = messages.filter(m => m.id ? (!idSet.has(m.id) && !idSet.has(m.id.replace(/_part_\d+$/, ''))) : true);
           const updatedBase = baseMessages ? baseMessages.filter(m => m.id ? (!idSet.has(m.id) && !idSet.has(m.id.replace(/_part_\d+$/, ''))) : true) : null;
           set({
@@ -1010,32 +1017,42 @@ export const useChatStore = create<ChatState>()(
                 : c
             ),
           });
-          if (typeof window !== 'undefined' && (window as any).orbita?.storageDeleteMessage) {
-            messageIds.forEach(id => {
-              (window as any).orbita.storageDeleteMessage(id).catch(() => {});
-            });
+          if (typeof window !== 'undefined') {
+            const orb = (window as any).orbita;
+            if (orb?.storageDeleteMessagesByIds) {
+              orb.storageDeleteMessagesByIds(cleanIds).catch(() => {});
+            } else if (orb?.storageDeleteMessage) {
+              cleanIds.forEach(id => {
+                orb.storageDeleteMessage(id).catch(() => {});
+              });
+            }
           }
         };
 
-        if (state.messageDeleteAnimation !== false && typeof document !== 'undefined' && state.activeChatId === chatId) {
-          let animatedCount = 0;
-          let finishedCount = 0;
-          messageIds.forEach((messageId) => {
+        if (cleanIds.length <= 12 && state.messageDeleteAnimation !== false && typeof document !== 'undefined' && state.activeChatId === chatId) {
+          const targets: Array<{ el: HTMLElement; isOwn: boolean }> = [];
+          for (const messageId of cleanIds) {
             const domEl = document.querySelector(`[data-message-id="${messageId}"]`) as HTMLElement | null;
             if (domEl) {
-              animatedCount++;
               const isOwn = domEl.getAttribute('data-is-own') === 'true' ||
                 domEl.classList.contains('is-own') ||
                 Boolean(domEl.querySelector('[data-is-own="true"]'));
-              runTelegramSlideDelete(domEl, isOwn, () => {
+              targets.push({ el: domEl, isOwn });
+            }
+          }
+          if (targets.length > 0) {
+            let finishedCount = 0;
+            const total = targets.length;
+            targets.forEach(({ el, isOwn }) => {
+              runTelegramSlideDelete(el, isOwn, () => {
                 finishedCount++;
-                if (finishedCount >= animatedCount) {
+                if (finishedCount >= total) {
                   executeDelete();
                 }
               });
-            }
-          });
-          if (animatedCount > 0) return;
+            });
+            return;
+          }
         }
         executeDelete();
       },
@@ -1094,6 +1111,8 @@ export const useChatStore = create<ChatState>()(
             status,
             uploading: isDone ? false : m.uploading,
             read: status === 'read' ? true : m.read,
+            readAt: status === 'read' ? (m.readAt || Date.now()) : m.readAt,
+            deliveredAt: status === 'delivered' ? (m.deliveredAt || Date.now()) : m.deliveredAt,
             mediaItems: isDone && m.mediaItems
               ? m.mediaItems.map((item: any) => ({ ...item, uploading: false }))
               : m.mediaItems,

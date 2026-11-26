@@ -69,6 +69,20 @@ contextBridge.exposeInMainWorld('orbita', {
   prepareVideoForUpload: (filePath: string) =>
     ipcRenderer.invoke('orbita:prepareVideoForUpload', filePath),
 
+  convertAnimatedAvatar: (params: {
+    dataUrl?: string;
+    filePath?: string;
+    crop?: { xRatio?: number; yRatio?: number; wRatio?: number; hRatio?: number; rotation?: number; flipX?: boolean };
+  }) => ipcRenderer.invoke('orbita:convertAnimatedAvatar', params),
+
+  convertVideoToCircle: (params: {
+    filePath?: string;
+    dataBase64?: string;
+    extension?: string;
+    startSec?: number;
+    maxDurationSec?: number;
+  }) => ipcRenderer.invoke('orbita:convertVideoToCircle', params),
+
   fetchUrl: (url: string) =>
     ipcRenderer.invoke('orbita:fetchUrl', url),
 

@@ -2242,6 +2242,52 @@ function deleteMessageById(id: string): Promise<void> {
   });
 }
 
+function deleteMessagesByIds(ids: string[]): Promise<void> {
+  const cleanIds = Array.isArray(ids) ? Array.from(new Set(ids.filter((x) => typeof x === 'string' && x.length > 0))) : [];
+  if (cleanIds.length === 0) return Promise.resolve();
+
+  const expandedIds: string[] = [];
+  for (const id of cleanIds) {
+    expandedIds.push(id);
+    if (id.startsWith('account_1:::')) {
+      expandedIds.push(id.replace('account_1:::', ''));
+    } else if (!id.startsWith('account_2:::')) {
+      expandedIds.push(`account_1:::${id}`);
+    }
+  }
+  const uniqueExpanded = Array.from(new Set(expandedIds));
+
+  if (nativeModule && nativeModule.rustStorageDeleteMessage) {
+    let allNativeOk = true;
+    for (const id of cleanIds) {
+      try {
+        nativeModule.rustStorageDeleteMessage(getAppDbPath(), id);
+      } catch {
+        allNativeOk = false;
+        break;
+      }
+    }
+    if (allNativeOk) return Promise.resolve();
+  }
+
+  return new Promise((resolve, reject) => {
+    const db = getDb();
+    const CHUNK = 400;
+    db.serialize(() => {
+      db.run('BEGIN TRANSACTION');
+      for (let i = 0; i < uniqueExpanded.length; i += CHUNK) {
+        const chunk = uniqueExpanded.slice(i, i + CHUNK);
+        const placeholders = chunk.map(() => '?').join(',');
+        db.run(`DELETE FROM ${MSG_TABLE} WHERE id IN (${placeholders})`, chunk);
+      }
+      db.run('COMMIT', (err) => {
+        if (err) reject(err);
+        else resolve();
+      });
+    });
+  });
+}
+
 async function migrateFromLocalStorage(): Promise<void> {
 }
 
@@ -2340,6 +2386,9 @@ function registerStorageIpcHandlers() {
   });
   ipcMain.handle('storage:delete-message', async (_event, messageId: string) => {
     await deleteMessageById(messageId);
+  });
+  ipcMain.handle('storage:delete-messages-by-ids', async (_event, messageIds: string[]) => {
+    await deleteMessagesByIds(messageIds);
   });
   ipcMain.handle('storage:search-messages', async (_event, query: string, limit?: number) => {
     if (nativeModule && typeof nativeModule.rustSearchMessages === 'function') {
@@ -3570,6 +3619,248 @@ ipcMain.handle('orbita:repair-video-media', async (_event, mediaUrl: string) => 
     return { success: true, data: new Uint8Array(repaired), mime: 'video/mp4' };
   } catch {
     return { success: false };
+  }
+});
+
+ipcMain.handle('orbita:convertAnimatedAvatar', async (_event, params: {
+  dataUrl?: string;
+  filePath?: string;
+  crop?: { xRatio?: number; yRatio?: number; wRatio?: number; hRatio?: number; rotation?: number; flipX?: boolean };
+}) => {
+  const tempDir = app.getPath('temp');
+  const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  let tempIn: string | null = null;
+  const tempOut = path.join(tempDir, `orbita_anim_avatar_${stamp}.mp4`);
+
+  try {
+    let inputPath = params?.filePath || '';
+    if (!inputPath && params?.dataUrl) {
+      const commaIdx = params.dataUrl.indexOf(',');
+      const header = params.dataUrl.slice(0, commaIdx).toLowerCase();
+      const b64 = commaIdx !== -1 ? params.dataUrl.slice(commaIdx + 1) : params.dataUrl;
+      const ext = header.includes('gif') ? 'gif' : header.includes('webm') ? 'webm' : header.includes('quicktime') ? 'mov' : 'mp4';
+      tempIn = path.join(tempDir, `orbita_anim_avatar_in_${stamp}.${ext}`);
+      fs.writeFileSync(tempIn, Buffer.from(b64, 'base64'));
+      inputPath = tempIn;
+    }
+    if (!inputPath || !fs.existsSync(inputPath)) {
+      return { success: false, error: 'Missing input file' };
+    }
+
+    const filters: string[] = [];
+    const rot = Number(params?.crop?.rotation || 0) % 360;
+    if (rot === 90) filters.push('transpose=1');
+    else if (rot === 180) filters.push('transpose=1,transpose=1');
+    else if (rot === 270) filters.push('transpose=2');
+    if (params?.crop?.flipX) filters.push('hflip');
+
+    const wR = Number(params?.crop?.wRatio);
+    const hR = Number(params?.crop?.hRatio);
+    const xR = Number(params?.crop?.xRatio);
+    const yR = Number(params?.crop?.yRatio);
+    if (Number.isFinite(wR) && Number.isFinite(hR) && wR > 0 && hR > 0 && wR <= 1 && hR <= 1) {
+      const safeX = Number.isFinite(xR) ? Math.max(0, Math.min(1 - wR, xR)) : 0;
+      const safeY = Number.isFinite(yR) ? Math.max(0, Math.min(1 - hR, yR)) : 0;
+      filters.push(`crop=max(2\\,floor(iw*${wR.toFixed(6)}/2)*2):max(2\\,floor(ih*${hR.toFixed(6)}/2)*2):floor(iw*${safeX.toFixed(6)}):floor(ih*${safeY.toFixed(6)})`);
+    } else {
+      filters.push('crop=min(iw\\,ih):min(iw\\,ih):(iw-min(iw\\,ih))/2:(ih-min(iw\\,ih))/2');
+    }
+    filters.push('scale=384:384:flags=lanczos');
+    filters.push('fps=fps=30:round=up');
+
+    const conv = await runProcessCapture('ffmpeg', [
+      '-y',
+      '-i', inputPath,
+      '-t', '10',
+      '-an',
+      '-vf', filters.join(','),
+      '-c:v', 'libx264',
+      '-preset', 'fast',
+      '-crf', '23',
+      '-maxrate', '1400k',
+      '-bufsize', '2000k',
+      '-pix_fmt', 'yuv420p',
+      '-movflags', '+faststart',
+      tempOut,
+    ], 60000);
+
+    if (conv.code !== 0 || !fs.existsSync(tempOut) || fs.statSync(tempOut).size === 0) {
+      return { success: false, error: conv.stderr?.toString('utf8') || 'ffmpeg failed' };
+    }
+
+    const outBuf = fs.readFileSync(tempOut);
+    if (outBuf.length > 2.9 * 1024 * 1024) {
+      const tempOutSmall = path.join(tempDir, `orbita_anim_avatar_small_${stamp}.mp4`);
+      const conv2 = await runProcessCapture('ffmpeg', [
+        '-y',
+        '-i', tempOut,
+        '-t', '8',
+        '-an',
+        '-vf', 'scale=320:320',
+        '-c:v', 'libx264',
+        '-preset', 'fast',
+        '-crf', '27',
+        '-maxrate', '900k',
+        '-bufsize', '1200k',
+        '-pix_fmt', 'yuv420p',
+        '-movflags', '+faststart',
+        tempOutSmall,
+      ], 60000);
+      if (conv2.code === 0 && fs.existsSync(tempOutSmall)) {
+        const smallBuf = fs.readFileSync(tempOutSmall);
+        try { fs.unlinkSync(tempOutSmall); } catch {}
+        return {
+          success: true,
+          dataUrl: `data:video/mp4;base64,${smallBuf.toString('base64')}`,
+          mime: 'video/mp4',
+          size: smallBuf.length,
+        };
+      }
+    }
+
+    return {
+      success: true,
+      dataUrl: `data:video/mp4;base64,${outBuf.toString('base64')}`,
+      mime: 'video/mp4',
+      size: outBuf.length,
+    };
+  } catch (err: any) {
+    return { success: false, error: err?.message || String(err) };
+  } finally {
+    if (tempIn && fs.existsSync(tempIn)) {
+      try { fs.unlinkSync(tempIn); } catch {}
+    }
+    if (fs.existsSync(tempOut)) {
+      try { fs.unlinkSync(tempOut); } catch {}
+    }
+  }
+});
+
+ipcMain.handle('orbita:convertVideoToCircle', async (_event, params: {
+  filePath?: string;
+  dataBase64?: string;
+  extension?: string;
+  startSec?: number;
+  maxDurationSec?: number;
+}) => {
+  const tempDir = app.getPath('temp');
+  const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  let tempIn: string | null = null;
+  const outPath = path.join(tempDir, `orbita_circle_${stamp}.mp4`);
+  const thumbPath = path.join(tempDir, `orbita_circle_thumb_${stamp}.jpg`);
+  const blurPath = path.join(tempDir, `orbita_circle_blur_${stamp}.jpg`);
+
+  try {
+    let inputPath = params?.filePath || '';
+    if (!inputPath && params?.dataBase64) {
+      const cleanB64 = params.dataBase64.includes(',') ? params.dataBase64.split(',')[1] : params.dataBase64;
+      const ext = (params.extension || 'webm').replace(/^\./, '');
+      tempIn = path.join(tempDir, `orbita_circle_in_${stamp}.${ext}`);
+      fs.writeFileSync(tempIn, Buffer.from(cleanB64, 'base64'));
+      inputPath = tempIn;
+    }
+    if (!inputPath || !fs.existsSync(inputPath)) {
+      return { success: false, error: 'Missing video file' };
+    }
+
+    const startSec = Math.max(0, Number(params?.startSec) || 0);
+    const maxDur = Math.max(1, Math.min(60, Number(params?.maxDurationSec) || 60));
+
+    let duration = 0;
+    let hasAudio = false;
+    const probe = await runProcessCapture('ffprobe', [
+      '-v', 'error',
+      '-show_entries', 'stream=codec_type:format=duration',
+      '-of', 'json',
+      inputPath,
+    ], 8000);
+    if (probe.code === 0 && probe.stdout.length > 0) {
+      try {
+        const parsed = JSON.parse(probe.stdout.toString('utf8'));
+        const streams: any[] = parsed.streams || [];
+        hasAudio = streams.some((s) => s.codec_type === 'audio');
+        const d = parseFloat(parsed.format?.duration || '0');
+        if (Number.isFinite(d) && d > 0) {
+          duration = Math.min(maxDur, Math.max(1, Math.round(d - startSec)));
+        }
+      } catch {}
+    }
+
+    const ffmpegArgs: string[] = ['-y'];
+    if (startSec > 0) ffmpegArgs.push('-ss', String(startSec));
+    ffmpegArgs.push(
+      '-i', inputPath,
+      '-t', String(maxDur),
+      '-vf', 'crop=min(iw\\,ih):min(iw\\,ih):(iw-min(iw\\,ih))/2:(ih-min(iw\\,ih))/2,scale=384:384:flags=lanczos,fps=fps=30:round=up',
+      '-c:v', 'libx264',
+      '-preset', 'veryfast',
+      '-crf', '24',
+      '-maxrate', '1100k',
+      '-bufsize', '1800k',
+      '-pix_fmt', 'yuv420p'
+    );
+    if (hasAudio) {
+      ffmpegArgs.push('-c:a', 'aac', '-b:a', '96k', '-ar', '44100', '-ac', '1');
+    } else {
+      ffmpegArgs.push('-an');
+    }
+    ffmpegArgs.push('-movflags', '+faststart', outPath);
+
+    const conv = await runProcessCapture('ffmpeg', ffmpegArgs, 90000);
+    if (conv.code !== 0 || !fs.existsSync(outPath) || fs.statSync(outPath).size === 0) {
+      return { success: false, error: conv.stderr?.toString('utf8') || 'ffmpeg convert failed' };
+    }
+
+    const outProbe = await runProcessCapture('ffprobe', [
+      '-v', 'error',
+      '-show_entries', 'format=duration',
+      '-of', 'json',
+      outPath,
+    ], 5000);
+    if (outProbe.code === 0 && outProbe.stdout.length > 0) {
+      try {
+        const p2 = JSON.parse(outProbe.stdout.toString('utf8'));
+        const d2 = parseFloat(p2.format?.duration || '0');
+        if (Number.isFinite(d2) && d2 > 0) duration = Math.max(1, Math.round(d2));
+      } catch {}
+    }
+
+    await runProcessCapture('ffmpeg', [
+      '-y', '-i', outPath, '-vframes', '1', '-q:v', '4', thumbPath,
+    ], 8000).catch(() => {});
+    await runProcessCapture('ffmpeg', [
+      '-y', '-i', outPath, '-vframes', '1', '-vf', 'scale=16:16', '-q:v', '6', blurPath,
+    ], 8000).catch(() => {});
+
+    let thumbnail: string | null = null;
+    let blurPreview: string | null = null;
+    if (fs.existsSync(thumbPath)) {
+      thumbnail = `data:image/jpeg;base64,${fs.readFileSync(thumbPath).toString('base64')}`;
+      try { fs.unlinkSync(thumbPath); } catch {}
+    }
+    if (fs.existsSync(blurPath)) {
+      blurPreview = `data:image/jpeg;base64,${fs.readFileSync(blurPath).toString('base64')}`;
+      try { fs.unlinkSync(blurPath); } catch {}
+    }
+
+    const size = fs.statSync(outPath).size;
+    return {
+      success: true,
+      filePath: outPath,
+      duration: duration || 1,
+      width: 384,
+      height: 384,
+      size,
+      mime: 'video/mp4',
+      thumbnail,
+      blurPreview: blurPreview || thumbnail,
+    };
+  } catch (err: any) {
+    return { success: false, error: err?.message || String(err) };
+  } finally {
+    if (tempIn && fs.existsSync(tempIn)) {
+      try { fs.unlinkSync(tempIn); } catch {}
+    }
   }
 });
 

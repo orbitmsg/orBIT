@@ -12,6 +12,7 @@ import { CallMessage } from '../CallMessage';
 import { MessageText, renderWithAnimatedEmojis } from '../MessageText';
 import { FileMessage } from '../FileMessage';
 import { VoiceMessagePlayer } from '../VoiceMessagePlayer';
+import { VideoNotePlayer } from '../VideoNotePlayer';
 import { TgsPlayer } from '../TgsPlayer';
 import { MessageReactions } from '../ReactionBadge';
 import { MessageStatus } from '../../MessageStatus';
@@ -1211,6 +1212,28 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
               </div>
             )}
 
+            {media.type === 'video_note' && (
+              <div data-bubble="true" onContextMenu={(e) => handleContextMenu(e, msg, isOwn)}>
+                <VideoNotePlayer
+                  url={media.url!}
+                  fileName={media.fileName}
+                  sharedSecret={msg.mediaKey || sharedSecret || undefined}
+                  mime={media.mime}
+                  chatId={activeChatId || undefined}
+                  messageId={msg.id}
+                  msg={msg}
+                  timeNode={timeBadge(msg, isMessagePinned(msg), true)}
+                  isOwn={isOwn}
+                  reactions={msg.reactions}
+                  onToggleReaction={(emoji) => triggerReactionMessage(msg.id || index, emoji)}
+                  onContextMenu={(e) => handleContextMenu(e, msg, isOwn)}
+                  onCancelUpload={msg.uploading ? () => {
+                    cancelActiveMediaUpload(activeChatId, msg.id);
+                  } : undefined}
+                />
+              </div>
+            )}
+
             {media.type === 'voice' && (
               <div data-bubble="true" onContextMenu={(e) => handleContextMenu(e, msg, isOwn)}>
                 <VoiceMessagePlayer
@@ -1255,7 +1278,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                 <CallMessage msg={msg} chatId={activeChatId!} onCall={handleCallPress} isOwn={isOwn} customRadius={customRadius} />
               </div>
             )}
-            {media.type !== 'voice' && media.type !== 'music' && renderReactionBadges(msg, index)}
+            {media.type !== 'voice' && media.type !== 'music' && media.type !== 'video_note' && renderReactionBadges(msg, index)}
           </div>
         </div>
         )}

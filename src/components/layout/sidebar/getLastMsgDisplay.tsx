@@ -94,6 +94,10 @@ export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, i
       return renderFallback(t('chatWindow.video'), true);
     }
 
+    if (/^\[videonote\]/i.test(rawFallback)) {
+      return renderFallback(t('chatWindow.video_note', 'Видеосообщение'), true);
+    }
+
     if (/^\[voice\]$/i.test(rawFallback) || /^\[audio\]\s+voice_\d+\.ogg/i.test(rawFallback) || /^voice_\d+\.ogg/i.test(rawFallback) || /^(?:голосовое\s+сообщение|голосовое|voice\s+message)$/i.test(rawFallback)) {
       return renderFallback(t('chatWindow.voice_message'), true);
     }
@@ -298,6 +302,8 @@ export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, i
     switch (lastMsg.mediaType) {
       case 'photo':
         return renderWithPrefix(t('chatWindow.photo'), true);
+      case 'video_note':
+        return renderWithPrefix(t('chatWindow.video_note', 'Видеосообщение'), true);
       case 'video':
         return renderWithPrefix(t('chatWindow.video'), true);
       case 'voice':
@@ -331,6 +337,9 @@ export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, i
     }
     if (/^\[Video\]/i.test(cleanText)) {
       return renderWithPrefix(t('chatWindow.video'), true);
+    }
+    if (/^\[VideoNote\]/i.test(cleanText)) {
+      return renderWithPrefix(t('chatWindow.video_note', 'Видеосообщение'), true);
     }
     if (/^\[MediaGroup\]/i.test(cleanText)) {
       return renderWithPrefix(t('chatWindow.media_items', 'Медиа'), true);

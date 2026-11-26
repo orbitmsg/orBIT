@@ -483,7 +483,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         if (!filePath) return;
 
         const sizeBytes = await window.orbita.getFileSize(filePath);
-        if (sizeBytes > MAX_AVATAR_BANNER_SIZE) {
+        const isAnimFile = /\.(gif|mp4|webm|mov|m4v)$/i.test(filePath);
+        const maxAllowedBytes = isAnimFile ? 25 * 1024 * 1024 : MAX_AVATAR_BANNER_SIZE;
+        if (sizeBytes > maxAllowedBytes) {
           alert(t('settings.file_too_large_3mb'));
           return;
         }

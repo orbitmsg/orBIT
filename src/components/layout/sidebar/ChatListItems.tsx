@@ -127,6 +127,7 @@ export const ChatListItem = React.memo(({
         boxSizing: 'border-box',
         contentVisibility: 'auto',
         containIntrinsicSize: '57px',
+        contain: 'layout style',
         position: 'relative',
         overflow: 'hidden',
         transition: 'background-color 0.12s ease',

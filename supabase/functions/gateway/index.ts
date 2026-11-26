@@ -757,6 +757,48 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ developers: codes });
     }
 
+    if ((path === '/relay/forward-grant' || path.endsWith('/relay/forward-grant')) && req.method === 'POST') {
+      const supabase = getSupabaseClient();
+      const body = await req.json();
+      const { refId, sourceChatId, sourceMessageId, creatorCode, granteeCodes, isAnonymous, mediaUrl, mediaKey } = body;
+      if (!refId || !sourceMessageId || !creatorCode || !Array.isArray(granteeCodes) || granteeCodes.length === 0) {
+        return jsonResponse({ error: 'Missing required forward grant parameters' }, 400);
+      }
+
+      const { error: refErr } = await supabase
+        .from('forwarded_message_refs')
+        .upsert({
+          id: refId,
+          source_chat_id: sourceChatId || 'private',
+          source_message_id: sourceMessageId,
+          creator_code: creatorCode,
+          media_url: mediaUrl || null,
+          media_key: mediaKey || null,
+          is_anonymous: Boolean(isAnonymous),
+        }, { onConflict: 'id' });
+
+      if (refErr) return jsonResponse({ error: refErr.message }, 500);
+
+      const grantRows = granteeCodes
+        .filter((g: unknown): g is string => typeof g === 'string' && g.trim().length > 0)
+        .map((granteeCode: string) => ({
+          id: `grant_${refId}_${granteeCode.trim()}`,
+          ref_id: refId,
+          source_message_id: sourceMessageId,
+          grantee_code: granteeCode.trim(),
+          granted_by: creatorCode,
+        }));
+
+      if (grantRows.length > 0) {
+        const { error: grantErr } = await supabase
+          .from('forwarded_message_grants')
+          .upsert(grantRows, { onConflict: 'id' });
+        if (grantErr) return jsonResponse({ error: grantErr.message }, 500);
+      }
+
+      return jsonResponse({ status: 'ok', refId, sourceMessageId });
+    }
+
     return jsonResponse({ error: 'Not found' }, 404);
   } catch (err: any) {
     console.error('[Supabase Gateway] Error:', err);

@@ -1,4 +1,4 @@
-import { useChatStore } from '../../store/useChatStore';
+import { useChatStore, type ProfileMusic } from '../../store/useChatStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useToastStore } from '../../store/useToastStore';
 import { supabaseService } from '../../services/supabaseService';
@@ -8,7 +8,7 @@ import { ablyService } from '../../services/ablyService';
 import { getPusher, getGroupPusher } from '../../utils/pusher';
 import i18n from '../../i18n';
 
-export type ProfileField = 'nickname' | 'avatarUrl' | 'bannerUrl' | 'bio' | 'username' | 'birthday';
+export type ProfileField = 'nickname' | 'avatarUrl' | 'bannerUrl' | 'bio' | 'username' | 'birthday' | 'profileMusic';
 
 export interface ProfileUpdates {
   avatarUrl?: string | null;
@@ -17,6 +17,7 @@ export interface ProfileUpdates {
   bio?: string | null;
   username?: string | null;
   birthday?: string | null;
+  profileMusic?: ProfileMusic | null;
   clearedFields?: ProfileField[];
 }
 
@@ -29,6 +30,7 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
   const currentBio = useAuthStore.getState().bio;
   const currentUsername = useAuthStore.getState().username;
   const currentBirthday = useAuthStore.getState().birthday;
+  const currentMusic = useAuthStore.getState().profileMusic;
   const currentNumericId = useAuthStore.getState().numericId;
   const myCode = useChatStore.getState().myCode;
   const finalNickname = updates.nickname !== undefined ? updates.nickname : currentNickname;
@@ -37,6 +39,7 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
   const finalBio = updates.bio !== undefined ? updates.bio : (clearedSet.has('bio') ? null : currentBio);
   const finalUsername = updates.username !== undefined ? updates.username : (clearedSet.has('username') ? null : currentUsername);
   const finalBirthday = updates.birthday !== undefined ? updates.birthday : (clearedSet.has('birthday') ? null : currentBirthday);
+  const finalMusic = updates.profileMusic !== undefined ? updates.profileMusic : (clearedSet.has('profileMusic') ? null : currentMusic);
 
   const resolveServerOptional = (explicit: string | null | undefined, field: ProfileField): string | null | undefined => {
     if (explicit !== undefined) return explicit;
@@ -57,6 +60,7 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
   const serverUsername = resolveServerOptional(updates.username, 'username');
   const serverBirthday = resolveServerOptional(updates.birthday, 'birthday');
   const serverBanner = resolveServerOptional(updates.bannerUrl, 'bannerUrl');
+  const serverMusic = updates.profileMusic !== undefined ? updates.profileMusic : (clearedSet.has('profileMusic') ? null : undefined);
 
   const payload = {
     type: 'profile-update',
@@ -72,6 +76,7 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
     bio: resolvePayloadField(updates.bio, 'bio', finalBio),
     username: resolvePayloadField(updates.username, 'username', finalUsername),
     birthday: resolvePayloadField(updates.birthday, 'birthday', finalBirthday),
+    profileMusic: updates.profileMusic !== undefined || clearedSet.has('profileMusic') ? finalMusic : (finalMusic || undefined),
   };
 
   const persistenceTasks: Promise<unknown>[] = [];
@@ -86,7 +91,8 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
         serverBio,
         serverUsername,
         serverBirthday,
-        serverBanner
+        serverBanner,
+        serverMusic
       )
     );
   }
@@ -99,6 +105,7 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
       username: finalUsername,
       birthday: finalBirthday,
       bannerUrl: finalBanner,
+      profileMusic: finalMusic,
     };
     if (currentUserId) {
       useChatStore.getState().setUserProfile(currentUserId, userProfilePatch);
@@ -123,7 +130,8 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
           serverBio,
           serverUsername,
           serverBirthday,
-          serverBanner
+          serverBanner,
+          serverMusic
         )
       );
       ablyService.sendMessage(chat.id, payload).catch(() => {});

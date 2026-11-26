@@ -1062,6 +1062,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     cancelAudioRecording,
     handleStartRecording,
     handleStopRecordingAndSend,
+    handleSendVideoCircle,
     handleFilePick,
     handleSendFiles,
     handleAddMoreFiles,
@@ -1515,6 +1516,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
             onPauseRecording={pauseAudioRecording}
             onResumeRecording={resumeAudioRecording}
             onCancelRecording={cancelAudioRecording}
+            onSendVideoCircle={handleSendVideoCircle}
             onFilePick={handleFilePick}
             onToggleEmoji={toggleEmoji}
             isEmojiOpen={isEmojiPanelOpen}

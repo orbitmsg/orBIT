@@ -272,8 +272,24 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                     className="text-[12.5px] font-medium inline-flex items-center gap-1.5"
                     style={{ color: 'var(--accent-text, var(--accent-color))' }}
                   >
-                    <span>{t('common.connecting', 'Соединение')}</span>
-                    <TypingDots />
+                    <svg
+                      className="tg-updating-spinner shrink-0"
+                      viewBox="0 0 32 32"
+                      width="13"
+                      height="13"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <circle
+                        className="tg-updating-spinner-circle"
+                        cx="16"
+                        cy="16"
+                        r="12"
+                        stroke="currentColor"
+                        strokeWidth="3"
+                      />
+                    </svg>
+                    <span>{t('common.updating', 'Обновление...')}</span>
                   </span>
                 ) : (
                   <span

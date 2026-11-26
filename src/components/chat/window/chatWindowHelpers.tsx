@@ -152,7 +152,7 @@ export const EMPTY_ARRAY: Message[] = [];
 export const EMPTY_TYPING_USERS: ChatTypingUser[] = [];
 
 export interface ParsedMediaResult {
-  type: 'image' | 'video' | 'audio' | 'music' | 'voice' | 'file' | 'call' | 'sticker' | 'gif' | null;
+  type: 'image' | 'video' | 'video_note' | 'audio' | 'music' | 'voice' | 'file' | 'call' | 'sticker' | 'gif' | null;
   url: string | null;
   fileName?: string;
   mime?: string;
@@ -185,6 +185,7 @@ export const parseMedia = (msg: Message): ParsedMediaResult => {
 
   if (msg.mediaType && (msg.mediaUrl || msg.uploading)) {
     if (msg.mediaType === 'photo' || (msg.mediaType as any) === 'image') return { type: 'image', url: msg.mediaUrl || null, fileName: msg.mediaName, mime: msg.mime || 'image/jpeg' };
+    if (msg.mediaType === 'video_note') return { type: 'video_note', url: msg.mediaUrl || null, fileName: msg.mediaName || 'circle.mp4', mime: msg.mime || 'video/mp4' };
     if (msg.mediaType === 'video') return { type: 'video', url: msg.mediaUrl || null, fileName: msg.mediaName, mime: msg.mime || 'video/mp4' };
     if (msg.mediaType === 'audio') return { type: 'music', url: msg.mediaUrl || null, fileName: msg.mediaName, mime: msg.mime || 'audio/mpeg' };
     if (msg.mediaType === 'file') return { type: 'file', url: msg.mediaUrl || null, fileName: msg.mediaName, mime: msg.mime || 'application/octet-stream', size: msg.fileSize || (msg as any).size || (msg as any).file_size };
@@ -215,6 +216,11 @@ export const parseMedia = (msg: Message): ParsedMediaResult => {
   if (imageMatch) return { type: 'image', url: msg.mediaUrl || imageMatch[1].trim(), fileName: msg.mediaName, mime: msg.mime || 'image/jpeg' };
   const imageMatchGeneric = text.match(/^\[Photo\]/i);
   if (imageMatchGeneric) return { type: 'image', url: msg.mediaUrl || null, fileName: msg.mediaName, mime: msg.mime || 'image/jpeg' };
+
+  const videoNoteMatch = text.match(/^\[VideoNote\]\s*(\S+.*)$/i);
+  if (videoNoteMatch) return { type: 'video_note', url: msg.mediaUrl || videoNoteMatch[1].trim(), fileName: msg.mediaName || 'circle.mp4', mime: msg.mime || 'video/mp4' };
+  const videoNoteMatchGeneric = text.match(/^\[VideoNote\]/i);
+  if (videoNoteMatchGeneric) return { type: 'video_note', url: msg.mediaUrl || null, fileName: msg.mediaName || 'circle.mp4', mime: msg.mime || 'video/mp4' };
 
   const videoMatch = text.match(/^\[Video\]\s*(\S+.*)$/i);
   if (videoMatch) return { type: 'video', url: msg.mediaUrl || videoMatch[1].trim(), fileName: msg.mediaName, mime: msg.mime || 'video/mp4' };

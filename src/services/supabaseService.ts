@@ -4,6 +4,8 @@ import { getVercelBaseUrl } from './gatewayManager';
 import { SUPPORT_AVATAR_URL } from './supportService';
 import { networkManager } from './networkManager';
 
+import type { ProfileMusic } from '../store/chat/types';
+
 export type {
   OfflineMessageRecord,
   OfflineHandshakeRecord,
@@ -282,27 +284,62 @@ class SupabaseService {
 
   async purgeServerMessages(chatId: string, messageIds: string[]): Promise<void> {
     if (!messageIds || messageIds.length === 0) return;
-    const cleanIds = messageIds.filter(Boolean);
+    const cleanIds = Array.from(new Set(messageIds.filter(Boolean)));
     if (cleanIds.length === 0) return;
 
     const relays = relayRouter.getNodes();
-    await Promise.all(
-      relays.map((relay) =>
-        fetch(`${relay.url}/relay/delete-messages`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chatId, messageIds: cleanIds }),
-        }).catch(() => {})
-      )
-    );
+    const CHUNK = 50;
+    for (let i = 0; i < cleanIds.length; i += CHUNK) {
+      const chunk = cleanIds.slice(i, i + CHUNK);
+      await Promise.all(
+        relays.map((relay) =>
+          fetch(`${relay.url}/relay/delete-messages`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chatId, messageIds: chunk }),
+          }).catch(() => {})
+        )
+      );
 
-    if (this.client) {
-      try {
-        await this.client.from('messages').delete().in('id', cleanIds);
-      } catch {}
-      try {
-        await this.client.from('non_messages').delete().in('id', cleanIds);
-      } catch {}
+      if (this.client) {
+        try {
+          await this.client.from('messages').delete().in('id', chunk);
+        } catch {}
+        try {
+          await this.client.from('non_messages').delete().in('id', chunk);
+        } catch {}
+      }
+    }
+  }
+
+  async sendOfflineDeleteMessagesBatch(
+    chatId: string,
+    messageIds: string[],
+    recipientId?: string,
+    senderId?: string
+  ): Promise<void> {
+    if (!chatId || !recipientId || !messageIds || messageIds.length === 0) return;
+    const cleanIds = Array.from(new Set(messageIds.filter(Boolean)));
+    if (cleanIds.length === 0) return;
+
+    const CHUNK = 50;
+    for (let i = 0; i < cleanIds.length; i += CHUNK) {
+      const chunk = cleanIds.slice(i, i + CHUNK);
+      const deletePayload = JSON.stringify({
+        type: 'delete-messages',
+        targetMessageIds: chunk,
+        chatId,
+      });
+      const eventId = `del_batch_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 7)}`;
+      await this.sendOfflineMessage(
+        chatId,
+        senderId || 'system',
+        recipientId,
+        deletePayload,
+        0,
+        'PRE_HANDSHAKE',
+        eventId
+      ).catch(() => {});
     }
   }
 
@@ -851,8 +888,8 @@ class SupabaseService {
     const code = String(error?.code || '');
     if (!msg && code !== 'PGRST204') return false;
     let stripped = false;
-    for (const col of ['banner_url', 'birthday', 'username', 'hide_profile_id']) {
-      if (Object.prototype.hasOwnProperty.call(payload, col) && (msg.includes(col) || (code === 'PGRST204' && col === 'banner_url'))) {
+    for (const col of ['banner_url', 'birthday', 'username', 'hide_profile_id', 'profile_music']) {
+      if (Object.prototype.hasOwnProperty.call(payload, col) && (msg.includes(col) || (code === 'PGRST204' && (col === 'banner_url' || col === 'profile_music')))) {
         delete payload[col];
         stripped = true;
       }
@@ -887,6 +924,7 @@ class SupabaseService {
       username: pick('username'),
       bio: pick('bio'),
       birthday: pick('birthday'),
+      profile_music: ownerRecords.find((r) => r.profile_music !== undefined)?.profile_music ?? null,
       sender_code: pick('sender_code'),
       numeric_id: pick('numeric_id'),
       hide_profile_id: ownerRecords.find((r) => r.hide_profile_id !== undefined && r.hide_profile_id !== null)?.hide_profile_id ?? null,
@@ -972,7 +1010,8 @@ class SupabaseService {
     bio?: string | null,
     username?: string | null,
     birthday?: string | null,
-    bannerUrl?: string | null
+    bannerUrl?: string | null,
+    profileMusic?: ProfileMusic | null
   ): Promise<void> {
     if (!chatId || chatId === 'notes') return;
 
@@ -982,13 +1021,20 @@ class SupabaseService {
     let cleanBio = bio !== undefined ? (bio || null) : undefined;
     let cleanNickname: string | null | undefined = nickname !== undefined ? nickname : undefined;
     let cleanAvatarUrl: string | null | undefined = avatarUrl !== undefined ? avatarUrl : undefined;
+    let cleanMusic: ProfileMusic | null | undefined = profileMusic;
 
     if (typeof cleanBio === 'string') {
       const bannerMatch = cleanBio.match(/<!--banner:(.*?)-->/);
       if (bannerMatch && cleanBannerUrl === undefined) {
         cleanBannerUrl = bannerMatch[1] || null;
       }
-      cleanBio = cleanBio.replace(/<!--banner:.*?-->/g, '').trim() || null;
+      const musicMatch = cleanBio.match(/<!--music:(.*?)-->/);
+      if (musicMatch && cleanMusic === undefined) {
+        try {
+          cleanMusic = JSON.parse(decodeURIComponent(musicMatch[1]));
+        } catch {}
+      }
+      cleanBio = cleanBio.replace(/<!--banner:.*?-->/g, '').replace(/<!--music:.*?-->/g, '').trim() || null;
     }
 
     let existingSupabaseRows: any[] = [];
@@ -1067,6 +1113,7 @@ class SupabaseService {
         cleanNickname = existingMerged.nickname ?? null;
       }
       if (cleanAvatarUrl === undefined) cleanAvatarUrl = existingMerged.avatar_url ?? null;
+      if (cleanMusic === undefined) cleanMusic = existingMerged.profile_music ?? null;
     }
 
     if (cleanUsername) {
@@ -1098,6 +1145,7 @@ class SupabaseService {
     if (cleanBio !== undefined) relayBody.bio = cleanBio;
     if (cleanUsername !== undefined) relayBody.username = cleanUsername;
     if (cleanBirthday !== undefined) relayBody.birthday = cleanBirthday;
+    if (cleanMusic !== undefined) relayBody.profileMusic = cleanMusic;
 
     let relaySuccessCount = 0;
     let lastRelayError: any = null;
@@ -1132,6 +1180,10 @@ class SupabaseService {
       if (cleanBannerUrl) {
         effectiveBio = effectiveBio ? `${effectiveBio}\n<!--banner:${cleanBannerUrl}-->` : `<!--banner:${cleanBannerUrl}-->`;
       }
+      if (cleanMusic) {
+        const musicTag = `<!--music:${encodeURIComponent(JSON.stringify(cleanMusic))}-->`;
+        effectiveBio = effectiveBio ? `${effectiveBio}\n${musicTag}` : musicTag;
+      }
       const writePayload: Record<string, any> = {
         chat_id: chatId,
         nickname: cleanNickname !== undefined ? cleanNickname : null,
@@ -1141,6 +1193,7 @@ class SupabaseService {
         username: cleanUsername !== undefined ? cleanUsername : null,
         birthday: cleanBirthday !== undefined ? cleanBirthday : null,
         banner_url: cleanBannerUrl !== undefined ? cleanBannerUrl : null,
+        profile_music: cleanMusic !== undefined ? cleanMusic : null,
         updated_at: new Date().toISOString(),
       };
 
@@ -1208,6 +1261,7 @@ class SupabaseService {
   private parseProfileRow(row: any): ProfileUpdateRecord | null {
     if (!row) return null;
     let bannerUrl = row.banner_url || null;
+    let profileMusic: ProfileMusic | null = row.profile_music || null;
     let bio = row.bio || null;
     if (bio && typeof bio === 'string') {
       const bannerMatch = bio.match(/<!--banner:(.*?)-->/);
@@ -1217,12 +1271,22 @@ class SupabaseService {
         }
         bio = bio.replace(/<!--banner:.*?-->/g, '').trim() || null;
       }
+      const musicMatch = bio?.match(/<!--music:(.*?)-->/);
+      if (musicMatch) {
+        if (!profileMusic) {
+          try {
+            profileMusic = JSON.parse(decodeURIComponent(musicMatch[1]));
+          } catch {}
+        }
+        bio = bio!.replace(/<!--music:.*?-->/g, '').trim() || null;
+      }
     }
     const normalizedUsername = this.normalizeUsername(row.username);
     return {
       ...row,
       username: normalizedUsername === undefined ? null : normalizedUsername,
       banner_url: bannerUrl,
+      profile_music: profileMusic,
       bio,
     };
   }
@@ -1258,11 +1322,12 @@ class SupabaseService {
     bio?: string | null,
     username?: string | null,
     birthday?: string | null,
-    bannerUrl?: string | null
+    bannerUrl?: string | null,
+    profileMusic?: ProfileMusic | null
   ): Promise<void> {
     if (!userCode || !nickname) return;
     try {
-      await this.saveProfileUpdate(userCode, nickname, avatarUrl, userCode, bio, username, birthday, bannerUrl);
+      await this.saveProfileUpdate(userCode, nickname, avatarUrl, userCode, bio, username, birthday, bannerUrl, profileMusic);
     } catch (e) {
       console.warn('[Directory] Failed to publish profile update:', e);
       throw e;
@@ -1278,7 +1343,7 @@ class SupabaseService {
     return networkManager.deduplicateRequest(cacheKey, async () => {
       try {
         const update = await this.getLatestProfileUpdate(userCode);
-        if (update && (update.nickname || update.username || update.birthday || update.avatar_url || update.bio || update.banner_url)) {
+        if (update && (update.nickname || update.username || update.birthday || update.avatar_url || update.bio || update.banner_url || update.profile_music)) {
           const profile: UserDirectoryRecord = {
             user_code: userCode,
             numeric_id: update.numeric_id || null,
@@ -1288,6 +1353,7 @@ class SupabaseService {
             username: update.username,
             bio: update.bio,
             birthday: update.birthday,
+            profile_music: update.profile_music || null,
             updated_at: update.updated_at,
           };
           networkManager.setCache(cacheKey, profile, 60000);
@@ -2003,6 +2069,101 @@ class SupabaseService {
       }
     } catch {}
     return result;
+  }
+
+  async grantForwardedMessageAccess(params: {
+    refId: string;
+    sourceChatId?: string;
+    sourceMessageId: string;
+    creatorCode: string;
+    granteeCodes: string[];
+    isAnonymous?: boolean;
+    mediaUrl?: string | null;
+    mediaKey?: string | null;
+  }): Promise<boolean> {
+    if (!params.refId || !params.sourceMessageId || !params.creatorCode || !params.granteeCodes.length) {
+      return false;
+    }
+    const cleanGrantees = Array.from(new Set(params.granteeCodes.map((g) => g?.trim()).filter(Boolean) as string[]));
+    if (cleanGrantees.length === 0) return false;
+
+    const relays = relayRouter.getNodes();
+    for (const relay of relays) {
+      try {
+        const res = await fetch(`${relay.url}/relay/forward-grant`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            refId: params.refId,
+            sourceChatId: params.sourceChatId || 'private',
+            sourceMessageId: params.sourceMessageId,
+            creatorCode: params.creatorCode,
+            granteeCodes: cleanGrantees,
+            isAnonymous: Boolean(params.isAnonymous),
+            mediaUrl: params.mediaUrl || null,
+            mediaKey: params.mediaKey || null,
+          }),
+        });
+        if (res.ok) return true;
+      } catch {}
+    }
+
+    if (this.client) {
+      try {
+        await this.client.from('forwarded_message_refs').upsert({
+          id: params.refId,
+          source_chat_id: params.sourceChatId || 'private',
+          source_message_id: params.sourceMessageId,
+          creator_code: params.creatorCode,
+          media_url: params.mediaUrl || null,
+          media_key: params.mediaKey || null,
+          is_anonymous: Boolean(params.isAnonymous),
+        }, { onConflict: 'id' });
+        const rows = cleanGrantees.map((granteeCode) => ({
+          id: `grant_${params.refId}_${granteeCode}`,
+          ref_id: params.refId,
+          source_message_id: params.sourceMessageId,
+          grantee_code: granteeCode,
+          granted_by: params.creatorCode,
+        }));
+        await this.client.from('forwarded_message_grants').upsert(rows, { onConflict: 'id' });
+        return true;
+      } catch {}
+    }
+    return false;
+  }
+
+  async fetchGrantedForwardedMessage(
+    refId: string,
+    sourceMessageId: string,
+    granteeCodes: string[]
+  ): Promise<{ source_message_id: string; media_url?: string | null; media_key?: string | null; is_anonymous?: boolean } | null> {
+    if (!refId || !sourceMessageId || !granteeCodes.length) return null;
+    const cleanCodes = Array.from(new Set(granteeCodes.map((c) => c?.trim()).filter(Boolean) as string[]));
+    if (cleanCodes.length === 0) return null;
+
+    if (this.client) {
+      try {
+        const { data: grantRows } = await this.client
+          .from('forwarded_message_grants')
+          .select('ref_id, source_message_id')
+          .eq('ref_id', refId)
+          .eq('source_message_id', sourceMessageId)
+          .in('grantee_code', cleanCodes)
+          .limit(1);
+
+        if (grantRows && grantRows.length > 0) {
+          const { data: refRow } = await this.client
+            .from('forwarded_message_refs')
+            .select('source_message_id, media_url, media_key, is_anonymous')
+            .eq('id', refId)
+            .eq('source_message_id', sourceMessageId)
+            .maybeSingle();
+          if (refRow) return refRow;
+        }
+      } catch {}
+    }
+    return null;
   }
 }
 

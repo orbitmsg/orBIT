@@ -61,9 +61,12 @@ export const ResizableSidebar: React.FC<ResizableSidebarProps> = ({
     sqliteStorage.get('orbita-sidebar-width').then((savedWidth) => {
       if (savedWidth) {
         const parsed = parseInt(savedWidth, 10);
-        if (!isNaN(parsed) && parsed >= minWidth) {
+        if (!isNaN(parsed) && parsed > 0) {
           const clamped = Math.max(minWidth, Math.min(maxWidth, parsed));
           setWidth(clamped);
+          if (parsed < minWidth) {
+            sqliteStorage.set('orbita-sidebar-width', String(clamped)).catch(() => {});
+          }
         } else {
           setWidth(defaultWidth);
         }

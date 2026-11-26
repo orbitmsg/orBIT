@@ -258,6 +258,7 @@ export const usePrivateChatSubscriptions = ({
         if (isValidProfileString(data.bio)) updates.description = data.bio.trim();
         if (isValidProfileString(data.username)) updates.username = data.username.trim();
         if (isValidProfileString(data.birthday)) updates.birthday = data.birthday.trim();
+        if (data.profileMusic !== undefined) updates.profileMusic = data.profileMusic || null;
         if (isValidProfileString(data.senderCode) && (!myCode || data.senderCode !== myCode)) {
           updates.peerCode = data.senderCode.trim();
           updates.originalPeerCode = data.senderCode.trim();
@@ -390,6 +391,7 @@ export const usePrivateChatSubscriptions = ({
               duration: messageData.duration || undefined,
               waveform: messageData.waveform || undefined,
               linkPreview: messageData.linkPreview || undefined,
+              forwardedFrom: messageData.forwardedFrom || undefined,
               width: messageData.width || undefined,
               height: messageData.height || undefined,
               blurPreview: messageData.blurPreview || messageData.thumbnail || undefined,
@@ -430,6 +432,11 @@ export const usePrivateChatSubscriptions = ({
                 (typeof notifBody === 'string' && /^\[Photo\]/i.test(notifBody.trim()))
               ) {
                 notifBody = tRef.current('chatWindow.photo') || 'Фотография';
+              } else if (
+                messageData.mediaType === 'video_note' ||
+                (typeof notifBody === 'string' && /^\[VideoNote\]/i.test(notifBody.trim()))
+              ) {
+                notifBody = tRef.current('chatWindow.video_note') || 'Видеосообщение';
               } else if (
                 messageData.mediaType === 'video' ||
                 (typeof notifBody === 'string' && /^\[Video\]/i.test(notifBody.trim()))
@@ -519,10 +526,14 @@ export const usePrivateChatSubscriptions = ({
         return;
       }
 
-      if (data.type === 'delete' || data.type === 'delete-message') {
-        const targetId = data.targetMessageId || data.messageId;
-        if (targetId) {
-          useChatStore.getState().deleteMessage(chatId, targetId);
+      if (data.type === 'delete' || data.type === 'delete-message' || data.type === 'delete-messages') {
+        const targetIds: string[] = Array.isArray(data.targetMessageIds) && data.targetMessageIds.length > 0
+          ? data.targetMessageIds
+          : (data.targetMessageId ? [data.targetMessageId] : (data.messageId ? [data.messageId] : []));
+        if (targetIds.length === 1) {
+          useChatStore.getState().deleteMessage(chatId, targetIds[0]);
+        } else if (targetIds.length > 1) {
+          useChatStore.getState().deleteMessages(chatId, targetIds);
         } else if (data.deleteIndex !== undefined) {
           const messages = useChatStore.getState().messagesByChatId[chatId] || [];
           const updated = messages.filter((_, i) => i !== data.deleteIndex);

@@ -1648,3 +1648,55 @@ body.tg-resizing-sidebar .chat-list-scrollbar * {
   opacity: 1;
   transform: rotate(0deg) scale(1);
 }
+
+@keyframes tgSpinnerRotate {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes tgSpinnerDash {
+  0% {
+    stroke-dasharray: 4, 96;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 62, 96;
+    stroke-dashoffset: -18;
+  }
+  100% {
+    stroke-dasharray: 4, 96;
+    stroke-dashoffset: -88;
+  }
+}
+
+.tg-updating-spinner {
+  animation: tgSpinnerRotate 1.35s linear infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.tg-updating-spinner-circle {
+  stroke-linecap: round;
+  animation: tgSpinnerDash 1.35s ease-in-out infinite;
+}
+
+.tg-updating-status-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+}
+
+.tg-updating-status-wrap.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.tg-updating-status-inner {
+  overflow: hidden;
+  min-height: 0;
+}

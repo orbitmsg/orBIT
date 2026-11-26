@@ -53,6 +53,16 @@ export interface UseChatAudioAndFilesReturn {
   cancelAudioRecording: () => void;
   handleStartRecording: () => Promise<void>;
   handleStopRecordingAndSend: () => Promise<void>;
+  handleSendVideoCircle: (circle: {
+    filePath: string;
+    duration: number;
+    width: number;
+    height: number;
+    size: number;
+    mime: string;
+    thumbnail?: string | null;
+    blurPreview?: string | null;
+  }) => Promise<void>;
   getMediaDimensionsForFile: (filePath: string, fileType: AttachedFile['fileType']) => Promise<{ width?: number; height?: number; duration?: number; blurPreview?: string; preview?: string }>;
   handleFilePick: () => Promise<void>;
   handleSendFiles: (caption: string, group: boolean, asFile: boolean) => Promise<void>;
@@ -267,6 +277,150 @@ export const useChatAudioAndFiles = ({
       }
     })();
   }, [sharedSecret, activeChatId, activeChat?.type, isChannelOwner, stopAudioRecording, triggerMessage, showToast, t, myCode, myNickname, addMessage, updateChat, scrollToBottom]);
+
+  const handleSendVideoCircle = useCallback(async (circle: {
+    filePath: string;
+    duration: number;
+    width: number;
+    height: number;
+    size: number;
+    mime: string;
+    thumbnail?: string | null;
+    blurPreview?: string | null;
+  }) => {
+    if (!activeChatId || !circle?.filePath) return;
+    const targetChatId = activeChatId;
+    const isBotChat = targetChatId === 'system_support';
+    const isChannel = activeChat?.type === 'channel';
+    const canPostInChannel = isChannelOwner || Boolean(activeChat?.isOwner) || activeChat?.role === 'owner' || Boolean(myNickname && activeChat?.creatorNickname && activeChat.creatorNickname.toLowerCase() === myNickname.toLowerCase());
+    if (!isBotChat && !isChannel && !sharedSecret && targetChatId !== 'notes') return;
+    if (isChannel && !canPostInChannel) return;
+
+    const circleFileName = `circle_${Date.now()}.mp4`;
+    const optimisticMessageId = `msg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+    try {
+      const dataUrl = await window.orbita?.readFileAsDataURL?.(circle.filePath);
+      if (!dataUrl) {
+        showToast(t('chatWindow.upload_failed'));
+        return;
+      }
+      const b64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+      const binStr = atob(b64);
+      const rawBytes = new Uint8Array(binStr.length);
+      for (let i = 0; i < binStr.length; i++) rawBytes[i] = binStr.charCodeAt(i);
+      const blob = new Blob([rawBytes], { type: circle.mime || 'video/mp4' });
+      const localBlobUrl = URL.createObjectURL(blob);
+
+      mediaManager.setDirectDecryptedMedia(localBlobUrl, '', blob, circle.mime || 'video/mp4', targetChatId, optimisticMessageId);
+      if (sharedSecret) {
+        mediaManager.setDirectDecryptedMedia(localBlobUrl, sharedSecret, blob, circle.mime || 'video/mp4', targetChatId, optimisticMessageId);
+      }
+
+      const optimisticMessage: Message = {
+        id: optimisticMessageId,
+        senderId: senderUuid,
+        sender: myNickname,
+        isOutgoing: true,
+        text: `[VideoNote] ${circleFileName}`,
+        time: Date.now(),
+        read: targetChatId === 'notes',
+        status: targetChatId === 'notes' ? 'sent' : 'sending',
+        uploading: targetChatId !== 'notes',
+        mediaType: 'video_note',
+        mediaUrl: localBlobUrl,
+        mediaName: circleFileName,
+        mime: circle.mime || 'video/mp4',
+        duration: circle.duration,
+        width: circle.width || 384,
+        height: circle.height || 384,
+        fileSize: circle.size || blob.size,
+        thumbnail: circle.thumbnail || undefined,
+        blurPreview: circle.blurPreview || circle.thumbnail || undefined,
+        isListened: false,
+      };
+
+      addMessage(targetChatId, optimisticMessage);
+      updateChat(targetChatId, { lastMsg: t('chatWindow.video_note', 'Видеосообщение') });
+      requestAnimationFrame(() => scrollToBottom(false));
+
+      const isPublic = isBotChat || isChannel;
+      let fileKey: string | undefined = undefined;
+      let uploadPath = circle.filePath;
+      let shouldDeleteTemp = true;
+
+      if (!isPublic) {
+        fileKey = generateEphemeralKey();
+        const encryptedBlob = await encryptFile(rawBytes.buffer, fileKey);
+        const encB64 = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+          reader.readAsDataURL(encryptedBlob);
+        });
+        const encTempPath = await window.orbita?.writeTempFile?.(encB64);
+        window.orbita?.deleteTempFile?.(circle.filePath).catch?.(() => {});
+        if (!encTempPath) {
+          showToast(t('chatWindow.upload_failed'));
+          useChatStore.getState().deleteMessage(targetChatId, optimisticMessageId);
+          return;
+        }
+        uploadPath = encTempPath;
+        shouldDeleteTemp = true;
+      }
+
+      const publicId = `orbita_circle_${Date.now()}`;
+      const unsub = window.orbita?.onUploadProgress?.(({ publicId: pid, uploadedBytes, totalBytes }: any) => {
+        if (pid === publicId) {
+          useUploadProgressStore.getState().setProgress(optimisticMessageId, uploadedBytes, totalBytes);
+        }
+      });
+      const result = await window.orbita?.uploadToCloudinary?.(uploadPath, publicId);
+      unsub?.();
+      if (shouldDeleteTemp) {
+        window.orbita?.deleteTempFile?.(uploadPath).catch?.(() => {});
+      }
+
+      if (result && result.success && result.secure_url) {
+        useUploadProgressStore.getState().setProgress(optimisticMessageId, 1, 1);
+        await new Promise((r) => setTimeout(r, 220));
+        useUploadProgressStore.getState().clearProgress(optimisticMessageId);
+        mediaManager.setDirectDecryptedMedia(result.secure_url, fileKey || '', blob, circle.mime || 'video/mp4', targetChatId, optimisticMessageId);
+        if (sharedSecret && sharedSecret !== fileKey) {
+          mediaManager.setDirectDecryptedMedia(result.secure_url, sharedSecret, blob, circle.mime || 'video/mp4', targetChatId, optimisticMessageId);
+        }
+        await triggerMessage(
+          `[VideoNote] ${circleFileName}`,
+          {
+            type: 'video_note',
+            url: result.secure_url,
+            key: fileKey,
+            name: circleFileName,
+            mime: circle.mime || 'video/mp4',
+            duration: circle.duration,
+            width: circle.width || 384,
+            height: circle.height || 384,
+            size: circle.size || blob.size,
+            thumbnail: circle.thumbnail || undefined,
+            blurPreview: circle.blurPreview || circle.thumbnail || undefined,
+            senderId: senderUuid,
+          },
+          undefined,
+          optimisticMessageId,
+          undefined,
+          undefined,
+          targetChatId
+        );
+      } else {
+        useUploadProgressStore.getState().clearProgress(optimisticMessageId);
+        showToast(t('chatWindow.upload_failed'));
+        useChatStore.getState().deleteMessage(targetChatId, optimisticMessageId);
+      }
+    } catch {
+      useUploadProgressStore.getState().clearProgress(optimisticMessageId);
+      showToast(t('chatWindow.upload_failed'));
+      useChatStore.getState().deleteMessage(targetChatId, optimisticMessageId);
+    }
+  }, [activeChatId, activeChat?.type, isChannelOwner, myNickname, sharedSecret, senderUuid, addMessage, updateChat, scrollToBottom, triggerMessage, showToast, t]);
 
   const getMediaDimensionsForFile = useCallback(async (
     filePath: string,
@@ -1110,6 +1264,7 @@ export const useChatAudioAndFiles = ({
     cancelAudioRecording,
     handleStartRecording,
     handleStopRecordingAndSend,
+    handleSendVideoCircle,
     getMediaDimensionsForFile,
     handleFilePick,
     handleSendFiles,

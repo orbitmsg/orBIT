@@ -11,6 +11,7 @@ import {
   AttachIcon,
   EmojiIcon,
   MicIcon,
+  VideoCircleIcon,
   SendIcon,
   ConfirmEditIcon,
 } from './input/MessageInputIcons';
@@ -19,6 +20,7 @@ import { MessageInputEmojiAutocomplete, EmojiAutocompleteItem } from './input/Me
 import { MessageInputLinkPreview } from './input/MessageInputLinkPreview';
 import { MessageInputActionBanner } from './input/MessageInputActionBanner';
 import { MessageInputVoiceRecorder } from './input/MessageInputVoiceRecorder';
+import { VideoCircleModal } from './input/VideoCircleModal';
 import { searchAnimatedEmojis } from '../../lib/animated-emojis';
 import { searchEmojis } from '../../lib/emoji-data';
 
@@ -45,6 +47,16 @@ interface MessageInputProps {
   onPauseRecording?: () => void;
   onResumeRecording?: () => void;
   onCancelRecording?: () => void;
+  onSendVideoCircle?: (circle: {
+    filePath: string;
+    duration: number;
+    width: number;
+    height: number;
+    size: number;
+    mime: string;
+    thumbnail?: string | null;
+    blurPreview?: string | null;
+  }) => void;
   onFilePick: () => void;
   onToggleEmoji: () => void;
   isEmojiOpen: boolean;
@@ -81,6 +93,7 @@ export const MessageInput = memo<MessageInputProps>(({
   onPauseRecording: _onPauseRecording,
   onResumeRecording: _onResumeRecording,
   onCancelRecording,
+  onSendVideoCircle,
   onFilePick,
   onToggleEmoji,
   isEmojiOpen,
@@ -107,12 +120,17 @@ export const MessageInput = memo<MessageInputProps>(({
   const [hoverMic, setHoverMic] = useState(false);
 
   const inputContainerRef = useRef<HTMLDivElement>(null);
+  const [recordMode, setRecordMode] = useState<'voice' | 'video_note'>('voice');
+  const [isVideoCircleModalOpen, setIsVideoCircleModalOpen] = useState(false);
   const [isHoldingVoice, setIsHoldingVoice] = useState(false);
   const [isLockedRecording, setIsLockedRecording] = useState(false);
   const [lockProgress, setLockProgress] = useState(0);
   const dragStartYRef = useRef(0);
+  const dragStartXRef = useRef(0);
   const holdStartTimeRef = useRef(0);
   const hasLockedRef = useRef(false);
+  const recordingStartedRef = useRef(false);
+  const holdDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!isRecording) {
@@ -120,8 +138,18 @@ export const MessageInput = memo<MessageInputProps>(({
       setIsLockedRecording(false);
       setLockProgress(0);
       hasLockedRef.current = false;
+      recordingStartedRef.current = false;
     }
   }, [isRecording]);
+
+  useEffect(() => {
+    return () => {
+      if (holdDelayTimerRef.current) {
+        clearTimeout(holdDelayTimerRef.current);
+        holdDelayTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!isHoldingVoice) return;
@@ -129,10 +157,21 @@ export const MessageInput = memo<MessageInputProps>(({
     const handlePointerMove = (e: MouseEvent) => {
       if (hasLockedRef.current) return;
       const deltaY = dragStartYRef.current - e.clientY;
+      const deltaX = e.clientX - dragStartXRef.current;
+
+      if (!recordingStartedRef.current && (Math.abs(deltaY) > 10 || deltaX < -10)) {
+        if (holdDelayTimerRef.current) {
+          clearTimeout(holdDelayTimerRef.current);
+          holdDelayTimerRef.current = null;
+        }
+        recordingStartedRef.current = true;
+        onStartRecording();
+      }
+
       const progress = Math.min(1, Math.max(0, deltaY / 80));
       setLockProgress(progress);
 
-      if (deltaY >= 80) {
+      if (deltaY >= 80 && recordingStartedRef.current) {
         hasLockedRef.current = true;
         setIsLockedRecording(true);
         setIsHoldingVoice(false);
@@ -141,13 +180,24 @@ export const MessageInput = memo<MessageInputProps>(({
 
     const handlePointerUp = (e: MouseEvent) => {
       setIsHoldingVoice(false);
+      if (holdDelayTimerRef.current) {
+        clearTimeout(holdDelayTimerRef.current);
+        holdDelayTimerRef.current = null;
+      }
 
       if (hasLockedRef.current) {
         return;
       }
 
       const elapsed = Date.now() - holdStartTimeRef.current;
-      if (elapsed < 400) {
+      const deltaX = e.clientX - dragStartXRef.current;
+
+      if (!recordingStartedRef.current && elapsed < 220) {
+        setRecordMode((prev) => (prev === 'voice' ? 'video_note' : 'voice'));
+        return;
+      }
+
+      if (elapsed < 400 || deltaX < -90) {
         if (onCancelRecording) onCancelRecording();
         return;
       }
@@ -174,19 +224,32 @@ export const MessageInput = memo<MessageInputProps>(({
       window.removeEventListener('mousemove', handlePointerMove);
       window.removeEventListener('mouseup', handlePointerUp);
     };
-  }, [isHoldingVoice, onCancelRecording, onStopRecording]);
+  }, [isHoldingVoice, onCancelRecording, onStartRecording, onStopRecording]);
 
   const handleMicMouseDown = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
     if (e.button !== 0 || !isRatchetReady) return;
     e.preventDefault();
+    if (recordMode === 'video_note') {
+      setIsVideoCircleModalOpen(true);
+      return;
+    }
     setIsHoldingVoice(true);
     setIsLockedRecording(false);
     setLockProgress(0);
     dragStartYRef.current = e.clientY;
+    dragStartXRef.current = e.clientX;
     holdStartTimeRef.current = Date.now();
     hasLockedRef.current = false;
-    onStartRecording();
-  }, [isRatchetReady, onStartRecording]);
+    recordingStartedRef.current = false;
+    if (holdDelayTimerRef.current) clearTimeout(holdDelayTimerRef.current);
+    holdDelayTimerRef.current = setTimeout(() => {
+      holdDelayTimerRef.current = null;
+      if (!recordingStartedRef.current) {
+        recordingStartedRef.current = true;
+        onStartRecording();
+      }
+    }, 180);
+  }, [isRatchetReady, recordMode, onStartRecording]);
 
   useEffect(() => {
     setHoverMic(false);
@@ -921,7 +984,7 @@ export const MessageInput = memo<MessageInputProps>(({
   const emojiColor = (hoverEmoji || isEmojiOpen) ? 'var(--text-main)' : 'var(--text-dim)';
 
   const showActionBanner = editingIndex !== null || replyingTo !== null || Boolean(pendingForwardMessages && pendingForwardMessages.length > 0);
-  const isRecordingActive = isRecording || isRecordingPaused || isHoldingVoice || isLockedRecording;
+  const isRecordingActive = isRecording || isRecordingPaused || isLockedRecording || (isHoldingVoice && recordingTime > 0);
 
   return (
     <div
@@ -1179,6 +1242,14 @@ export const MessageInput = memo<MessageInputProps>(({
                 ? undefined
                 : handleMicMouseDown
             }
+            onContextMenu={
+              !isRatchetReady || editingIndex !== null || isHasContent
+                ? undefined
+                : (e) => {
+                    e.preventDefault();
+                    setRecordMode((prev) => (prev === 'voice' ? 'video_note' : 'voice'));
+                  }
+            }
             onClick={
               !isRatchetReady
                 ? undefined
@@ -1186,7 +1257,15 @@ export const MessageInput = memo<MessageInputProps>(({
                   ? handleSend
                   : undefined
             }
-            aria-label={editingIndex !== null ? t('chatWindow.confirm_edit', 'Сохранить') : isHasContent ? t('chatWindow.send', 'Отправить') : t('chatWindow.voice_message', 'Голосовое сообщение')}
+            aria-label={
+              editingIndex !== null
+                ? t('chatWindow.confirm_edit', 'Сохранить')
+                : isHasContent
+                ? t('chatWindow.send', 'Отправить')
+                : recordMode === 'video_note'
+                ? t('chatWindow.video_note', 'Видеосообщение')
+                : t('chatWindow.voice_message', 'Голосовое сообщение')
+            }
             onMouseEnter={() => isRatchetReady && setHoverMic(true)}
             onMouseLeave={() => setHoverMic(false)}
             className="tg-btn-circle"
@@ -1208,12 +1287,28 @@ export const MessageInput = memo<MessageInputProps>(({
               <ConfirmEditIcon />
             ) : isHasContent ? (
               <SendIcon />
+            ) : recordMode === 'video_note' ? (
+              <VideoCircleIcon />
             ) : (
               <MicIcon />
             )}
           </button>
         </div>
       )}
+
+      <VideoCircleModal
+        isOpen={isVideoCircleModalOpen}
+        onClose={() => {
+          setIsVideoCircleModalOpen(false);
+          setRecordMode('voice');
+        }}
+        onSendConverted={(converted) => {
+          if (onSendVideoCircle) {
+            onSendVideoCircle(converted);
+          }
+          setRecordMode('voice');
+        }}
+      />
 
       <InputContextMenu
         x={contextMenuPos.x}

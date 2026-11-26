@@ -54,12 +54,14 @@ export interface ConnectionState {
   isApplying: boolean;
   connectionStatus: 'connected' | 'connecting' | 'disconnected' | 'error';
   isServerConnected: boolean;
+  isSyncing: boolean;
   networkStatus: NetworkConnectivityStatus;
   lastConnectedAt: number;
   errorMessage: string | null;
 
   initConnection: () => Promise<void>;
   setServerConnected: (connected: boolean) => void;
+  setSyncing: (syncing: boolean) => void;
   setNetworkStatus: (status: NetworkConnectivityStatus) => void;
   setLastConnectedAt: (timestamp: number) => void;
   checkCriticalServices: (force?: boolean) => Promise<boolean>;
@@ -518,6 +520,7 @@ export const useConnectionStore = create<ConnectionState>((set, get) => ({
   isApplying: false,
   connectionStatus: 'disconnected',
   isServerConnected: false,
+  isSyncing: false,
   networkStatus: (typeof navigator !== 'undefined' && !navigator.onLine) ? 'offline' : 'connecting',
   lastConnectedAt: (() => {
     try {
@@ -530,6 +533,12 @@ export const useConnectionStore = create<ConnectionState>((set, get) => ({
     return Date.now();
   })(),
   errorMessage: null,
+
+  setSyncing: (syncing: boolean) => {
+    if (get().isSyncing !== syncing) {
+      set({ isSyncing: syncing });
+    }
+  },
 
   setServerConnected: (connected: boolean) => {
     if (connected) {

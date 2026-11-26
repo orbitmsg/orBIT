@@ -124,6 +124,16 @@ export interface LinkPreviewData {
   image?: string;
 }
 
+export interface ProfileMusic {
+  url: string;
+  title: string;
+  artist?: string | null;
+  duration?: number;
+  size?: number;
+  cover?: string | null;
+  mime?: string | null;
+}
+
 export interface ForwardedFrom {
   sender?: string;
   senderId?: string;
@@ -131,6 +141,9 @@ export interface ForwardedFrom {
   isIdHidden?: boolean;
   chatId?: string;
   chatTitle?: string;
+  sourceChatId?: string;
+  sourceMessageId?: string;
+  forwardRefId?: string;
   time?: number;
   isAnonymous?: boolean;
 }
@@ -155,13 +168,15 @@ export interface Message {
   encryptedText?: string;
   index?: number;
   time: number;
+  readAt?: number;
+  deliveredAt?: number;
   ttlSeconds?: number;
   expiresAt?: number;
   read?: boolean;
   status?: 'sent' | 'delivered' | 'read' | 'pending' | 'sending' | 'failed' | 'error';
   uploading?: boolean;
   uploadedMb?: number;
-  mediaType?: 'photo' | 'video' | 'audio' | 'voice' | 'file' | 'call' | 'emoji' | 'gif' | 'sticker' | 'system' | null;
+  mediaType?: 'photo' | 'video' | 'video_note' | 'audio' | 'voice' | 'file' | 'call' | 'emoji' | 'gif' | 'sticker' | 'system' | null;
   systemType?: 'join' | 'join_link' | 'pin' | 'leave' | 'title' | 'avatar' | 'admin' | 'unadmin' | 'call' | 'call_ended' | 'kick' | 'create' | 'invite';
   actorNickname?: string;
   targetNickname?: string;
@@ -210,6 +225,7 @@ export interface UserProfile {
   username?: string | null;
   bio?: string | null;
   birthday?: string | null;
+  profileMusic?: ProfileMusic | null;
   role?: string;
   updatedAt?: number;
 }
@@ -318,6 +334,7 @@ export interface Chat {
   username?: string | null;
   numericId?: string | null;
   birthday?: string | null;
+  profileMusic?: ProfileMusic | null;
   creatorId?: string;
   creatorCode?: string;
   creatorNickname?: string;

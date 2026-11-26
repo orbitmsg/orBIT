@@ -496,7 +496,7 @@ export const useChatMessageSend = ({
       size: mediaPayload.audioMetadata.size,
     } : null;
 
-    const isVisualMedia = mediaPayload ? (mediaPayload.type === 'photo' || mediaPayload.type === 'video') : false;
+    const isVisualMedia = mediaPayload ? (mediaPayload.type === 'photo' || mediaPayload.type === 'video' || mediaPayload.type === 'video_note') : false;
     const localMessage: Message = {
       id: messageId,
       senderId: effectiveSenderUuid,
@@ -592,7 +592,7 @@ export const useChatMessageSend = ({
         const safeThumbnail = isVisual ? (sanitizePreview(mediaPayload?.thumbnail) || safeBlurPreview) : null;
 
         const sanitizedMediaItems = mediaItemsPayload && mediaItemsPayload.length > 0 ? mediaItemsPayload.map((f) => {
-          const isFVisual = f.type === 'photo' || f.type === 'video';
+          const isFVisual = f.type === 'photo' || f.type === 'video' || (f.type as any) === 'video_note';
           const fBlur = isFVisual ? sanitizePreview(f.blurPreview) : undefined;
           const fThumb = isFVisual ? (sanitizePreview(f.thumbnail) || fBlur) : undefined;
           return {
@@ -756,18 +756,18 @@ export const useChatMessageSend = ({
                 senderUserId: effectiveSenderUuid,
                 senderNickname: myNickname,
                 ciphertext,
-                mediaType: mediaPayload?.type || (mediaItemsPayload?.[0]?.type) || null,
-                mediaUrl: mediaPayload?.url || (mediaItemsPayload?.[0]?.url) || null,
-                mediaName: mediaPayload?.name || (mediaItemsPayload?.[0]?.name) || null,
-                mediaKey: mediaPayload?.key || (mediaItemsPayload?.[0]?.key) || null,
-                mediaItems: sanitizedMediaItems || undefined,
-                mime: mediaPayload?.mime || (mediaItemsPayload?.[0]?.mime) || null,
+                mediaType: forwardedFromPayload?.forwardRefId ? null : (mediaPayload?.type || (mediaItemsPayload?.[0]?.type) || null),
+                mediaUrl: forwardedFromPayload?.forwardRefId ? null : (mediaPayload?.url || (mediaItemsPayload?.[0]?.url) || null),
+                mediaName: forwardedFromPayload?.forwardRefId ? null : (mediaPayload?.name || (mediaItemsPayload?.[0]?.name) || null),
+                mediaKey: forwardedFromPayload?.forwardRefId ? null : (mediaPayload?.key || (mediaItemsPayload?.[0]?.key) || null),
+                mediaItems: forwardedFromPayload?.forwardRefId ? undefined : (sanitizedMediaItems || undefined),
+                mime: forwardedFromPayload?.forwardRefId ? null : (mediaPayload?.mime || (mediaItemsPayload?.[0]?.mime) || null),
                 duration: mediaPayload?.duration || (mediaItemsPayload?.[0]?.duration) || null,
                 width: mediaPayload?.width || (mediaItemsPayload?.[0]?.width) || null,
                 height: mediaPayload?.height || (mediaItemsPayload?.[0]?.height) || null,
-                waveform: mediaPayload?.waveform || null,
-                audioMetadata: networkAudioMetadata,
-                linkPreview: linkPreviewPayload || null,
+                waveform: forwardedFromPayload?.forwardRefId ? null : (mediaPayload?.waveform || null),
+                audioMetadata: forwardedFromPayload?.forwardRefId ? null : networkAudioMetadata,
+                linkPreview: forwardedFromPayload?.forwardRefId ? null : (linkPreviewPayload || null),
               }).then((res) => {
                 if (res) {
                   useChatStore.getState().updateMessageStatus(targetChatId, messageId, 'sent');
@@ -1168,12 +1168,37 @@ export const useChatMessageSend = ({
     if (pendingFwd && pendingFwd.length > 0) {
       const isAnon = useChatStore.getState().anonymousForwardingEnabled;
       useChatStore.getState().setPendingForwardMessages(null);
+      const targetChatObj = currentId ? useChatStore.getState().chats.find((c) => c.id === currentId) : null;
+      const granteeTargets: string[] = currentId === 'notes'
+        ? []
+        : targetChatObj?.type === 'group'
+        ? [currentId, ...(targetChatObj.members || []).map((m) => m.userCode || m.userId)].filter((x): x is string => Boolean(x))
+        : [targetChatObj?.peerCode, targetChatObj?.originalPeerCode, targetChatObj?.numericId, currentId].filter((x): x is string => Boolean(x));
 
       for (const msg of pendingFwd) {
+        const sourceMsgId = msg.forwardedFrom?.sourceMessageId || msg.id || `msg_${msg.time}_${Math.random().toString(36).slice(2, 7)}`;
+        const sourceChat = msg.forwardedFrom?.sourceChatId || msg.chatId || activeChatId || undefined;
+        const forwardRefId = msg.forwardedFrom?.forwardRefId || `fwd_${sourceMsgId}`;
+
+        if (currentId && currentId !== 'notes' && granteeTargets.length > 0) {
+          supabaseService.grantForwardedMessageAccess({
+            refId: forwardRefId,
+            sourceChatId: isAnon ? 'anonymous' : sourceChat,
+            sourceMessageId: sourceMsgId,
+            creatorCode: myCode || myUserId || myNickname,
+            granteeCodes: granteeTargets,
+            isAnonymous: isAnon,
+            mediaUrl: msg.mediaUrl || null,
+            mediaKey: msg.mediaKey || null,
+          }).catch(() => {});
+        }
+
         const forwardedFrom = isAnon
           ? {
               isAnonymous: true,
               isIdHidden: true,
+              sourceMessageId: sourceMsgId,
+              forwardRefId,
               time: msg.time,
             }
           : {
@@ -1182,7 +1207,9 @@ export const useChatMessageSend = ({
               sender: msg.sender,
               senderId: msg.senderId,
               senderAvatarUrl: msg.forwardedFrom?.senderAvatarUrl || null,
-              chatId: msg.forwardedFrom?.chatId || activeChatId || undefined,
+              sourceMessageId: sourceMsgId,
+              forwardRefId,
+              chatId: sourceChat,
               time: msg.time,
             };
 

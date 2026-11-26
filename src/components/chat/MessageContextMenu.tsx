@@ -7,6 +7,7 @@ import { getAnimatedEmojis, getAnimatedEmojiByChar, searchAnimatedEmojis } from 
 import { prewarmSpriteAndWebp } from '../../services/tgsSpriteCache';
 import { useChatStore } from '../../store/useChatStore';
 export { DEFAULT_QUICK_REACTIONS, QUICK_REACTIONS } from '../../services/reactionHistory';
+import { formatTimeOfDay } from '../../utils/messageUtils';
 import {
   DEFAULT_QUICK_REACTIONS,
   normalizeReactionChar,
@@ -42,6 +43,9 @@ export interface ContextMenuState {
   type: 'text' | 'singleImage' | 'multipleImages' | 'file' | 'sticker';
   hasMultipleImages: boolean;
   isFailed?: boolean;
+  isRead?: boolean;
+  readAt?: number;
+  msgTime?: number;
 }
 
 export const clampMenuPosition = (
@@ -498,6 +502,23 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   if (!menu.visible) return null;
 
   const close = () => setMenu((prev) => ({ ...prev, visible: false }));
+  const timeFormat = useChatStore.getState().timeFormat;
+
+  const formatReadTimeLabel = (): string | null => {
+    if (!menu.isOwn || (!menu.readAt && !menu.isRead)) return null;
+    if (!menu.readAt) return t('message.read_status', 'Прочитано');
+    const readDate = new Date(menu.readAt);
+    const nowDate = new Date();
+    const timePart = formatTimeOfDay(menu.readAt, timeFormat);
+    const sameDay = readDate.toDateString() === nowDate.toDateString();
+    if (sameDay) {
+      return t('message.read_at', { time: timePart, defaultValue: `Прочитано в ${timePart}` });
+    }
+    const dayStr = readDate.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    return t('message.read_at_date', { date: dayStr, time: timePart, defaultValue: `Прочитано ${dayStr} в ${timePart}` });
+  };
+
+  const readLabel = formatReadTimeLabel();
 
   const items: { label: string; onClick: () => void; icon: React.ReactNode; isDanger?: boolean }[] = [];
 
@@ -688,6 +709,26 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
             </span>
           </button>
         ))}
+        {readLabel && (
+          <div
+            className="flex items-center select-none"
+            style={{
+              marginTop: '4px',
+              padding: '6px 12px 4px',
+              borderTop: '1px solid var(--surface-border, rgba(255, 255, 255, 0.08))',
+              color: 'var(--text-dim, #9e9ea6)',
+              fontSize: '12px',
+              fontWeight: 500,
+              gap: '10px',
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-text, var(--accent-color, #8774E1))" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+              <path d="M1.5 12.5l5 5L17 7" />
+              <path d="M7.5 12.5l5 5L23 7" />
+            </svg>
+            <span className="truncate whitespace-nowrap">{readLabel}</span>
+          </div>
+        )}
       </motion.div>
     </motion.div>
   );

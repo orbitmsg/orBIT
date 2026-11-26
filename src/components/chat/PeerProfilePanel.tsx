@@ -15,6 +15,8 @@ import { DeveloperBadge } from '../ui/DeveloperBadge';
 import { TelegramMediaViewer, type MediaViewerItem } from './TelegramMediaViewer';
 import { type MediaOriginRect, captureOriginRect, tryOpenInSeparateMediaWindow } from './media-viewer/types';
 import { resolveProfileId } from './profile/resolveProfileId';
+import { isVideoAvatarUrl } from '../../utils/staticImageValidation';
+import { ProfileMusicBar } from '../profile/ProfileMusicBar';
 import { maskChatTitle } from '../../utils/screenshotMask';
 
 export interface PeerProfilePanelProps {
@@ -228,10 +230,10 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
         id: `avatar_${effectiveChat.id || ''}_${avatarUrl || ''}`,
         url: avatarUrl,
         directUrl: avatarUrl,
-        type: 'photo',
+        type: isVideoAvatarUrl(avatarUrl) ? 'video' : 'photo',
         width: 600,
         height: 600,
-        name: `${effectiveChat.name || 'Avatar'}.jpg`,
+        name: isVideoAvatarUrl(avatarUrl) ? `${effectiveChat.name || 'Avatar'}.mp4` : `${effectiveChat.name || 'Avatar'}.jpg`,
         sender: actualSender,
         senderId: avatarSenderId,
         time: Date.now(),
@@ -484,6 +486,15 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                 </span>
               </div>
             </div>
+
+            {effectiveChat.profileMusic && (
+              <ProfileMusicBar
+                music={effectiveChat.profileMusic}
+                chatId={effectiveChat.id}
+                ownerName={effectiveChat.name}
+                variant="panel"
+              />
+            )}
 
             {cleanUsername && (
               <div

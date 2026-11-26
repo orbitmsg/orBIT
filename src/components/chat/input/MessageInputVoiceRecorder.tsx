@@ -31,18 +31,17 @@ const drawCircularWaveLayer = (
   colorRgb: [number, number, number],
   alpha: number
 ) => {
-  const steps = 72;
+  const steps = 64;
   ctx.beginPath();
   for (let i = 0; i <= steps; i++) {
     const theta = (i / steps) * Math.PI * 2;
-    const h1 = Math.sin(theta + phase * 0.7 + seed) * 0.20;
-    const h2 = Math.cos(2 * theta - phase * 0.55 + seed * 1.3) * 0.22;
-    const h3 = Math.sin(3 * theta + phase * 0.38 + seed * 2.1) * 0.14;
-    const h4 = Math.cos(4 * theta - phase * 0.29 + seed * 0.7) * 0.10;
-    const h5 = Math.sin(5 * theta + phase * 0.21 + seed * 3.4) * 0.06;
-    const sum = h1 + h2 + h3 + h4 + h5;
-    const norm = Math.max(0, Math.min(1, (sum + 0.72) / 1.44));
-    const elevation = amplitude * (0.60 + 0.40 * norm);
+    const h1 = Math.sin(theta * 2 + phase * 1.1 + seed) * 0.28;
+    const h2 = Math.cos(theta * 3 - phase * 0.85 + seed * 1.5) * 0.24;
+    const h3 = Math.sin(theta * 5 + phase * 0.65 + seed * 2.3) * 0.16;
+    const h4 = Math.cos(theta * 4 - phase * 0.45 + seed * 0.9) * 0.12;
+    const sum = h1 + h2 + h3 + h4;
+    const norm = Math.max(0, Math.min(1, (sum + 0.80) / 1.60));
+    const elevation = amplitude * (0.45 + 0.55 * norm);
     const r = baseR + elevation;
     const x = cx + r * Math.cos(theta);
     const y = cy + r * Math.sin(theta);
@@ -52,11 +51,11 @@ const drawCircularWaveLayer = (
   ctx.closePath();
 
   const [r, g, b] = colorRgb;
-  const maxR = baseR + amplitude + 2;
-  const grad = ctx.createRadialGradient(cx, cy, Math.max(0, baseR * 0.7), cx, cy, maxR);
+  const maxR = baseR + amplitude + 3;
+  const grad = ctx.createRadialGradient(cx, cy, Math.max(0, baseR * 0.65), cx, cy, maxR);
   grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${alpha})`);
-  grad.addColorStop(0.55, `rgba(${r}, ${g}, ${b}, ${alpha * 0.72})`);
-  grad.addColorStop(0.88, `rgba(${r}, ${g}, ${b}, ${alpha * 0.25})`);
+  grad.addColorStop(0.62, `rgba(${r}, ${g}, ${b}, ${alpha * 0.78})`);
+  grad.addColorStop(0.92, `rgba(${r}, ${g}, ${b}, ${alpha * 0.22})`);
   grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
   ctx.fillStyle = grad;
   ctx.fill();
@@ -151,11 +150,11 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
       const canvas = waveCanvasRef.current;
       if (!canvas) return;
 
-      const target = Math.max(0, Math.min(1, (ampRef.current || 0) / 100));
-      smoothedVolRef.current += (target - smoothedVolRef.current) * 0.12;
+      const target = Math.max(0.06, Math.min(1, (ampRef.current || 0) / 100));
+      smoothedVolRef.current += (target - smoothedVolRef.current) * 0.18;
       const vol = smoothedVolRef.current;
 
-      wavePhaseRef.current += 0.012 + vol * 0.016;
+      wavePhaseRef.current += 0.022 + vol * 0.032;
       renderCircularWaves(canvas, vol, wavePhaseRef.current);
 
       animId = requestAnimationFrame(render);

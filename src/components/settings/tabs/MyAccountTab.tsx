@@ -7,6 +7,10 @@ import { DeveloperBadge } from '../../ui/DeveloperBadge';
 import { formatBirthday } from '../../../utils/birthday';
 import { MD3, Block } from '../SettingsShared';
 import { useChatStore } from '../../../store/useChatStore';
+import { useAuthStore } from '../../../store/useAuthStore';
+import { MAX_PROFILE_MUSIC_SIZE, SUPPORTED_AUDIO_EXTENSIONS } from '../../../utils/staticImageValidation';
+import { broadcastProfileUpdate } from '../broadcastProfileUpdate';
+import { ProfileMusicBar } from '../../profile/ProfileMusicBar';
 import { maskPersonName } from '../../../utils/screenshotMask';
 
 export interface MyAccountTabProps {
@@ -62,6 +66,9 @@ export const MyAccountTab = ({
 }: MyAccountTabProps) => {
   const { t, i18n } = useTranslation();
   const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
+  const profileMusic = useAuthStore((s) => s.profileMusic);
+  const setProfileMusic = useAuthStore((s) => s.setProfileMusic);
+  const [isMusicUploading, setIsMusicUploading] = React.useState(false);
   const maskedNick = maskPersonName(nickname, t('settings.masked_user', 'Пользователь'));
   return (
     <motion.div
@@ -348,6 +355,54 @@ export const MyAccountTab = ({
 
         <div style={{ fontSize: '13px', fontWeight: 500, color: 'var(--accent-text, var(--accent-color, #9b7dd4))' }}>
           {t('status.online', 'в сети')}
+        </div>
+
+        <div style={{ width: '100%', marginTop: '10px' }}>
+          <ProfileMusicBar
+            music={profileMusic}
+            chatId={userId || myCode || 'me'}
+            ownerName={nickname}
+            canEdit={true}
+            isUploading={isMusicUploading}
+            onPickMusic={async () => {
+              if (isMusicUploading) return;
+              try {
+                const raw = await window.orbita?.pickFile?.(SUPPORTED_AUDIO_EXTENSIONS);
+                if (!raw) return;
+                const filePath = Array.isArray(raw) ? raw[0] : raw;
+                if (!filePath) return;
+                const sizeBytes = await window.orbita.getFileSize(filePath);
+                if (sizeBytes > MAX_PROFILE_MUSIC_SIZE) {
+                  alert(t('profile.music_too_large_10mb', 'Размер трека не должен превышать 10 МБ'));
+                  return;
+                }
+                setIsMusicUploading(true);
+                const meta = await window.orbita.getAudioMetadata(filePath);
+                const publicId = `profile_music_${Date.now()}`;
+                const uploadRes = await window.orbita.uploadToCloudinary(filePath, publicId);
+                if (uploadRes?.success && uploadRes.secure_url) {
+                  const nextMusic = {
+                    url: uploadRes.secure_url,
+                    title: meta?.title || filePath.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, '') || 'Track',
+                    artist: meta?.artist || null,
+                    duration: meta?.duration || 0,
+                    size: sizeBytes,
+                    cover: meta?.cover || null,
+                  };
+                  setProfileMusic(nextMusic);
+                  await broadcastProfileUpdate({ profileMusic: nextMusic });
+                }
+              } catch {}
+              finally {
+                setIsMusicUploading(false);
+              }
+            }}
+            onRemoveMusic={async () => {
+              setProfileMusic(null);
+              await broadcastProfileUpdate({ profileMusic: null, clearedFields: ['profileMusic'] });
+            }}
+            variant="panel"
+          />
         </div>
       </div>
 

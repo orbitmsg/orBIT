@@ -66,7 +66,14 @@ export function runTelegramSlideDelete(
     if (finished) return;
     finished = true;
     placeholder.remove();
-    element.remove();
+    element.style.display = 'none';
+    element.style.position = '';
+    element.style.top = '';
+    element.style.left = '';
+    element.style.width = '';
+    element.style.height = '';
+    element.style.margin = '';
+    element.style.zIndex = '';
     onComplete?.();
   };
 

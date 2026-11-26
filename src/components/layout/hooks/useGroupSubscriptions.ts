@@ -424,7 +424,7 @@ export const useGroupSubscriptions = ({
           const isOut = msg.isOutgoing || isMessageOutgoing(msg, myC, nickname, chat, myUid);
           if (!isOut) return msg;
           if ((data.messageId && msg.id === data.messageId) || (data.readIds && data.readIds.includes(msg.id)) || (data.time && msg.time <= data.time)) {
-            const readMsg = { ...msg, read: true, status: 'read' as const };
+            const readMsg = { ...msg, read: true, status: 'read' as const, readAt: msg.readAt || data.time || Date.now() };
             if (readMsg.id) readIds.push(readMsg.id);
             readMsgObjects.push(readMsg);
             if (readMsg.mediaUrl) readMediaUrls.push(readMsg.mediaUrl);

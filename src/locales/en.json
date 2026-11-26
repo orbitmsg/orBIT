@@ -210,6 +210,7 @@
       "network_connecting_title": "Connecting...",
       "network_connecting_desc": "This shouldn't take long",
       "network_waiting": "Waiting for network...",
+      "updating": "Updating...",
       "connecting_dots": "Connecting",
       "update_available_banner_title": "Update Available",
       "update_available_banner_desc": "Click to restart orBIT",
@@ -384,7 +385,8 @@
       "reset_scale": "Reset zoom",
       "rotate_90": "Rotate 90°",
       "flip_horizontal": "Flip horizontally",
-      "set_photo": "Set profile picture"
+      "set_photo": "Set profile picture",
+      "processing": "Processing..."
     },
     "createModal": {
       "friend_id": "Username or friend ID",
@@ -564,6 +566,7 @@
       "video": "Video",
       "audio": "Audio",
       "voice_message": "Voice message",
+      "video_note": "Video message",
       "file": "File",
       "sticker": "Sticker",
       "document": "Document",
@@ -1451,6 +1454,11 @@
       "bio_example": "Example: 23 y.o., designer from Saint Petersburg.",
       "bio_hint_full": "Tell any facts about yourself. For example: what you do and what interests you.\nExample: I develop applications, interested in coding.",
       "bio_placeholder": "About me",
+      "add_music": "Add music to profile",
+      "change_music": "Change music",
+      "remove_music": "Remove music",
+      "music_uploading": "Uploading track...",
+      "music_too_large_10mb": "Track size must not exceed 10 MB",
       "username_hint": "With a username, other people can contact you without knowing your account ID.",
       "birthday_hint": "In settings you can choose who can see your birthday.",
       "edit_name_title": "Edit name",
@@ -2037,6 +2045,25 @@
     "status": {
       "online": "online",
       "offline": "offline"
+    },
+    "message": {
+      "read_status": "Read",
+      "read_at": "Read at {{time}}",
+      "read_at_date": "Read {{date}} at {{time}}"
+    },
+    "videoCircle": {
+      "title": "Video message (circle)",
+      "convert_from_file": "Convert video to circle",
+      "record_with_camera": "Record with camera",
+      "no_camera_found": "No camera found",
+      "camera_unavailable": "Camera unavailable. You can convert a video file to a circle.",
+      "start_recording": "Start recording",
+      "stop_and_send": "Stop & send",
+      "trim_start": "Start offset",
+      "pick_another": "Another video",
+      "converting": "Converting...",
+      "convert_failed": "Failed to convert video to circle",
+      "pick_failed": "Failed to open video file"
     }
   }
 }

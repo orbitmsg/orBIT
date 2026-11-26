@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage, StateStorage } from 'zustand/middleware';
-import { useChatStore } from './useChatStore';
+import { useChatStore, type ProfileMusic } from './useChatStore';
 import { securityService } from '../services/securityService';
 import { setAuthStoreGetter } from './authStoreRef';
 
@@ -17,6 +17,7 @@ interface AuthState {
   username: string | null;
   bio: string | null;
   birthday: string | null;
+  profileMusic: ProfileMusic | null;
   step: AuthStep;
   recoveryKey: string | null;
   masterSeed: string | null;
@@ -39,6 +40,7 @@ interface AuthState {
   setUsername: (username: string | null) => void;
   setBio: (bio: string | null) => void;
   setBirthday: (birthday: string | null) => void;
+  setProfileMusic: (profileMusic: ProfileMusic | null) => void;
   setRecoveryKey: (key: string) => void;
   setMasterSeed: (seed: string | null) => void;
   setConfigVersion: (version: number) => void;
@@ -191,6 +193,7 @@ export const useAuthStore = create<AuthState>()(
       username: null,
       bio: null,
       birthday: null,
+      profileMusic: null,
       step: 'welcome',
       recoveryKey: null,
       masterSeed: null,
@@ -285,6 +288,16 @@ export const useAuthStore = create<AuthState>()(
         const uid = get().userId;
         if (uid) {
           useChatStore.getState().setUserProfile(uid, { birthday });
+        }
+        if (typeof window !== 'undefined') {
+          import('../services/accountManager').then((m) => m.useAccountStore.getState().syncCurrentAccountMeta()).catch(() => {});
+        }
+      },
+      setProfileMusic: (profileMusic) => {
+        set({ profileMusic });
+        const uid = get().userId;
+        if (uid) {
+          useChatStore.getState().setUserProfile(uid, { profileMusic });
         }
         if (typeof window !== 'undefined') {
           import('../services/accountManager').then((m) => m.useAccountStore.getState().syncCurrentAccountMeta()).catch(() => {});
@@ -469,6 +482,7 @@ export const useAuthStore = create<AuthState>()(
         username: state.username,
         bio: state.bio,
         birthday: state.birthday,
+        profileMusic: state.profileMusic,
         step: state.step,
         recoveryKey: state.recoveryKey,
         masterSeed: state.masterSeed,

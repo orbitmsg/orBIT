@@ -590,7 +590,7 @@ export const useChatRealtime = ({
           const isOut = isMessageOutgoing(msg, myCode, myNickname, activeChat, myUserId);
           if (!isOut) return msg;
           if ((data.messageId && msg.id === data.messageId) || (data.readIds && data.readIds.includes(msg.id)) || (data.time && msg.time <= data.time)) {
-            const readMsg = { ...msg, read: true, status: 'read' as const };
+            const readMsg = { ...msg, read: true, status: 'read' as const, readAt: msg.readAt || data.time || Date.now() };
             if (readMsg.id) readIds.push(readMsg.id);
             readMsgObjects.push(readMsg);
             if (readMsg.mediaUrl) readMediaUrls.push(readMsg.mediaUrl);
@@ -766,6 +766,7 @@ export const useChatRealtime = ({
               waveform: parsed?.waveform || data.waveform || undefined,
               audioMetadata: parsed?.audioMetadata || data.audioMetadata || undefined,
               linkPreview: parsed?.linkPreview || data.linkPreview || undefined,
+              forwardedFrom: parsed?.forwardedFrom || data.forwardedFrom || undefined,
               systemType: parsed?.systemType || data.systemType || undefined,
               actorNickname: parsed?.actorNickname || data.actorNickname || undefined,
               targetNickname: parsed?.targetNickname || data.targetNickname || undefined,
@@ -802,7 +803,7 @@ export const useChatRealtime = ({
           const isOut = isMessageOutgoing(msg, myCode, myNickname, activeChat, myUserId);
           if (!isOut) return msg;
           if ((data.messageId && msg.id === data.messageId) || (data.readIds && data.readIds.includes(msg.id)) || (data.time && msg.time <= data.time)) {
-            const readMsg = { ...msg, read: true, status: 'read' as const };
+            const readMsg = { ...msg, read: true, status: 'read' as const, readAt: msg.readAt || data.time || Date.now() };
             if (readMsg.id) readIds.push(readMsg.id);
             readMsgObjects.push(readMsg);
             if (readMsg.mediaUrl) readMediaUrls.push(readMsg.mediaUrl);

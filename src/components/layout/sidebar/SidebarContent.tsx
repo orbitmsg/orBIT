@@ -63,7 +63,7 @@ export interface SidebarContentProps {
   hideDock?: boolean;
 }
 
-export const SidebarContent: React.FC<SidebarContentProps> = ({
+export const SidebarContent: React.FC<SidebarContentProps> = React.memo(({
   isMobileView,
   isViewingArchive,
   setIsViewingArchive,
@@ -106,8 +106,10 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
   const dismissUpdateBanner = useChatStore((s) => s.dismissUpdateBanner);
   const activeFolderId = useChatStore((s) => s.activeFolderId);
   const isServerConnected = useConnectionStore((s) => s.isServerConnected);
+  const isSyncing = useConnectionStore((s) => s.isSyncing);
   const isCallMinimized = useCallStore((s) => s.isMinimized);
   const isInChatSearch = Boolean(inChatSearch?.isOpen);
+  const showTgStatusBar = !isNetworkOnline || !isServerConnected || isSyncing;
 
   const surfaceTint = 'var(--surface-container, #212121)';
 
@@ -281,6 +283,58 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                     <X size={14} />
                   </button>
                 )}
+              </div>
+            </div>
+
+            <div className={`tg-updating-status-wrap${showTgStatusBar ? ' is-open' : ''}`}>
+              <div className="tg-updating-status-inner">
+                <button
+                  type="button"
+                  onClick={handleBannerReconnect}
+                  aria-label={
+                    !isNetworkOnline
+                      ? t('common.network_waiting', 'Ожидание сети...')
+                      : isSyncing && isServerConnected
+                      ? t('common.updating', 'Обновление...')
+                      : t('common.network_connecting_title', 'Соединение...')
+                  }
+                  className="w-full flex items-center justify-center gap-2 py-1 px-3 cursor-pointer select-none transition-colors hover:bg-white/[0.04] rounded-[10px]"
+                  style={{
+                    height: '28px',
+                    background: 'transparent',
+                    border: 'none',
+                    color: !isNetworkOnline ? '#f59e0b' : 'var(--accent-text, var(--accent-color, #8774E1))',
+                  }}
+                >
+                  {!isNetworkOnline ? (
+                    <WifiOff size={14} className="shrink-0" />
+                  ) : (
+                    <svg
+                      className="tg-updating-spinner shrink-0"
+                      viewBox="0 0 32 32"
+                      width="15"
+                      height="15"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <circle
+                        className="tg-updating-spinner-circle"
+                        cx="16"
+                        cy="16"
+                        r="12"
+                        stroke="currentColor"
+                        strokeWidth="2.8"
+                      />
+                    </svg>
+                  )}
+                  <span className="text-[12.5px] font-medium truncate">
+                    {!isNetworkOnline
+                      ? t('common.network_waiting', 'Ожидание сети...')
+                      : isSyncing && isServerConnected
+                      ? t('common.updating', 'Обновление...')
+                      : t('common.network_connecting_title', 'Соединение...')}
+                  </span>
+                </button>
               </div>
             </div>
 
@@ -520,100 +574,13 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                   </div>
                 </div>
               )}
-              {(!isServerConnected || !isNetworkOnline) && (
-                <div
-                  role="button"
-                  tabIndex={-1}
-                  onClick={handleBannerReconnect}
-                  aria-label={!isNetworkOnline ? t('common.network_offline_title') : t('common.network_connecting_title')}
-                  className="group relative cursor-pointer select-none outline-none focus:outline-none focus:ring-0 focus-visible:outline-none"
-                  style={{
-                    borderRadius: '14px',
-                    margin: '2px 8px 6px 8px',
-                    width: 'calc(100% - 16px)',
-                    height: '64px',
-                    minHeight: '64px',
-                    maxHeight: '64px',
-                    backgroundColor: '#F5C518',
-                    color: '#000000',
-                    border: 'none',
-                    outline: 'none',
-                    boxShadow: 'none',
-                    WebkitTapHighlightColor: 'transparent',
-                    padding: '6px 14px',
-                    boxSizing: 'border-box',
-                    userSelect: 'none',
-                    flexShrink: 0,
-                    overflow: 'hidden',
-                    display: 'flex',
-                    alignItems: 'center',
-                    transition: 'background-color 0.12s ease',
-                  }}
-                >
-                  <div className="flex items-center min-w-0 w-full h-full">
-                    <div
-                      style={{
-                        width: 22,
-                        height: 22,
-                        marginRight: 10,
-                        flexShrink: 0,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      {!isNetworkOnline ? (
-                        <WifiOff size={19} color="#000000" strokeWidth={2.2} />
-                      ) : (
-                        <svg
-                          className="animate-spin"
-                          viewBox="0 0 24 24"
-                          width="19"
-                          height="19"
-                          fill="none"
-                          stroke="#000000"
-                          strokeWidth="2.5"
-                          strokeLinecap="round"
-                        >
-                          <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-                        </svg>
-                      )}
-                    </div>
-                    <div className="flex flex-col min-w-0 flex-1 justify-center overflow-hidden">
-                      <span
-                        style={{
-                          fontSize: '13px',
-                          fontWeight: 700,
-                          color: '#000000',
-                          fontFamily: 'inherit',
-                          lineHeight: '15px',
-                          marginBottom: '2px',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                        }}
-                      >
-                        {!isNetworkOnline ? t('common.network_offline_title') : t('common.network_connecting_title')}
-                      </span>
-                      <span
-                        style={{
-                          fontSize: '11px',
-                          fontWeight: 400,
-                          color: '#1a1a1a',
-                          lineHeight: '13px',
-                          whiteSpace: 'normal',
-                          wordBreak: 'break-word',
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
-                        }}
-                      >
-                        {!isNetworkOnline ? t('common.network_offline_desc') : t('common.network_connecting_desc')}
-                      </span>
-                    </div>
-                  </div>
-                </div>
+              {archivedChats.length > 0 && !isViewingArchive && !searchQuery.trim() && !activeFolderId && (
+                <ArchiveListItem
+                  archivedChats={archivedChats}
+                  onOpenArchive={() => setIsViewingArchive(true)}
+                  t={t}
+                  isLightTheme={isLightTheme}
+                />
               )}
               {searchChannelResult && (
                 <div className="w-full">
@@ -877,4 +844,4 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
       </div>
     </div>
   );
-};
+});

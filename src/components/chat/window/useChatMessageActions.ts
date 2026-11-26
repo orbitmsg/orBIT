@@ -511,8 +511,18 @@ export const useChatMessageActions = ({
   const handleConfirmAction = () => {
     if (!confirmModal.type) return;
     if (confirmModal.type === 'delete_message') {
+      const resolvedBatchIds: string[] = [];
       if (confirmModal.selectedIds && confirmModal.selectedIds.length > 0) {
-        const ids = confirmModal.selectedIds.slice(0, 200);
+        resolvedBatchIds.push(...confirmModal.selectedIds.filter((id): id is string => Boolean(id)));
+      } else if (confirmModal.selectedIndices && confirmModal.selectedIndices.length > 0) {
+        for (const idx of confirmModal.selectedIndices) {
+          const m = messages[idx];
+          if (m?.id) resolvedBatchIds.push(m.id);
+        }
+      }
+
+      if (resolvedBatchIds.length > 0) {
+        const ids = Array.from(new Set(resolvedBatchIds));
         if (activeChatId) {
           const isLobby = activeChatId.startsWith('lobby_');
           const currentActiveChannelId = useChatStore.getState().activeChannelId;
@@ -521,34 +531,67 @@ export const useChatMessageActions = ({
           if (effectiveChatKey !== activeChatId) {
             useChatStore.getState().deleteMessages(effectiveChatKey, ids);
           }
-          for (const id of ids) {
-            try {
-              (window as any).orbita?.storageDeleteMessage?.(id);
-            } catch {}
-          }
-          if (isLobby) {
-            for (const id of ids) {
-              lobbyService.deleteLobbyMessage(activeChatId, id);
+
+          if (activeChatId !== 'notes') {
+            if (isLobby) {
+              Promise.allSettled(ids.map((id) => lobbyService.deleteLobbyMessage(activeChatId, id))).catch(() => {});
+            } else if (activeChat?.type === 'channel') {
+              if (isChannelOwner) {
+                Promise.allSettled(ids.map((id) => channelService.deletePost(activeChatId, id, myUserId))).catch(() => {});
+              }
+            } else {
+              supabaseService.purgeServerMessages(activeChatId, ids).catch(() => {});
+              const recipientTargets = Array.from(new Set([
+                activeChat?.peerCode,
+                activeChat?.originalPeerCode,
+                activeChat?.numericId,
+                activeChat?.username,
+                activeChat?.name && activeChat.name.length === 36 ? activeChat.name : undefined,
+              ].filter((rec): rec is string => Boolean(rec && rec !== myCode && rec !== myUserId))));
+              if (activeChat?.type !== 'group') {
+                for (const rId of recipientTargets) {
+                  supabaseService.sendOfflineDeleteMessagesBatch(activeChatId, ids, rId, myCode || myUserId).catch(() => {});
+                }
+              }
             }
-          } else if (activeChat?.type === 'channel') {
-            for (const id of ids) {
-              channelService.deletePost(activeChatId, id, myUserId);
+
+            const CHUNK = 50;
+            const isGroup = activeChat?.type === 'group' || isLobby;
+            const pusher = isGroup ? getGroupPusher() : getPusher();
+            const chanName = activeChat?.type === 'channel'
+              ? `public-channel-${activeChatId}`
+              : isGroup
+              ? `presence-group-${activeChatId}`
+              : `private-chat-${activeChatId}`;
+            const channel = pusher.channel(chanName) || pusher.subscribe(chanName);
+
+            for (let i = 0; i < ids.length; i += CHUNK) {
+              const chunk = ids.slice(i, i + CHUNK);
+              const payload = {
+                sender: myNickname,
+                senderUserId: myUserId,
+                senderId: myUserId || myCode,
+                text: '',
+                type: 'delete-messages',
+                targetMessageIds: chunk,
+                targetMessageId: chunk[0],
+              };
+              ablyService.sendMessage(activeChatId, payload).catch(() => {});
+              const sendPusherChunk = () => {
+                try {
+                  channel.trigger('client-message', payload);
+                } catch {}
+                channel.unbind('pusher:subscription_succeeded', sendPusherChunk);
+              };
+              if (channel.subscribed) sendPusherChunk();
+              else channel.bind('pusher:subscription_succeeded', sendPusherChunk);
             }
           }
-          const payload = {
-            sender: myNickname,
-            senderUserId: myUserId,
-            senderId: myUserId || myCode,
-            text: '',
-            type: 'delete-messages',
-            targetMessageIds: ids,
-            targetMessageId: ids[0],
-          };
-          ablyService.sendMessage(activeChatId, payload).catch(() => {});
         }
         selection.exitSelectionMode();
       } else if (confirmModal.selectedIndices && confirmModal.selectedIndices.length > 0) {
-        for (const idx of confirmModal.selectedIndices) {
+        const sortedDesc = [...confirmModal.selectedIndices].sort((a, b) => b - a);
+        for (const idx of sortedDesc) {
           triggerDeleteMessage(idx);
         }
         selection.exitSelectionMode();
@@ -733,7 +776,7 @@ export const useChatMessageActions = ({
     if (media.type === 'image') {
       return 'singleImage';
     }
-    if (media.type === 'file' || media.type === 'video' || media.type === 'music' || media.type === 'voice') {
+    if (media.type === 'file' || media.type === 'video' || media.type === 'video_note' || media.type === 'music' || media.type === 'voice') {
       return 'file';
     }
     return 'text';
@@ -750,7 +793,21 @@ export const useChatMessageActions = ({
     const type = getMessageMenuType(msg);
     const hasMultipleImages = msg.mediaItems ? msg.mediaItems.filter((item) => item.type === 'photo').length > 1 : false;
     const isFailed = msg.status === 'failed' || msg.status === 'error';
-    setContextMenu({ visible: true, x, y, messageIndex: index, messageId: msg.id, isOwn, type, hasMultipleImages, isFailed });
+    const isRead = Boolean(msg.read || msg.status === 'read');
+    setContextMenu({
+      visible: true,
+      x,
+      y,
+      messageIndex: index,
+      messageId: msg.id,
+      isOwn,
+      type,
+      hasMultipleImages,
+      isFailed,
+      isRead,
+      readAt: msg.readAt,
+      msgTime: msg.time,
+    });
   };
 
   const handleReply = (indexOrId?: number | string) => {

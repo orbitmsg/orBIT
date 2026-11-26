@@ -1,6 +1,16 @@
 export const MAX_AVATAR_BANNER_SIZE = 3 * 1024 * 1024;
+export const MAX_PROFILE_MUSIC_SIZE = 10 * 1024 * 1024;
+export const SUPPORTED_AUDIO_EXTENSIONS = ['mp3', 'm4a', 'aac', 'ogg', 'opus', 'wav', 'flac'];
 
 export const SUPPORTED_MEDIA_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'mp4', 'webm', 'mov'];
+
+export function isVideoAvatarUrl(url: string | null | undefined): boolean {
+  if (!url || typeof url !== 'string') return false;
+  const lower = url.toLowerCase();
+  if (lower.startsWith('data:video/') || lower.includes('/video/')) return true;
+  const ext = lower.split('.').pop()?.split('?')[0];
+  return Boolean(ext && ['mp4', 'mov', 'avi', 'webm', 'mkv', 'm4v'].includes(ext));
+}
 
 export function isStaticImageExtension(fileName: string): boolean {
   const ext = fileName.split('.').pop()?.toLowerCase()?.split('?')[0];

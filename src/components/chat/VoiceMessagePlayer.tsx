@@ -96,9 +96,9 @@ const renderCircularWaves = (
 
   const cx = 38;
   const cy = 38;
-  const baseR = 24;
-  const pulse = Math.sin(phase * 0.6) * 0.6;
-  const baseAmp = 3.5 + pulse + vol * 7.2;
+  const baseR = 23;
+  const pulse = Math.sin(phase * 0.85) * 0.8;
+  const baseAmp = 4.2 + pulse + vol * 8.5;
 
   if (isOwn) {
     let ownRgb: [number, number, number] = [255, 255, 255];

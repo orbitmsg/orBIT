@@ -43,6 +43,8 @@ import {
 } from './profile/ProfileMediaItems';
 import { ProfileInfoCard } from './profile/ProfileInfoCard';
 import { resolveProfileId } from './profile/resolveProfileId';
+import { isVideoAvatarUrl } from '../../utils/staticImageValidation';
+import { ProfileMusicBar } from '../profile/ProfileMusicBar';
 import { maskChatTitle } from '../../utils/screenshotMask';
 
 type ProfileMediaCapsuleTab = 'media' | 'files' | 'links' | 'audio' | 'gif' | 'voice';
@@ -945,10 +947,10 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
       id: `avatar_${chat.id || ''}_${chat.avatarUrl || ''}`,
       url: chat.avatarUrl,
       directUrl: chat.avatarUrl,
-      type: 'photo' as const,
+      type: (isVideoAvatarUrl(chat.avatarUrl) ? 'video' : 'photo') as 'video' | 'photo',
       width: 600,
       height: 600,
-      name: `${chat.name || 'Avatar'}.jpg`,
+      name: isVideoAvatarUrl(chat.avatarUrl) ? `${chat.name || 'Avatar'}.mp4` : `${chat.name || 'Avatar'}.jpg`,
       sender: actualSender,
       senderId: avatarSenderId,
       time: Date.now(),
@@ -1147,6 +1149,16 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
             >
               {statusText}
             </span>
+          )}
+          {chat.type === 'private' && chat.profileMusic && (
+            <div style={{ width: '100%', marginTop: '10px' }}>
+              <ProfileMusicBar
+                music={chat.profileMusic}
+                chatId={chat.id}
+                ownerName={chat.name}
+                variant="screen"
+              />
+            </div>
           )}
         </div>
       )}

@@ -1,3 +1,5 @@
+import type { ProfileMusic } from '../store/chat/types';
+
 export interface OfflineMessageRecord {
   id: string;
   chat_id: string;
@@ -40,6 +42,7 @@ export interface ProfileUpdateRecord {
   bio?: string | null;
   username?: string | null;
   birthday?: string | null;
+  profile_music?: ProfileMusic | null;
   updated_at: string;
 }
 
@@ -52,6 +55,7 @@ export interface UserDirectoryRecord {
   username?: string | null;
   bio?: string | null;
   birthday?: string | null;
+  profile_music?: ProfileMusic | null;
   public_key?: string | null;
   updated_at?: string;
 }

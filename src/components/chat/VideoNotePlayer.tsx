@@ -92,6 +92,8 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const progressCircleRef = useRef<SVGCircleElement | null>(null);
   const durationLabelRef = useRef<HTMLSpanElement | null>(null);
+  const lastResyncAtRef = useRef<number>(0);
+  const wasPlayingRef = useRef<boolean>(false);
   const [localDuration, setLocalDuration] = useState<number>(msg?.duration || 0);
   const [isInView, setIsInView] = useState(true);
   const [isVideoReady, setIsVideoReady] = useState(false);
@@ -128,19 +130,23 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
     if (isCurrentTrack) {
       vid.loop = false;
       vid.playbackRate = playbackRate;
-      const storeState = useAudioStore.getState();
-      const targetTime = storeState.getLiveTime ? storeState.getLiveTime() : storeState.currentTime;
-      if (Number.isFinite(targetTime) && Math.abs(vid.currentTime - targetTime) > 0.15) {
-        vid.currentTime = targetTime;
-      }
       if (isActivePlaying) {
+        if (!wasPlayingRef.current) {
+          wasPlayingRef.current = true;
+          const storeState = useAudioStore.getState();
+          const targetTime = storeState.getLiveTime ? storeState.getLiveTime() : storeState.currentTime;
+          vid.currentTime = Number.isFinite(targetTime) && targetTime > 0 ? targetTime : 0;
+          lastResyncAtRef.current = performance.now();
+        }
         vid.play().catch(() => {});
       } else {
+        wasPlayingRef.current = false;
         vid.pause();
       }
       return;
     }
 
+    wasPlayingRef.current = false;
     vid.loop = true;
     vid.playbackRate = 1;
     if (!isInView || document.hidden || !appVisibility.getIsVisible()) {
@@ -206,7 +212,13 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
         if (vid.playbackRate !== state.playbackRate) {
           vid.playbackRate = state.playbackRate;
         }
-        if (Math.abs(vid.currentTime - clampedTime) > 0.25 && clampedTime < (vid.duration || clampedDur) - 0.05) {
+        if (vid.paused && clampedTime > 0.05) {
+          vid.play().catch(() => {});
+        }
+        const now = performance.now();
+        const drift = Math.abs(vid.currentTime - clampedTime);
+        if (clampedTime > 0.15 && drift > 0.7 && now - lastResyncAtRef.current > 1200 && clampedTime < (vid.duration || clampedDur) - 0.1) {
+          lastResyncAtRef.current = now;
           vid.currentTime = clampedTime;
         }
       }
@@ -221,7 +233,19 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
     renderProgress();
 
     const unsubSeek = useAudioStore.subscribe((state, prevState) => {
-      if (state.currentTrack?.id === trackId && !state.isPlaying && state.currentTime !== prevState.currentTime) {
+      if (state.currentTrack?.id !== trackId) return;
+      if (state.isSeeking !== prevState.isSeeking && !state.isSeeking) {
+        const vid = videoRef.current;
+        if (vid) {
+          lastResyncAtRef.current = performance.now();
+          vid.currentTime = state.currentTime || 0;
+        }
+        renderProgress();
+      } else if (!state.isPlaying && state.currentTime !== prevState.currentTime) {
+        const vid = videoRef.current;
+        if (vid && Math.abs(vid.currentTime - (state.currentTime || 0)) > 0.1) {
+          vid.currentTime = state.currentTime || 0;
+        }
         renderProgress();
       }
     });

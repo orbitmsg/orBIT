@@ -3794,6 +3794,8 @@ ipcMain.handle('orbita:convertVideoToCircle', async (_event, params: {
       '-vf', 'crop=min(iw\\,ih):min(iw\\,ih):(iw-min(iw\\,ih))/2:(ih-min(iw\\,ih))/2,scale=384:384:flags=lanczos,fps=fps=30:round=up',
       '-c:v', 'libx264',
       '-preset', 'veryfast',
+      '-g', '30',
+      '-keyint_min', '15',
       '-crf', '24',
       '-maxrate', '1100k',
       '-bufsize', '1800k',

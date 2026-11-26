@@ -517,6 +517,27 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
           </div>
 
           <div className="flex items-center gap-0.5 flex-shrink-0">
+            {(isVoice || isVideoNote) && (
+              <button
+                type="button"
+                aria-label={t('audioPlayer.playback_speed', 'Скорость воспроизведения')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const nextRate = playbackRate < 1.25 ? 1.5 : (playbackRate < 1.75 ? 2 : 1);
+                  useAudioStore.getState().setPlaybackRate(nextRate);
+                }}
+                className="player-control tg-btn-icon h-7 px-2 rounded-full flex-shrink-0"
+                style={{
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  letterSpacing: '0.01em',
+                  color: playbackRate !== 1 ? 'var(--player-accent)' : 'var(--text-dim)',
+                  backgroundColor: playbackRate !== 1 ? 'color-mix(in srgb, var(--player-accent) 16%, transparent)' : 'transparent',
+                }}
+              >
+                {`${playbackRate}x`}
+              </button>
+            )}
             <button
               ref={volumeBtnRef}
               type="button"

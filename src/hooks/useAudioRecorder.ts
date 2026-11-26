@@ -62,9 +62,9 @@ export function useAudioRecorder() {
     }
   }, []);
 
-  const computeNormalizedWaveform = useCallback((rawSamples: number[], targetBars = 66): number[] => {
+  const computeNormalizedWaveform = useCallback((rawSamples: number[], targetBars = 49): number[] => {
     if (rawSamples.length === 0) {
-      return Array.from({ length: targetBars }, () => Math.floor(Math.random() * 40) + 10);
+      return new Array(targetBars).fill(8);
     }
 
     const result: number[] = [];
@@ -72,20 +72,22 @@ export function useAudioRecorder() {
 
     for (let i = 0; i < targetBars; i++) {
       const start = Math.floor(i * step);
-      const end = Math.floor((i + 1) * step);
+      const end = Math.max(start + 1, Math.min(rawSamples.length, Math.ceil((i + 1) * step)));
       let sum = 0;
+      let peak = 0;
       let count = 0;
-      for (let j = start; j < end && j < rawSamples.length; j++) {
-        sum += rawSamples[j];
+      for (let j = start; j < end; j++) {
+        const val = rawSamples[j];
+        if (val > peak) peak = val;
+        sum += val;
         count++;
       }
-      const avg = count > 0 ? sum / count : rawSamples[start] || 0;
-      result.push(avg);
+      const avg = count > 0 ? sum / count : 0;
+      result.push(peak * 0.65 + avg * 0.35);
     }
 
     const maxVal = Math.max(...result, 1);
-    // Scale values to range 8..100 for clean Telegram bars
-    return result.map((v) => Math.max(8, Math.round((v / maxVal) * 100)));
+    return result.map((v) => Math.max(8, Math.min(100, Math.round(Math.pow(v / maxVal, 0.75) * 100))));
   }, []);
 
   const startRecording = useCallback(async () => {

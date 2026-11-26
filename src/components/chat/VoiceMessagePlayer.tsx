@@ -9,6 +9,7 @@ import { AudioCoverWithPlay, AudioCoverState } from '../audio/AudioCoverWithPlay
 import { MessageReactions } from './ReactionBadge';
 import { appVisibility } from '../../utils/appVisibility';
 import { sendMediaListenedReceipt } from '../../services/receiptService';
+import { decodeAudioWaveform, interpolateWaveform, sampleWaveformAmplitude } from '../../utils/waveform';
 
 export const formatVoiceTime = (seconds: number) => {
   if (!seconds || !isFinite(seconds) || seconds < 0) return '0:00';
@@ -87,19 +88,19 @@ const renderCircularWaves = (
   if (!ctx) return;
 
   const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
-  const targetSize = Math.round(76 * dpr);
+  const targetSize = Math.round(72 * dpr);
   if (canvas.width !== targetSize || canvas.height !== targetSize) {
     canvas.width = targetSize;
     canvas.height = targetSize;
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, 76, 76);
+  ctx.clearRect(0, 0, 72, 72);
 
-  const cx = 38;
-  const cy = 38;
-  const baseR = 23;
-  const pulse = Math.sin(phase * 0.85) * 0.8;
-  const baseAmp = 4.2 + pulse + vol * 8.5;
+  const cx = 36;
+  const cy = 36;
+  const baseR = 20.5;
+  const pulse = Math.sin(phase * 0.9) * 0.6;
+  const baseAmp = 2.6 + pulse + vol * 7.2;
 
   if (isOwn) {
     let ownRgb: [number, number, number] = [255, 255, 255];
@@ -108,9 +109,9 @@ const renderCircularWaves = (
       const parsedOwn = parseHexColor(ownText);
       if (parsedOwn) ownRgb = parsedOwn;
     }
-    drawCircularWaveLayer(ctx, cx, cy, baseR, baseAmp, phase * 0.65, 0, ownRgb, 0.18 + vol * 0.12);
-    drawCircularWaveLayer(ctx, cx, cy, baseR, baseAmp * 0.75, -phase * 0.50 + 1.7, 2.1, ownRgb, 0.28 + vol * 0.18);
-    drawCircularWaveLayer(ctx, cx, cy, baseR, baseAmp * 0.45, phase * 0.85 + 3.2, 4.3, ownRgb, 0.45 + vol * 0.22);
+    drawCircularWaveLayer(ctx, cx, cy, baseR, baseAmp, phase * 0.68, 0, ownRgb, 0.16 + vol * 0.14);
+    drawCircularWaveLayer(ctx, cx, cy, baseR, baseAmp * 0.76, -phase * 0.52 + 1.7, 2.1, ownRgb, 0.24 + vol * 0.18);
+    drawCircularWaveLayer(ctx, cx, cy, baseR, baseAmp * 0.48, phase * 0.88 + 3.2, 4.3, ownRgb, 0.38 + vol * 0.22);
   } else {
     let rgb: [number, number, number] = [124, 58, 237];
     if (typeof document !== 'undefined') {
@@ -119,9 +120,9 @@ const renderCircularWaves = (
       if (parsed) rgb = parsed;
     }
     const [r, g, b] = rgb;
-    drawCircularWaveLayer(ctx, cx, cy, baseR, baseAmp, phase * 0.65, 0, [r, g, b], 0.20 + vol * 0.14);
-    drawCircularWaveLayer(ctx, cx, cy, baseR, baseAmp * 0.75, -phase * 0.50 + 1.7, 2.1, [Math.min(255, r + 15), Math.min(255, g + 15), Math.min(255, b + 15)], 0.32 + vol * 0.20);
-    drawCircularWaveLayer(ctx, cx, cy, baseR, baseAmp * 0.45, phase * 0.85 + 3.2, 4.3, [Math.min(255, r + 30), Math.min(255, g + 30), Math.min(255, b + 30)], 0.52 + vol * 0.25);
+    drawCircularWaveLayer(ctx, cx, cy, baseR, baseAmp, phase * 0.68, 0, [r, g, b], 0.18 + vol * 0.14);
+    drawCircularWaveLayer(ctx, cx, cy, baseR, baseAmp * 0.76, -phase * 0.52 + 1.7, 2.1, [Math.min(255, r + 15), Math.min(255, g + 15), Math.min(255, b + 15)], 0.28 + vol * 0.20);
+    drawCircularWaveLayer(ctx, cx, cy, baseR, baseAmp * 0.48, phase * 0.88 + 3.2, 4.3, [Math.min(255, r + 30), Math.min(255, g + 30), Math.min(255, b + 30)], 0.44 + vol * 0.24);
   }
 };
 
@@ -130,19 +131,32 @@ const clearCircularWaves = (canvas: HTMLCanvasElement) => {
   if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
 };
 
+const WAVE_BAR_COUNT = 49;
+const WAVE_BAR_WIDTH = 2;
+const WAVE_BAR_STEP = 4;
+const WAVE_WIDTH = WAVE_BAR_COUNT * WAVE_BAR_STEP - (WAVE_BAR_STEP - WAVE_BAR_WIDTH);
+const WAVE_HEIGHT = 22;
+
+const resolveOwnDarkText = (): boolean => {
+  if (typeof document === 'undefined') return false;
+  const ownVal = getComputedStyle(document.documentElement).getPropertyValue('--bubble-own-text').trim().toLowerCase();
+  return ownVal === '#111318';
+};
+
 const drawWaveformCanvas = (
   canvas: HTMLCanvasElement,
   bars: number[],
   ratio: number,
   isLoaded: boolean,
-  isOwn: boolean
+  isOwn: boolean,
+  hoverRatio: number | null = null
 ) => {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
   const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
-  const w = 198;
-  const h = 22;
+  const w = WAVE_WIDTH;
+  const h = WAVE_HEIGHT;
   const targetW = Math.round(w * dpr);
   const targetH = Math.round(h * dpr);
 
@@ -173,50 +187,59 @@ const drawWaveformCanvas = (
 
   const isOwnDarkText = ownTextColor.toLowerCase() === '#111318';
   const inactiveOwn = isLoaded
-    ? (isOwnDarkText ? 'rgba(17, 19, 24, 0.36)' : 'rgba(255, 255, 255, 0.40)')
-    : (isOwnDarkText ? 'rgba(17, 19, 24, 0.18)' : 'rgba(255, 255, 255, 0.18)');
+    ? (isOwnDarkText ? 'rgba(17, 19, 24, 0.34)' : 'rgba(255, 255, 255, 0.38)')
+    : (isOwnDarkText ? 'rgba(17, 19, 24, 0.16)' : 'rgba(255, 255, 255, 0.18)');
   const inactiveIncoming = isLoaded
-    ? (isLightTheme ? 'rgba(24, 27, 34, 0.26)' : 'rgba(255, 255, 255, 0.28)')
+    ? (isLightTheme ? 'rgba(24, 27, 34, 0.24)' : 'rgba(255, 255, 255, 0.28)')
     : (isLightTheme ? 'rgba(24, 27, 34, 0.14)' : 'rgba(255, 255, 255, 0.12)');
   const inactiveColor = isOwn ? inactiveOwn : inactiveIncoming;
+  const hoverColor = isOwn
+    ? (isOwnDarkText ? 'rgba(17, 19, 24, 0.56)' : 'rgba(255, 255, 255, 0.62)')
+    : 'color-mix(in srgb, var(--accent-color, #5865F2) 55%, transparent)';
   const activeColor = isOwn ? ownTextColor : accentColor;
 
-  ctx.beginPath();
-  for (let i = 0; i < barCount; i++) {
-    const x = i * 3;
-    const barH = isLoaded ? Math.max(3, Math.round((bars[i] / 100) * 20)) : 3;
-    const y = (h - barH) / 2;
-    if (ctx.roundRect) {
-      ctx.roundRect(x, y, 2, barH, 1);
-    } else {
-      ctx.rect(x, y, 2, barH);
+  const buildBarsPath = (maxX?: number) => {
+    ctx.beginPath();
+    for (let i = 0; i < barCount; i++) {
+      const x = i * WAVE_BAR_STEP;
+      if (maxX !== undefined && x > maxX) break;
+      const barH = isLoaded ? Math.max(3, Math.round((bars[i] / 100) * 18)) : 3;
+      const y = (h - barH) / 2;
+      if (ctx.roundRect) {
+        ctx.roundRect(x, y, WAVE_BAR_WIDTH, barH, 1);
+      } else {
+        ctx.rect(x, y, WAVE_BAR_WIDTH, barH);
+      }
     }
-  }
+  };
+
+  buildBarsPath();
   ctx.fillStyle = inactiveColor;
   ctx.fill();
 
+  const totalWaveWidth = barCount * WAVE_BAR_STEP - (WAVE_BAR_STEP - WAVE_BAR_WIDTH);
   const clampedRatio = Math.max(0, Math.min(1, ratio));
-  if (clampedRatio > 0) {
-    const totalWaveWidth = barCount * 3 - 1;
-    const playX = clampedRatio * totalWaveWidth;
+  const playX = clampedRatio * totalWaveWidth;
 
+  if (hoverRatio !== null && isLoaded && hoverRatio > clampedRatio) {
+    const clampedHover = Math.max(0, Math.min(1, hoverRatio));
+    const hoverX = clampedHover * totalWaveWidth;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(playX, 0, Math.max(0, hoverX - playX), h);
+    ctx.clip();
+    buildBarsPath(hoverX);
+    ctx.fillStyle = hoverColor;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  if (clampedRatio > 0) {
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, playX, h);
     ctx.clip();
-
-    ctx.beginPath();
-    for (let i = 0; i < barCount; i++) {
-      const x = i * 3;
-      if (x > playX) break;
-      const barH = isLoaded ? Math.max(3, Math.round((bars[i] / 100) * 20)) : 3;
-      const y = (h - barH) / 2;
-      if (ctx.roundRect) {
-        ctx.roundRect(x, y, 2, barH, 1);
-      } else {
-        ctx.rect(x, y, 2, barH);
-      }
-    }
+    buildBarsPath(playX);
     ctx.fillStyle = activeColor;
     ctx.fill();
     ctx.restore();
@@ -276,18 +299,22 @@ export const VoiceMessagePlayer = memo(({
   const pauseTrack = useAudioStore((state) => state.pause);
   const seekTrack = useAudioStore((state) => state.seek);
   const setStoreDuration = useAudioStore((state) => state.setDuration);
+  const playbackRate = useAudioStore((state) => state.playbackRate);
+  const setPlaybackRate = useAudioStore((state) => state.setPlaybackRate);
 
   const [localDuration, setLocalDuration] = useState<number>(msg?.duration || 0);
   const [isDragging, setIsDragging] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [hasPlayedLocally, setHasPlayedLocally] = useState<boolean>(false);
+  const [decodedBars, setDecodedBars] = useState<number[] | null>(null);
 
   const waveformRef = useRef<HTMLDivElement>(null);
   const waveformCanvasRef = useRef<HTMLCanvasElement>(null);
   const timeDisplayRef = useRef<HTMLSpanElement>(null);
   const waveCanvasRef = useRef<HTMLCanvasElement>(null);
   const wavePhaseRef = useRef<number>(0);
-  const smoothedVolRef = useRef(0.2);
+  const smoothedVolRef = useRef(0.18);
+  const hoverRatioRef = useRef<number | null>(null);
 
   const liveProgress = useUploadProgressStore((s) => (msg?.id ? s.progressByKey[msg.id] : undefined));
   const isUploading = Boolean(
@@ -377,30 +404,34 @@ export const VoiceMessagePlayer = memo(({
     }
   }, [isCurrentTrack, localDuration, globalDuration, setStoreDuration]);
 
-  const BAR_COUNT = 66;
+  useEffect(() => {
+    if ((msg?.waveform && msg.waveform.length > 0) || !blobUrl) return;
+    let cancelled = false;
+    decodeAudioWaveform(blobUrl, trackId || url, WAVE_BAR_COUNT).then((res) => {
+      if (!cancelled && res && res.length > 0) {
+        setDecodedBars(res);
+      }
+    }).catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [msg?.waveform, blobUrl, trackId, url]);
+
   const bars = useMemo(() => {
     if (msg?.waveform && msg.waveform.length > 0) {
-      const src = msg.waveform;
-      const step = src.length / BAR_COUNT;
-      const res: number[] = [];
-      for (let i = 0; i < BAR_COUNT; i++) {
-        const idx = Math.min(src.length - 1, Math.floor(i * step));
-        res.push(src[idx]);
-      }
-      return res;
+      return interpolateWaveform(msg.waveform, WAVE_BAR_COUNT);
     }
-    const seed = (trackId || 'voice').split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
-    return Array.from({ length: BAR_COUNT }, (_, i) => {
-      const val = Math.sin(seed + i * 0.7) * 40 + Math.cos(seed * 0.3 + i * 1.2) * 30 + 45;
-      return Math.max(12, Math.min(100, Math.round(val)));
-    });
-  }, [msg?.waveform, trackId]);
+    if (decodedBars && decodedBars.length > 0) {
+      return decodedBars;
+    }
+    return new Array(WAVE_BAR_COUNT).fill(14);
+  }, [msg?.waveform, decodedBars]);
 
   useEffect(() => {
     if (!waveformCanvasRef.current || isPlaying) return;
     const canvas = waveformCanvasRef.current;
     const ratio = effectiveDuration > 0 ? Math.min(1, Math.max(0, savedPosition / effectiveDuration)) : 0;
-    drawWaveformCanvas(canvas, bars, ratio, isLoaded, isOwn);
+    drawWaveformCanvas(canvas, bars, ratio, isLoaded, isOwn, hoverRatioRef.current);
   }, [bars, isLoaded, isOwn, isPlaying, savedPosition, effectiveDuration, currentTheme, themeTintId, chatColor]);
 
   const handlePlayToggle = useCallback(() => {
@@ -481,10 +512,10 @@ export const VoiceMessagePlayer = memo(({
     rafIdRef.current = requestAnimationFrame(() => {
       setDragProgressRatio(ratio);
       if (waveformCanvasRef.current) {
-        drawWaveformCanvas(waveformCanvasRef.current, bars, ratio, isLoaded, isOwn);
+        drawWaveformCanvas(waveformCanvasRef.current, bars, ratio, isLoaded, isOwn, hoverRatioRef.current);
       }
       if (timeDisplayRef.current) {
-        timeDisplayRef.current.textContent = `${formatVoiceTime(newTime)} / ${formatVoiceTime(effectiveDuration)}`;
+        timeDisplayRef.current.textContent = formatVoiceTime(newTime);
       }
     });
   }, [effectiveDuration, bars, isLoaded, isOwn]);
@@ -493,7 +524,6 @@ export const VoiceMessagePlayer = memo(({
     if (!dragStateRef.current.isDragging) return;
     dragStateRef.current.isDragging = false;
     setIsDragging(false);
-    setDragProgressRatio(null);
     const newTime = dragStateRef.current.targetTime;
 
     if (chatId && trackId && (!isOwn || chatId === 'notes')) {
@@ -506,6 +536,7 @@ export const VoiceMessagePlayer = memo(({
 
     if (isCurrentTrack) {
       seekTrack(newTime);
+      setDragProgressRatio(null);
     } else {
       const voiceTitle = t('chatWindow.voice_message');
       const voiceArtist = msg?.sender || '';
@@ -518,11 +549,33 @@ export const VoiceMessagePlayer = memo(({
         cover: null,
         url,
         sharedSecret: effectiveSecret || '',
+        mediaType: 'voice',
         message: msg,
       });
       setTimeout(() => seekTrack(newTime), 50);
+      setDragProgressRatio(null);
     }
   }, [effectiveDuration, isCurrentTrack, seekTrack, playTrack, trackId, chatId, msg, t, url, effectiveSecret, markVoiceListened, isOwn]);
+
+  const handleWaveformHoverMove = useCallback((e: React.MouseEvent) => {
+    if (!waveformRef.current || !isLoaded || dragStateRef.current.isDragging) return;
+    const rect = waveformRef.current.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    hoverRatioRef.current = ratio;
+    if (!isPlaying && waveformCanvasRef.current) {
+      const curRatio = effectiveDuration > 0 ? Math.min(1, Math.max(0, savedPosition / effectiveDuration)) : 0;
+      drawWaveformCanvas(waveformCanvasRef.current, bars, curRatio, isLoaded, isOwn, ratio);
+    }
+  }, [isLoaded, isPlaying, effectiveDuration, savedPosition, bars, isOwn]);
+
+  const handleWaveformHoverLeave = useCallback(() => {
+    if (hoverRatioRef.current === null) return;
+    hoverRatioRef.current = null;
+    if (!isPlaying && !dragStateRef.current.isDragging && waveformCanvasRef.current) {
+      const curRatio = effectiveDuration > 0 ? Math.min(1, Math.max(0, savedPosition / effectiveDuration)) : 0;
+      drawWaveformCanvas(waveformCanvasRef.current, bars, curRatio, isLoaded, isOwn, null);
+    }
+  }, [isPlaying, effectiveDuration, savedPosition, bars, isLoaded, isOwn]);
 
   const handleMouseDown = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -560,9 +613,10 @@ export const VoiceMessagePlayer = memo(({
     const tick = () => {
       if (dragStateRef.current.isDragging) return;
 
+      const audioState = useAudioStore.getState();
       const liveTime = isCurrentTrack && getLiveTime ? getLiveTime() : null;
       const now = performance.now();
-      const playbackRate = useAudioStore.getState().playbackRate || 1;
+      const rate = audioState.playbackRate || 1;
 
       let currentExactTime = 0;
       if (typeof liveTime === 'number' && isFinite(liveTime) && liveTime >= 0) {
@@ -570,9 +624,11 @@ export const VoiceMessagePlayer = memo(({
           lastTime = liveTime;
           lastPerf = now;
           currentExactTime = liveTime;
-        } else {
-          const delta = Math.max(0, (now - lastPerf) / 1000) * playbackRate;
+        } else if (liveTime > 0.02) {
+          const delta = Math.min(0.035, Math.max(0, (now - lastPerf) / 1000)) * rate;
           currentExactTime = liveTime + delta;
+        } else {
+          currentExactTime = liveTime;
         }
       } else {
         currentExactTime = savedPosition;
@@ -582,20 +638,20 @@ export const VoiceMessagePlayer = memo(({
       const ratio = effectiveDuration > 0 ? currentExactTime / effectiveDuration : 0;
 
       if (waveformCanvasRef.current) {
-        drawWaveformCanvas(waveformCanvasRef.current, bars, ratio, isLoaded, isOwn);
+        drawWaveformCanvas(waveformCanvasRef.current, bars, ratio, isLoaded, isOwn, hoverRatioRef.current);
       }
       if (timeDisplayRef.current) {
-        timeDisplayRef.current.textContent = `${formatVoiceTime(currentExactTime)} / ${formatVoiceTime(effectiveDuration)}`;
+        timeDisplayRef.current.textContent = formatVoiceTime(currentExactTime > 0.05 || isPlaying ? currentExactTime : effectiveDuration);
       }
 
       if (waveCanvasRef.current) {
         if (isPlaying && chatElementAnimations !== false) {
-          const barIndex = Math.min(bars.length - 1, Math.floor(ratio * bars.length));
-          const rawVol = (bars[barIndex] || 25) / 100;
-          smoothedVolRef.current += (rawVol - smoothedVolRef.current) * 0.12;
+          const rawVol = sampleWaveformAmplitude(bars, ratio);
+          const alpha = rawVol > smoothedVolRef.current ? 0.30 : 0.12;
+          smoothedVolRef.current += (rawVol - smoothedVolRef.current) * alpha;
           const vol = smoothedVolRef.current;
 
-          wavePhaseRef.current += 0.012 + vol * 0.016;
+          wavePhaseRef.current += 0.024 + vol * 0.028;
           renderCircularWaves(waveCanvasRef.current, vol, wavePhaseRef.current, isOwn);
         } else {
           clearCircularWaves(waveCanvasRef.current);
@@ -616,7 +672,7 @@ export const VoiceMessagePlayer = memo(({
     } else {
       const ratio = effectiveDuration > 0 ? Math.min(1, Math.max(0, savedPosition / effectiveDuration)) : 0;
       if (waveformCanvasRef.current) {
-        drawWaveformCanvas(waveformCanvasRef.current, bars, ratio, isLoaded, isOwn);
+        drawWaveformCanvas(waveformCanvasRef.current, bars, ratio, isLoaded, isOwn, hoverRatioRef.current);
       }
       if (timeDisplayRef.current) {
         if (isUploading) {
@@ -627,8 +683,8 @@ export const VoiceMessagePlayer = memo(({
           const rawBytes = msg?.fileSize || (itemTotalSize > 0 ? itemTotalSize : (effectiveDuration ? Math.round(effectiveDuration * 2200) : 18500));
           timeDisplayRef.current.textContent = `${formatVoiceTime(effectiveDuration)}, ${formatFileSize(rawBytes)}`;
         } else {
-          timeDisplayRef.current.textContent = savedPosition > 0
-            ? `${formatVoiceTime(savedPosition)} / ${formatVoiceTime(effectiveDuration)}`
+          timeDisplayRef.current.textContent = savedPosition > 0.05
+            ? formatVoiceTime(savedPosition)
             : formatVoiceTime(effectiveDuration);
         }
       }
@@ -668,6 +724,21 @@ export const VoiceMessagePlayer = memo(({
       ? (isDownloading || mediaLoading ? 'downloading' : 'download')
       : (isPlaying ? 'pause' : 'play'));
 
+  const isOwnDarkText = resolveOwnDarkText();
+  const useAccentBtn = !isOwn || isOwnDarkText;
+  const buttonBg = (coverState === 'uploading' || coverState === 'downloading')
+    ? undefined
+    : (useAccentBtn ? 'var(--accent-color, #8774E1)' : 'var(--bubble-own-text, #ffffff)');
+  const buttonIconColor = (coverState === 'uploading' || coverState === 'downloading')
+    ? undefined
+    : (useAccentBtn ? '#ffffff' : 'var(--chat-bubble-own-bg, var(--accent-color, #8774E1))');
+
+  const handleCyclePlaybackRate = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation();
+    const nextRate = playbackRate < 1.25 ? 1.5 : (playbackRate < 1.75 ? 2 : 1);
+    setPlaybackRate(nextRate);
+  }, [playbackRate, setPlaybackRate]);
+
   return (
     <div
       className="flex flex-col select-none flex-shrink-0"
@@ -675,43 +746,30 @@ export const VoiceMessagePlayer = memo(({
         background: isOwn
           ? 'var(--chat-bubble-own-bg, var(--accent-color, #7C3AED))'
           : 'var(--chat-bubble-incoming-bg, var(--surface-container))',
-        padding: '8px 12px 8px 8px',
+        padding: '10px 12px 10px 10px',
         border: 'none',
         borderRadius: customRadius || bubbleRadius,
-        width: '280px',
+        width: '272px',
         height: hasReactions ? 'auto' : '64px',
         minHeight: '64px',
         boxSizing: 'border-box',
-        overflow: hasReactions ? 'visible' : 'hidden',
+        overflow: 'visible',
         position: 'relative',
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
       <div className="flex items-center gap-2.5 w-full">
-        <div className="relative flex-shrink-0 flex items-center justify-center" style={{ width: 48, height: 48 }}>
+        <div className="relative flex-shrink-0 flex items-center justify-center" style={{ width: 44, height: 44 }}>
           <canvas
             ref={waveCanvasRef}
             style={{
               position: 'absolute',
-              width: '76px',
-              height: '76px',
+              width: '72px',
+              height: '72px',
               top: '-14px',
               left: '-14px',
               pointerEvents: 'none',
               zIndex: 0,
-            }}
-          />
-          <div
-            style={{
-              position: 'absolute',
-              width: '48px',
-              height: '48px',
-              borderRadius: '50%',
-              background: isOwn
-                ? 'var(--chat-bubble-own-bg, var(--accent-color, #7C3AED))'
-                : 'var(--chat-bubble-incoming-bg, var(--surface-container))',
-              zIndex: 1,
-              pointerEvents: 'none',
             }}
           />
           <div style={{ position: 'relative', zIndex: 2 }}>
@@ -719,27 +777,31 @@ export const VoiceMessagePlayer = memo(({
               cover={null}
               isPlayingTrack={isPlaying}
               state={coverState}
-              size={48}
+              size={44}
               progress={isUploading ? uploadFraction : (isDownloading || mediaLoading ? downloadProgress : undefined)}
               onClick={handleAction}
               onCancel={isUploading ? onCancelUpload : undefined}
               isOwn={isOwn}
+              customBg={buttonBg}
+              customIconColor={buttonIconColor}
             />
           </div>
         </div>
 
-        <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
+        <div className="flex-1 min-w-0 flex flex-col justify-center gap-1">
           <div
             ref={waveformRef}
             onMouseDown={handleMouseDown}
+            onMouseMove={handleWaveformHoverMove}
+            onMouseLeave={handleWaveformHoverLeave}
             className="relative flex items-center cursor-pointer select-none"
-            style={{ height: '22px', width: '198px', userSelect: 'none' }}
+            style={{ height: '22px', width: `${WAVE_WIDTH}px`, userSelect: 'none' }}
           >
             <canvas
               ref={waveformCanvasRef}
               style={{
-                width: '198px',
-                height: '22px',
+                width: `${WAVE_WIDTH}px`,
+                height: `${WAVE_HEIGHT}px`,
                 display: 'block',
                 pointerEvents: 'none',
               }}
@@ -749,19 +811,20 @@ export const VoiceMessagePlayer = memo(({
           <div
             className="flex items-center justify-between"
             style={{
-              fontSize: '10.5px',
+              fontSize: '11px',
               color: isOwn ? 'color-mix(in srgb, var(--bubble-own-text, #ffffff) 78%, transparent)' : 'var(--text-dim)',
-              marginTop: '1px',
+              marginTop: '0px',
+              paddingRight: '52px',
             }}
           >
-            <div style={{ display: 'inline-flex', alignItems: 'center' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
               <span ref={timeDisplayRef} className="tabular-nums">
                 {isUploading
                   ? `${Math.round((liveProgress ? liveProgress.uploadedBytes : ((msg?.uploadedMb || 0) * 1024 * 1024)) / 1024)} / ${Math.round((liveProgress && liveProgress.totalBytes > 0 ? liveProgress.totalBytes : (itemTotalSize > 0 ? itemTotalSize : 34816)) / 1024)} KB`
                   : (!isLoaded
                       ? `${formatVoiceTime(effectiveDuration)}, ${formatFileSize(msg?.fileSize || (itemTotalSize > 0 ? itemTotalSize : (effectiveDuration ? Math.round(effectiveDuration * 2200) : 18500)))}`
-                      : (isPlaying || displayCurrentTime > 0
-                          ? `${formatVoiceTime(displayCurrentTime)} / ${formatVoiceTime(effectiveDuration)}`
+                      : (isPlaying || displayCurrentTime > 0.05
+                          ? formatVoiceTime(displayCurrentTime)
                           : formatVoiceTime(effectiveDuration)))}
               </span>
               {isUnplayed && (
@@ -773,10 +836,31 @@ export const VoiceMessagePlayer = memo(({
                     height: '6px',
                     borderRadius: '50%',
                     backgroundColor: isOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--accent-text, var(--accent-color, #7C3AED))',
-                    marginLeft: '5px',
                     flexShrink: 0,
                   }}
                 />
+              )}
+              {isCurrentTrack && (isPlaying || displayCurrentTime > 0.05) && (
+                <button
+                  type="button"
+                  onClick={handleCyclePlaybackRate}
+                  aria-label={t('audioPlayer.playback_speed', 'Скорость воспроизведения')}
+                  style={{
+                    border: 'none',
+                    borderRadius: '6px',
+                    padding: '1px 5px',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    lineHeight: '13px',
+                    cursor: 'pointer',
+                    backgroundColor: useAccentBtn
+                      ? (isOwnDarkText ? 'rgba(17, 19, 24, 0.14)' : 'color-mix(in srgb, var(--accent-color, #8774E1) 18%, transparent)')
+                      : 'rgba(255, 255, 255, 0.22)',
+                    color: isOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--accent-text, var(--accent-color, #8774E1))',
+                  }}
+                >
+                  {`${playbackRate}x`}
+                </button>
               )}
             </div>
           </div>

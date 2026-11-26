@@ -20,18 +20,20 @@ export const ProfileMediaGridTile = memo(({
   item,
   sharedSecret,
   type,
+  chatId,
   isViewerOpen = false,
   onMediaClick,
 }: {
   item: MediaGridItem;
   sharedSecret: string;
   type: 'photos' | 'videos' | 'gif';
+  chatId?: string;
   isViewerOpen?: boolean;
   onMediaClick?: (item: MediaGridItem, displaySrc: string | null) => void;
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mediaUrl = item.url || (item.text?.match(/https?:\/\/[^\s]+/)?.[0] ?? '');
-  const { blobUrl } = useDecryptedMedia(mediaUrl, item.key || sharedSecret, item.name);
+  const { blobUrl } = useDecryptedMedia(mediaUrl, item.key || sharedSecret, item.name, item.mime, chatId || (item as any).chatId, item.messageId);
   const displaySrc = blobUrl || (mediaUrl && mediaUrl.startsWith('http') ? mediaUrl : null);
 
   const [duration, setDuration] = useState<number>(item.duration || 0);
@@ -232,9 +234,9 @@ export const ProfileMediaGridTile = memo(({
   );
 });
 
-export const ProfileFileListItem = memo(({ msg, sharedSecret, i18nLang }: { msg: Message; sharedSecret: string; i18nLang: string }) => {
+export const ProfileFileListItem = memo(({ msg, sharedSecret, i18nLang, chatId }: { msg: Message; sharedSecret: string; i18nLang: string; chatId?: string }) => {
   const mediaUrl = msg.mediaUrl || (msg.text?.match(/https?:\/\/[^\s]+/)?.[0] ?? '');
-  const { blobUrl } = useDecryptedMedia(mediaUrl, msg.mediaKey || sharedSecret, msg.mediaName);
+  const { blobUrl } = useDecryptedMedia(mediaUrl, msg.mediaKey || sharedSecret, msg.mediaName, msg.mime, chatId || (msg as any).chatId || '', msg.id);
   const fileName = msg.mediaName || msg.text?.replace(/^\[(?:File|Document|Photo|Video|Audio)\]\s*/i, '').trim() || 'File';
   const ext = fileName.includes('.') ? fileName.split('.').pop()! : 'file';
   const dateStr = formatTelegramDate(msg.time, i18nLang);
@@ -295,10 +297,10 @@ export const ProfileFileListItem = memo(({ msg, sharedSecret, i18nLang }: { msg:
   );
 });
 
-export const ProfileAudioListItem = memo(({ msg, sharedSecret, i18nLang }: { msg: Message; sharedSecret: string; i18nLang: string }) => {
+export const ProfileAudioListItem = memo(({ msg, sharedSecret, i18nLang, chatId }: { msg: Message; sharedSecret: string; i18nLang: string; chatId?: string }) => {
   const effectiveSecret = msg.mediaKey || sharedSecret;
   const mediaUrl = msg.mediaUrl || (msg.text?.match(/https?:\/\/[^\s]+/)?.[0] ?? '');
-  const { blobUrl } = useDecryptedMedia(mediaUrl, effectiveSecret, msg.mediaName);
+  const { blobUrl } = useDecryptedMedia(mediaUrl, effectiveSecret, msg.mediaName, msg.mime, chatId || (msg as any).chatId || '', msg.id);
   const trackName = msg.audioMetadata?.title || msg.mediaName || msg.text || 'Audio Track';
   const artistName = msg.audioMetadata?.artist || '';
   const [cover, setCover] = useState<string | null>(msg.audioMetadata?.cover || null);

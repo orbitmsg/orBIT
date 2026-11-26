@@ -1295,6 +1295,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                     item={item}
                     sharedSecret={chat.sharedSecret || ''}
                     type={activeMediaTab === 'gif' ? 'gif' : (item.type === 'videos' ? 'videos' : 'photos')}
+                    chatId={chat.id}
                     isViewerOpen={viewerState.isOpen}
                     onMediaClick={(clicked) => handleMediaClick(clicked, gridItems)}
                   />
@@ -1321,10 +1322,10 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                 : [...mediaGroups[activeMediaTab].messages].sort((a, b) => b.time - a.time).slice(0, 8)
               ).map((msg) => {
                   if (activeMediaTab === 'files') {
-                    return <ProfileFileListItem key={msg.id} msg={msg} sharedSecret={chat.sharedSecret || ''} i18nLang={i18n.language} />;
+                    return <ProfileFileListItem key={msg.id} msg={msg} sharedSecret={chat.sharedSecret || ''} i18nLang={i18n.language} chatId={chat.id} />;
                   }
                   if (activeMediaTab === 'audio') {
-                    return <ProfileAudioListItem key={msg.id} msg={msg} sharedSecret={chat.sharedSecret || ''} i18nLang={i18n.language} />;
+                    return <ProfileAudioListItem key={msg.id} msg={msg} sharedSecret={chat.sharedSecret || ''} i18nLang={i18n.language} chatId={chat.id} />;
                   }
                   if (activeMediaTab === 'voice') {
                     return <ProfileVoiceListItem key={msg.id} msg={msg} sharedSecret={chat.sharedSecret || ''} i18nLang={i18n.language} chatId={chat.id} />;

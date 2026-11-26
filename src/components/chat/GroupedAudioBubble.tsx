@@ -10,6 +10,7 @@ interface GroupedAudioBubbleProps {
   items: MediaItem[];
   sharedSecret: string | undefined;
   msg: Message;
+  chatId?: string;
   timeNode?: React.ReactNode;
   isOwn?: boolean;
   onCancelUpload?: () => void;
@@ -22,6 +23,7 @@ const AudioTrackRow = memo(({
   isCurrentTrack,
   isPlaying,
   msg,
+  chatId,
   isOwn = false,
   onPlayToggle,
   onCancelUpload,
@@ -33,12 +35,14 @@ const AudioTrackRow = memo(({
   isCurrentTrack: boolean;
   isPlaying: boolean;
   msg: Message;
+  chatId?: string;
   isOwn?: boolean;
   onPlayToggle: (resolvedCover: string | null, resolvedDuration: number, resolvedTitle: string, resolvedArtist: string) => void;
   onCancelUpload?: () => void;
   isSingle?: boolean;
 }) => {
   const msgId = msg.id;
+  const resolvedChatId = chatId || (msg as any).chatId || (msg as any).chat_id || useChatStore.getState().activeChatId || undefined;
   const { t } = useTranslation();
   const [cover, setCover] = useState<string | null>(item.audioMetadata?.cover || null);
   const [duration, setDuration] = useState<number>(item.audioMetadata?.duration || item.duration || 0);
@@ -54,7 +58,7 @@ const AudioTrackRow = memo(({
     item.key || sharedSecret,
     item.name,
     item.mime || 'audio/mpeg',
-    msgId,
+    resolvedChatId,
     msgId,
     autoLoad
   );
@@ -204,10 +208,12 @@ export const GroupedAudioBubble = memo(({
   items,
   sharedSecret,
   msg,
+  chatId,
   timeNode,
   isOwn = false,
   onCancelUpload,
 }: GroupedAudioBubbleProps) => {
+  const resolvedChatId = chatId || (msg as any).chatId || (msg as any).chat_id || useChatStore.getState().activeChatId || '';
   const currentTrack = useAudioStore((state) => state.currentTrack);
   const isGlobalPlaying = useAudioStore((state) => state.isPlaying);
   const play = useAudioStore((state) => state.play);
@@ -238,7 +244,7 @@ export const GroupedAudioBubble = memo(({
       const isSelected = idx === index;
       return {
         id: `${msg.id || 'msg'}_audio_${idx}`,
-        chatId: msg.id || '',
+        chatId: resolvedChatId,
         title: isSelected ? resolvedTitle : (it.audioMetadata?.title || it.name?.replace(/\.[^.]+$/, '') || 'Аудио'),
         artist: isSelected ? resolvedArtist : (it.audioMetadata?.artist || ''),
         duration: isSelected ? resolvedDuration : (it.audioMetadata?.duration || it.duration || 0),
@@ -298,6 +304,7 @@ export const GroupedAudioBubble = memo(({
               isCurrentTrack={isThisTrack}
               isPlaying={isGlobalPlaying}
               msg={msg}
+              chatId={resolvedChatId || undefined}
               isOwn={isOwn}
               onCancelUpload={onCancelUpload}
               onPlayToggle={(resolvedCover, resolvedDuration, resolvedTitle, resolvedArtist) =>

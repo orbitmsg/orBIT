@@ -2,10 +2,14 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { Check, Trash2, RefreshCw, Database, Folder, ExternalLink, RotateCcw, Cpu } from 'lucide-react';
-import { useChatStore } from '../../store/useChatStore';
+import { useChatStore, type Chat } from '../../store/useChatStore';
 import { Avatar } from '../common/Avatar';
+import { NotesAvatar } from '../common/NotesAvatar';
+import { BotAvatar } from '../common/BotAvatar';
 import { mediaManager } from '../../services/mediaManager';
 import { BubbleSlider, M3Switch, MD3 } from '../chat/SettingsScreen';
+import { TelegramStorageChart, type StorageChartPart } from './TelegramStorageChart';
+import { CacheClearingModal } from './CacheClearingModal';
 
 interface DataMemorySettingsProps {
   cacheSizeLimit: number;
@@ -20,22 +24,23 @@ interface DataMemorySettingsProps {
 
 interface ChatStorageItem {
   chatId: string;
+  rawChatIds: string[];
   chatName: string;
+  chatType?: Chat['type'];
   avatarUrl?: string;
   count: number;
   size: number;
 }
 
 const CATEGORY_CONFIGS = [
-  { id: 'photos', color: '#B08BFF', labelKey: 'settings.images_category' },
-  { id: 'stickers', color: '#FFA066', labelKey: 'settings.stickers_category' },
-  { id: 'voice', color: '#4ED594', labelKey: 'settings.voice_messages_category' },
-  { id: 'videos', color: '#60A5FA', labelKey: 'settings.videos' },
-  { id: 'other', color: '#F472B6', labelKey: 'settings.other_category' },
+  { id: 'photos', color: '#4EA8FF', labelKey: 'settings.images_category', iconUrl: './assets/local_storage/photos.svg' },
+  { id: 'stickers', color: '#FFA048', labelKey: 'settings.stickers_category', iconUrl: './assets/local_storage/stickers.svg' },
+  { id: 'voice', color: '#5FD46E', labelKey: 'settings.voice_messages_category', iconUrl: './assets/local_storage/music.svg' },
+  { id: 'videos', color: '#A875FF', labelKey: 'settings.videos', iconUrl: './assets/local_storage/videos.svg' },
+  { id: 'other', color: '#38C6D9', labelKey: 'settings.other_category', iconUrl: './assets/local_storage/documents.svg' },
 ] as const;
 
-const CODE_FILE_ICON_PATH =
-  'M10.0303 2C10.6361 2 11.1218 1.99994 11.5303 2.0166C11.5168 2.09653 11.5091 2.1783 11.5088 2.26074L11.5 5.09473C11.4999 6.19183 11.4994 7.16184 11.6045 7.94336C11.7184 8.79041 11.9807 9.6369 12.6719 10.3281C13.3631 11.0193 14.2096 11.2816 15.0566 11.3955C15.8382 11.5006 16.8082 11.5001 17.9053 11.5H21.957C21.9996 12.0342 22 12.6899 22 13.5625V14C22 17.7712 21.9997 19.6566 20.8281 20.8281C19.6566 21.9997 17.7712 22 14 22H10C6.22876 22 4.34345 21.9997 3.17188 20.8281C2.0003 19.6566 2 17.7712 2 14V10C2 6.22876 2.0003 4.34345 3.17188 3.17188C4.34345 2.0003 6.23918 2 10.0303 2ZM11.0146 17.75C10.6005 17.75 10.2647 18.0858 10.2646 18.5C10.2646 18.9142 10.6005 19.25 11.0146 19.25H16.0146C16.4289 19.25 16.7646 18.9142 16.7646 18.5C16.7646 18.0858 16.4288 17.75 16.0146 17.75H11.0146ZM6.49512 12.9238C6.17698 12.6588 5.70366 12.7015 5.43848 13.0195C5.17338 13.3376 5.21622 13.811 5.53418 14.0762L5.76855 14.2715C6.42706 14.8202 6.85857 15.1815 7.13477 15.4873C7.39681 15.7775 7.42186 15.914 7.42188 16C7.42188 16.086 7.39689 16.2224 7.13477 16.5127C6.85857 16.8186 6.42712 17.1797 5.76855 17.7285L5.53418 17.9238C5.21618 18.189 5.17344 18.6623 5.43848 18.9805C5.70368 19.2985 6.17697 19.3413 6.49512 19.0762L6.72949 18.8809C7.35254 18.3617 7.88343 17.9214 8.24805 17.5176C8.62642 17.0985 8.92188 16.6164 8.92188 16C8.92185 15.3837 8.62641 14.9015 8.24805 14.4824C7.88344 14.0787 7.3525 13.6383 6.72949 13.1191L6.49512 12.9238ZM13.0088 2.26562C13.7007 2.53113 14.2649 3.03877 15.3926 4.05371L19.3516 7.61621C20.5682 8.71115 21.2175 9.29582 21.5801 10H18C15.643 10 14.4647 9.99981 13.7324 9.26758C13.0002 8.53534 13 7.35697 13 5L13.0088 2.26562Z';
+const MIN_CLEARING_ANIMATION_MS = 1600;
 
 function pluralizeRu(n: number, one: string, two: string, five: string): string {
   const mod10 = Math.abs(n) % 10;
@@ -46,46 +51,10 @@ function pluralizeRu(n: number, one: string, two: string, five: string): string 
   return five;
 }
 
-function createDonutArc(
-  cx: number,
-  cy: number,
-  rInner: number,
-  rOuter: number,
-  startAngle: number,
-  endAngle: number
-): string {
-  const isFullCircle = endAngle - startAngle >= 2 * Math.PI - 0.001;
-  if (isFullCircle) {
-    return [
-      `M ${cx} ${cy - rOuter}`,
-      `A ${rOuter} ${rOuter} 0 1 1 ${cx} ${cy + rOuter}`,
-      `A ${rOuter} ${rOuter} 0 1 1 ${cx} ${cy - rOuter}`,
-      `M ${cx} ${cy - rInner}`,
-      `A ${rInner} ${rInner} 0 1 0 ${cx} ${cy + rInner}`,
-      `A ${rInner} ${rInner} 0 1 0 ${cx} ${cy - rInner}`,
-      'Z',
-    ].join(' ');
-  }
-
-  const x1 = cx + rOuter * Math.cos(startAngle);
-  const y1 = cy + rOuter * Math.sin(startAngle);
-  const x2 = cx + rOuter * Math.cos(endAngle);
-  const y2 = cy + rOuter * Math.sin(endAngle);
-
-  const x3 = cx + rInner * Math.cos(endAngle);
-  const y3 = cy + rInner * Math.sin(endAngle);
-  const x4 = cx + rInner * Math.cos(startAngle);
-  const y4 = cy + rInner * Math.sin(startAngle);
-
-  const largeArc = endAngle - startAngle > Math.PI ? 1 : 0;
-
-  return [
-    `M ${x1} ${y1}`,
-    `A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${x2} ${y2}`,
-    `L ${x3} ${y3}`,
-    `A ${rInner} ${rInner} 0 ${largeArc} 0 ${x4} ${y4}`,
-    'Z',
-  ].join(' ');
+function isNonEmptyAvatar(val: unknown): val is string {
+  if (typeof val !== 'string') return false;
+  const trimmed = val.trim();
+  return Boolean(trimmed && trimmed !== 'undefined' && trimmed !== 'null' && !trimmed.startsWith('undefined') && !trimmed.startsWith('null'));
 }
 
 export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(({
@@ -100,6 +69,8 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
 }) => {
   const { t, i18n } = useTranslation();
   const chats = useChatStore((s) => s.chats);
+  const usersById = useChatStore((s) => s.usersById);
+  const messagesByChatId = useChatStore((s) => s.messagesByChatId);
   const autoLoadPhotos = useChatStore((s) => s.autoLoadPhotos);
   const autoLoadVideos = useChatStore((s) => s.autoLoadVideos);
   const autoLoadAudio = useChatStore((s) => s.autoLoadAudio);
@@ -123,9 +94,14 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
     totalSize: number;
     byType: Record<string, { count: number; size: number }>;
   } | null>(null);
+  const [statsLoaded, setStatsLoaded] = useState(false);
 
   const [chatStatsList, setChatStatsList] = useState<ChatStorageItem[]>([]);
-  const [orphanStats, setOrphanStats] = useState<{ count: number; size: number }>({ count: 0, size: 0 });
+  const [orphanStats, setOrphanStats] = useState<{ count: number; size: number; rawChatIds: string[] }>({
+    count: 0,
+    size: 0,
+    rawChatIds: [],
+  });
   const [deviceDisk, setDeviceDisk] = useState<{ total: number; free: number; used: number } | null>(null);
 
   const [isClearing, setIsClearing] = useState(false);
@@ -143,7 +119,6 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
     other: true,
   });
 
-  const [hoveredSliceId, setHoveredSliceId] = useState<string | null>(null);
   const [activeSliceId, setActiveSliceId] = useState<string | null>(null);
   const [showDiskTooltip, setShowDiskTooltip] = useState(false);
 
@@ -156,29 +131,37 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
         case 'stickers':
           return `${count} ${pluralizeRu(count, 'стикер', 'стикера', 'стикеров')}`;
         case 'voice':
-          return `${count} ${pluralizeRu(count, 'голосовое сообщение', 'голосовых сообщения', 'голосовых сообщений')}`;
+          return `${count} ${pluralizeRu(count, 'голосовое', 'голосовых', 'голосовых')}`;
         case 'videos':
           return `${count} ${pluralizeRu(count, 'видео', 'видео', 'видео')}`;
         case 'other':
         default:
           return `${count} ${pluralizeRu(count, 'файл', 'файла', 'файлов')}`;
       }
-    } else {
-      switch (id) {
-        case 'photos':
-          return `${count} ${count === 1 ? 'image' : 'images'}`;
-        case 'stickers':
-          return `${count} ${count === 1 ? 'sticker' : 'stickers'}`;
-        case 'voice':
-          return `${count} ${count === 1 ? 'voice message' : 'voice messages'}`;
-        case 'videos':
-          return `${count} ${count === 1 ? 'video' : 'videos'}`;
-        case 'other':
-        default:
-          return `${count} ${count === 1 ? 'file' : 'files'}`;
-      }
+    }
+    switch (id) {
+      case 'photos':
+        return `${count} ${count === 1 ? 'image' : 'images'}`;
+      case 'stickers':
+        return `${count} ${count === 1 ? 'sticker' : 'stickers'}`;
+      case 'voice':
+        return `${count} ${count === 1 ? 'voice message' : 'voice messages'}`;
+      case 'videos':
+        return `${count} ${count === 1 ? 'video' : 'videos'}`;
+      case 'other':
+      default:
+        return `${count} ${count === 1 ? 'file' : 'files'}`;
     }
   }, [i18n.language]);
+
+  const formatFilesCount = useCallback((count: number): string => {
+    if (i18n.language?.startsWith('ru')) {
+      return `${count} ${pluralizeRu(count, 'файл', 'файла', 'файлов')}`;
+    }
+    return count === 1
+      ? t('settings.files_count_one', { count })
+      : t('settings.files_count_short', { count });
+  }, [i18n.language, t]);
 
   const formatBytes = useCallback((bytes: number): string => {
     if (!bytes || bytes <= 0) return '0 B';
@@ -188,19 +171,8 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
     return `${bytes} B`;
   }, []);
 
-  const totalDisplay = (v: number) => {
-    if (v >= 1024) {
-      return `${+(v / 1024).toFixed(1)} GB`;
-    }
-    return `${Math.round(v)} MB`;
-  };
-
-  const mediaDisplay = (v: number) => {
-    if (v >= 1024) {
-      return `${+(v / 1024).toFixed(1)} GB`;
-    }
-    return `${Math.round(v)} MB`;
-  };
+  const totalDisplay = (v: number) => (v >= 1024 ? `${+(v / 1024).toFixed(1)} GB` : `${Math.round(v)} MB`);
+  const mediaDisplay = (v: number) => (v >= 1024 ? `${+(v / 1024).toFixed(1)} GB` : `${Math.round(v)} MB`);
 
   const ageDisplay = (v: number) => {
     if (v === 0) return t('settings.never');
@@ -215,12 +187,87 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
   };
 
   const loadStats = useCallback(async () => {
-    if (typeof window === 'undefined' || !window.orbita?.mediaDetailedStats) return;
+    if (typeof window === 'undefined' || !window.orbita?.mediaDetailedStats) {
+      setStatsLoaded(true);
+      return;
+    }
     try {
       const stats = await window.orbita.mediaDetailedStats();
       setCacheStats(stats);
-    } catch {}
+    } catch {} finally {
+      setStatsLoaded(true);
+    }
   }, []);
+
+  const resolveChatByRawId = useCallback(
+    (rawChatId: string): Chat | null => {
+      if (!rawChatId) return null;
+      const baseId = rawChatId.includes(':') ? rawChatId.split(':')[0] : rawChatId;
+      const candidates = Array.from(
+        new Set([
+          rawChatId,
+          baseId,
+          baseId.startsWith('lobby_') ? baseId.replace(/^lobby_/, '') : `lobby_${baseId}`,
+        ])
+      );
+
+      for (const cand of candidates) {
+        const lower = cand.toLowerCase();
+        const found = chats.find(
+          (c) =>
+            c.id === cand ||
+            c.id.toLowerCase() === lower ||
+            c.peerCode === cand ||
+            c.originalPeerCode === cand ||
+            c.numericId === cand
+        );
+        if (found) return found;
+      }
+
+      if (rawChatId.startsWith('msg_') || rawChatId.startsWith('gmsg_')) {
+        for (const [storeChatId, msgs] of Object.entries(messagesByChatId || {})) {
+          if (Array.isArray(msgs) && msgs.some((m) => m.id === rawChatId)) {
+            const ownerBase = storeChatId.includes(':') ? storeChatId.split(':')[0] : storeChatId;
+            const ownerChat = chats.find((c) => c.id === storeChatId || c.id === ownerBase);
+            if (ownerChat) return ownerChat;
+          }
+        }
+      }
+
+      return null;
+    },
+    [chats, messagesByChatId]
+  );
+
+  const resolveChatAvatar = useCallback(
+    (chat: Chat): string | undefined => {
+      if (isNonEmptyAvatar(chat.avatarUrl)) return chat.avatarUrl;
+      const profileKeys = [chat.id, chat.peerCode, chat.originalPeerCode, chat.numericId].filter(
+        (k): k is string => Boolean(k)
+      );
+      for (const key of profileKeys) {
+        const u = usersById?.[key];
+        if (u && isNonEmptyAvatar(u.avatarUrl)) return u.avatarUrl;
+      }
+      if (chat.type === 'private') {
+        const msgs = messagesByChatId?.[chat.id];
+        if (Array.isArray(msgs)) {
+          for (let i = msgs.length - 1; i >= 0; i--) {
+            const m = msgs[i];
+            if (!m.isOutgoing) {
+              const senderPic = m.senderAvatarUrl || m.senderAvatar || m.avatarUrl;
+              if (isNonEmptyAvatar(senderPic)) return senderPic;
+              if (m.senderId && isNonEmptyAvatar(usersById?.[m.senderId]?.avatarUrl)) {
+                return usersById[m.senderId].avatarUrl || undefined;
+              }
+            }
+          }
+        }
+      }
+      return undefined;
+    },
+    [usersById, messagesByChatId]
+  );
 
   const loadChatStats = useCallback(async () => {
     if (typeof window === 'undefined' || !window.orbita?.mediaChatStats) return;
@@ -228,29 +275,67 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
       const rows = await window.orbita.mediaChatStats();
       let orphCount = 0;
       let orphBytes = 0;
-      const items: ChatStorageItem[] = [];
+      const orphRawIds: string[] = [];
+      const mergedMap = new Map<string, ChatStorageItem>();
 
       for (const r of rows) {
+        const count = r.count || 0;
+        const size = r.size || 0;
+        if (size <= 0 && count <= 0) continue;
+
         if (!r.chat_id) {
-          orphCount += r.count || 0;
-          orphBytes += r.size || 0;
+          orphCount += count;
+          orphBytes += size;
           continue;
         }
-        const found = chats.find((c) => c.id === r.chat_id);
-        items.push({
-          chatId: r.chat_id,
-          chatName: found?.name || `ID: ${r.chat_id.slice(0, 10)}`,
-          avatarUrl: found?.avatarUrl,
-          count: r.count || 0,
-          size: r.size || 0,
-        });
+
+        const found = resolveChatByRawId(r.chat_id);
+        if (!found) {
+          orphCount += count;
+          orphBytes += size;
+          orphRawIds.push(r.chat_id);
+          continue;
+        }
+
+        const resolvedName =
+          found.name ||
+          usersById?.[found.id]?.nickname ||
+          (found.peerCode ? usersById?.[found.peerCode]?.nickname : '') ||
+          t('settings.other_chats_media');
+        const resolvedAvatar = resolveChatAvatar(found);
+
+        const existing = mergedMap.get(found.id);
+        if (existing) {
+          existing.count += count;
+          existing.size += size;
+          if (!existing.rawChatIds.includes(r.chat_id)) {
+            existing.rawChatIds.push(r.chat_id);
+          }
+          if (!existing.avatarUrl && resolvedAvatar) {
+            existing.avatarUrl = resolvedAvatar;
+          }
+        } else {
+          mergedMap.set(found.id, {
+            chatId: found.id,
+            rawChatIds: [r.chat_id],
+            chatName: resolvedName,
+            chatType: found.type,
+            avatarUrl: resolvedAvatar,
+            count,
+            size,
+          });
+        }
       }
 
-      items.sort((a, b) => b.size - a.size);
+      const items = Array.from(mergedMap.values()).sort((a, b) => b.size - a.size);
       setChatStatsList(items);
-      setOrphanStats({ count: orphCount, size: orphBytes });
+      setOrphanStats({
+        count: orphCount,
+        size: orphBytes,
+        rawChatIds: Array.from(new Set(orphRawIds)),
+      });
     } catch {}
-  }, [chats]);
+  }, [resolveChatByRawId, resolveChatAvatar, usersById, t]);
 
   const loadDiskSpace = useCallback(async () => {
     if (typeof window === 'undefined' || !window.orbita?.getDiskSpace) return;
@@ -278,14 +363,17 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
     } catch {}
   }, []);
 
+  const showToast = (text: string) => {
+    setFeedbackToast(text);
+    setTimeout(() => setFeedbackToast(null), 3000);
+  };
+
   const handlePickFolder = async () => {
     if (!window.orbita?.mediaPickFolder) return;
     try {
       const res = await window.orbita.mediaPickFolder();
       if (res?.success) {
-        await loadFolderInfo();
-        await loadStats();
-        await loadChatStats();
+        await Promise.all([loadFolderInfo(), loadStats(), loadChatStats()]);
         showToast(t('settings.cache_cleared_success'));
       }
     } catch {}
@@ -295,9 +383,7 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
     if (!window.orbita?.mediaResetFolder) return;
     try {
       await window.orbita.mediaResetFolder();
-      await loadFolderInfo();
-      await loadStats();
-      await loadChatStats();
+      await Promise.all([loadFolderInfo(), loadStats(), loadChatStats()]);
       showToast(t('settings.cache_cleared_success'));
     } catch {}
   };
@@ -347,7 +433,7 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
 
     for (const [mime, data] of Object.entries(cacheStats.byType)) {
       const lower = mime.toLowerCase();
-      if (lower.includes('gif') || lower.includes('sticker')) {
+      if (lower.includes('gif') || lower.includes('sticker') || lower.includes('webp')) {
         result.stickers.count += data.count;
         result.stickers.size += data.size;
       } else if (lower.startsWith('image/')) {
@@ -370,114 +456,17 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
 
   const totalSize = cacheStats?.totalSize || 0;
 
-  const donutSlices = useMemo(() => {
-    if (totalSize <= 0) return [];
-
-    const validCategories = CATEGORY_CONFIGS.filter(
-      (cfg) => (categoryStats[cfg.id]?.size || 0) > 0
-    );
-    if (validCategories.length === 0) return [];
-
-    let currentAngle = -Math.PI / 2;
-    const isSingle = validCategories.length === 1;
-
-    return validCategories.map((cfg) => {
-      const stats = categoryStats[cfg.id] || { count: 0, size: 0 };
-      const fraction = stats.size / totalSize;
-      const sweep = fraction * 2 * Math.PI;
-
-      const startAngle = currentAngle;
-      const endAngle = currentAngle + sweep;
-      currentAngle = endAngle;
-
-      const midAngle = (startAngle + endAngle) / 2;
-      const percent = Math.round(fraction * 100);
-
-      const arcPath = createDonutArc(110, 110, 56, 96, startAngle, endAngle);
-
-      const dx = Math.cos(midAngle) * 8;
-      const dy = Math.sin(midAngle) * 8;
-
-      const labelRadius = 76;
-      const labelX = 110 + labelRadius * Math.cos(midAngle);
-      const labelY = 110 + labelRadius * Math.sin(midAngle);
-
-      const cosM = Math.cos(midAngle);
-      const sinM = Math.sin(midAngle);
-      const rOuterPop = 104;
-      const anchorX = 110 + rOuterPop * cosM;
-      const anchorY = 110 + rOuterPop * sinM;
-      const tipDist = 8;
-
-      let tipPlacement: 'right' | 'left' | 'top' | 'bottom' = 'right';
-      let tipX = anchorX;
-      let tipY = anchorY;
-
-      if (Math.abs(cosM) >= Math.abs(sinM)) {
-        if (cosM >= 0) {
-          tipPlacement = 'right';
-          tipX = anchorX + tipDist;
-          tipY = anchorY;
-        } else {
-          tipPlacement = 'left';
-          tipX = anchorX - tipDist;
-          tipY = anchorY;
-        }
-      } else {
-        if (sinM >= 0) {
-          tipPlacement = 'bottom';
-          tipX = anchorX;
-          tipY = anchorY + tipDist;
-        } else {
-          tipPlacement = 'top';
-          tipX = anchorX;
-          tipY = anchorY - tipDist;
-        }
-      }
-
-      const particleCount = percent >= 5 ? Math.min(8, Math.max(2, Math.round(percent / 7))) : 0;
-      const particles = Array.from({ length: particleCount }).map((_, pIdx) => {
-        const pFraction = (pIdx + 0.5) / particleCount;
-        const pAngleRad = startAngle + 0.12 + (endAngle - startAngle - 0.24) * pFraction;
-        const pAngleDeg = (pAngleRad * 180) / Math.PI;
-        const dur = 3.2 + ((pIdx * 1.3) % 2.4);
-        const delay = -((pIdx * 1.7) % 3.5);
-        return {
-          id: `p-${cfg.id}-${pIdx}`,
-          angleDeg: pAngleDeg,
-          dur,
-          delay,
-        };
-      });
-
-      return {
-        ...cfg,
-        size: stats.size,
-        count: stats.count,
-        percent,
-        startAngle,
-        endAngle,
-        midAngle,
-        arcPath,
-        dx,
-        dy,
-        labelX,
-        labelY,
-        anchorX,
-        anchorY,
-        tipPlacement,
-        tipX,
-        tipY,
-        showLabel: percent >= 7 && !isSingle,
-        particles,
-      };
-    });
-  }, [totalSize, categoryStats]);
-
-  const activeSlice = useMemo(() => {
-    if (!activeSliceId) return null;
-    return donutSlices.find((s) => s.id === activeSliceId) || null;
-  }, [activeSliceId, donutSlices]);
+  const chartParts: StorageChartPart[] = useMemo(
+    () =>
+      CATEGORY_CONFIGS.map((cfg) => ({
+        id: cfg.id,
+        color: cfg.color,
+        size: categoryStats[cfg.id]?.size || 0,
+        count: categoryStats[cfg.id]?.count || 0,
+        iconUrl: cfg.iconUrl,
+      })),
+    [categoryStats]
+  );
 
   const diskBreakdown = useMemo(() => {
     const orbitBytes = totalSize;
@@ -492,7 +481,7 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
     const orbitPercent = (orbitBytes / totalDiskBytes) * 100;
     const otherPercent = (otherDataBytes / totalDiskBytes) * 100;
 
-    const orbitBarPercent = Math.max(1.5, Math.min(orbitPercent, 100));
+    const orbitBarPercent = orbitBytes > 0 ? Math.max(2, Math.min(orbitPercent, 100)) : 0;
     const otherBarPercent = Math.min(otherPercent, 100 - orbitBarPercent);
 
     return {
@@ -521,7 +510,10 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
   }, [totalSize]);
 
   const diskUsageText = useMemo(() => {
-    if (deviceDisk && deviceDisk.total > 0 && totalSize > 0) {
+    if (totalSize <= 0) {
+      return t('settings.device_space_usage_less_1');
+    }
+    if (deviceDisk && deviceDisk.total > 0) {
       const percent = (totalSize / deviceDisk.total) * 100;
       if (percent < 0.1) {
         return t('settings.device_space_usage_less_1');
@@ -551,319 +543,139 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
     }));
   };
 
-  const showToast = (text: string) => {
-    setFeedbackToast(text);
-    setTimeout(() => setFeedbackToast(null), 3000);
-  };
-
   const handleClearSelected = async () => {
-    if (typeof window === 'undefined' || !window.orbita?.mediaClear) return;
+    if (typeof window === 'undefined' || !window.orbita?.mediaClear || isClearing || selectedSize <= 0) return;
+    const freedBytes = selectedSize;
+    const startedAt = Date.now();
     setIsClearing(true);
+    setActiveSliceId(null);
     try {
       const catsToClear = CATEGORY_CONFIGS.filter((cfg) => selectedCategories[cfg.id]).map((c) => c.id);
       await window.orbita.mediaClear(catsToClear);
       mediaManager.clearMemoryCache();
-      await loadStats();
-      await loadChatStats();
-      showToast(t('settings.cache_cleared_success'));
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < MIN_CLEARING_ANIMATION_MS) {
+        await new Promise((r) => setTimeout(r, MIN_CLEARING_ANIMATION_MS - elapsed));
+      }
+      await Promise.all([loadStats(), loadChatStats()]);
+      setSelectedCategories({
+        photos: true,
+        stickers: true,
+        voice: true,
+        videos: true,
+        other: true,
+      });
+      showToast(t('settings.cache_cleared_freed', { size: formatBytes(freedBytes) }));
     } catch {} finally {
       setIsClearing(false);
     }
   };
 
-  const handleClearChatCache = async (chatId: string) => {
-    setClearingChatId(chatId);
+  const handleClearChatCache = async (item: ChatStorageItem) => {
+    if (isClearing) return;
+    const startedAt = Date.now();
+    setClearingChatId(item.chatId);
+    setIsClearing(true);
     try {
-      if (window.orbita?.mediaDeleteByChatId) {
-        await window.orbita.mediaDeleteByChatId(chatId);
+      const ids = item.rawChatIds.length > 0 ? item.rawChatIds : [item.chatId];
+      for (const rawId of ids) {
+        if (window.orbita?.mediaDeleteByChatId) {
+          await window.orbita.mediaDeleteByChatId(rawId);
+        }
+        await mediaManager.deleteByChatId(rawId);
       }
-      await mediaManager.deleteByChatId(chatId);
-      await loadStats();
-      await loadChatStats();
-      showToast(t('settings.cache_cleared_success'));
+      await mediaManager.deleteByChatId(item.chatId);
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < MIN_CLEARING_ANIMATION_MS) {
+        await new Promise((r) => setTimeout(r, MIN_CLEARING_ANIMATION_MS - elapsed));
+      }
+      await Promise.all([loadStats(), loadChatStats()]);
+      showToast(t('settings.cache_cleared_freed', { size: formatBytes(item.size) }));
     } catch {} finally {
       setClearingChatId(null);
+      setIsClearing(false);
     }
   };
 
   const handleClearOrphanCache = async () => {
+    if (isClearing) return;
+    const startedAt = Date.now();
     setClearingChatId('orphan');
+    setIsClearing(true);
     try {
       if (window.orbita?.mediaDeleteByChatId) {
         await window.orbita.mediaDeleteByChatId('');
+        for (const rawId of orphanStats.rawChatIds) {
+          await window.orbita.mediaDeleteByChatId(rawId);
+          await mediaManager.deleteByChatId(rawId);
+        }
       }
-      await loadStats();
-      await loadChatStats();
-      showToast(t('settings.cache_cleared_success'));
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < MIN_CLEARING_ANIMATION_MS) {
+        await new Promise((r) => setTimeout(r, MIN_CLEARING_ANIMATION_MS - elapsed));
+      }
+      await Promise.all([loadStats(), loadChatStats()]);
+      showToast(t('settings.cache_cleared_freed', { size: formatBytes(orphanStats.size) }));
     } catch {} finally {
       setClearingChatId(null);
+      setIsClearing(false);
     }
+  };
+
+  const renderChatRowAvatar = (item: ChatStorageItem) => {
+    if (item.chatId === 'notes') {
+      return <NotesAvatar className="w-[40px] h-[40px] rounded-full" style={{ width: 40, height: 40, borderRadius: '9999px' }} />;
+    }
+    if (item.chatType === 'bot' && !item.avatarUrl) {
+      return <BotAvatar className="w-[40px] h-[40px] rounded-full" style={{ width: 40, height: 40, borderRadius: '9999px' }} />;
+    }
+    return (
+      <Avatar
+        src={item.avatarUrl}
+        alt={item.chatName}
+        size={128}
+        className="w-[40px] h-[40px] rounded-full"
+        style={{ width: 40, height: 40 }}
+      />
+    );
   };
 
   return (
     <div style={{ padding: '0 0 36px', userSelect: 'none' }}>
+      <CacheClearingModal
+        isOpen={isClearing}
+        title={t('settings.clearing_cache_title')}
+        subtitle={t('settings.clearing_cache_desc')}
+      />
+
       <div
         style={{
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          padding: '16px 20px 8px',
+          padding: '18px 20px 10px',
         }}
         onClick={() => {
           setActiveSliceId(null);
           setShowDiskTooltip(false);
         }}
       >
-        <div style={{ position: 'relative', width: 220, height: 220 }}>
-          <svg
-            width={220}
-            height={220}
-            viewBox="0 0 220 220"
-            style={{ overflow: 'visible' }}
-          >
-            {donutSlices.length === 0 ? (
-              <circle
-                cx={110}
-                cy={110}
-                r={76}
-                fill="none"
-                stroke="var(--surface-container-strong, rgba(255, 255, 255, 0.08))"
-                strokeWidth={40}
-              />
-            ) : (
-              donutSlices.map((slice) => {
-                const isPopped = hoveredSliceId === slice.id || activeSliceId === slice.id;
-                return (
-                  <g
-                    key={slice.id}
-                    transform={isPopped ? `translate(${slice.dx}, ${slice.dy})` : undefined}
-                    style={{
-                      transition: 'transform 0.22s cubic-bezier(0.2, 0, 0, 1)',
-                      cursor: 'pointer',
-                    }}
-                    onMouseEnter={() => setHoveredSliceId(slice.id)}
-                    onMouseLeave={() => setHoveredSliceId((prev) => (prev === slice.id ? null : prev))}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActiveSliceId((prev) => (prev === slice.id ? null : slice.id));
-                    }}
-                  >
-                    <path
-                      d={slice.arcPath}
-                      fill={slice.color}
-                      stroke="none"
-                    />
-
-                    {slice.particles.map((p) => (
-                      <g key={p.id} transform={`translate(110, 110) rotate(${p.angleDeg})`}>
-                        <g
-                          className="donut-flying-particle"
-                          style={
-                            {
-                              '--particle-dur': `${p.dur}s`,
-                              '--particle-delay': `${p.delay}s`,
-                            } as React.CSSProperties
-                          }
-                        >
-                          <g transform={`rotate(${-p.angleDeg}) scale(0.35) translate(-12, -12)`}>
-                            <path
-                              d={CODE_FILE_ICON_PATH}
-                              fill="rgba(255, 255, 255, 0.65)"
-                            />
-                          </g>
-                        </g>
-                      </g>
-                    ))}
-
-                    {slice.showLabel && (
-                      <text
-                        x={slice.labelX}
-                        y={slice.labelY}
-                        fill="#ffffff"
-                        fontSize="12.5"
-                        fontWeight="800"
-                        textAnchor="middle"
-                        dominantBaseline="central"
-                        style={{
-                          pointerEvents: 'none',
-                          textShadow: '0 1px 3px rgba(0,0,0,0.7)',
-                        }}
-                      >
-                        {slice.percent}%
-                      </text>
-                    )}
-                  </g>
-                );
-              })
-            )}
-
-            <circle
-              cx={110}
-              cy={110}
-              r={54}
-              fill="transparent"
-            />
-          </svg>
-
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              pointerEvents: 'none',
-            }}
-          >
-            <span
-              style={{
-                fontSize: 32,
-                fontWeight: 800,
-                color: 'var(--text-heading, var(--md-on-surface))',
-                lineHeight: 1,
-              }}
-            >
-              {centerDisplay.val}
-            </span>
-            <span
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: 'var(--text-dim, var(--md-on-surface-var))',
-                marginTop: 4,
-                letterSpacing: '0.06em',
-              }}
-            >
-              {centerDisplay.unit}
-            </span>
-          </div>
-
-          <AnimatePresence>
-            {activeSlice && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.9 }}
-                transition={{ duration: 0.15 }}
-                style={{
-                  position: 'absolute',
-                  left: activeSlice.tipX,
-                  top: activeSlice.tipY,
-                  transform:
-                    activeSlice.tipPlacement === 'right'
-                      ? 'translate(0, -50%)'
-                      : activeSlice.tipPlacement === 'left'
-                      ? 'translate(-100%, -50%)'
-                      : activeSlice.tipPlacement === 'bottom'
-                      ? 'translate(-50%, 0)'
-                      : 'translate(-50%, -100%)',
-                  zIndex: 40,
-                  backgroundColor: 'rgba(0, 0, 0, 0.6)',
-                  backdropFilter: 'blur(8px)',
-                  WebkitBackdropFilter: 'blur(8px)',
-                  border: 'none',
-                  outline: 'none',
-                  boxShadow: '0 4px 16px rgba(0, 0, 0, 0.45)',
-                  borderRadius: 6,
-                  padding: '2px 7px',
-                  whiteSpace: 'nowrap',
-                  pointerEvents: 'none',
-                  textAlign: 'center',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: 9.5,
-                    fontWeight: 700,
-                    color: '#ffffff',
-                    lineHeight: '12px',
-                  }}
-                >
-                  {getCategoryCountLabel(activeSlice.id, activeSlice.count)}
-                </div>
-                <div
-                  style={{
-                    fontSize: 8.5,
-                    fontWeight: 500,
-                    color: 'rgba(255, 255, 255, 0.85)',
-                    lineHeight: '11px',
-                  }}
-                >
-                  {formatBytes(activeSlice.size)} · {activeSlice.percent}%
-                </div>
-
-                {activeSlice.tipPlacement === 'right' && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      left: -5,
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      width: 0,
-                      height: 0,
-                      borderTop: '4px solid transparent',
-                      borderBottom: '4px solid transparent',
-                      borderRight: '5px solid rgba(0, 0, 0, 0.6)',
-                    }}
-                  />
-                )}
-                {activeSlice.tipPlacement === 'left' && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      right: -5,
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      width: 0,
-                      height: 0,
-                      borderTop: '4px solid transparent',
-                      borderBottom: '4px solid transparent',
-                      borderLeft: '5px solid rgba(0, 0, 0, 0.6)',
-                    }}
-                  />
-                )}
-                {activeSlice.tipPlacement === 'bottom' && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      top: -5,
-                      left: '50%',
-                      transform: 'translateX(-50%)',
-                      width: 0,
-                      height: 0,
-                      borderLeft: '4px solid transparent',
-                      borderRight: '4px solid transparent',
-                      borderBottom: '5px solid rgba(0, 0, 0, 0.6)',
-                    }}
-                  />
-                )}
-                {activeSlice.tipPlacement === 'top' && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      bottom: -5,
-                      left: '50%',
-                      transform: 'translateX(-50%)',
-                      width: 0,
-                      height: 0,
-                      borderLeft: '4px solid transparent',
-                      borderRight: '4px solid transparent',
-                      borderTop: '5px solid rgba(0, 0, 0, 0.6)',
-                    }}
-                  />
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+        <TelegramStorageChart
+          parts={chartParts}
+          totalSize={totalSize}
+          isLoaded={statsLoaded}
+          centerValue={centerDisplay.val}
+          centerUnit={centerDisplay.unit}
+          emptyLabel={t('settings.cache_empty_title')}
+          activePartId={activeSliceId}
+          onSelectPart={setActiveSliceId}
+          getCountLabel={getCategoryCountLabel}
+          formatBytes={formatBytes}
+        />
 
         <div
           style={{
-            marginTop: 14,
+            marginTop: totalSize <= 0 && statsLoaded ? 20 : 12,
             fontSize: 13,
             color: 'var(--text-dim, var(--md-on-surface-var))',
             textAlign: 'center',
@@ -876,8 +688,8 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
         <div
           style={{
             position: 'relative',
-            width: 220,
-            marginTop: 12,
+            width: 196,
+            marginTop: 10,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -890,31 +702,33 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
             }}
             onMouseEnter={() => setShowDiskTooltip(true)}
             onMouseLeave={() => setShowDiskTooltip(false)}
-            aria-label={t('settings.device_space_usage_less_1')}
+            aria-label={diskUsageText}
             style={{
               width: '100%',
-              height: 7,
-              borderRadius: 4,
-              backgroundColor: 'rgba(255, 255, 255, 0.08)',
+              height: 5,
+              borderRadius: 3,
+              backgroundColor: 'var(--surface-container-strong, rgba(128, 128, 128, 0.2))',
               display: 'flex',
               overflow: 'hidden',
               cursor: 'pointer',
-              boxShadow: 'inset 0 1px 2px rgba(0, 0, 0, 0.3)',
             }}
           >
-            <div
-              style={{
-                width: `${diskBreakdown.orbitBarPercent}%`,
-                height: '100%',
-                backgroundColor: '#B08BFF',
-                transition: 'width 0.4s ease',
-              }}
-            />
+            {diskBreakdown.orbitBarPercent > 0 && (
+              <div
+                style={{
+                  width: `${diskBreakdown.orbitBarPercent}%`,
+                  height: '100%',
+                  backgroundColor: 'var(--accent-color, #4EA8FF)',
+                  transition: 'width 0.4s ease',
+                }}
+              />
+            )}
             <div
               style={{
                 width: `${diskBreakdown.otherBarPercent}%`,
                 height: '100%',
-                backgroundColor: 'rgba(255, 255, 255, 0.32)',
+                backgroundColor: 'var(--text-dim, rgba(128, 128, 128, 0.45))',
+                opacity: 0.45,
                 transition: 'width 0.4s ease',
               }}
             />
@@ -931,9 +745,10 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
                   position: 'absolute',
                   bottom: 'calc(100% + 10px)',
                   zIndex: 50,
-                  backgroundColor: '#1b1726',
-                  border: '1px solid rgba(255, 255, 255, 0.12)',
-                  boxShadow: '0 12px 32px rgba(0, 0, 0, 0.75)',
+                  backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.88))',
+                  backdropFilter: 'var(--tg-menu-backdrop-filter, blur(24px))',
+                  WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(24px))',
+                  boxShadow: 'var(--tg-menu-shadow, 0 10px 28px rgba(0, 0, 0, 0.35))',
                   borderRadius: 12,
                   padding: '10px 14px',
                   minWidth: 230,
@@ -941,170 +756,48 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
                 }}
               >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 16,
-                    }}
-                  >
-                    <span
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        color: 'var(--text-heading, #fff)',
-                        fontWeight: 500,
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: '50%',
-                          backgroundColor: '#B08BFF',
-                          flexShrink: 0,
-                        }}
-                      />
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-main)', fontWeight: 500 }}>
+                      <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--accent-color, #4EA8FF)', flexShrink: 0 }} />
                       {t('settings.storage_orbit_cache')}
                     </span>
-                    <span style={{ fontWeight: 700, color: 'var(--text-heading, #fff)' }}>
+                    <span style={{ fontWeight: 700, color: 'var(--text-main)' }}>
                       {formatBytes(diskBreakdown.orbitBytes)}
                     </span>
                   </div>
 
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 16,
-                    }}
-                  >
-                    <span
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        color: 'var(--text-dim, rgba(255,255,255,0.7))',
-                        fontWeight: 500,
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: '50%',
-                          backgroundColor: 'rgba(255, 255, 255, 0.35)',
-                          flexShrink: 0,
-                        }}
-                      />
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-dim)', fontWeight: 500 }}>
+                      <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--text-dim)', opacity: 0.55, flexShrink: 0 }} />
                       {t('settings.storage_other_data')}
                     </span>
-                    <span
-                      style={{
-                        fontWeight: 600,
-                        color: 'var(--text-dim, rgba(255,255,255,0.85))',
-                      }}
-                    >
+                    <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>
                       {formatBytes(diskBreakdown.otherDataBytes)}
                     </span>
                   </div>
 
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 16,
-                    }}
-                  >
-                    <span
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        color: 'var(--text-dim, rgba(255,255,255,0.7))',
-                        fontWeight: 500,
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: '50%',
-                          backgroundColor: 'rgba(255, 255, 255, 0.12)',
-                          flexShrink: 0,
-                        }}
-                      />
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-dim)', fontWeight: 500 }}>
+                      <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--surface-container-strong, rgba(128, 128, 128, 0.25))', flexShrink: 0 }} />
                       {t('settings.storage_free')}
                     </span>
-                    <span
-                      style={{
-                        fontWeight: 600,
-                        color: 'var(--text-dim, rgba(255,255,255,0.85))',
-                      }}
-                    >
+                    <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>
                       {formatBytes(diskBreakdown.freeBytes)}
                     </span>
                   </div>
 
-                  <div
-                    style={{
-                      height: 1,
-                      backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                      margin: '2px 0',
-                    }}
-                  />
+                  <div style={{ height: 1, backgroundColor: 'var(--border-color, rgba(128, 128, 128, 0.16))', margin: '2px 0' }} />
 
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 16,
-                    }}
-                  >
-                    <span
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        color: 'var(--text-heading, #fff)',
-                        fontWeight: 600,
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: 2,
-                          backgroundColor: 'rgba(255, 255, 255, 0.8)',
-                          flexShrink: 0,
-                        }}
-                      />
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-main)', fontWeight: 600 }}>
+                      <span style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: 'var(--text-main)', flexShrink: 0 }} />
                       {t('settings.storage_total')}
                     </span>
-                    <span style={{ fontWeight: 700, color: 'var(--text-heading, #fff)' }}>
+                    <span style={{ fontWeight: 700, color: 'var(--text-main)' }}>
                       {formatBytes(diskBreakdown.totalDiskBytes)}
                     </span>
                   </div>
                 </div>
-
-                <div
-                  style={{
-                    position: 'absolute',
-                    bottom: -5,
-                    left: '50%',
-                    transform: 'translateX(-50%) rotate(45deg)',
-                    width: 10,
-                    height: 10,
-                    backgroundColor: '#1b1726',
-                    borderRight: '1px solid rgba(255, 255, 255, 0.12)',
-                    borderBottom: '1px solid rgba(255, 255, 255, 0.12)',
-                  }}
-                />
               </motion.div>
             )}
           </AnimatePresence>
@@ -1129,16 +822,22 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
             <div
               key={cfg.id}
               onClick={() => toggleCategory(cfg.id)}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = 'var(--surface-hover, rgba(128, 128, 128, 0.08))';
+                if (size > 0) setActiveSliceId(cfg.id);
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = 'transparent';
+                setActiveSliceId((prev) => (prev === cfg.id ? null : prev));
+              }}
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                padding: '12px 16px',
+                padding: '11px 16px',
                 cursor: 'pointer',
                 transition: 'background-color 0.15s ease',
               }}
-              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--surface-hover, rgba(255, 255, 255, 0.04))')}
-              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                 <div
@@ -1163,7 +862,7 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
                     {t(cfg.labelKey)}
                   </span>
                   {size > 0 && (
-                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-dim, var(--md-on-surface-var))' }}>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: cfg.color }}>
                       {percent}%
                     </span>
                   )}
@@ -1189,10 +888,10 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
             }
             style={{
               width: '100%',
-              height: 44,
-              borderRadius: 22,
+              height: 42,
+              borderRadius: 12,
               border: 'none',
-              backgroundColor: selectedSize > 0 && !isClearing ? 'var(--accent-color, #7C3AED)' : 'var(--surface-muted, rgba(255, 255, 255, 0.08))',
+              backgroundColor: selectedSize > 0 && !isClearing ? 'var(--accent-color, #7C3AED)' : 'var(--surface-container-strong, rgba(128, 128, 128, 0.14))',
               color: selectedSize > 0 && !isClearing ? 'var(--accent-on-color, #ffffff)' : 'var(--text-dim)',
               opacity: selectedSize > 0 && !isClearing ? 1 : 0.65,
               fontSize: 14,
@@ -1233,7 +932,9 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
                 {folderInfo?.path || '...'}
               </div>
               <div style={{ fontSize: 11.5, color: folderInfo?.exists ? 'var(--text-dim, var(--md-on-surface-var))' : '#f59e0b', marginTop: 2 }}>
-                {folderInfo?.exists ? (folderInfo.isDefault ? t('settings.reset_folder_default') : 'Custom') : t('settings.media_folder_not_created')}
+                {folderInfo?.exists
+                  ? (folderInfo.isDefault ? t('settings.reset_folder_default') : t('settings.custom_folder'))
+                  : t('settings.media_folder_not_created')}
               </div>
             </div>
           </div>
@@ -1339,31 +1040,15 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    padding: '12px 16px',
-                    borderBottom: 'none',
+                    padding: '11px 16px',
+                    transition: 'background-color 0.15s ease',
                   }}
+                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--surface-hover, rgba(128, 128, 128, 0.06))')}
+                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: 1 }}>
-                    <div style={{ width: 38, height: 38, borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}>
-                      {item.avatarUrl ? (
-                        <Avatar src={item.avatarUrl} alt={item.chatName} style={{ width: 38, height: 38 }} />
-                      ) : (
-                        <div
-                          style={{
-                            width: 38,
-                            height: 38,
-                            backgroundColor: 'var(--accent-glow-light, rgba(88, 101, 242, 0.25))',
-                            color: 'var(--accent-text, var(--accent-color, #ffffff))',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: 15,
-                            fontWeight: 600,
-                          }}
-                        >
-                          {item.chatName.charAt(0).toUpperCase()}
-                        </div>
-                      )}
+                    <div style={{ width: 40, height: 40, borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}>
+                      {renderChatRowAvatar(item)}
                     </div>
 
                     <div style={{ minWidth: 0, flex: 1 }}>
@@ -1371,7 +1056,7 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
                         {item.chatName}
                       </div>
                       <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>
-                        {t('settings.files_count_short', { count: item.count })}
+                        {formatFilesCount(item.count)}
                       </div>
                     </div>
                   </div>
@@ -1382,8 +1067,8 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
                     </span>
                     <button
                       type="button"
-                      onClick={() => handleClearChatCache(item.chatId)}
-                      disabled={clearingChatId === item.chatId}
+                      onClick={() => handleClearChatCache(item)}
+                      disabled={clearingChatId === item.chatId || isClearing}
                       aria-label={t('settings.clear_chat_cache')}
                       style={{
                         padding: 6,
@@ -1422,16 +1107,19 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    padding: '12px 16px',
+                    padding: '11px 16px',
+                    transition: 'background-color 0.15s ease',
                   }}
+                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--surface-hover, rgba(128, 128, 128, 0.06))')}
+                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: 1 }}>
                     <div
                       style={{
-                        width: 38,
-                        height: 38,
+                        width: 40,
+                        height: 40,
                         borderRadius: '50%',
-                        backgroundColor: 'var(--surface-muted, rgba(255, 255, 255, 0.08))',
+                        backgroundColor: 'var(--surface-container-strong, rgba(128, 128, 128, 0.16))',
                         color: MD3.onSurfaceVar,
                         display: 'flex',
                         alignItems: 'center',
@@ -1447,7 +1135,7 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
                         {t('settings.other_chats_media')}
                       </div>
                       <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>
-                        {t('settings.files_count_short', { count: orphanStats.count })}
+                        {formatFilesCount(orphanStats.count)}
                       </div>
                     </div>
                   </div>
@@ -1459,7 +1147,7 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
                     <button
                       type="button"
                       onClick={handleClearOrphanCache}
-                      disabled={clearingChatId === 'orphan'}
+                      disabled={clearingChatId === 'orphan' || isClearing}
                       aria-label={t('settings.clear_chat_cache')}
                       style={{
                         padding: 6,
@@ -1471,6 +1159,15 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
+                        transition: 'color 0.15s ease, background-color 0.15s ease',
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.color = MD3.error;
+                        e.currentTarget.style.backgroundColor = 'var(--md-error-cont, rgba(255, 89, 90, 0.1))';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.color = MD3.onSurfaceVar;
+                        e.currentTarget.style.backgroundColor = 'transparent';
                       }}
                     >
                       {clearingChatId === 'orphan' ? (
@@ -1561,7 +1258,7 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
 
             {autoLoadMedia && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 14, paddingBottom: 12 }}>
-                <div style={{ padding: '10px 14px', borderRadius: 12, backgroundColor: 'var(--surface-container-soft, rgba(255, 255, 255, 0.03))', border: '1px solid var(--border-color, rgba(255, 255, 255, 0.05))' }}>
+                <div style={{ padding: '10px 14px', borderRadius: 12, backgroundColor: 'var(--surface-container-soft, rgba(128, 128, 128, 0.05))', border: '1px solid var(--border-color, rgba(128, 128, 128, 0.1))' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span style={{ fontSize: 13, fontWeight: 500, color: MD3.onSurface }}>{t('settings.auto_load_photos')}</span>
                     <M3Switch checked={autoLoadPhotos} onChange={() => setAutoLoadPhotos(!autoLoadPhotos)} />
@@ -1581,7 +1278,7 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
                   )}
                 </div>
 
-                <div style={{ padding: '10px 14px', borderRadius: 12, backgroundColor: 'var(--surface-container-soft, rgba(255, 255, 255, 0.03))', border: '1px solid var(--border-color, rgba(255, 255, 255, 0.05))' }}>
+                <div style={{ padding: '10px 14px', borderRadius: 12, backgroundColor: 'var(--surface-container-soft, rgba(128, 128, 128, 0.05))', border: '1px solid var(--border-color, rgba(128, 128, 128, 0.1))' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span style={{ fontSize: 13, fontWeight: 500, color: MD3.onSurface }}>{t('settings.auto_load_videos')}</span>
                     <M3Switch checked={autoLoadVideos} onChange={() => setAutoLoadVideos(!autoLoadVideos)} />
@@ -1601,7 +1298,7 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
                   )}
                 </div>
 
-                <div style={{ padding: '10px 14px', borderRadius: 12, backgroundColor: 'var(--surface-container-soft, rgba(255, 255, 255, 0.03))', border: '1px solid var(--border-color, rgba(255, 255, 255, 0.05))' }}>
+                <div style={{ padding: '10px 14px', borderRadius: 12, backgroundColor: 'var(--surface-container-soft, rgba(128, 128, 128, 0.05))', border: '1px solid var(--border-color, rgba(128, 128, 128, 0.1))' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span style={{ fontSize: 13, fontWeight: 500, color: MD3.onSurface }}>{t('settings.auto_load_audio')}</span>
                     <M3Switch checked={autoLoadAudio} onChange={() => setAutoLoadAudio(!autoLoadAudio)} />
@@ -1621,7 +1318,7 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
                   )}
                 </div>
 
-                <div style={{ padding: '10px 14px', borderRadius: 12, backgroundColor: 'var(--surface-container-soft, rgba(255, 255, 255, 0.03))', border: '1px solid var(--border-color, rgba(255, 255, 255, 0.05))' }}>
+                <div style={{ padding: '10px 14px', borderRadius: 12, backgroundColor: 'var(--surface-container-soft, rgba(128, 128, 128, 0.05))', border: '1px solid var(--border-color, rgba(128, 128, 128, 0.1))' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span style={{ fontSize: 13, fontWeight: 500, color: MD3.onSurface }}>{t('settings.auto_load_files')}</span>
                     <M3Switch checked={autoLoadFiles} onChange={() => setAutoLoadFiles(!autoLoadFiles)} />
@@ -1661,14 +1358,15 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
               bottom: 24,
               left: '50%',
               transform: 'translateX(-50%)',
-              backgroundColor: 'var(--surface-container-strong, #232428)',
-              border: '1px solid var(--border-color, rgba(255, 255, 255, 0.12))',
+              backgroundColor: 'var(--tg-menu-bg, rgba(35, 36, 40, 0.9))',
+              backdropFilter: 'var(--tg-menu-backdrop-filter, blur(24px))',
+              WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(24px))',
               color: 'var(--text-main, #ffffff)',
               padding: '10px 20px',
               borderRadius: 20,
               fontSize: 13,
               fontWeight: 500,
-              boxShadow: '0 8px 24px rgba(0,0,0,0.4)',
+              boxShadow: 'var(--tg-menu-shadow, 0 8px 24px rgba(0, 0, 0, 0.4))',
               zIndex: 9999,
             }}
           >

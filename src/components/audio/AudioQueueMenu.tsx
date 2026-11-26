@@ -24,7 +24,7 @@ interface AudioItemProps {
 const AudioItem: React.FC<AudioItemProps> = ({ msg, isCurrent, isPlayingTrack, sharedSecret, isVoiceSection, onTrackClick }) => {
   const { t } = useTranslation();
   const effectiveSecret = msg.mediaKey || sharedSecret;
-  const { blobUrl } = useDecryptedMedia(msg.mediaUrl, effectiveSecret, msg.mediaName);
+  const { blobUrl } = useDecryptedMedia(msg.mediaUrl, effectiveSecret, msg.mediaName, msg.mime, msg.chatId, msg.id);
 
   const globalStoreDuration = useAudioStore((s) => (isCurrent ? s.duration : 0));
   const currentTime = useAudioStore((s) => s.currentTime);

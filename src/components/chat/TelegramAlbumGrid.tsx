@@ -110,7 +110,7 @@ const AlbumTile = memo(({
     effectiveSecret,
     item.name,
     item.mime,
-    (msg as any).chatId || (msg as any).chat_id,
+    chatId || (msg as any).chatId || (msg as any).chat_id,
     msg.id,
     autoLoad
   );

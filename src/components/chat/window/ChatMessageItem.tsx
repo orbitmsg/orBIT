@@ -353,6 +353,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
           items={mediaItems}
           sharedSecret={sharedSecret || undefined}
           msg={m}
+          chatId={activeChatId || undefined}
           timeNode={timeBadge(m, isMessagePinned(m))}
           isOwn={mIsOwn}
           onCancelUpload={m.uploading ? () => {
@@ -398,6 +399,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
           senderId,
           isOwn: mIsOwn,
           time: m.time,
+          chatId: activeChatId || undefined,
           messageId: m.id,
           thumbnail: (item as any).preview || item.thumbnail || (m as any).preview || item.blurPreview || m.blurPreview,
           blurPreview: item.blurPreview || m.blurPreview,

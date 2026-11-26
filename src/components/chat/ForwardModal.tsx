@@ -30,6 +30,40 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const topPeersRef = useRef<HTMLDivElement>(null);
+  const topPeersDragRef = useRef({ active: false, moved: false, startX: 0, startScrollLeft: 0 });
+  const [isDraggingTopPeers, setIsDraggingTopPeers] = useState(false);
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      const drag = topPeersDragRef.current;
+      const el = topPeersRef.current;
+      if (!drag.active || !el) return;
+      const dx = e.clientX - drag.startX;
+      if (!drag.moved && Math.abs(dx) > 4) {
+        drag.moved = true;
+        setIsDraggingTopPeers(true);
+      }
+      if (drag.moved) {
+        el.scrollLeft = drag.startScrollLeft - dx;
+      }
+    };
+    const handleMouseUp = () => {
+      if (!topPeersDragRef.current.active) return;
+      topPeersDragRef.current.active = false;
+      setIsDraggingTopPeers(false);
+      if (topPeersDragRef.current.moved) {
+        setTimeout(() => {
+          topPeersDragRef.current.moved = false;
+        }, 0);
+      }
+    };
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, []);
 
   const chats = useChatStore((s) => s.chats);
   const pinnedChatIds = useChatStore((s) => s.pinnedChatIds);
@@ -465,9 +499,21 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                     >
                       <div
                         ref={topPeersRef}
+                        onMouseDown={(e) => {
+                          if (e.button !== 0 || !topPeersRef.current) return;
+                          topPeersDragRef.current = {
+                            active: true,
+                            moved: false,
+                            startX: e.clientX,
+                            startScrollLeft: topPeersRef.current.scrollLeft,
+                          };
+                        }}
                         onWheel={(e) => {
-                          if (topPeersRef.current && Math.abs(e.deltaY) > 0) {
-                            topPeersRef.current.scrollLeft += e.deltaY;
+                          if (topPeersRef.current) {
+                            const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+                            if (delta !== 0) {
+                              topPeersRef.current.scrollLeft += delta;
+                            }
                           }
                         }}
                         className="weba-picker-top-scroll"
@@ -478,6 +524,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                           gap: '0.125rem',
                           padding: '0.375rem',
                           whiteSpace: 'nowrap',
+                          cursor: isDraggingTopPeers ? 'grabbing' : 'grab',
                         }}
                       >
                         {topPeers.map((peer) => {
@@ -488,11 +535,17 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                             <button
                               key={`top-${peer.id}`}
                               type="button"
-                              onClick={() => handleToggleSelection(peer.id)}
-                              onDoubleClick={() => onForward([peer.id])}
+                              onClick={() => {
+                                if (topPeersDragRef.current.moved) return;
+                                handleToggleSelection(peer.id);
+                              }}
+                              onDoubleClick={() => {
+                                if (topPeersDragRef.current.moved) return;
+                                onForward([peer.id]);
+                              }}
                               aria-label={peer.name}
                               style={{
-                                cursor: 'pointer',
+                                cursor: isDraggingTopPeers ? 'grabbing' : 'pointer',
                                 display: 'flex',
                                 flexDirection: 'column',
                                 alignItems: 'center',
@@ -655,13 +708,15 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                   overflowX: 'hidden',
                   overflowY: 'auto',
                   marginTop: '0.75rem',
-                  marginBottom: '4.5rem',
-                  padding: '0.375rem 0.5rem',
-                  borderRadius: '1.25rem 1.25rem 0 0',
+                  marginBottom: '1rem',
+                  padding: '0.375rem 0.5rem 4.25rem',
+                  borderRadius: '1.25rem',
                   backgroundColor: 'rgba(255, 255, 255, 0.04)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '2px',
+                  maskImage: 'linear-gradient(to bottom, #000 0%, #000 calc(100% - 5.25rem), rgba(0, 0, 0, 0.45) calc(100% - 3rem), transparent calc(100% - 0.5rem))',
+                  WebkitMaskImage: 'linear-gradient(to bottom, #000 0%, #000 calc(100% - 5.25rem), rgba(0, 0, 0, 0.45) calc(100% - 3rem), transparent calc(100% - 0.5rem))',
                 }}
               >
                 {filteredChats.length === 0 ? (
@@ -800,12 +855,15 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
               style={{
                 position: 'absolute',
                 zIndex: 3,
-                right: '1rem',
-                bottom: '1rem',
-                left: '1rem',
-                paddingTop: '1rem',
+                right: 0,
+                bottom: 0,
+                left: 0,
+                padding: '2.25rem 1rem 1rem',
+                background: 'linear-gradient(to top, rgba(12, 12, 16, 0.88) 0%, rgba(12, 12, 16, 0.55) 58%, transparent 100%)',
+                pointerEvents: 'none',
               }}
             >
+              <div style={{ pointerEvents: 'auto' }}>
               {!showComposer ? (
                 <button
                   type="button"
@@ -895,6 +953,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                   </div>
                 </div>
               )}
+              </div>
             </div>
           </motion.div>
         </motion.div>

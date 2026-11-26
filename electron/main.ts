@@ -2042,6 +2042,25 @@ ipcMain.handle('orbita:readClipboardImage', async () => {
   return null;
 });
 
+ipcMain.handle('orbita:readClipboardText', async () => {
+  try {
+    return clipboard.readText() || '';
+  } catch (err) {
+    console.error('Failed to read clipboard text:', err);
+    return '';
+  }
+});
+
+ipcMain.handle('orbita:writeClipboardText', async (_event, text: string) => {
+  try {
+    clipboard.writeText(typeof text === 'string' ? text : String(text ?? ''));
+    return true;
+  } catch (err) {
+    console.error('Failed to write clipboard text:', err);
+    return false;
+  }
+});
+
 ipcMain.handle('orbita:deleteTempFile', async (_event, filePath: string) => {
   try {
     if (!filePath || typeof filePath !== 'string') return;
@@ -5266,7 +5285,7 @@ app.whenReady().then(async () => {
     if (!isTrustedWebContents(webContents)) {
       return callback(false);
     }
-    if (['media', 'notifications', 'fullscreen'].includes(permission)) {
+    if (['media', 'notifications', 'fullscreen', 'clipboard-read', 'clipboard-sanitized-write'].includes(permission)) {
       return callback(true);
     }
     callback(false);
@@ -5275,7 +5294,7 @@ app.whenReady().then(async () => {
     if (!isTrustedWebContents(webContents)) {
       return false;
     }
-    if (['media', 'notifications', 'fullscreen'].includes(permission)) {
+    if (['media', 'notifications', 'fullscreen', 'clipboard-read', 'clipboard-sanitized-write'].includes(permission)) {
       return true;
     }
     return false;

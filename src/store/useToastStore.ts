@@ -1,12 +1,16 @@
 import { create } from 'zustand';
 
+export type ToastType = 'copy' | 'developer' | 'image' | 'text';
+
+const DEFAULT_TOAST_DURATION_MS = 1500;
+
 interface ToastState {
   isOpen: boolean;
   message: string;
-  type?: 'developer' | 'image' | 'text';
+  type: ToastType;
   devNickname?: string;
   toastId: number;
-  showToast: (message: string, type?: 'developer' | 'image' | 'text', devNickname?: string) => void;
+  showToast: (message: string, type?: ToastType, devNickname?: string, durationMs?: number) => void;
   showDevToast: (nickname?: string) => void;
   hideToast: () => void;
 }
@@ -20,7 +24,12 @@ export const useToastStore = create<ToastState>((set) => ({
   devNickname: undefined,
   toastId: 0,
 
-  showToast: (message: string, type: 'developer' | 'image' | 'text' = 'text', devNickname?: string) => {
+  showToast: (
+    message: string,
+    type: ToastType = 'text',
+    devNickname?: string,
+    durationMs: number = DEFAULT_TOAST_DURATION_MS
+  ) => {
     if (toastTimer) {
       clearTimeout(toastTimer);
       toastTimer = null;
@@ -36,7 +45,7 @@ export const useToastStore = create<ToastState>((set) => ({
     toastTimer = setTimeout(() => {
       set({ isOpen: false });
       toastTimer = null;
-    }, 2000);
+    }, Math.max(400, durationMs));
   },
 
   showDevToast: (nickname?: string) => {
@@ -55,7 +64,7 @@ export const useToastStore = create<ToastState>((set) => ({
     toastTimer = setTimeout(() => {
       set({ isOpen: false });
       toastTimer = null;
-    }, 2000);
+    }, DEFAULT_TOAST_DURATION_MS);
   },
 
   hideToast: () => {

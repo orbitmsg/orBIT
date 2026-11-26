@@ -229,10 +229,8 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
 
               return (
                 <div
-                  className="flex items-center mb-1 select-none message-sender-name"
+                  className="flex items-center mb-1"
                   style={{
-                    userSelect: 'none',
-                    WebkitUserSelect: 'none',
                     width: 'fit-content',
                     maxWidth: '100%',
                   }}
@@ -240,15 +238,16 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                   <span
                     onClick={(e) => {
                       e.stopPropagation();
+                      if (window.getSelection()?.toString()?.trim()) return;
                       onSenderClick?.((msg as any).senderCode || (sMember as any)?.userCode || (sMember as any)?.user_code || msg.senderId, sDisplayName);
                     }}
-                    className="font-semibold select-none message-sender-name hover:underline cursor-pointer"
+                    className="font-semibold select-text cursor-text hover:underline"
                     style={{
                       color: 'var(--accent-text, var(--accent-color, #7C3AED))',
                       fontSize: '12.5px',
                       lineHeight: '1.2',
-                      userSelect: 'none',
-                      WebkitUserSelect: 'none',
+                      userSelect: 'text',
+                      WebkitUserSelect: 'text',
                       whiteSpace: 'nowrap',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
@@ -290,18 +289,19 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
             })()}
 
             {msg.forwardedFrom && (
-              <div className="mb-1 select-none">
+              <div className="mb-1">
                 <ForwardedMessageBlock forwarded={msg.forwardedFrom} isOwn={isOwn} themeColor={themeColor} />
               </div>
             )}
 
             {parsed.quotes.length > 0 && (
-              <div className="flex flex-col min-w-0 mb-1 select-none" style={{ gap: '4px', userSelect: 'none', WebkitUserSelect: 'none' }}>
+              <div className="flex flex-col min-w-0 mb-1" style={{ gap: '4px' }}>
                 {parsed.quotes.map((q, depth) => (
                   <div
                     key={`${depth}-${q.time}`}
                     onClick={(e) => {
                       e.stopPropagation();
+                      if (window.getSelection()?.toString()?.trim()) return;
                       onQuoteClick?.(q);
                     }}
                     className="flex w-full items-start gap-2 cursor-pointer hover:opacity-85 transition-opacity"
@@ -314,36 +314,42 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                   >
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1">
-                        {isChannel && <ChannelMegaphoneIcon size={12} className="flex-shrink-0" />}
+                        {isChannel && <ChannelMegaphoneIcon size={12} className="flex-shrink-0 select-none" />}
                         <p
-                          className="truncate font-semibold"
+                          className="truncate font-semibold select-text cursor-text"
                           style={{
                             color: isOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--accent-text, var(--accent-color))',
                             fontSize: '12.5px',
                             lineHeight: '1.2',
+                            userSelect: 'text',
+                            WebkitUserSelect: 'text',
                           }}
                         >
                           {isScreenshotMaskActive ? maskPersonName(q.sender, t('settings.masked_user', 'Пользователь')) : q.sender}
                         </p>
                         {!isScreenshotMaskActive && (
-                          <DeveloperBadge
-                            userId={
-                              (q as any).senderId ||
-                              (q.sender && q.sender.length === 36 ? q.sender : undefined) ||
-                              (q.sender === activeChat?.name ? (activeChat?.peerCode || activeChat?.id) : undefined) ||
-                              (q.sender === myNickname || q.sender === currentUserId ? myCode : (activeChat?.peerCode || myCode))
-                            }
-                            size={18}
-                          />
+                          <span className="select-none inline-flex items-center">
+                            <DeveloperBadge
+                              userId={
+                                (q as any).senderId ||
+                                (q.sender && q.sender.length === 36 ? q.sender : undefined) ||
+                                (q.sender === activeChat?.name ? (activeChat?.peerCode || activeChat?.id) : undefined) ||
+                                (q.sender === myNickname || q.sender === currentUserId ? myCode : (activeChat?.peerCode || myCode))
+                              }
+                              size={18}
+                            />
+                          </span>
                         )}
                       </div>
                       <p
-                        className="truncate"
+                        className="truncate select-text cursor-text"
                         style={{
                           color: isOwn ? 'color-mix(in srgb, var(--bubble-own-text, #ffffff) 90%, transparent)' : 'var(--chat-bubble-incoming-text, var(--text-main))',
                           fontSize: '13px',
                           lineHeight: '1.35',
                           marginTop: '2px',
+                          userSelect: 'text',
+                          WebkitUserSelect: 'text',
                         }}
                       >
                         <SafeMarkdownText
@@ -459,11 +465,12 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                 <div
                   onClick={(e) => {
                     e.stopPropagation();
+                    if (window.getSelection()?.toString()?.trim()) return;
                     if (onLinkClick && msg.linkPreview?.url) {
                       onLinkClick(msg.linkPreview.url);
                     }
                   }}
-                  className="flex flex-col w-full min-w-0 mt-2 cursor-pointer hover:opacity-90 transition-opacity select-none"
+                  className="flex flex-col w-full min-w-0 mt-2 cursor-pointer hover:opacity-90 transition-opacity"
                   style={{
                     padding: '8px 12px',
                     backgroundColor: isOwn ? 'color-mix(in srgb, var(--bubble-own-text, #ffffff) 12%, transparent)' : 'color-mix(in srgb, var(--accent-color) 10%, var(--surface-container-soft, transparent))',
@@ -473,7 +480,7 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                 >
                   {msg.linkPreview!.siteName && (
                     <span
-                      className="font-bold text-[12.5px] mb-0.5 truncate"
+                      className="font-bold text-[12.5px] mb-0.5 truncate select-text cursor-text"
                       style={{ color: isOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--accent-text, var(--accent-color))' }}
                     >
                       {msg.linkPreview!.siteName}
@@ -483,7 +490,7 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                     (!msg.linkPreview!.siteName ||
                       msg.linkPreview!.title.trim().toLowerCase() !== msg.linkPreview!.siteName.trim().toLowerCase()) && (
                     <span
-                      className="font-bold text-[13.5px] leading-snug mb-1 line-clamp-2"
+                      className="font-bold text-[13.5px] leading-snug mb-1 line-clamp-2 select-text cursor-text"
                       style={{ color: isOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--chat-bubble-incoming-text, var(--text-main))' }}
                     >
                       {msg.linkPreview!.title}
@@ -491,7 +498,7 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                   )}
                   {msg.linkPreview!.description && (
                     <span
-                      className="text-[12.5px] leading-normal mb-1.5 opacity-90 line-clamp-4"
+                      className="text-[12.5px] leading-normal mb-1.5 opacity-90 line-clamp-4 select-text cursor-text"
                       style={{ color: isOwn ? 'color-mix(in srgb, var(--bubble-own-text, #ffffff) 85%, transparent)' : 'var(--text-dim)' }}
                     >
                       {msg.linkPreview!.description}

@@ -34,8 +34,9 @@ import { EnergySettingsScreen } from '../settings/EnergySettingsScreen';
 import { useConnectionStore } from '../../store/useConnectionStore';
 import { useCallStore } from '../../store/useCallStore';
 import { useDevicePermissionStore } from '../../store/useDevicePermissionStore';
+import { useToastStore } from '../../store/useToastStore';
+import { writeClipboardTextSafe } from '../../utils/clipboardToast';
 
-import { LinkCopiedToast } from '../common/LinkCopiedToast';
 import { QrCodeView } from './QrCodeView';
 
 import { EmojiAvatarModal } from '../settings/EmojiAvatarModal';
@@ -595,30 +596,25 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     setTimeout(() => setDevToastOpen(false), 3000);
   }, []);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [copyToastOpen, setCopyToastOpen] = useState(false);
 
   const handleCopyCode = async () => {
     const textToCopy = myCode || userId;
     if (!textToCopy) return;
-    try {
-      await navigator.clipboard.writeText(textToCopy);
-      setCopyToastOpen(true);
-      setTimeout(() => setCopyToastOpen(false), 2000);
-    } catch (err) {
-      console.error('Failed to copy code:', err);
-    }
+    await writeClipboardTextSafe(textToCopy);
+    useToastStore.getState().showToast(
+      t('common.id_copied', 'ID аккаунта скопирован в буфер обмена.'),
+      'copy'
+    );
   };
 
   const handleCopyUsername = useCallback(async () => {
     if (!username) return;
-    try {
-      await navigator.clipboard.writeText(`@${username}`);
-      setCopyToastOpen(true);
-      setTimeout(() => setCopyToastOpen(false), 2000);
-    } catch (err) {
-      console.error('Failed to copy username:', err);
-    }
-  }, [username]);
+    await writeClipboardTextSafe(`@${username}`);
+    useToastStore.getState().showToast(
+      t('common.username_copied', 'Имя пользователя скопировано в буфер обмена.'),
+      'copy'
+    );
+  }, [username, t]);
 
   const handleCacheSizeLimitChange = async (value: number) => {
     setCacheSizeLimit(value);
@@ -1351,7 +1347,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </div>
 
           <DeveloperToast isOpen={devToastOpen} nickname={nickname || 'User'} />
-          <LinkCopiedToast isOpen={copyToastOpen} />
         </div>
 
         <NameEditModal open={nameEditOpen} onClose={() => setNameEditOpen(false)} currentNickname={nickname || ''} onSave={handleNameSave} />
@@ -1674,7 +1669,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </div>
 
             <DeveloperToast isOpen={devToastOpen} nickname={nickname || 'User'} />
-            <LinkCopiedToast isOpen={copyToastOpen} />
           </div>
         </motion.div>
       </motion.div>

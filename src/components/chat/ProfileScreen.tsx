@@ -46,6 +46,8 @@ import { resolveProfileId } from './profile/resolveProfileId';
 import { isVideoAvatarUrl } from '../../utils/staticImageValidation';
 import { ProfileMusicBar } from '../profile/ProfileMusicBar';
 import { maskChatTitle } from '../../utils/screenshotMask';
+import { useToastStore } from '../../store/useToastStore';
+import { writeClipboardTextSafe } from '../../utils/clipboardToast';
 
 type ProfileMediaCapsuleTab = 'media' | 'files' | 'links' | 'audio' | 'gif' | 'voice';
 
@@ -400,11 +402,17 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     };
   }, [chat?.id, chat?.members]);
 
-  const handleCopyChannelKey = useCallback((customId?: string | React.MouseEvent) => {
+  const handleCopyChannelKey = useCallback(async (customId?: string | React.MouseEvent) => {
     const idToCopy = (typeof customId === 'string' && customId) ? customId : chat?.id;
     if (!idToCopy) return;
-    navigator.clipboard.writeText(idToCopy);
-  }, [chat?.id]);
+    await writeClipboardTextSafe(idToCopy);
+    const toastMessage = idToCopy.startsWith('@')
+      ? t('common.username_copied', 'Имя пользователя скопировано в буфер обмена.')
+      : idToCopy.includes('://') || idToCopy.includes('orBIT')
+        ? t('common.link_copied_toast', 'Ссылка скопирована в буфер обмена.')
+        : t('common.id_copied', 'ID аккаунта скопирован в буфер обмена.');
+    useToastStore.getState().showToast(toastMessage, 'copy');
+  }, [chat?.id, t]);
 
   useEffect(() => {
     if (!chat || chat.type !== 'channel') return;

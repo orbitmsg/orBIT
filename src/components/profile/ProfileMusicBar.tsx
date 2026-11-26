@@ -3,6 +3,7 @@ import { Play, Pause, Music, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAudioStore, type Track } from '../../store/useAudioStore';
 import type { ProfileMusic } from '../../store/chat/types';
+import { hasActiveSelection } from '../../utils/clipboardToast';
 
 interface ProfileMusicBarProps {
   music?: ProfileMusic | null;
@@ -47,6 +48,7 @@ export const ProfileMusicBar: React.FC<ProfileMusicBarProps> = ({
 
   const handleTogglePlay = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (hasActiveSelection()) return;
     if (!music?.url) return;
     if (isThisPlaying) {
       pause();
@@ -145,7 +147,6 @@ export const ProfileMusicBar: React.FC<ProfileMusicBarProps> = ({
           padding: '4px 10px 4px 6px',
           cursor: 'pointer',
           boxSizing: 'border-box',
-          userSelect: 'none',
         }}
       >
         <div
@@ -159,6 +160,7 @@ export const ProfileMusicBar: React.FC<ProfileMusicBarProps> = ({
             alignItems: 'center',
             justifyContent: 'center',
             flexShrink: 0,
+            userSelect: 'none',
           }}
         >
           {isThisPlaying ? (
@@ -169,9 +171,14 @@ export const ProfileMusicBar: React.FC<ProfileMusicBarProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 min-w-0 flex-1">
-          <Music size={13} className="shrink-0 opacity-70" style={{ color: 'var(--accent-text, var(--accent-color))' }} />
+          <Music size={13} className="shrink-0 opacity-70 select-none" style={{ color: 'var(--accent-text, var(--accent-color))' }} />
           <span
-            className="truncate text-[13px] font-medium"
+            className="truncate text-[13px] font-medium select-text cursor-text"
+            onClick={(e) => {
+              if (hasActiveSelection()) {
+                e.stopPropagation();
+              }
+            }}
             style={{ color: 'var(--text-main, #ffffff)' }}
           >
             {displayTitle}
@@ -180,7 +187,7 @@ export const ProfileMusicBar: React.FC<ProfileMusicBarProps> = ({
 
         {durStr && (
           <span
-            className="text-[11.5px] tabular-nums shrink-0"
+            className="text-[11.5px] tabular-nums shrink-0 select-none"
             style={{ color: 'var(--text-dim, #8e8e93)' }}
           >
             {durStr}

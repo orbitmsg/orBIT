@@ -946,12 +946,22 @@ export const MessageInput = memo<MessageInputProps>(({
     if (!range || range.collapsed) return;
     const selectedText = range.toString();
     if (!selectedText) return;
-    try {
-      await navigator.clipboard.writeText(selectedText);
-    } catch {
+    let copied = false;
+    if (window.orbita?.writeClipboardText) {
       try {
-        document.execCommand('copy');
-      } catch {}
+        copied = await window.orbita.writeClipboardText(selectedText);
+      } catch {
+        copied = false;
+      }
+    }
+    if (!copied) {
+      try {
+        await navigator.clipboard.writeText(selectedText);
+      } catch {
+        try {
+          document.execCommand('copy');
+        } catch {}
+      }
     }
   }, [restoreEditorRange]);
 
@@ -961,12 +971,22 @@ export const MessageInput = memo<MessageInputProps>(({
     const selectedText = range.toString();
     if (!selectedText) return;
     pushHistorySnapshot(true);
-    try {
-      await navigator.clipboard.writeText(selectedText);
-    } catch {
+    let copied = false;
+    if (window.orbita?.writeClipboardText) {
       try {
-        document.execCommand('copy');
-      } catch {}
+        copied = await window.orbita.writeClipboardText(selectedText);
+      } catch {
+        copied = false;
+      }
+    }
+    if (!copied) {
+      try {
+        await navigator.clipboard.writeText(selectedText);
+      } catch {
+        try {
+          document.execCommand('copy');
+        } catch {}
+      }
     }
     range.deleteContents();
     const sel = window.getSelection();
@@ -982,14 +1002,31 @@ export const MessageInput = memo<MessageInputProps>(({
 
   const handleContextPaste = useCallback(async () => {
     let clipText = '';
-    try {
-      clipText = await navigator.clipboard.readText();
-    } catch {
-      clipText = '';
+    if (window.orbita?.readClipboardText) {
+      try {
+        clipText = await window.orbita.readClipboardText();
+      } catch {
+        clipText = '';
+      }
     }
-    if (!clipText) return;
+    if (!clipText) {
+      try {
+        clipText = await navigator.clipboard.readText();
+      } catch {
+        clipText = '';
+      }
+    }
     const range = restoreEditorRange();
     if (!range) return;
+    if (!clipText) {
+      try {
+        document.execCommand('paste');
+        saveCurrentSelection();
+        syncEditorToState();
+        pushHistorySnapshot(true);
+      } catch {}
+      return;
+    }
     pushHistorySnapshot(true);
     range.deleteContents();
     const frag = document.createDocumentFragment();

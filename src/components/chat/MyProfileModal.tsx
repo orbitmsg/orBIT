@@ -7,7 +7,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { useChatStore } from '../../store/useChatStore';
 import { Avatar, optimizeAvatarUrl } from '../common/Avatar';
 import { DeveloperBadge, DeveloperToast } from '../ui/DeveloperBadge';
-import { LinkCopiedToast } from '../common/LinkCopiedToast';
+import { useToastStore } from '../../store/useToastStore';
+import { hasActiveSelection, triggerCopyMarkerFlash, writeClipboardTextSafe } from '../../utils/clipboardToast';
 import { NicknameEditModal } from './SettingsScreen';
 import { EmojiAvatarModal } from '../settings/EmojiAvatarModal';
 import { AvatarCropperModal } from '../settings/AvatarCropperModal';
@@ -59,7 +60,6 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
   const [isMusicUploading, setIsMusicUploading] = useState(false);
   const myCode = useChatStore((s) => s.myCode);
   const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
-  const [copyToastOpen, setCopyToastOpen] = useState(false);
   const [devToastOpen, setDevToastOpen] = useState(false);
   const [nicknameEditOpen, setNicknameEditOpen] = useState(false);
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
@@ -218,24 +218,26 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
     setTimeout(() => setDevToastOpen(false), 3000);
   }, []);
 
-  const handleCopyLink = useCallback(() => {
-    if (window.getSelection()?.toString()?.trim()) return;
+  const handleCopyLink = useCallback(async () => {
+    if (hasActiveSelection()) return;
     const textToCopy = myCode || userId;
-    if (textToCopy) {
-      navigator.clipboard.writeText(textToCopy);
-    }
-    setCopyToastOpen(true);
-    setTimeout(() => setCopyToastOpen(false), 2000);
-  }, [myCode, userId]);
+    if (!textToCopy) return;
+    await writeClipboardTextSafe(textToCopy);
+    useToastStore.getState().showToast(
+      t('common.id_copied', 'ID аккаунта скопирован в буфер обмена.'),
+      'copy'
+    );
+  }, [myCode, userId, t]);
 
-  const handleCopyUsername = useCallback(() => {
-    if (window.getSelection()?.toString()?.trim()) return;
-    if (username) {
-      navigator.clipboard.writeText(`@${username}`);
-      setCopyToastOpen(true);
-      setTimeout(() => setCopyToastOpen(false), 2000);
-    }
-  }, [username]);
+  const handleCopyUsername = useCallback(async () => {
+    if (hasActiveSelection()) return;
+    if (!username) return;
+    await writeClipboardTextSafe(`@${username}`);
+    useToastStore.getState().showToast(
+      t('common.username_copied', 'Имя пользователя скопировано в буфер обмена.'),
+      'copy'
+    );
+  }, [username, t]);
 
   const handleSaveNickname = useCallback((newNick: string) => {
     setNickname(newNick);
@@ -1021,7 +1023,11 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                             >
                               <span
                                 className="select-text cursor-text"
-                                onClick={handleCopyUsername}
+                                onClick={(e) => {
+                                  if (hasActiveSelection()) return;
+                                  triggerCopyMarkerFlash(e.currentTarget);
+                                  handleCopyUsername();
+                                }}
                                 style={{
                                   fontSize: '14px',
                                   color: 'var(--accent-color, #9b7dd4)',
@@ -1029,17 +1035,12 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                                   fontWeight: 500,
                                   fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
                                   width: 'fit-content',
-                                  borderRadius: '10px',
-                                  padding: '2px 6px',
-                                  margin: '-2px -6px',
-                                  transition: 'background-color 0.15s ease',
+                                  borderRadius: '4px',
                                 }}
-                                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-hover)'; }}
-                                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
                               >
                                 {isScreenshotMaskActive ? '@••••••' : `@${username}`}
                               </span>
-                              <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
+                              <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px', userSelect: 'none' }}>
                                 {t('profile.username_label', 'Имя пользователя')}
                               </div>
                             </div>
@@ -1058,7 +1059,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                               <div className="select-text cursor-text" style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', wordBreak: 'break-word' }}>
                                 {isScreenshotMaskActive ? '••••••••••••' : bio}
                               </div>
-                              <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
+                              <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px', userSelect: 'none' }}>
                                 {t('profile.bio', 'О себе')}
                               </div>
                             </div>
@@ -1078,7 +1079,11 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                               <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                                 <span
                                   className="select-text cursor-text"
-                                  onClick={handleCopyLink}
+                                  onClick={(e) => {
+                                    if (hasActiveSelection()) return;
+                                    triggerCopyMarkerFlash(e.currentTarget);
+                                    handleCopyLink();
+                                  }}
                                   style={{
                                     fontSize: '13px',
                                     fontWeight: 500,
@@ -1087,17 +1092,12 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                                     lineHeight: 1.3,
                                     fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
                                     width: 'fit-content',
-                                    borderRadius: '10px',
-                                    padding: '2px 6px',
-                                    margin: '-2px -6px',
-                                    transition: 'background-color 0.15s ease',
+                                    borderRadius: '4px',
                                   }}
-                                  onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-hover)'; }}
-                                  onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
                                 >
                                   {isScreenshotMaskActive ? '••••••••••••' : myCode || userId}
                                 </span>
-                                <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
+                                <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px', userSelect: 'none' }}>
                                   {t('profile.account_id', 'ID аккаунта')}
                                 </span>
                               </div>
@@ -1165,7 +1165,6 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
             </div>
 
             <DeveloperToast isOpen={devToastOpen} nickname={nickname || 'User'} />
-            <LinkCopiedToast isOpen={copyToastOpen} />
 
             <NicknameEditModal
               open={nicknameEditOpen}

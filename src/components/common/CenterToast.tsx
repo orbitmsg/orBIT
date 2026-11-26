@@ -2,22 +2,30 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { Check } from 'lucide-react';
-import { useToastStore } from '../../store/useToastStore';
+import { useToastStore, type ToastType } from '../../store/useToastStore';
 import { OrbitaBadgeIcon, DEV_BADGE_COLOR } from '../ui/DeveloperBadge';
+import { ToastLottieIcon } from './ToastLottieIcon';
 
-export const CenterToast: React.FC = () => {
-  const { t } = useTranslation();
-  const isOpen = useToastStore((s) => s.isOpen);
-  const message = useToastStore((s) => s.message);
-  const type = useToastStore((s) => s.type);
-  const devNickname = useToastStore((s) => s.devNickname);
-  const toastId = useToastStore((s) => s.toastId);
+const DEFAULT_TOAST_RADIUS = 8;
+const DEFAULT_TOAST_MIN_WIDTH = 160;
+const DEFAULT_TOAST_MAX_WIDTH = 360;
+const DEFAULT_TOAST_FADE_IN_S = 0.2;
+const DEFAULT_TOAST_FADE_OUT_S = 1.0;
+
+export const TelegramToastView: React.FC<{
+  isOpen: boolean;
+  toastKey?: string | number;
+  message: string;
+  type: ToastType;
+  zIndex?: number;
+}> = ({ isOpen, toastKey = 'toast', message, type, zIndex = 999999 }) => {
+  const hasIcon = type === 'copy' || type === 'developer' || type === 'image';
 
   return (
     <AnimatePresence mode="wait">
       {isOpen && (
         <div
-          key={toastId}
+          key={toastKey}
           style={{
             position: 'fixed',
             inset: 0,
@@ -25,35 +33,42 @@ export const CenterToast: React.FC = () => {
             alignItems: 'center',
             justifyContent: 'center',
             pointerEvents: 'none',
-            zIndex: 999999,
+            zIndex,
+            padding: '13px',
           }}
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 6 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.12, ease: 'easeOut' }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: { duration: DEFAULT_TOAST_FADE_IN_S, ease: 'linear' } }}
+            exit={{ opacity: 0, transition: { duration: DEFAULT_TOAST_FADE_OUT_S, ease: 'linear' } }}
             style={{
-              backgroundColor: 'var(--md-surface, var(--surface-container, #242424))',
-              backdropFilter: 'blur(16px)',
-              WebkitBackdropFilter: 'blur(16px)',
-              color: 'var(--text-main, #ffffff)',
-              padding: '8px 18px',
-              borderRadius: '8px',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
+              backgroundColor: 'var(--tg-toast-bg, rgba(0, 0, 0, 0.8))',
+              color: 'var(--tg-toast-fg, #ffffff)',
+              minWidth: `${DEFAULT_TOAST_MIN_WIDTH}px`,
+              maxWidth: `${DEFAULT_TOAST_MAX_WIDTH}px`,
+              paddingTop: '13px',
+              paddingBottom: '12px',
+              paddingRight: '19px',
+              paddingLeft: hasIcon ? '12px' : '19px',
+              borderRadius: `${DEFAULT_TOAST_RADIUS}px`,
+              border: 'none',
               outline: 'none',
               display: 'flex',
               alignItems: 'center',
-              gap: '10px',
-              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.65)',
-              fontSize: '13.5px',
+              gap: hasIcon ? '12px' : '0px',
+              fontSize: '13px',
+              lineHeight: '18px',
               fontWeight: 500,
               pointerEvents: 'none',
               userSelect: 'none',
-              whiteSpace: 'nowrap',
-              maxWidth: '90vw',
+              WebkitUserSelect: 'none',
+              boxSizing: 'border-box',
+              wordBreak: 'break-word',
             }}
           >
+            {type === 'copy' && (
+              <ToastLottieIcon src="./toast_copy.tgs" size={32} loop={false} />
+            )}
             {type === 'developer' && (
               <div
                 style={{
@@ -72,8 +87,8 @@ export const CenterToast: React.FC = () => {
             {type === 'image' && (
               <div
                 style={{
-                  width: 22,
-                  height: 22,
+                  width: 24,
+                  height: 24,
                   borderRadius: '50%',
                   backgroundColor: 'var(--accent-color, #7C3AED)',
                   color: '#ffffff',
@@ -86,14 +101,34 @@ export const CenterToast: React.FC = () => {
                 <Check size={14} strokeWidth={2.5} />
               </div>
             )}
-            <span>
-              {type === 'developer'
-                ? t('common.dev_toast', { nickname: devNickname || 'Пользователь' })
-                : message}
-            </span>
+            <span style={{ flex: '1 1 auto', minWidth: 0 }}>{message}</span>
           </motion.div>
         </div>
       )}
     </AnimatePresence>
+  );
+};
+
+export const CenterToast: React.FC = () => {
+  const { t } = useTranslation();
+  const isOpen = useToastStore((s) => s.isOpen);
+  const message = useToastStore((s) => s.message);
+  const type = useToastStore((s) => s.type);
+  const devNickname = useToastStore((s) => s.devNickname);
+  const toastId = useToastStore((s) => s.toastId);
+
+  const resolvedMessage =
+    type === 'developer'
+      ? t('common.dev_toast', { nickname: devNickname || 'Пользователь' })
+      : message;
+
+  return (
+    <TelegramToastView
+      isOpen={isOpen}
+      toastKey={toastId}
+      message={resolvedMessage}
+      type={type}
+      zIndex={999999}
+    />
   );
 };

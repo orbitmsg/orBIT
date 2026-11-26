@@ -410,7 +410,13 @@ export const ProfileAudioListItem = memo(({ msg, sharedSecret, i18nLang, chatId 
         >
           {trackName}
         </div>
-        <div className="text-xs truncate" style={{ color: 'var(--text-dim, #9ca3af)' }}>
+        <div
+          className="text-xs truncate select-text cursor-text"
+          onClick={(e) => {
+            if (window.getSelection()?.toString()?.trim()) e.stopPropagation();
+          }}
+          style={{ color: 'var(--text-dim, #9ca3af)' }}
+        >
           {artistName ? `${artistName} • ${subText}` : subText}
         </div>
       </div>
@@ -498,6 +504,7 @@ export const ProfileVoiceListItem = memo(({ msg, sharedSecret, i18nLang, chatId 
     : `${dateStr}, ${formatAudioDuration(totalDuration)}`;
 
   const handlePlayClick = () => {
+    if (window.getSelection()?.toString()?.trim()) return;
     if (!blobUrl && !mediaUrl) return;
     if (isPlaying) {
       pause();
@@ -627,10 +634,15 @@ export const ProfileVoiceListItem = memo(({ msg, sharedSecret, i18nLang, chatId 
       )}
 
       <div className="flex-1 min-w-0 flex flex-col justify-center">
-        <span className="truncate text-[13.5px] font-medium text-[var(--text-main)] leading-tight">
+        <span
+          className="truncate text-[13.5px] font-medium text-[var(--text-main)] leading-tight select-text cursor-text"
+          onClick={(e) => {
+            if (window.getSelection()?.toString()?.trim()) e.stopPropagation();
+          }}
+        >
           {isVideoNote ? `${senderName} · ${t('chatWindow.video_note', 'Видеосообщение')}` : senderName}
         </span>
-        <div className="text-[11.5px] text-[var(--text-dim)] flex items-center gap-2 mt-0.5">
+        <div className="text-[11.5px] text-[var(--text-dim)] flex items-center gap-2 mt-0.5 select-none">
           <span>{timeDisplay}</span>
         </div>
       </div>
@@ -660,6 +672,7 @@ export const ProfileLinkListItem = memo(({
   const hasImage = Boolean(preview?.image && !imgError);
 
   const handleLinkClick = (e: React.MouseEvent) => {
+    if (window.getSelection()?.toString()?.trim()) return;
     e.preventDefault();
     e.stopPropagation();
     if (fullUrl) {
@@ -676,7 +689,7 @@ export const ProfileLinkListItem = memo(({
   return (
     <div
       onClick={handleLinkClick}
-      className="group flex items-start gap-3 cursor-pointer transition-colors hover:bg-[var(--surface-container-strong,rgba(255,255,255,0.06))] select-none"
+      className="group flex items-start gap-3 cursor-pointer transition-colors hover:bg-[var(--surface-container-strong,rgba(255,255,255,0.06))]"
       style={{
         contain: 'layout paint',
         padding: '8px 10px',
@@ -687,7 +700,7 @@ export const ProfileLinkListItem = memo(({
       }}
     >
       <div
-        className="w-10 h-10 rounded-xl flex-shrink-0 overflow-hidden flex items-center justify-center font-bold text-base text-white shadow-sm mt-0.5"
+        className="w-10 h-10 rounded-xl flex-shrink-0 overflow-hidden flex items-center justify-center font-bold text-base text-white shadow-sm mt-0.5 select-none"
         style={{
           background: hasImage ? 'transparent' : getAvatarGradient(cleanHost || title),
         }}
@@ -705,17 +718,17 @@ export const ProfileLinkListItem = memo(({
       </div>
 
       <div className="flex-1 min-w-0 flex flex-col justify-center">
-        <h4 className="font-bold text-[13.5px] text-[var(--text-main)] truncate leading-snug">
+        <h4 className="font-bold text-[13.5px] text-[var(--text-main)] truncate leading-snug select-text cursor-text">
           {title}
         </h4>
 
         {cleanDescription ? (
-          <p className="text-[12px] text-[var(--text-dim)] line-clamp-2 leading-relaxed mt-0.5 opacity-85">
+          <p className="text-[12px] text-[var(--text-dim)] line-clamp-2 leading-relaxed mt-0.5 opacity-85 select-text cursor-text">
             {cleanDescription}
           </p>
         ) : null}
 
-        <span className="text-[12px] text-[var(--accent-color)] hover:underline truncate mt-0.5 font-medium block">
+        <span className="text-[12px] text-[var(--accent-color)] hover:underline truncate mt-0.5 font-medium block select-text cursor-text">
           {fullUrl}
         </span>
       </div>

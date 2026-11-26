@@ -89,28 +89,24 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   return (
     <div
       ref={headerRef as any}
-      className="sticky top-0 z-20 w-full select-none pointer-events-none"
+      className="sticky top-0 z-20 w-full pointer-events-none"
       style={{
         backgroundColor: 'transparent',
         overflow: 'visible',
-        userSelect: 'none',
-        WebkitUserSelect: 'none',
         padding: isMobileView ? '8px 10px 0 10px' : '8px 16px 0 16px',
       }}
     >
       <header
-        className="flex justify-center w-full select-none relative z-10"
+        className="flex justify-center w-full relative z-10"
         style={{
           padding: 0,
-          userSelect: 'none',
-          WebkitUserSelect: 'none',
           opacity: isSelectionMode ? 0 : 1,
           pointerEvents: isSelectionMode ? 'none' : 'auto',
           transition: 'opacity 0.14s ease',
         }}
       >
         <div
-          className="flex items-center justify-between w-full select-none"
+          className="flex items-center justify-between w-full"
           style={{
             maxWidth: isMobileView ? '100%' : '720px',
             backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
@@ -129,9 +125,12 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           }}
         >
           <div
-            className="flex items-center gap-2.5 flex-1 min-w-0 select-none"
-            onClick={onProfileClick}
-            style={{ cursor: 'pointer', userSelect: 'none', WebkitUserSelect: 'none' }}
+            className="flex items-center gap-2.5 flex-1 min-w-0"
+            onClick={() => {
+              if (window.getSelection()?.toString()?.trim()) return;
+              onProfileClick();
+            }}
+            style={{ cursor: 'pointer' }}
           >
             {isMobileView && onBack && (
               <button
@@ -165,23 +164,31 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                 />
               )}
             </div>
-            <div className="flex flex-col min-w-0 flex-1 justify-center select-none" style={{ gap: '1px', userSelect: 'none', WebkitUserSelect: 'none' }}>
-              <div className="flex items-center gap-1.5 min-w-0 select-none">
+            <div className="flex flex-col min-w-0 flex-1 justify-center" style={{ gap: '1px' }}>
+              <div className="flex items-center gap-1.5 min-w-0">
                 {activeChat?.type === 'channel' && (
-                  <ChannelMegaphoneIcon size={16} className="flex-shrink-0 text-[var(--accent-text,var(--accent-color))]" style={{ marginRight: 2 }} />
+                  <ChannelMegaphoneIcon size={16} className="flex-shrink-0 text-[var(--accent-text,var(--accent-color))] select-none" style={{ marginRight: 2 }} />
                 )}
                 {activeChat?.type === 'group' && (
                   activeChannelName ? (
                     activeChannelName.toLowerCase().includes('голос') || activeChannelName.toLowerCase().includes('voice') ? (
-                      <Volume2 size={18} className="flex-shrink-0 text-[#80848e]" style={{ marginRight: 2 }} />
+                      <Volume2 size={18} className="flex-shrink-0 text-[#80848e] select-none" style={{ marginRight: 2 }} />
                     ) : (
-                      <Hash size={18} className="flex-shrink-0 text-[#80848e]" style={{ marginRight: 2 }} />
+                      <Hash size={18} className="flex-shrink-0 text-[#80848e] select-none" style={{ marginRight: 2 }} />
                     )
                   ) : (
-                    <GroupUsersIcon size={16} className="flex-shrink-0 text-[var(--accent-text,var(--accent-color))]" style={{ marginRight: 2 }} />
+                    <GroupUsersIcon size={16} className="flex-shrink-0 text-[var(--accent-text,var(--accent-color))] select-none" style={{ marginRight: 2 }} />
                   )
                 )}
-                <h2 className="font-semibold text-[14.5px] truncate select-none m-0" style={{ color: 'var(--text-heading, var(--text-main))', lineHeight: '18px', userSelect: 'none', WebkitUserSelect: 'none' }}>
+                <h2
+                  className="font-semibold text-[14.5px] truncate select-text cursor-text m-0"
+                  onClick={(e) => {
+                    if (window.getSelection()?.toString()?.trim()) {
+                      e.stopPropagation();
+                    }
+                  }}
+                  style={{ color: 'var(--text-heading, var(--text-main))', lineHeight: '18px', userSelect: 'text', WebkitUserSelect: 'text' }}
+                >
                   {activeChatId === 'notes'
                     ? t('connectModal.notes')
                     : isScreenshotMaskActive

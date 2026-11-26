@@ -57,6 +57,12 @@ contextBridge.exposeInMainWorld('orbita', {
   readClipboardImage: () =>
     ipcRenderer.invoke('orbita:readClipboardImage'),
 
+  readClipboardText: () =>
+    ipcRenderer.invoke('orbita:readClipboardText'),
+
+  writeClipboardText: (text: string) =>
+    ipcRenderer.invoke('orbita:writeClipboardText', text),
+
   getFileSize: (filePath: string) =>
     ipcRenderer.invoke('orbita:getFileSize', filePath),
 

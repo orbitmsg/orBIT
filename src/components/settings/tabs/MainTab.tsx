@@ -210,7 +210,6 @@ export const MainTab = React.memo(({
           alignItems: 'center',
           justifyContent: 'center',
           padding: '14px 20px 10px',
-          userSelect: 'none',
         }}
       >
         <div
@@ -224,6 +223,7 @@ export const MainTab = React.memo(({
             marginBottom: 12,
             cursor: 'pointer',
             backgroundColor: 'var(--settings-surface, #212121)',
+            userSelect: 'none',
           }}
         >
           <Avatar
@@ -235,6 +235,7 @@ export const MainTab = React.memo(({
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 5, maxWidth: '100%' }}>
           <span
+            className="select-text cursor-text"
             style={{
               fontSize: 19,
               fontWeight: 600,
@@ -243,6 +244,8 @@ export const MainTab = React.memo(({
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
+              userSelect: 'text',
+              WebkitUserSelect: 'text',
             }}
           >
             {displayNickname}
@@ -262,6 +265,7 @@ export const MainTab = React.memo(({
             fontSize: 13.5,
             color: isServerConnected ? MD3.primary : MD3.onSurfaceVar,
             marginTop: 2,
+            userSelect: 'none',
           }}
         >
           {isServerConnected ? t('chatWindow.online', 'в сети') : t('chatWindow.offline', 'не в сети')}

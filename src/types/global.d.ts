@@ -58,6 +58,8 @@ declare global {
       writeTempFile: (data: string | Uint8Array | ArrayBuffer, extension?: string) => Promise<string | null>;
       deleteTempFile: (filePath: string) => Promise<void>;
       readClipboardImage?: () => Promise<string | null>;
+      readClipboardText?: () => Promise<string>;
+      writeClipboardText?: (text: string) => Promise<boolean>;
       onUploadProgress: (
         callback: (data: { publicId: string; uploadedBytes: number; totalBytes: number }) => void
       ) => () => void;

@@ -55,6 +55,8 @@ class BrowserOrbitaAdapter {
       writeTempFile: this.writeTempFile.bind(this),
       deleteTempFile: this.deleteTempFile.bind(this),
       readClipboardImage: this.readClipboardImage.bind(this),
+      readClipboardText: this.readClipboardText.bind(this),
+      writeClipboardText: this.writeClipboardText.bind(this),
       onUploadProgress: this.onUploadProgress.bind(this),
       getFileSize: this.getFileSize.bind(this),
       getAudioMetadata: this.getAudioMetadata.bind(this),
@@ -453,6 +455,25 @@ class BrowserOrbitaAdapter {
       console.warn('[BrowserAdapter] Clipboard image read not supported or permission denied:', e);
     }
     return null;
+  }
+
+  public async readClipboardText(): Promise<string> {
+    try {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        return await navigator.clipboard.readText();
+      }
+    } catch {}
+    return '';
+  }
+
+  public async writeClipboardText(text: string): Promise<boolean> {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {}
+    return false;
   }
 
   public onUploadProgress(callback: UploadProgressCallback): () => void {

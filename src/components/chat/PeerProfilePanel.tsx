@@ -18,6 +18,7 @@ import { resolveProfileId } from './profile/resolveProfileId';
 import { isVideoAvatarUrl } from '../../utils/staticImageValidation';
 import { ProfileMusicBar } from '../profile/ProfileMusicBar';
 import { maskChatTitle } from '../../utils/screenshotMask';
+import { hasActiveSelection, triggerCopyMarkerFlash, writeClipboardTextSafe } from '../../utils/clipboardToast';
 
 export interface PeerProfilePanelProps {
   chat: Chat;
@@ -203,17 +204,12 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
   const handleCopyValue = useCallback(
     async (value: string, field: 'username' | 'id') => {
       if (!value) return;
-      try {
-        await navigator.clipboard.writeText(value);
-      } catch {}
+      await writeClipboardTextSafe(value);
       const toastText =
         field === 'id'
-          ? t('profile.id_copied_share', 'ID скопирован в буфер обмена. Поделитесь им!')
-          : t('profile.username_copied_share', {
-              username: value,
-              defaultValue: `${value} скопирован в буфер обмена. Поделитесь им!`,
-            });
-      useToastStore.getState().showToast(toastText, 'image');
+          ? t('common.id_copied', 'ID аккаунта скопирован в буфер обмена.')
+          : t('common.username_copied', 'Имя пользователя скопировано в буфер обмена.');
+      useToastStore.getState().showToast(toastText, 'copy');
     },
     [t]
   );
@@ -526,23 +522,20 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                   boxSizing: 'border-box',
                 }}
               >
-                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-dim, #949ba4)' }}>
+                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-dim, #949ba4)', userSelect: 'none' }}>
                   {t('profile.username', 'Короткое имя')}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => handleCopyValue(`@${cleanUsername}`, 'username')}
-                  aria-label={t('common.copy', 'Копировать')}
+                <span
+                  className="select-text cursor-text"
+                  onClick={(e) => {
+                    if (hasActiveSelection()) return;
+                    triggerCopyMarkerFlash(e.currentTarget);
+                    handleCopyValue(`@${cleanUsername}`, 'username');
+                  }}
                   style={{
                     width: 'fit-content',
                     maxWidth: '100%',
-                    padding: '2px 6px',
-                    margin: '-2px -6px',
-                    borderRadius: '6px',
-                    backgroundColor: 'transparent',
-                    border: 'none',
-                    outline: 'none',
-                    cursor: 'pointer',
+                    borderRadius: '4px',
                     textAlign: 'left',
                     fontSize: '13.5px',
                     fontWeight: 500,
@@ -550,17 +543,10 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                     fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
                     wordBreak: 'break-all',
                     lineHeight: 1.35,
-                    transition: 'background-color 0.15s ease',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--surface-hover, rgba(128, 128, 128, 0.14))';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'transparent';
                   }}
                 >
                   {isScreenshotMaskActive ? '@••••••' : `@${cleanUsername}`}
-                </button>
+                </span>
               </div>
             )}
 
@@ -577,23 +563,20 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                   boxSizing: 'border-box',
                 }}
               >
-                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-dim, #949ba4)' }}>
+                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-dim, #949ba4)', userSelect: 'none' }}>
                   {t('profile.account_id', 'ID аккаунта')}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => handleCopyValue(resolvedId, 'id')}
-                  aria-label={t('profile.copy_id', 'Скопировать ID')}
+                <span
+                  className="select-text cursor-text"
+                  onClick={(e) => {
+                    if (hasActiveSelection()) return;
+                    triggerCopyMarkerFlash(e.currentTarget);
+                    handleCopyValue(resolvedId, 'id');
+                  }}
                   style={{
                     width: 'fit-content',
                     maxWidth: '100%',
-                    padding: '2px 6px',
-                    margin: '-2px -6px',
-                    borderRadius: '6px',
-                    backgroundColor: 'transparent',
-                    border: 'none',
-                    outline: 'none',
-                    cursor: 'pointer',
+                    borderRadius: '4px',
                     textAlign: 'left',
                     fontSize: '12.5px',
                     fontWeight: 500,
@@ -601,17 +584,10 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                     fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
                     wordBreak: 'break-all',
                     lineHeight: 1.35,
-                    transition: 'background-color 0.15s ease',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--surface-hover, rgba(128, 128, 128, 0.14))';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'transparent';
                   }}
                 >
                   {isScreenshotMaskActive ? '••••••••••••' : resolvedId}
-                </button>
+                </span>
               </div>
             )}
 

@@ -840,7 +840,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                   })}
                 >
                   {msg.forwardedFrom && (
-                    <div className="p-2 pb-1 select-none">
+                    <div className="p-2 pb-1">
                       <ForwardedMessageBlock forwarded={msg.forwardedFrom} isOwn={isOwn} themeColor={themeColor} />
                     </div>
                   )}
@@ -942,7 +942,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
             onContextMenu={(e) => handleContextMenu(e, msg, isOwn)}
           >
             {msg.forwardedFrom && (
-              <div className="mb-1 select-none" style={{ maxWidth: 'min(440px, 75%)' }}>
+              <div className="mb-1" style={{ maxWidth: 'min(440px, 75%)' }}>
                 <ForwardedMessageBlock forwarded={msg.forwardedFrom} isOwn={isOwn} themeColor={themeColor} />
               </div>
             )}
@@ -1152,10 +1152,10 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                       >
                         <div className="flex-1 min-w-0">
                           <p className="truncate font-semibold flex items-center gap-1" style={{ color: isOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--accent-text, var(--accent-color))', fontSize: '12.5px', lineHeight: '1.2' }}>
-                            {activeChat?.type === 'channel' && <ChannelMegaphoneIcon size={12} className="flex-shrink-0" />}
-                            <span>{q.sender}</span>
+                            {activeChat?.type === 'channel' && <ChannelMegaphoneIcon size={12} className="flex-shrink-0 select-none" />}
+                            <span className="select-text cursor-text" style={{ userSelect: 'text', WebkitUserSelect: 'text' }}>{q.sender}</span>
                           </p>
-                          <p className="truncate" style={{ color: isOwn ? 'color-mix(in srgb, var(--bubble-own-text, #ffffff) 90%, transparent)' : 'var(--chat-bubble-incoming-text, var(--text-main))', fontSize: '13px', lineHeight: '1.35', marginTop: '2px' }}>{q.text}</p>
+                          <p className="truncate select-text cursor-text" style={{ color: isOwn ? 'color-mix(in srgb, var(--bubble-own-text, #ffffff) 90%, transparent)' : 'var(--chat-bubble-incoming-text, var(--text-main))', fontSize: '13px', lineHeight: '1.35', marginTop: '2px', userSelect: 'text', WebkitUserSelect: 'text' }}>{q.text}</p>
                         </div>
                       </div>
                     ))}

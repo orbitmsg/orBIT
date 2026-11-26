@@ -1020,9 +1020,7 @@ video {
 .date-badge-pill,
 .date-badge-pill *,
 [data-date-divider],
-[data-date-divider] *,
-.message-sender-name,
-.message-sender-name * {
+[data-date-divider] * {
   user-select: none !important;
   -webkit-user-select: none !important;
 }
@@ -1036,19 +1034,23 @@ video {
 .date-badge-pill::selection,
 .date-badge-pill *::selection,
 [data-date-divider]::selection,
-[data-date-divider] *::selection,
-.message-sender-name::selection,
-.message-sender-name *::selection {
+[data-date-divider] *::selection {
   background: transparent !important;
   color: inherit !important;
 }
 
 .select-text,
 .select-text *,
+.select-none .select-text,
+.select-none .select-text *,
 .selectable-message-text,
 .selectable-message-text *,
+.select-none .selectable-message-text,
+.select-none .selectable-message-text *,
 .rich-editor,
 .rich-editor *,
+.select-none .rich-editor,
+.select-none .rich-editor *,
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="file"]),
 textarea,
 [contenteditable="true"],
@@ -1083,30 +1085,74 @@ textarea,
 
 .selectable-message-text::selection,
 .selectable-message-text *::selection,
+.select-none .selectable-message-text::selection,
+.select-none .selectable-message-text *::selection,
 .select-text::selection,
 .select-text *::selection,
+.select-none .select-text::selection,
+.select-none .select-text *::selection,
 .rich-editor::selection,
 .rich-editor *::selection,
+.select-none .rich-editor::selection,
+.select-none .rich-editor *::selection,
 input::selection,
+.select-none input::selection,
 textarea::selection,
+.select-none textarea::selection,
 [contenteditable="true"]::selection,
-[contenteditable="true"] *::selection {
-  background: var(--selection-bg, color-mix(in srgb, var(--accent-color, #5c54e5) 45%, transparent)) !important;
+[contenteditable="true"] *::selection,
+.select-none [contenteditable="true"]::selection,
+.select-none [contenteditable="true"] *::selection {
+  background: color-mix(in srgb, var(--accent-color, #5c54e5) 45%, transparent) !important;
   color: inherit !important;
 }
 
 .selectable-message-text::-moz-selection,
 .selectable-message-text *::-moz-selection,
+.select-none .selectable-message-text::-moz-selection,
+.select-none .selectable-message-text *::-moz-selection,
 .select-text::-moz-selection,
 .select-text *::-moz-selection,
+.select-none .select-text::-moz-selection,
+.select-none .select-text *::-moz-selection,
 .rich-editor::-moz-selection,
 .rich-editor *::-moz-selection,
+.select-none .rich-editor::-moz-selection,
+.select-none .rich-editor *::-moz-selection,
 input::-moz-selection,
+.select-none input::-moz-selection,
 textarea::-moz-selection,
+.select-none textarea::-moz-selection,
 [contenteditable="true"]::-moz-selection,
-[contenteditable="true"] *::-moz-selection {
-  background: var(--selection-bg, color-mix(in srgb, var(--accent-color, #5c54e5) 45%, transparent)) !important;
+[contenteditable="true"] *::-moz-selection,
+.select-none [contenteditable="true"]::-moz-selection,
+.select-none [contenteditable="true"] *::-moz-selection {
+  background: color-mix(in srgb, var(--accent-color, #5c54e5) 45%, transparent) !important;
   color: inherit !important;
+}
+
+[data-is-own="true"] .select-text::selection,
+[data-is-own="true"] .select-text *::selection,
+[data-is-own="true"] .selectable-message-text::selection,
+[data-is-own="true"] .selectable-message-text *::selection,
+.select-text-own::selection,
+.select-text-own *::selection,
+.select-text-own .selectable-message-text::selection,
+.select-text-own .selectable-message-text *::selection {
+  background: color-mix(in srgb, var(--bubble-own-text, #ffffff) 32%, transparent) !important;
+  color: var(--bubble-own-text, #ffffff) !important;
+}
+
+[data-is-own="true"] .select-text::-moz-selection,
+[data-is-own="true"] .select-text *::-moz-selection,
+[data-is-own="true"] .selectable-message-text::-moz-selection,
+[data-is-own="true"] .selectable-message-text *::-moz-selection,
+.select-text-own::-moz-selection,
+.select-text-own *::-moz-selection,
+.select-text-own .selectable-message-text::-moz-selection,
+.select-text-own .selectable-message-text *::-moz-selection {
+  background: color-mix(in srgb, var(--bubble-own-text, #ffffff) 32%, transparent) !important;
+  color: var(--bubble-own-text, #ffffff) !important;
 }
 
 .message-time-badge,
@@ -1118,6 +1164,19 @@ button *::selection {
   user-select: none !important;
   -webkit-user-select: none !important;
   background: transparent !important;
+}
+
+@keyframes orbitaCopyMarkerFlash {
+  0% {
+    background-color: color-mix(in srgb, var(--accent-color, #5c54e5) 42%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.orbita-copy-flash {
+  animation: orbitaCopyMarkerFlash 0.24s ease-out;
 }
 
 .active-call-header-bar {

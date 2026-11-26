@@ -12,6 +12,7 @@ import { MAX_PROFILE_MUSIC_SIZE, SUPPORTED_AUDIO_EXTENSIONS } from '../../../uti
 import { broadcastProfileUpdate } from '../broadcastProfileUpdate';
 import { ProfileMusicBar } from '../../profile/ProfileMusicBar';
 import { maskPersonName } from '../../../utils/screenshotMask';
+import { hasActiveSelection, triggerCopyMarkerFlash } from '../../../utils/clipboardToast';
 
 export interface MyAccountTabProps {
   avatarUrl: string | null;
@@ -86,7 +87,6 @@ export const MyAccountTab = ({
           alignItems: 'center',
           justifyContent: 'center',
           padding: '16px 20px 8px',
-          userSelect: 'none',
         }}
       >
         <div style={{ position: 'relative', width: '96px', height: '96px', marginBottom: 12 }}>
@@ -334,7 +334,7 @@ export const MyAccountTab = ({
         </div>
 
         <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}>
-          <span style={{ fontSize: '18px', fontWeight: 700, color: MD3.onSurface }}>
+          <span className="select-text cursor-text" style={{ fontSize: '18px', fontWeight: 700, color: MD3.onSurface, userSelect: 'text', WebkitUserSelect: 'text' }}>
             {isScreenshotMaskActive ? maskedNick : nickname || 'User'}
           </span>
           {!isScreenshotMaskActive && (
@@ -353,7 +353,7 @@ export const MyAccountTab = ({
           )}
         </div>
 
-        <div style={{ fontSize: '13px', fontWeight: 500, color: 'var(--accent-text, var(--accent-color, #9b7dd4))' }}>
+        <div style={{ fontSize: '13px', fontWeight: 500, color: 'var(--accent-text, var(--accent-color, #9b7dd4))', userSelect: 'none' }}>
           {t('status.online', 'в сети')}
         </div>
 
@@ -425,7 +425,7 @@ export const MyAccountTab = ({
           rows={localBio ? 2 : 1}
           placeholder={t('profile.bio_placeholder', 'О себе')}
           aria-label={t('profile.bio_placeholder', 'О себе')}
-          className="placeholder:text-[var(--md-on-surface-var,#9f96b3)] placeholder:opacity-60"
+          className="select-text cursor-text placeholder:text-[var(--md-on-surface-var,#9f96b3)] placeholder:opacity-60"
           style={{
             flex: 1,
             minWidth: 0,
@@ -475,14 +475,17 @@ export const MyAccountTab = ({
             backgroundColor: 'transparent',
             width: '100%',
             boxSizing: 'border-box',
-            userSelect: 'none',
           }}
         >
-          <span style={{ fontSize: '14.5px', fontWeight: 500, color: MD3.onSurface }}>
+          <span style={{ fontSize: '14.5px', fontWeight: 500, color: MD3.onSurface, userSelect: 'none' }}>
             {t('profile.name', 'Имя')}
           </span>
           <span
-            onClick={() => setNameEditOpen(true)}
+            className="select-text cursor-text"
+            onClick={() => {
+              if (hasActiveSelection()) return;
+              setNameEditOpen(true);
+            }}
             style={{
               fontSize: '14.5px',
               fontWeight: 500,
@@ -491,14 +494,9 @@ export const MyAccountTab = ({
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
-              cursor: 'pointer',
-              borderRadius: '6px',
-              padding: '2px 6px',
-              margin: '-2px -6px',
-              transition: 'background-color 0.15s ease',
+              userSelect: 'text',
+              WebkitUserSelect: 'text',
             }}
-            onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--surface-hover, var(--surface-container-strong))')}
-            onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
           >
             {isScreenshotMaskActive ? maskedNick : nickname || 'User'}
           </span>
@@ -513,14 +511,18 @@ export const MyAccountTab = ({
             backgroundColor: 'transparent',
             width: '100%',
             boxSizing: 'border-box',
-            userSelect: 'none',
           }}
         >
-          <span style={{ fontSize: '14.5px', fontWeight: 500, color: MD3.onSurface }}>
+          <span style={{ fontSize: '14.5px', fontWeight: 500, color: MD3.onSurface, userSelect: 'none' }}>
             {t('profile.account_id', 'ID аккаунта')}
           </span>
           <span
-            onClick={handleCopyCode}
+            className="select-text cursor-text"
+            onClick={(e) => {
+              if (hasActiveSelection()) return;
+              triggerCopyMarkerFlash(e.currentTarget);
+              handleCopyCode();
+            }}
             style={{
               fontSize: '13px',
               fontWeight: 500,
@@ -530,14 +532,10 @@ export const MyAccountTab = ({
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
-              cursor: 'pointer',
-              borderRadius: '6px',
-              padding: '2px 6px',
-              margin: '-2px -6px',
-              transition: 'background-color 0.15s ease',
+              borderRadius: '4px',
+              userSelect: 'text',
+              WebkitUserSelect: 'text',
             }}
-            onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--surface-hover, var(--surface-container-strong))')}
-            onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
           >
             {isScreenshotMaskActive ? '••••••••••••' : myCode || userId || '------'}
           </span>
@@ -552,15 +550,23 @@ export const MyAccountTab = ({
             backgroundColor: 'transparent',
             width: '100%',
             boxSizing: 'border-box',
-            userSelect: 'none',
           }}
         >
-          <span style={{ fontSize: '14.5px', fontWeight: 500, color: MD3.onSurface }}>
+          <span style={{ fontSize: '14.5px', fontWeight: 500, color: MD3.onSurface, userSelect: 'none' }}>
             {t('profile.username_label', 'Имя пользователя')}
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', maxWidth: '55%' }}>
             <span
-              onClick={username ? handleCopyUsername : () => setUsernameEditOpen(true)}
+              className={username ? 'select-text cursor-text' : undefined}
+              onClick={(e) => {
+                if (!username) {
+                  setUsernameEditOpen(true);
+                  return;
+                }
+                if (hasActiveSelection()) return;
+                triggerCopyMarkerFlash(e.currentTarget);
+                handleCopyUsername();
+              }}
               style={{
                 fontSize: '14px',
                 fontWeight: 500,
@@ -569,14 +575,11 @@ export const MyAccountTab = ({
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
-                cursor: 'pointer',
-                borderRadius: '6px',
-                padding: '2px 6px',
-                margin: '-2px -6px',
-                transition: 'background-color 0.15s ease',
+                cursor: username ? 'text' : 'pointer',
+                borderRadius: '4px',
+                userSelect: username ? 'text' : 'none',
+                WebkitUserSelect: username ? 'text' : 'none',
               }}
-              onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--surface-hover, var(--surface-container-strong))')}
-              onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
             >
               {isScreenshotMaskActive
                 ? '@••••••'
@@ -598,6 +601,7 @@ export const MyAccountTab = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
+                  userSelect: 'none',
                 }}
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -617,26 +621,25 @@ export const MyAccountTab = ({
             backgroundColor: 'transparent',
             width: '100%',
             boxSizing: 'border-box',
-            userSelect: 'none',
           }}
         >
-          <span style={{ fontSize: '14.5px', fontWeight: 500, color: MD3.onSurface }}>
+          <span style={{ fontSize: '14.5px', fontWeight: 500, color: MD3.onSurface, userSelect: 'none' }}>
             {t('profile.birthday', 'День рождения')}
           </span>
           <span
-            onClick={() => setBirthdayEditOpen(true)}
+            className={birthday ? 'select-text cursor-text' : undefined}
+            onClick={() => {
+              if (hasActiveSelection()) return;
+              setBirthdayEditOpen(true);
+            }}
             style={{
               fontSize: '14px',
               fontWeight: 500,
               color: birthday ? MD3.onSurface : MD3.onSurfaceVar,
-              cursor: 'pointer',
-              borderRadius: '6px',
-              padding: '2px 6px',
-              margin: '-2px -6px',
-              transition: 'background-color 0.15s ease',
+              cursor: birthday ? 'text' : 'pointer',
+              userSelect: birthday ? 'text' : 'none',
+              WebkitUserSelect: birthday ? 'text' : 'none',
             }}
-            onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--surface-hover, var(--surface-container-strong))')}
-            onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
           >
             {birthday ? formatBirthday(birthday, i18n.language) : t('profile.birthday_not_set', 'Не указан')}
           </span>

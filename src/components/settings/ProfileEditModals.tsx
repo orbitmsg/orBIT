@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { parseBirthday, serializeBirthday, getDaysInMonth, MONTH_FULL_RU, MONTH_FULL_EN } from '../../utils/birthday';
 import { useChatStore } from '../../store/useChatStore';
 import { supabaseService } from '../../services/supabaseService';
+import { VerticalDrumPicker } from './VerticalDrumPicker';
 
 interface NameEditModalProps {
   open: boolean;
@@ -457,32 +458,90 @@ interface BirthdayEditModalProps {
   onSave: (newBirthday: string | null) => void | Promise<void | boolean>;
 }
 
+const BIRTHDAY_YEAR_MIN = 1875;
+const DRUM_ITEM_HEIGHT = 40;
+const DRUM_VISIBLE_COUNT = 5;
+const DRUM_PICKER_HEIGHT = DRUM_ITEM_HEIGHT * DRUM_VISIBLE_COUNT;
+
 export const BirthdayEditModal = ({ open, onClose, currentBirthday, onSave }: BirthdayEditModalProps) => {
   const { t, i18n } = useTranslation();
-  const parsed = parseBirthday(currentBirthday);
-  const [day, setDay] = useState(parsed?.day || 1);
-  const [month, setMonth] = useState(parsed?.month || 1);
-  const [year, setYear] = useState<number | ''>(parsed?.year || '');
+  const nowDate = useMemo(() => new Date(), [open]);
+  const nowYear = nowDate.getFullYear();
+  const nowMonth = nowDate.getMonth() + 1;
+  const nowDay = nowDate.getDate();
+
+  const parsed = useMemo(() => parseBirthday(currentBirthday), [currentBirthday]);
+  const maxYear = parsed?.year ? Math.max(nowYear, parsed.year) : nowYear;
+  const maxMonthForMaxYear =
+    parsed?.year && parsed.year > nowYear
+      ? parsed.month
+      : parsed?.year === nowYear
+        ? Math.max(nowMonth, parsed.month)
+        : nowMonth;
+  const maxDayForMaxMonth =
+    parsed?.year === maxYear && parsed?.month === maxMonthForMaxYear
+      ? Math.max(nowDay, parsed.day)
+      : maxYear === nowYear && maxMonthForMaxYear === nowMonth
+        ? nowDay
+        : getDaysInMonth(maxMonthForMaxYear, maxYear);
+
+  const [day, setDay] = useState(parsed?.day || nowDay);
+  const [month, setMonth] = useState(parsed?.month || nowMonth);
+  const [year, setYear] = useState<number>(parsed?.year || 0);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  const currentYear = new Date().getFullYear();
-  const validYearForDays = typeof year === 'number' && !Number.isNaN(year) && year > 1900 && year <= currentYear ? year : null;
-  const maxDays = getDaysInMonth(month, validYearForDays);
+  const yearsCount = maxYear - BIRTHDAY_YEAR_MIN + 2;
+
+  const yearItems = useMemo(() => {
+    const arr: string[] = [];
+    for (let i = 0; i < yearsCount - 1; i++) {
+      arr.push(String(BIRTHDAY_YEAR_MIN + i));
+    }
+    arr.push('\u2014');
+    return arr;
+  }, [yearsCount]);
+
+  const monthsCount = year === maxYear ? maxMonthForMaxYear : 12;
+  const isRu = i18n.language === 'ru' || i18n.language === 'uk' || i18n.language === 'be';
+  const monthNamesAll = isRu ? MONTH_FULL_RU : MONTH_FULL_EN;
+  const monthItems = useMemo(() => monthNamesAll.slice(0, monthsCount), [monthNamesAll, monthsCount]);
+
+  const clampedMonth = Math.min(month, monthsCount);
+  const maxDays =
+    year === maxYear && clampedMonth === maxMonthForMaxYear
+      ? maxDayForMaxMonth
+      : getDaysInMonth(clampedMonth, year || null);
+
+  const dayItems = useMemo(
+    () => Array.from({ length: maxDays }, (_, i) => String(i + 1)),
+    [maxDays]
+  );
 
   useEffect(() => {
     if (open) {
       const p = parseBirthday(currentBirthday);
-      const nextMonth = p?.month || 1;
-      const nextYear = p?.year || '';
-      const nextMaxDays = getDaysInMonth(nextMonth, typeof nextYear === 'number' ? nextYear : null);
-      setMonth(nextMonth);
+      const nextYear = p?.year || 0;
+      const nextMonthsCount = nextYear === maxYear ? maxMonthForMaxYear : 12;
+      const nextMonth = Math.min(p?.month || nowMonth, nextMonthsCount);
+      const nextMaxDays =
+        nextYear === maxYear && nextMonth === maxMonthForMaxYear
+          ? maxDayForMaxMonth
+          : getDaysInMonth(nextMonth, nextYear || null);
+      const nextDay = Math.min(p?.day || nowDay, nextMaxDays);
       setYear(nextYear);
-      setDay(Math.min(p?.day || 1, nextMaxDays));
+      setMonth(nextMonth);
+      setDay(nextDay);
       setError(null);
       setIsSaving(false);
     }
-  }, [open, currentBirthday]);
+  }, [open, currentBirthday, maxYear, maxMonthForMaxYear, maxDayForMaxMonth, nowMonth, nowDay]);
+
+  useEffect(() => {
+    if (month > monthsCount) {
+      setMonth(monthsCount);
+    }
+  }, [month, monthsCount]);
 
   useEffect(() => {
     if (day > maxDays) {
@@ -490,24 +549,23 @@ export const BirthdayEditModal = ({ open, onClose, currentBirthday, onSave }: Bi
     }
   }, [day, maxDays]);
 
-  const isRu = i18n.language === 'ru' || i18n.language === 'uk' || i18n.language === 'be';
-  const monthNames = isRu ? MONTH_FULL_RU : MONTH_FULL_EN;
+  const yearsIndex = year >= BIRTHDAY_YEAR_MIN && year <= maxYear ? year - BIRTHDAY_YEAR_MIN : yearsCount - 1;
+  const monthsIndex = Math.max(0, Math.min(monthsCount - 1, clampedMonth - 1));
+  const daysIndex = Math.max(0, Math.min(maxDays - 1, day - 1));
 
   const handleSave = async () => {
     if (isSaving) return;
-    if (year !== '') {
-      if (typeof year !== 'number' || Number.isNaN(year) || year <= 1900 || year > currentYear) {
-        setError(t('profile.birthday_invalid_year', 'Укажите корректный год'));
-        return;
-      }
-    }
-    const y = year === '' ? null : year;
-    const allowedDays = getDaysInMonth(month, y);
-    if (month < 1 || month > 12 || day < 1 || day > allowedDays) {
+    const validYear = year >= BIRTHDAY_YEAR_MIN && year <= maxYear ? year : null;
+    const allowedDays =
+      validYear === maxYear && clampedMonth === maxMonthForMaxYear
+        ? maxDayForMaxMonth
+        : getDaysInMonth(clampedMonth, validYear);
+    const validDay = Math.min(day, allowedDays);
+    if (clampedMonth < 1 || clampedMonth > monthsCount || validDay < 1 || validDay > allowedDays) {
       setError(t('profile.birthday_invalid_date', 'Некорректная дата'));
       return;
     }
-    const serialized = serializeBirthday(day, month, y);
+    const serialized = serializeBirthday(validDay, clampedMonth, validYear);
     setIsSaving(true);
     setError(null);
     try {
@@ -556,124 +614,111 @@ export const BirthdayEditModal = ({ open, onClose, currentBirthday, onSave }: Bi
           onClick={onClose}
         >
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.96 }}
+            transition={{ duration: 0.14, ease: 'easeOut' }}
             style={{
               backgroundColor: 'color-mix(in srgb, var(--bg-secondary, #1e1b2e) 96%, #000)',
-              borderRadius: '10px',
+              borderRadius: '12px',
               border: 'none',
-              padding: '24px',
+              padding: '20px 22px 16px',
               width: '100%',
-              maxWidth: '380px',
-              boxShadow: '0 20px 50px rgba(0, 0, 0, 0.5)',
+              maxWidth: '356px',
+              boxShadow: '0 20px 50px rgba(0, 0, 0, 0.55)',
+              userSelect: 'none',
+              WebkitUserSelect: 'none',
+              boxSizing: 'border-box',
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '16px', color: 'var(--text-main)' }}>
+            <h3 style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 10px 2px', color: 'var(--text-main)' }}>
               {t('profile.birthday_title', 'День рождения')}
             </h3>
 
-            <div style={{ display: 'flex', gap: '10px', marginTop: '12px' }}>
-              <div style={{ flex: '0 0 70px' }}>
-                <label style={{ fontSize: '12px', color: 'var(--text-dim, #8e8e93)', fontWeight: 500, display: 'block', marginBottom: '4px' }}>
-                  {t('profile.day', 'День')}
-                </label>
-                <select
-                  value={Math.min(day, maxDays)}
-                  onChange={(e) => {
-                    setDay(parseInt(e.target.value, 10));
+            <div
+              style={{
+                position: 'relative',
+                height: `${DRUM_PICKER_HEIGHT}px`,
+                width: '100%',
+                display: 'flex',
+                alignItems: 'stretch',
+                marginTop: '4px',
+              }}
+            >
+              <div style={{ flex: '1 1 25%', minWidth: 0 }}>
+                <VerticalDrumPicker
+                  items={dayItems}
+                  valueIndex={daysIndex}
+                  onChange={(idx) => {
+                    setDay(idx + 1);
                     if (error) setError(null);
                   }}
-                  aria-label={t('profile.day', 'День')}
-                  style={{
-                    width: '100%',
-                    padding: '8px',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-color, rgba(255,255,255,0.15))',
-                    backgroundColor: 'var(--surface-container, rgba(255,255,255,0.06))',
-                    color: 'var(--text-main, #ffffff)',
-                    fontSize: '14px',
-                    outline: 'none',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {Array.from({ length: maxDays }, (_, i) => i + 1).map((d) => (
-                    <option key={d} value={d} style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-main)' }}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div style={{ flex: 1 }}>
-                <label style={{ fontSize: '12px', color: 'var(--text-dim, #8e8e93)', fontWeight: 500, display: 'block', marginBottom: '4px' }}>
-                  {t('profile.month', 'Месяц')}
-                </label>
-                <select
-                  value={month}
-                  onChange={(e) => {
-                    const nextMonth = parseInt(e.target.value, 10);
-                    const nextMax = getDaysInMonth(nextMonth, validYearForDays);
-                    setMonth(nextMonth);
-                    if (day > nextMax) setDay(nextMax);
-                    if (error) setError(null);
-                  }}
-                  aria-label={t('profile.month', 'Месяц')}
-                  style={{
-                    width: '100%',
-                    padding: '8px',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-color, rgba(255,255,255,0.15))',
-                    backgroundColor: 'var(--surface-container, rgba(255,255,255,0.06))',
-                    color: 'var(--text-main, #ffffff)',
-                    fontSize: '14px',
-                    outline: 'none',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {monthNames.map((name, i) => (
-                    <option key={i + 1} value={i + 1} style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-main)' }}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div style={{ flex: '0 0 90px' }}>
-                <label style={{ fontSize: '12px', color: 'var(--text-dim, #8e8e93)', fontWeight: 500, display: 'block', marginBottom: '4px' }}>
-                  {t('profile.year_optional', 'Год')}
-                </label>
-                <input
-                  type="number"
-                  value={year}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    setYear(v === '' ? '' : parseInt(v, 10));
-                    if (error) setError(null);
-                  }}
-                  placeholder="YYYY"
-                  min={1901}
-                  max={currentYear}
-                  aria-label={t('profile.year_optional', 'Год')}
-                  style={{
-                    width: '100%',
-                    padding: '8px',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-color, rgba(255,255,255,0.15))',
-                    backgroundColor: 'var(--surface-container, rgba(255,255,255,0.06))',
-                    color: 'var(--text-main, #ffffff)',
-                    fontSize: '14px',
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                  }}
+                  itemHeight={DRUM_ITEM_HEIGHT}
+                  visibleCount={DRUM_VISIBLE_COUNT}
+                  ariaLabel={t('profile.day', 'День')}
                 />
               </div>
+
+              <div style={{ flex: '2 1 50%', minWidth: 0 }}>
+                <VerticalDrumPicker
+                  items={monthItems}
+                  valueIndex={monthsIndex}
+                  onChange={(idx) => {
+                    const nextMonth = idx + 1;
+                    setMonth(nextMonth);
+                    if (error) setError(null);
+                  }}
+                  itemHeight={DRUM_ITEM_HEIGHT}
+                  visibleCount={DRUM_VISIBLE_COUNT}
+                  ariaLabel={t('profile.month', 'Месяц')}
+                />
+              </div>
+
+              <div style={{ flex: '1 1 25%', minWidth: 0 }}>
+                <VerticalDrumPicker
+                  items={yearItems}
+                  valueIndex={yearsIndex}
+                  onChange={(idx) => {
+                    const nextYear = idx >= yearsCount - 1 ? 0 : BIRTHDAY_YEAR_MIN + idx;
+                    setYear(nextYear);
+                    if (error) setError(null);
+                  }}
+                  itemHeight={DRUM_ITEM_HEIGHT}
+                  visibleCount={DRUM_VISIBLE_COUNT}
+                  ariaLabel={t('profile.year_optional', 'Год')}
+                />
+              </div>
+
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  top: `${DRUM_PICKER_HEIGHT / 2 - DRUM_ITEM_HEIGHT / 2}px`,
+                  height: '2px',
+                  backgroundColor: 'var(--accent-color, #9b7dd4)',
+                  pointerEvents: 'none',
+                }}
+              />
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  top: `${DRUM_PICKER_HEIGHT / 2 + DRUM_ITEM_HEIGHT / 2}px`,
+                  height: '2px',
+                  backgroundColor: 'var(--accent-color, #9b7dd4)',
+                  pointerEvents: 'none',
+                }}
+              />
             </div>
 
-            {error && <p style={{ color: '#ef4444', fontSize: '12px', marginTop: '12px', marginBottom: 0 }}>{error}</p>}
+            {error && <p style={{ color: '#ef4444', fontSize: '12px', marginTop: '10px', marginBottom: 0 }}>{error}</p>}
 
-            <div style={{ display: 'flex', gap: '12px', justifyContent: 'space-between', alignItems: 'center', marginTop: '24px' }}>
+            <div style={{ display: 'flex', gap: '8px', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px' }}>
               <div>
                 {currentBirthday && (
                   <button
@@ -681,12 +726,13 @@ export const BirthdayEditModal = ({ open, onClose, currentBirthday, onSave }: Bi
                     onClick={handleDelete}
                     disabled={isSaving}
                     aria-label={t('common.delete', 'Удалить')}
+                    className="tg-btn-menu-item"
                     style={{
-                      padding: '8px 12px',
-                      borderRadius: '10px',
+                      padding: '8px 14px',
+                      borderRadius: '8px',
                       border: 'none',
                       backgroundColor: 'transparent',
-                      color: 'var(--md-error, #ff595a)',
+                      color: 'var(--accent-color, #9b7dd4)',
                       cursor: isSaving ? 'not-allowed' : 'pointer',
                       opacity: isSaving ? 0.45 : 1,
                       fontSize: '14px',
@@ -698,14 +744,15 @@ export const BirthdayEditModal = ({ open, onClose, currentBirthday, onSave }: Bi
                 )}
               </div>
 
-              <div style={{ display: 'flex', gap: '8px' }}>
+              <div style={{ display: 'flex', gap: '4px' }}>
                 <button
                   type="button"
                   onClick={onClose}
                   aria-label={t('common.cancel', 'Отмена')}
+                  className="tg-btn-menu-item"
                   style={{
-                    padding: '8px 16px',
-                    borderRadius: '10px',
+                    padding: '8px 14px',
+                    borderRadius: '8px',
                     border: 'none',
                     backgroundColor: 'transparent',
                     color: 'var(--accent-color, #9b7dd4)',
@@ -721,13 +768,14 @@ export const BirthdayEditModal = ({ open, onClose, currentBirthday, onSave }: Bi
                   onClick={handleSave}
                   disabled={isSaving}
                   aria-label={t('common.save', 'Сохранить')}
+                  className="tg-btn-menu-item"
                   style={{
-                    padding: '8px 16px',
-                    borderRadius: '10px',
+                    padding: '8px 14px',
+                    borderRadius: '8px',
                     border: 'none',
-                    backgroundColor: 'var(--accent-color, #7C3AED)',
+                    backgroundColor: 'transparent',
                     opacity: isSaving ? 0.45 : 1,
-                    color: 'var(--accent-on-color, #ffffff)',
+                    color: 'var(--accent-color, #9b7dd4)',
                     cursor: isSaving ? 'not-allowed' : 'pointer',
                     fontSize: '14px',
                     fontWeight: 600,

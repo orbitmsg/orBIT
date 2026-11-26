@@ -5,6 +5,7 @@ import { DeveloperBadge } from '../ui/DeveloperBadge';
 import { Avatar } from '../common/Avatar';
 import { useForwardedAuthor } from '../../hooks/useForwardedAuthor';
 import { useToastStore } from '../../store/useToastStore';
+import { hasActiveSelection } from '../../utils/clipboardToast';
 
 interface ForwardedMessageBlockProps {
   forwarded: ForwardedFrom;
@@ -28,7 +29,7 @@ export const ForwardedMessageBlock: React.FC<ForwardedMessageBlockProps> = ({
 
   const handleClickNickname = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (isIdHidden || !senderId) return;
+    if (hasActiveSelection() || isIdHidden || !senderId) return;
 
     if (myCode && senderId === myCode) {
       if (activeChatId === 'notes') {
@@ -58,26 +59,25 @@ export const ForwardedMessageBlock: React.FC<ForwardedMessageBlockProps> = ({
 
   return (
     <div
-      className="flex items-center gap-1.5 select-none"
+      className="flex items-center gap-1.5"
       style={{
         fontSize: '12.5px',
         lineHeight: 1.2,
         color: isOwn ? 'rgba(255, 255, 255, 0.92)' : (themeColor || 'var(--accent-color, #9b7dd4)'),
         fontWeight: 500,
-        userSelect: 'none',
-        WebkitUserSelect: 'none',
       }}
     >
       <span className="truncate flex items-center gap-1.5">
         {isAnonymous ? (
-          t('forward.forwarded_message', 'Пересланное сообщение')
+          <span className="select-none">{t('forward.forwarded_message', 'Пересланное сообщение')}</span>
         ) : (
           <>
-            <span style={{ opacity: 0.85, fontWeight: 400 }}>
+            <span className="select-none" style={{ opacity: 0.85, fontWeight: 400 }}>
               {t('forward.forwarded_from', 'Переслано от')}
             </span>
             {!isIdHidden && (
               <div
+                className="select-none"
                 style={{
                   width: 16,
                   height: 16,
@@ -96,10 +96,11 @@ export const ForwardedMessageBlock: React.FC<ForwardedMessageBlockProps> = ({
             )}
             <span
               onClick={handleClickNickname}
-              className={!isIdHidden ? 'hover:underline' : ''}
+              className={`select-text cursor-text ${!isIdHidden ? 'hover:underline' : ''}`}
               style={{
                 fontWeight: 600,
-                cursor: isIdHidden ? 'default' : 'pointer',
+                userSelect: 'text',
+                WebkitUserSelect: 'text',
               }}
             >
               {nickname}
@@ -108,7 +109,9 @@ export const ForwardedMessageBlock: React.FC<ForwardedMessageBlockProps> = ({
         )}
       </span>
       {!isAnonymous && !isIdHidden && senderId && (
-        <DeveloperBadge userId={senderId} size={15} />
+        <span className="select-none inline-flex items-center">
+          <DeveloperBadge userId={senderId} size={15} />
+        </span>
       )}
     </div>
   );

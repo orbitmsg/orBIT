@@ -6,6 +6,7 @@ import { buildChannelInviteLink } from '../../../utils/inviteLink';
 import { groupService } from '../../../services/groupService';
 import { useChatStore, type Chat } from '../../../store/useChatStore';
 import { formatBirthday } from '../../../utils/birthday';
+import { hasActiveSelection, triggerCopyMarkerFlash } from '../../../utils/clipboardToast';
 
 interface ProfileInfoCardProps {
   chat: Chat;
@@ -70,7 +71,10 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
         <>
           {chat.description ? (
             <div
-              onClick={isGroupAdmin ? onEditClick : undefined}
+              onClick={() => {
+                if (hasActiveSelection() || !isGroupAdmin) return;
+                onEditClick();
+              }}
               style={{
                 padding: '12px 20px',
                 borderBottom: 'none',
@@ -82,7 +86,7 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
               <div className="select-text cursor-text" style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', wordBreak: 'break-word' }}>
                 {chat.description}
               </div>
-              <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
+              <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px', userSelect: 'none' }}>
                 {t('channel.description', 'Описание')}
               </div>
             </div>
@@ -96,6 +100,7 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
+                userSelect: 'none',
               }}
             >
               <span style={{ fontSize: '14px', color: 'var(--accent-color, #9b7dd4)' }}>
@@ -118,8 +123,9 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
             <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
               <span
                 className="select-text cursor-text"
-                onClick={() => {
-                  if (window.getSelection()?.toString()?.trim()) return;
+                onClick={(e) => {
+                  if (hasActiveSelection()) return;
+                  triggerCopyMarkerFlash(e.currentTarget);
                   onCopyKey(chat.id);
                 }}
                 style={{
@@ -130,17 +136,12 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                   lineHeight: 1.3,
                   fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
                   width: 'fit-content',
-                  borderRadius: '6px',
-                  padding: '2px 6px',
-                  margin: '-2px -6px',
-                  transition: 'background-color 0.15s ease',
+                  borderRadius: '4px',
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
               >
                 {chat.id}
               </span>
-              <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
+              <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px', userSelect: 'none' }}>
                 {t('groupSettings.group_id', 'ID')}
               </span>
             </div>
@@ -166,8 +167,9 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
               <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
                 <span
                   className="select-text cursor-text"
-                  onClick={() => {
-                    if (window.getSelection()?.toString()?.trim()) return;
+                  onClick={(e) => {
+                    if (hasActiveSelection()) return;
+                    triggerCopyMarkerFlash(e.currentTarget);
                     const link = buildGroupInviteLink(chat.inviteCode || chat.id, chat.name, chat.creatorNickname);
                     onCopyKey(link);
                   }}
@@ -180,13 +182,8 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                     lineHeight: 1.3,
                     fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
                     width: 'fit-content',
-                    borderRadius: '6px',
-                    padding: '2px 6px',
-                    margin: '-2px -6px',
-                    transition: 'background-color 0.15s ease',
+                    borderRadius: '4px',
                   }}
-                  onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
                 >
                   {buildGroupInviteLink(chat.inviteCode || chat.id, chat.name, chat.creatorNickname)}
                 </span>
@@ -318,7 +315,10 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
         <>
           {chat.description ? (
             <div
-              onClick={isChannelOwner ? onEditClick : undefined}
+              onClick={() => {
+                if (hasActiveSelection() || !isChannelOwner) return;
+                onEditClick();
+              }}
               style={{
                 padding: '12px 20px',
                 borderBottom: 'none',
@@ -330,7 +330,7 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
               <div className="select-text cursor-text" style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', wordBreak: 'break-word' }}>
                 {chat.description}
               </div>
-              <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
+              <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px', userSelect: 'none' }}>
                 {t('channel.description', 'Описание')}
               </div>
             </div>
@@ -344,6 +344,7 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
+                userSelect: 'none',
               }}
             >
               <span style={{ fontSize: '14px', color: 'var(--accent-color, #9b7dd4)' }}>
@@ -367,8 +368,9 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
               <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
                 <span
                   className="select-text cursor-text"
-                  onClick={() => {
-                    if (window.getSelection()?.toString()?.trim()) return;
+                  onClick={(e) => {
+                    if (hasActiveSelection()) return;
+                    triggerCopyMarkerFlash(e.currentTarget);
                     onCopyKey(`@${chat.username}`);
                   }}
                   style={{
@@ -379,17 +381,12 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                     lineHeight: 1.3,
                     fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
                     width: 'fit-content',
-                    borderRadius: '6px',
-                    padding: '2px 6px',
-                    margin: '-2px -6px',
-                    transition: 'background-color 0.15s ease',
+                    borderRadius: '4px',
                   }}
-                  onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
                 >
                   @{chat.username}
                 </span>
-                <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
+                <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px', userSelect: 'none' }}>
                   {t('profile.username', 'Имя пользователя')}
                 </span>
               </div>
@@ -409,8 +406,9 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
             <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
               <span
                 className="select-text cursor-text"
-                onClick={() => {
-                  if (window.getSelection()?.toString()?.trim()) return;
+                onClick={(e) => {
+                  if (hasActiveSelection()) return;
+                  triggerCopyMarkerFlash(e.currentTarget);
                   const link = buildChannelInviteLink({ id: chat.id, username: chat.username });
                   onCopyKey(link);
                 }}
@@ -422,17 +420,12 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                   lineHeight: 1.3,
                   fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
                   width: 'fit-content',
-                  borderRadius: '6px',
-                  padding: '2px 6px',
-                  margin: '-2px -6px',
-                  transition: 'background-color 0.15s ease',
+                  borderRadius: '4px',
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
               >
                 {buildChannelInviteLink({ id: chat.id, username: chat.username })}
               </span>
-              <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
+              <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px', userSelect: 'none' }}>
                 {t('channelSettings.invite_link', 'Ссылка на канал')}
               </span>
             </div>
@@ -451,8 +444,9 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
             <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
               <span
                 className="select-text cursor-text"
-                onClick={() => {
-                  if (window.getSelection()?.toString()?.trim()) return;
+                onClick={(e) => {
+                  if (hasActiveSelection()) return;
+                  triggerCopyMarkerFlash(e.currentTarget);
                   onCopyKey(chat.id);
                 }}
                 style={{
@@ -463,17 +457,12 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                   lineHeight: 1.3,
                   fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
                   width: 'fit-content',
-                  borderRadius: '6px',
-                  padding: '2px 6px',
-                  margin: '-2px -6px',
-                  transition: 'background-color 0.15s ease',
+                  borderRadius: '4px',
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
               >
                 {chat.id}
               </span>
-              <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
+              <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px', userSelect: 'none' }}>
                 {t('channelSettings.channel_id', 'ID')}
               </span>
             </div>
@@ -495,8 +484,9 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
               <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
                 <span
                   className="select-text cursor-text"
-                  onClick={() => {
-                    if (window.getSelection()?.toString()?.trim()) return;
+                  onClick={(e) => {
+                    if (hasActiveSelection()) return;
+                    triggerCopyMarkerFlash(e.currentTarget);
                     onCopyKey(`@${chat.username}`);
                   }}
                   style={{
@@ -507,17 +497,12 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                     lineHeight: 1.3,
                     fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
                     width: 'fit-content',
-                    borderRadius: '6px',
-                    padding: '2px 6px',
-                    margin: '-2px -6px',
-                    transition: 'background-color 0.15s ease',
+                    borderRadius: '4px',
                   }}
-                  onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
                 >
                   @{chat.username}
                 </span>
-                <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
+                <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px', userSelect: 'none' }}>
                   {t('profile.username', 'Имя пользователя')}
                 </span>
               </div>
@@ -536,7 +521,7 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
               <div className="select-text cursor-text" style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', wordBreak: 'break-word' }}>
                 {chat.description}
               </div>
-              <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
+              <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px', userSelect: 'none' }}>
                 {t('profile.bio', 'О себе')}
               </div>
             </div>
@@ -556,8 +541,9 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
               <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
                 <span
                   className="select-text cursor-text"
-                  onClick={() => {
-                    if (window.getSelection()?.toString()?.trim()) return;
+                  onClick={(e) => {
+                    if (hasActiveSelection()) return;
+                    triggerCopyMarkerFlash(e.currentTarget);
                     onCopyKey(profileId);
                   }}
                   style={{
@@ -568,17 +554,12 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                     lineHeight: 1.3,
                     fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
                     width: 'fit-content',
-                    borderRadius: '6px',
-                    padding: '2px 6px',
-                    margin: '-2px -6px',
-                    transition: 'background-color 0.15s ease',
+                    borderRadius: '4px',
                   }}
-                  onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
                 >
                   {formattedProfileId}
                 </span>
-                <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
+                <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px', userSelect: 'none' }}>
                   {t('profile.account_id', 'ID аккаунта')}
                 </span>
               </div>
@@ -597,7 +578,7 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
               <div className="select-text cursor-text" style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', wordBreak: 'break-word' }}>
                 {formatBirthday(chat.birthday, i18nLang)}
               </div>
-              <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
+              <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px', userSelect: 'none' }}>
                 {t('profile.birthday', 'День рождения')}
               </div>
             </div>

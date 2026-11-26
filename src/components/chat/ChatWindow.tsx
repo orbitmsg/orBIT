@@ -1323,6 +1323,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
           pinnedMessage={pinnedMessage}
           activeChat={activeChat}
           isChannelOwner={isChannelOwner}
+          isMobileView={isMobileView}
           onScrollToPinned={scrollToPinnedMessage}
           onUnpin={requestUnpinMessage}
           onLinkClick={handleLinkClick}
@@ -1353,7 +1354,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
               flexDirection: 'column',
               width: '100%',
               height: '100%',
-              paddingTop: `${(headerHeight || 56) + 8}px`,
+              paddingTop: `${(headerHeight || 56) + (pinnedMessage ? 52 : 0) + 8}px`,
               paddingBottom: `${(inputHeight || 60) + 8}px`,
               paddingLeft: isMobileView ? 0 : '16px',
               paddingRight: isMobileView ? 0 : '16px',
@@ -1362,9 +1363,9 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
               willChange: 'scroll-position',
               overscrollBehaviorY: 'contain',
               overflowAnchor: 'none',
-              ['--sticky-date-top' as any]: `${(headerHeight || 56) + 8}px`,
-              maskImage: `linear-gradient(to bottom, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) ${headerHeight ? headerHeight - 4 : 52}px, #000 ${headerHeight || 56}px, #000 calc(100% - ${(inputHeight || 60)}px), rgba(0,0,0,0.2) calc(100% - ${(inputHeight || 60) - 8}px), rgba(0,0,0,0.2) 100%)`,
-              WebkitMaskImage: `linear-gradient(to bottom, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) ${headerHeight ? headerHeight - 4 : 52}px, #000 ${headerHeight || 56}px, #000 calc(100% - ${(inputHeight || 60)}px), rgba(0,0,0,0.2) calc(100% - ${(inputHeight || 60) - 8}px), rgba(0,0,0,0.2) 100%)`,
+              ['--sticky-date-top' as any]: `${(headerHeight || 56) + (pinnedMessage ? 52 : 0) + 8}px`,
+              maskImage: `linear-gradient(to bottom, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) ${(headerHeight || 56) + (pinnedMessage ? 52 : 0) - 4}px, #000 ${(headerHeight || 56) + (pinnedMessage ? 52 : 0)}px, #000 calc(100% - ${(inputHeight || 60)}px), rgba(0,0,0,0.2) calc(100% - ${(inputHeight || 60) - 8}px), rgba(0,0,0,0.2) 100%)`,
+              WebkitMaskImage: `linear-gradient(to bottom, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) ${(headerHeight || 56) + (pinnedMessage ? 52 : 0) - 4}px, #000 ${(headerHeight || 56) + (pinnedMessage ? 52 : 0)}px, #000 calc(100% - ${(inputHeight || 60)}px), rgba(0,0,0,0.2) calc(100% - ${(inputHeight || 60) - 8}px), rgba(0,0,0,0.2) 100%)`,
             }}
           >
           <div

@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Eye, EyeOff } from 'lucide-react';
+import lottie, { type AnimationItem } from 'lottie-web';
 import { useTranslation } from 'react-i18next';
 import { securityService } from '../../services/securityService';
 import { orbitaKeyService } from '../../services/orbitaKeyService';
+import { loadAnimatedEmoji } from '../../services/animatedEmojiManager';
 import { TelegramWallpaperLayer } from '../common/TelegramWallpaperLayer';
 import type { ChatBackgroundConfig } from '../../store/useChatStore';
 import type { ThemeId } from '../../theme';
@@ -15,6 +17,165 @@ interface AppLockScreenProps {
   overrideTheme?: ThemeId;
 }
 
+const MONKEY_IDLE_URL = './assets/monkeys/TwoFactorSetupMonkeyIdle.tgs';
+const MONKEY_CLOSE_URL = './assets/monkeys/TwoFactorSetupMonkeyClose.tgs';
+const MONKEY_PEEK_URL = './assets/monkeys/TwoFactorSetupMonkeyPeek.tgs';
+const MONKEY_PREVIEW_URL = './assets/monkey.svg';
+
+function cloneMonkeyData(data: any): any {
+  if (!data || typeof data !== 'object') return data;
+  try {
+    return typeof structuredClone === 'function' ? structuredClone(data) : JSON.parse(JSON.stringify(data));
+  } catch {
+    return data;
+  }
+}
+
+const LockMonkey: React.FC<{ isCovering: boolean; isPeeking: boolean }> = ({
+  isCovering,
+  isPeeking,
+}) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const animRef = useRef<AnimationItem | null>(null);
+  const dataRef = useRef<{ idle?: any; close?: any; peek?: any }>({});
+  const activeKindRef = useRef<'none' | 'idle' | 'close' | 'peek'>('none');
+  const prevCoveringRef = useRef(isCovering);
+  const prevPeekingRef = useRef(isPeeking);
+  const [loaded, setLoaded] = useState(false);
+
+  const mountAnim = (kind: 'idle' | 'close' | 'peek', loop: boolean) => {
+    const host = containerRef.current;
+    const raw = dataRef.current[kind];
+    if (!host || !raw) return false;
+    if (animRef.current) {
+      try {
+        animRef.current.stop();
+        animRef.current.destroy();
+      } catch {}
+      animRef.current = null;
+    }
+    host.innerHTML = '';
+    const dpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
+    const anim = lottie.loadAnimation({
+      container: host,
+      renderer: 'canvas',
+      loop,
+      autoplay: false,
+      animationData: cloneMonkeyData(raw),
+      rendererSettings: {
+        preserveAspectRatio: 'xMidYMid meet',
+        clearCanvas: true,
+        progressiveLoad: false,
+        dpr,
+      } as any,
+    });
+    anim.setSubframe(false);
+    animRef.current = anim;
+    activeKindRef.current = kind;
+    return true;
+  };
+
+  useEffect(() => {
+    let mounted = true;
+    Promise.all([
+      loadAnimatedEmoji(MONKEY_IDLE_URL).catch(() => null),
+      loadAnimatedEmoji(MONKEY_CLOSE_URL).catch(() => null),
+      loadAnimatedEmoji(MONKEY_PEEK_URL).catch(() => null),
+    ]).then(([idle, close, peek]) => {
+      if (!mounted) return;
+      dataRef.current = { idle, close, peek };
+      setLoaded(Boolean(idle || close));
+      if (isCovering) {
+        if (isPeeking && mountAnim('peek', false)) {
+          animRef.current?.playSegments([0, 20], true);
+        } else if (mountAnim('close', false)) {
+          animRef.current?.playSegments([0, 50], true);
+        }
+      } else if (mountAnim('idle', true)) {
+        animRef.current?.play();
+      }
+    });
+
+    return () => {
+      mounted = false;
+      if (animRef.current) {
+        try {
+          animRef.current.stop();
+          animRef.current.destroy();
+        } catch {}
+        animRef.current = null;
+      }
+      activeKindRef.current = 'none';
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    const wasCovering = prevCoveringRef.current;
+    const wasPeeking = prevPeekingRef.current;
+    prevCoveringRef.current = isCovering;
+    prevPeekingRef.current = isPeeking;
+
+    if (!isCovering) {
+      if (wasCovering && dataRef.current.close && mountAnim('close', false)) {
+        const anim = animRef.current;
+        if (anim) {
+          const onDone = () => {
+            anim.removeEventListener('complete', onDone);
+            if (!prevCoveringRef.current && mountAnim('idle', true)) {
+              animRef.current?.play();
+            }
+          };
+          anim.addEventListener('complete', onDone);
+          anim.playSegments([50, 0], true);
+          return;
+        }
+      }
+      if (activeKindRef.current !== 'idle' && mountAnim('idle', true)) {
+        animRef.current?.play();
+      }
+      return;
+    }
+
+    if (isPeeking) {
+      if (activeKindRef.current !== 'peek' && mountAnim('peek', false)) {
+        animRef.current?.playSegments([0, 20], true);
+      } else if (!wasPeeking && animRef.current) {
+        animRef.current.playSegments([0, 20], true);
+      }
+      return;
+    }
+
+    if (wasPeeking && activeKindRef.current === 'peek' && animRef.current) {
+      animRef.current.playSegments([20, 0], true);
+      return;
+    }
+
+    if (activeKindRef.current !== 'close' && mountAnim('close', false)) {
+      animRef.current?.playSegments([0, 50], true);
+    }
+  }, [isCovering, isPeeking, loaded]);
+
+  return (
+    <div className="relative w-[124px] h-[124px] mb-3 select-none pointer-events-none flex items-center justify-center">
+      {!loaded && (
+        <img
+          src={MONKEY_PREVIEW_URL}
+          alt=""
+          aria-hidden="true"
+          className="w-full h-full object-contain pointer-events-none select-none"
+          draggable={false}
+        />
+      )}
+      <div
+        ref={containerRef}
+        className="w-full h-full"
+        style={{ display: loaded ? 'block' : 'none' }}
+      />
+    </div>
+  );
+};
+
 export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   onUnlocked,
   overrideBackground,
@@ -23,6 +184,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
 }) => {
   const { t } = useTranslation();
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -160,6 +322,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   };
 
   const isFloating = isFocused || password.length > 0;
+  const isTypingPassword = password.length > 0;
 
   return (
     <div
@@ -193,12 +356,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
           outline: 'none',
         }}
       >
-        <h2
-          className="text-xl font-bold text-center mb-6 select-none whitespace-nowrap"
-          style={{ color: 'var(--text-main)' }}
-        >
-          {t('appLock.enter_passcode_title', 'Введите код-пароль')}
-        </h2>
+        <LockMonkey isCovering={isTypingPassword} isPeeking={showPassword} />
 
         {isUsbMode ? (
           <div className="w-full flex flex-col items-center gap-3 py-2">
@@ -264,7 +422,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
               <div className="relative flex items-center w-full">
                 <input
                   ref={inputRef}
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
@@ -273,7 +431,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                   onFocus={() => setIsFocused(true)}
                   onBlur={() => setIsFocused(false)}
                   autoFocus
-                  className="w-full bg-transparent outline-none text-base pb-[6px] pt-4 transition-colors"
+                  className="w-full bg-transparent outline-none text-base pb-[6px] pt-4 pr-8 transition-colors"
                   style={{
                     color: 'var(--text-main, #ffffff)',
                     border: 'none',
@@ -287,6 +445,25 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                     fontFamily: 'var(--main-font, inherit)',
                   }}
                 />
+                {password.length > 0 && (
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => {
+                      setShowPassword((v) => !v);
+                      inputRef.current?.focus();
+                    }}
+                    aria-label={
+                      showPassword
+                        ? t('appLock.hide_password', 'Скрыть пароль')
+                        : t('appLock.show_password', 'Показать пароль')
+                    }
+                    className="absolute right-0 bottom-[6px] p-1 border-0 bg-transparent cursor-pointer flex items-center justify-center transition-opacity opacity-70 hover:opacity-100"
+                    style={{ color: 'var(--text-dim)' }}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                )}
               </div>
             </div>
 

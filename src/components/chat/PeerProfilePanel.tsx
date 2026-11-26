@@ -414,7 +414,7 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                 showOffline={false}
                 size="lg"
                 ringColor="#232428"
-                color="#917bbd"
+                color="var(--accent-color, #917bbd)"
                 ariaLabel={effectiveChat.online ? t('userStatus.online', 'в сети') : undefined}
               />
             </div>
@@ -490,7 +490,7 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                     fontSize: '12.5px',
                     fontWeight: effectiveChat.online ? 600 : 400,
                     color: effectiveChat.online
-                      ? '#917bbd'
+                      ? 'var(--accent-text, var(--accent-color, #917bbd))'
                       : 'var(--text-dim, #949ba4)',
                     lineHeight: 1.3,
                   }}

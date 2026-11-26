@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { Bookmark, Check, X } from 'lucide-react';
 import { useChatStore, Message, Chat } from '../../store/useChatStore';
+import { resolveThemeMode } from '../../theme';
 import { Avatar } from '../common/Avatar';
 import { formatLastSeen } from '../../utils/messageUtils';
 import { WebACloseIcon, WebASearchIcon } from '../common/WebAIcons';
@@ -24,6 +25,8 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
   onForward,
 }) => {
   const { t } = useTranslation();
+  const currentTheme = useChatStore((s) => s.currentTheme);
+  const isLight = resolveThemeMode(currentTheme) === 'light';
   const [searchQuery, setSearchQuery] = useState('');
   const [caption, setCaption] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -222,7 +225,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
         transition={{ duration: 0.2, ease: 'easeInOut' }}
         className="weba-forward-modal fixed inset-0 z-[500] flex items-center justify-center p-4 select-none"
         style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.72)',
+          backgroundColor: isLight ? 'rgba(0, 0, 0, 0.35)' : 'rgba(0, 0, 0, 0.72)',
         }}
         onMouseDown={(e) => {
           backdropMouseDownRef.current = e.target === e.currentTarget;
@@ -272,12 +275,12 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
               width: '100%',
               maxWidth: '26.25rem',
               height: 'min(38.75rem, 84vh)',
-              backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+              backgroundColor: isLight ? 'rgba(255, 255, 255, 0.88)' : 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
               backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
               WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-              boxShadow: 'var(--tg-menu-shadow, 0 8px 32px rgba(0, 0, 0, 0.45))',
+              boxShadow: isLight ? '0 14px 40px rgba(0, 0, 0, 0.16)' : 'var(--tg-menu-shadow, 0 8px 32px rgba(0, 0, 0, 0.45))',
               borderRadius: '20px',
-              border: 'none',
+              border: isLight ? '1px solid rgba(0, 0, 0, 0.08)' : 'none',
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',
@@ -360,8 +363,8 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                   maxHeight: '5.5rem',
                   padding: '0.25rem 0.625rem',
                   borderRadius: '1.5rem',
-                  backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                  boxShadow: '0 1px 4px rgba(0, 0, 0, 0.08)',
+                  backgroundColor: isLight ? 'rgba(0, 0, 0, 0.055)' : 'rgba(255, 255, 255, 0.06)',
+                  boxShadow: isLight ? 'none' : '0 1px 4px rgba(0, 0, 0, 0.08)',
                   overflowX: 'auto',
                   overflowY: 'hidden',
                   whiteSpace: 'nowrap',
@@ -505,7 +508,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                     <div
                       style={{
                         borderRadius: '1.25rem',
-                        backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                        backgroundColor: isLight ? 'rgba(0, 0, 0, 0.04)' : 'rgba(255, 255, 255, 0.05)',
                         overflow: 'hidden',
                       }}
                     >
@@ -611,7 +614,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                                     width: '20px',
                                     height: '20px',
                                     borderRadius: '50%',
-                                    border: '2px solid rgba(33, 33, 33, 0.9)',
+                                    border: '2px solid var(--bg-secondary)',
                                     backgroundColor: 'var(--accent-color, #9b7dd4)',
                                     color: 'var(--accent-on-color, #fff)',
                                     transition: 'transform 0.15s, opacity 0.15s',
@@ -719,7 +722,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                   marginBottom: '1rem',
                   padding: '0.375rem 0.5rem 5.5rem',
                   borderRadius: '1.25rem',
-                  backgroundColor: 'rgba(255, 255, 255, 0.04)',
+                  backgroundColor: isLight ? 'rgba(0, 0, 0, 0.035)' : 'rgba(255, 255, 255, 0.04)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '2px',
@@ -842,7 +845,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            border: isSelected ? '2px solid var(--accent-color, #9b7dd4)' : '2px solid rgba(255, 255, 255, 0.25)',
+                            border: isSelected ? '2px solid var(--accent-color, #9b7dd4)' : `2px solid ${isLight ? 'rgba(0, 0, 0, 0.24)' : 'rgba(255, 255, 255, 0.25)'}`,
                             backgroundColor: isSelected ? 'var(--accent-color, #9b7dd4)' : 'transparent',
                             color: 'var(--accent-on-color, #ffffff)',
                             transition: 'background-color 0.15s, border-color 0.15s',
@@ -866,7 +869,9 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                 bottom: 0,
                 left: 0,
                 padding: '4.25rem 1rem 1rem',
-                background: 'linear-gradient(to top, rgba(8, 8, 12, 0.99) 0%, rgba(8, 8, 12, 0.9) 48%, rgba(8, 8, 12, 0.45) 78%, transparent 100%)',
+                background: isLight
+                  ? 'linear-gradient(to top, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.9) 48%, rgba(255, 255, 255, 0.42) 78%, transparent 100%)'
+                  : 'linear-gradient(to top, rgba(8, 8, 12, 0.99) 0%, rgba(8, 8, 12, 0.9) 48%, rgba(8, 8, 12, 0.45) 78%, transparent 100%)',
                 pointerEvents: 'none',
               }}
             >
@@ -883,7 +888,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                     borderRadius: '1.5rem',
                     border: 'none',
                     backgroundColor: selectedCount === 0
-                      ? 'rgba(255, 255, 255, 0.08)'
+                      ? (isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.08)')
                       : 'var(--accent-color, #9b7dd4)',
                     color: selectedCount === 0
                       ? 'var(--text-dim)'
@@ -909,8 +914,8 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                       padding: '0.1875rem',
                       paddingInlineStart: '1rem',
                       borderRadius: '1.5rem',
-                      backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                      boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+                      backgroundColor: isLight ? 'rgba(0, 0, 0, 0.06)' : 'rgba(255, 255, 255, 0.08)',
+                      boxShadow: isLight ? '0 2px 8px rgba(0, 0, 0, 0.06)' : '0 2px 8px rgba(0, 0, 0, 0.15)',
                     }}
                   >
                     <input

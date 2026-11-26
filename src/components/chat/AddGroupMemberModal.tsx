@@ -344,7 +344,7 @@ export const AddGroupMemberModal: React.FC<AddGroupMemberModalProps> = ({
                             showOffline={false}
                             size="sm"
                             ringColor="var(--settings-bg, var(--bg-secondary, #1e1b2e))"
-                            color="#917bbd"
+                            color="var(--accent-color, #917bbd)"
                             ariaLabel={contact.online ? t('chatWindow.online', 'в сети') : undefined}
                           />
                         </div>

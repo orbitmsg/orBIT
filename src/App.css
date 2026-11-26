@@ -753,13 +753,13 @@ a:hover {
 }
 
 .tg-media-time-pill {
-  background-color: var(--tg-menu-bg, rgba(33, 33, 33, 0.72)) !important;
+  background-color: var(--tg-menu-bg, rgba(33, 33, 33, 0.78)) !important;
   backdrop-filter: var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4);
   -webkit-backdrop-filter: var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4);
-  box-shadow: var(--tg-menu-shadow, 0 2px 8px rgba(0, 0, 0, 0.22));
+  box-shadow: var(--tg-menu-shadow, 0 4px 20px rgba(0, 0, 0, 0.32));
   color: var(--text-main) !important;
-  border-radius: 9999px;
-  padding: 3px 6px 3px 11px !important;
+  border-radius: 10px !important;
+  padding: 4px 8px !important;
 }
 
 .tg-media-time-pill .message-time-badge {
@@ -1155,8 +1155,6 @@ textarea::-moz-selection,
   color: var(--bubble-own-text, #ffffff) !important;
 }
 
-.message-time-badge,
-.message-time-badge *,
 .message-time-badge::selection,
 .message-time-badge *::selection,
 button::selection,

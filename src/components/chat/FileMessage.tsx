@@ -259,7 +259,7 @@ export const FileMessage = memo(({
             }}
             style={{
               fontSize: orbitFs(13),
-              color: isOwn ? 'var(--bubble-own-text, #ffffff)' : '#917bbd',
+              color: isOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--accent-text, var(--accent-color, #917bbd))',
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',

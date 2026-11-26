@@ -103,7 +103,7 @@ export function renderFormattedInlineText(
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   let keyCounter = 0;
-  const linkColor = '#917bbd';
+  const linkColor = 'var(--accent-text, var(--accent-color, #917bbd))';
 
   while ((match = regex.exec(rawText)) !== null) {
     if (match.index > lastIndex) {

@@ -39,7 +39,7 @@ const renderFormattedPreview = (rawText: string): { node: React.ReactNode; plain
       const inner = renderFormattedPreview(match[2]);
       plainOut += inner.plain;
       parts.push(
-        <span key={keyIdx++} style={{ color: '#917bbd' }}>
+        <span key={keyIdx++} style={{ color: 'var(--accent-text, var(--accent-color, #917bbd))' }}>
           {inner.node}
         </span>
       );
@@ -83,7 +83,7 @@ const renderFormattedPreview = (rawText: string): { node: React.ReactNode; plain
           style={{
             fontFamily: 'monospace',
             fontSize: '0.92em',
-            backgroundColor: 'rgba(255, 255, 255, 0.08)',
+            backgroundColor: 'var(--surface-container-soft, rgba(128, 128, 128, 0.14))',
             padding: '0 3px',
             borderRadius: '3px',
           }}
@@ -137,7 +137,7 @@ const parseCallDuration = (text?: string | null, durationSec?: number | null) =>
 };
 
 export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, isOwn = false): React.ReactNode => {
-  const accentStyle: React.CSSProperties = { color: '#917bbd' };
+  const accentStyle: React.CSSProperties = { color: 'var(--accent-text, var(--accent-color, #917bbd))' };
 
   if (!lastMsg) {
     if (chat.lastMsg === 'HISTORY_CLEARED') return t('common.history_cleared');

@@ -114,7 +114,7 @@ export const UserDockPanel: React.FC<UserDockPanelProps> = ({
               showOffline={!isServerConnected}
               size="xs"
               ringColor={dockRingColor}
-              color="#917bbd"
+              color="var(--accent-color, #917bbd)"
               ariaLabel={isServerConnected ? t('discord.online', 'В сети') : networkStatus === 'offline' ? t('common.network_waiting', 'Ожидание сети...') : t('common.network_connecting_title', 'Соединение...')}
             />
           </div>
@@ -174,7 +174,7 @@ export const UserDockPanel: React.FC<UserDockPanelProps> = ({
                     exit={{ opacity: 0, y: -2 }}
                     transition={{ duration: 0.2 }}
                     className="text-[12px] truncate block w-full"
-                    style={{ color: '#917bbd' }}
+                    style={{ color: 'var(--accent-text, var(--accent-color, #917bbd))' }}
                   >
                     {t('discord.online', 'В сети')}
                   </motion.span>

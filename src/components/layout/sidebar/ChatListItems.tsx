@@ -149,7 +149,7 @@ export const ChatListItem = React.memo(({
               online={chat.online}
               size="sm"
               ringColor={ringColor}
-              color="#917bbd"
+              color="var(--accent-color, #917bbd)"
               className="z-[2]"
               ariaLabel={chat.online ? t('userStatus.online', 'В сети') : undefined}
             />

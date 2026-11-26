@@ -5,12 +5,13 @@ import { useTranslation } from 'react-i18next';
 import { X, Search, Bookmark, Check, Send } from 'lucide-react';
 import { useChatStore, Message, Chat } from '../../store/useChatStore';
 import { Avatar } from '../common/Avatar';
+import { formatLastSeen } from '../../utils/messageUtils';
 
 interface ForwardModalProps {
   isOpen: boolean;
   onClose: () => void;
   messagesToForward: Message[];
-  onForward: (targetChatId: string) => void;
+  onForward: (targetChatIds: string[]) => void;
 }
 
 type RecipientItem = Chat | { id: 'notes'; name: string; type: 'notes' };
@@ -23,21 +24,19 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
 }) => {
   const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedChatId, setSelectedChatId] = useState<string | null>(null);
+  const [selectedChatIds, setSelectedChatIds] = useState<string[]>([]);
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const chats = useChatStore((s) => s.chats);
   const pinnedChatIds = useChatStore((s) => s.pinnedChatIds);
   const folders = useChatStore((s) => s.folders);
-  const activeChatId = useChatStore((s) => s.activeChatId);
-  const usersById = useChatStore((s) => s.usersById);
   const messagesByChatId = useChatStore((s) => s.messagesByChatId);
 
   useEffect(() => {
     if (isOpen) {
       setSearchQuery('');
-      setSelectedChatId(null);
+      setSelectedChatIds([]);
       setActiveFolderId(null);
       const timer = setTimeout(() => {
         searchInputRef.current?.focus();
@@ -104,15 +103,21 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
     });
   }, [allRecipients, searchQuery, activeFolderId, folders]);
 
-  const selectedRecipient = useMemo(
-    () => (selectedChatId ? allRecipients.find((c) => c.id === selectedChatId) || null : null),
-    [selectedChatId, allRecipients]
-  );
+  const selectedRecipients = useMemo(() => {
+    const map = new Map<string, RecipientItem>(allRecipients.map((r) => [r.id, r]));
+    return selectedChatIds.map((id) => map.get(id)).filter((r): r is RecipientItem => Boolean(r));
+  }, [selectedChatIds, allRecipients]);
+
+  const toggleChatSelection = useCallback((chatId: string) => {
+    setSelectedChatIds((prev) =>
+      prev.includes(chatId) ? prev.filter((id) => id !== chatId) : [...prev, chatId]
+    );
+  }, []);
 
   const handleConfirm = useCallback(() => {
-    if (!selectedChatId) return;
-    onForward(selectedChatId);
-  }, [selectedChatId, onForward]);
+    if (selectedChatIds.length === 0) return;
+    onForward(selectedChatIds);
+  }, [selectedChatIds, onForward]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -121,7 +126,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
         e.preventDefault();
         e.stopPropagation();
         onClose();
-      } else if (e.key === 'Enter' && selectedChatId) {
+      } else if (e.key === 'Enter' && selectedChatIds.length > 0) {
         e.preventDefault();
         e.stopPropagation();
         handleConfirm();
@@ -129,11 +134,11 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [isOpen, selectedChatId, handleConfirm, onClose]);
+  }, [isOpen, selectedChatIds.length, handleConfirm, onClose]);
 
   const getSubtitle = (chat: RecipientItem): { text: string; accent?: boolean } => {
     if (chat.id === 'notes') {
-      return { text: t('forward.saved_messages_sub', 'Личные заметки') };
+      return { text: t('forward.saved_messages_sub', 'Сохранить на память') };
     }
     const c = chat as Chat;
     if (c.type === 'channel') {
@@ -144,18 +149,21 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
       const count = c.membersCount || c.members?.length;
       return { text: count ? `${t('forward.group', 'Лобби')} • ${count}` : t('forward.group', 'Лобби') };
     }
-    const profile = (c.peerCode ? usersById[c.peerCode] : undefined) || usersById[c.id];
     if (c.online) {
-      return { text: t('forward.online', 'в сети'), accent: true };
+      return { text: t('userStatus.online', 'в сети'), accent: true };
     }
-    const username = c.username || profile?.username;
-    if (username) {
-      return { text: `@${username.replace(/^@+/, '')}` };
-    }
-    return { text: t('forward.dialog', 'Диалог') };
+    return { text: formatLastSeen(c.lastSeen, t) };
   };
 
   if (!isOpen) return null;
+
+  const selectedCount = selectedChatIds.length;
+  const actionLabel =
+    selectedCount === 0
+      ? t('forward.select_chat', 'Выберите чаты')
+      : selectedCount === 1
+      ? t('chatWindow.forward', 'Переслать')
+      : `${t('chatWindow.forward', 'Переслать')} (${selectedCount})`;
 
   const content = (
     <AnimatePresence>
@@ -166,7 +174,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
         transition={{ duration: 0.14 }}
         className="fixed inset-0 z-[500] flex items-center justify-center p-4 select-none"
         style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.55)',
+          backgroundColor: 'rgba(0, 0, 0, 0.45)',
           backdropFilter: 'none',
           WebkitBackdropFilter: 'none',
         }}
@@ -182,10 +190,12 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
             width: '100%',
             maxWidth: '420px',
             height: 'min(600px, 84vh)',
-            backgroundColor: 'color-mix(in srgb, var(--bg-secondary, #1e1b2e) 96%, #000)',
+            backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+            backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+            WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+            boxShadow: 'var(--tg-menu-shadow, 0 8px 32px rgba(0, 0, 0, 0.45))',
             borderRadius: '20px',
             border: 'none',
-            boxShadow: '0 24px 60px rgba(0, 0, 0, 0.55)',
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
@@ -220,7 +230,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                 transition: 'background-color 0.15s, color 0.15s',
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
+                e.currentTarget.style.backgroundColor = 'var(--surface-hover, rgba(255, 255, 255, 0.08))';
                 e.currentTarget.style.color = 'var(--text-main)';
               }}
               onMouseLeave={(e) => {
@@ -251,7 +261,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                   fontWeight: 600,
                   padding: '3px 9px',
                   borderRadius: '999px',
-                  backgroundColor: 'color-mix(in srgb, var(--accent-color, #9b7dd4) 16%, transparent)',
+                  backgroundColor: 'color-mix(in srgb, var(--accent-color, #9b7dd4) 18%, transparent)',
                   color: 'var(--accent-color, #9b7dd4)',
                 }}
               >
@@ -267,18 +277,25 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                 alignItems: 'center',
                 flexWrap: 'wrap',
                 gap: '6px',
-                backgroundColor: 'var(--surface-container-soft, rgba(128, 128, 128, 0.14))',
+                backgroundColor: 'var(--surface-container-soft, rgba(128, 128, 128, 0.16))',
                 borderRadius: '20px',
                 padding: '6px 12px',
                 minHeight: '40px',
+                maxHeight: '96px',
+                overflowY: 'auto',
                 boxSizing: 'border-box',
               }}
             >
-              {selectedRecipient ? (
+              {selectedRecipients.length === 0 && (
+                <Search size={16} style={{ color: 'var(--text-dim)', flexShrink: 0 }} />
+              )}
+
+              {selectedRecipients.map((recipient) => (
                 <button
+                  key={recipient.id}
                   type="button"
-                  onClick={() => setSelectedChatId(null)}
-                  aria-label={selectedRecipient.name}
+                  onClick={() => toggleChatSelection(recipient.id)}
+                  aria-label={recipient.name}
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -291,10 +308,11 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                     fontSize: '13px',
                     fontWeight: 500,
                     cursor: 'pointer',
-                    maxWidth: '180px',
+                    maxWidth: '170px',
+                    flexShrink: 0,
                   }}
                 >
-                  {selectedRecipient.id === 'notes' ? (
+                  {recipient.id === 'notes' ? (
                     <span
                       style={{
                         width: '22px',
@@ -312,25 +330,23 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                     </span>
                   ) : (
                     <Avatar
-                      src={(selectedRecipient as Chat).avatarUrl}
-                      alt={selectedRecipient.name}
+                      src={(recipient as Chat).avatarUrl}
+                      alt={recipient.name}
                       className="w-[22px] h-[22px] rounded-full flex-shrink-0"
                       style={{ borderRadius: '9999px' }}
                     />
                   )}
-                  <span className="truncate">{selectedRecipient.name}</span>
+                  <span className="truncate">{recipient.name}</span>
                   <X size={13} style={{ color: 'var(--text-dim)', flexShrink: 0 }} />
                 </button>
-              ) : (
-                <Search size={16} style={{ color: 'var(--text-dim)', flexShrink: 0 }} />
-              )}
+              ))}
 
               <input
                 ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={selectedRecipient ? '' : t('forward.search_placeholder', 'Поиск...')}
+                placeholder={selectedRecipients.length > 0 ? '' : t('forward.search_placeholder', 'Поиск...')}
                 aria-label={t('forward.search_placeholder', 'Поиск...')}
                 style={{
                   background: 'transparent',
@@ -339,7 +355,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                   color: 'var(--text-main)',
                   fontSize: '14px',
                   flex: 1,
-                  minWidth: '80px',
+                  minWidth: '72px',
                   userSelect: 'text',
                   WebkitUserSelect: 'text',
                 }}
@@ -441,7 +457,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
               margin: '0 14px',
               padding: '6px',
               borderRadius: '18px 18px 0 0',
-              backgroundColor: 'color-mix(in srgb, var(--bg-primary, #12101a) 55%, transparent)',
+              backgroundColor: 'rgba(255, 255, 255, 0.04)',
               display: 'flex',
               flexDirection: 'column',
               gap: '2px',
@@ -464,16 +480,15 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
             ) : (
               filteredChats.map((chat) => {
                 const isNotes = chat.id === 'notes';
-                const isCurrent = chat.id === activeChatId;
-                const isSelected = selectedChatId === chat.id;
+                const isSelected = selectedChatIds.includes(chat.id);
                 const subtitle = getSubtitle(chat);
 
                 return (
                   <button
                     key={chat.id}
                     type="button"
-                    onClick={() => setSelectedChatId((prev) => (prev === chat.id ? null : chat.id))}
-                    onDoubleClick={() => onForward(chat.id)}
+                    onClick={() => toggleChatSelection(chat.id)}
+                    onDoubleClick={() => onForward([chat.id])}
                     aria-label={chat.name}
                     style={{
                       display: 'flex',
@@ -482,7 +497,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                       padding: '8px 10px',
                       borderRadius: '12px',
                       backgroundColor: isSelected
-                        ? 'color-mix(in srgb, var(--accent-color, #9b7dd4) 12%, transparent)'
+                        ? 'color-mix(in srgb, var(--accent-color, #9b7dd4) 14%, transparent)'
                         : 'transparent',
                       border: 'none',
                       width: '100%',
@@ -493,7 +508,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                     }}
                     onMouseEnter={(e) => {
                       if (!isSelected) {
-                        e.currentTarget.style.backgroundColor = 'var(--surface-hover, rgba(255,255,255,0.06))';
+                        e.currentTarget.style.backgroundColor = 'var(--surface-hover, rgba(255, 255, 255, 0.06))';
                       }
                     }}
                     onMouseLeave={(e) => {
@@ -536,7 +551,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                                 height: '11px',
                                 borderRadius: '50%',
                                 backgroundColor: 'var(--accent-color, #9b7dd4)',
-                                border: '2px solid var(--bg-secondary, #1e1b2e)',
+                                border: '2px solid rgba(33, 33, 33, 0.85)',
                               }}
                             />
                           )}
@@ -545,32 +560,18 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                     </div>
 
                     <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span
-                          style={{
-                            fontSize: '15px',
-                            fontWeight: 500,
-                            color: 'var(--text-main)',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {chat.name}
-                        </span>
-                        {isCurrent && (
-                          <span
-                            style={{
-                              fontSize: '11.5px',
-                              color: 'var(--accent-color, #9b7dd4)',
-                              fontWeight: 500,
-                              flexShrink: 0,
-                            }}
-                          >
-                            ({t('forward.current', 'текущий')})
-                          </span>
-                        )}
-                      </div>
+                      <span
+                        style={{
+                          fontSize: '15px',
+                          fontWeight: 500,
+                          color: 'var(--text-main)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {chat.name}
+                      </span>
                       <span
                         style={{
                           fontSize: '13px',
@@ -617,23 +618,25 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
           >
             <button
               type="button"
-              disabled={!selectedChatId}
+              disabled={selectedCount === 0}
               onClick={handleConfirm}
-              aria-label={selectedChatId ? t('chatWindow.forward', 'Переслать') : t('forward.select_chat', 'Выберите чат')}
+              aria-label={actionLabel}
               style={{
                 width: '100%',
                 height: '44px',
                 borderRadius: '12px',
                 border: 'none',
-                backgroundColor: selectedChatId
-                  ? 'var(--accent-color, #9b7dd4)'
-                  : 'var(--surface-container-soft, rgba(128, 128, 128, 0.14))',
-                color: selectedChatId
-                  ? 'var(--accent-on-color, #ffffff)'
-                  : 'var(--text-dim)',
+                backgroundColor:
+                  selectedCount > 0
+                    ? 'var(--accent-color, #9b7dd4)'
+                    : 'var(--surface-container-soft, rgba(128, 128, 128, 0.16))',
+                color:
+                  selectedCount > 0
+                    ? 'var(--accent-on-color, #ffffff)'
+                    : 'var(--text-dim)',
                 fontSize: '14.5px',
                 fontWeight: 600,
-                cursor: selectedChatId ? 'pointer' : 'default',
+                cursor: selectedCount > 0 ? 'pointer' : 'default',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -641,12 +644,8 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                 transition: 'background-color 0.16s ease, color 0.16s ease',
               }}
             >
-              {selectedChatId && <Send size={16} />}
-              <span>
-                {selectedChatId
-                  ? t('chatWindow.forward', 'Переслать')
-                  : t('forward.select_chat', 'Выберите чат')}
-              </span>
+              {selectedCount > 0 && <Send size={16} />}
+              <span>{actionLabel}</span>
             </button>
           </div>
         </motion.div>

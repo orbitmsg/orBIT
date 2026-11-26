@@ -887,6 +887,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
   const {
     triggerMessage,
     handleSendMessage,
+    forwardMessagesToChats,
     handleSendAsTxt,
     handleRetryMessage,
   } = useChatMessageSend({
@@ -1018,20 +1019,29 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     }
   }, [messages, selection.selectedIds]);
 
-  const handleSelectChatToForward = useCallback((targetChatId: string) => {
-    if (!forwardingMessages.length) return;
-    useChatStore.getState().setPendingForwardMessages(forwardingMessages);
+  const handleSelectChatToForward = useCallback(async (targetChatIds: string[]) => {
+    if (!forwardingMessages.length || !targetChatIds.length) return;
+    const msgsToFwd = forwardingMessages;
     setIsForwardModalOpen(false);
     selection.exitSelectionMode();
     setForwardingMessages([]);
-    if (useChatStore.getState().activeChatId !== targetChatId) {
-      useChatStore.getState().setActiveChat(targetChatId);
-      useChatStore.getState().setCurrentView('chats');
+
+    if (targetChatIds.length === 1) {
+      const targetChatId = targetChatIds[0];
+      useChatStore.getState().setPendingForwardMessages(msgsToFwd);
+      if (useChatStore.getState().activeChatId !== targetChatId) {
+        useChatStore.getState().setActiveChat(targetChatId);
+        useChatStore.getState().setCurrentView('chats');
+      }
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, 50);
+      return;
     }
-    setTimeout(() => {
-      inputRef.current?.focus();
-    }, 50);
-  }, [forwardingMessages, selection, inputRef]);
+
+    await forwardMessagesToChats(targetChatIds, msgsToFwd);
+    showToast(t('forward.forwarded_success', 'Сообщения пересланы'));
+  }, [forwardingMessages, selection, inputRef, forwardMessagesToChats, t]);
 
   useChatRealtime({
     activeChatId,

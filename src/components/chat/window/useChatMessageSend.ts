@@ -70,6 +70,7 @@ export interface UseChatMessageSendReturn {
     targetChatIdParam?: string
   ) => Promise<void>;
   handleSendMessage: (overrideText?: string, linkPreview?: LinkPreviewData) => void;
+  forwardMessagesToChats: (targetChatIds: string[], msgsToFwd: Message[]) => Promise<void>;
   handleSendAsTxt: (caption: string) => Promise<void>;
   handleRetryMessage: (indexOrId: number | string) => Promise<void>;
 }
@@ -1149,6 +1150,88 @@ export const useChatMessageSend = ({
     }).catch(() => {});
   };
 
+  const sendForwardedMessagesToChat = useCallback(async (targetChatId: string, fwdMsgs: Message[]) => {
+    const isAnon = useChatStore.getState().anonymousForwardingEnabled;
+    const targetChatObj = useChatStore.getState().chats.find((c) => c.id === targetChatId) || null;
+    const granteeTargets: string[] = targetChatId === 'notes'
+      ? []
+      : targetChatObj?.type === 'group'
+      ? [targetChatId, ...(targetChatObj.members || []).map((m) => m.userCode || m.userId)].filter((x): x is string => Boolean(x))
+      : [targetChatObj?.peerCode, targetChatObj?.originalPeerCode, targetChatObj?.numericId, targetChatId].filter((x): x is string => Boolean(x));
+
+    for (const msg of fwdMsgs) {
+      const sourceMsgId = msg.forwardedFrom?.sourceMessageId || msg.id || `msg_${msg.time}_${Math.random().toString(36).slice(2, 7)}`;
+      const sourceChat = msg.forwardedFrom?.sourceChatId || msg.chatId || activeChatId || undefined;
+      const forwardRefId = msg.forwardedFrom?.forwardRefId || `fwd_${sourceMsgId}`;
+
+      if (targetChatId && targetChatId !== 'notes' && granteeTargets.length > 0) {
+        supabaseService.grantForwardedMessageAccess({
+          refId: forwardRefId,
+          sourceChatId: isAnon ? 'anonymous' : sourceChat,
+          sourceMessageId: sourceMsgId,
+          creatorCode: myCode || myUserId || myNickname,
+          granteeCodes: granteeTargets,
+          isAnonymous: isAnon,
+          mediaUrl: msg.mediaUrl || null,
+          mediaKey: msg.mediaKey || null,
+        }).catch(() => {});
+      }
+
+      const forwardedFrom = isAnon
+        ? {
+            isAnonymous: true,
+            isIdHidden: true,
+            sourceMessageId: sourceMsgId,
+            forwardRefId,
+            time: msg.time,
+          }
+        : {
+            isAnonymous: false,
+            isIdHidden: false,
+            sender: msg.sender,
+            senderId: msg.senderId,
+            senderAvatarUrl: msg.forwardedFrom?.senderAvatarUrl || null,
+            sourceMessageId: sourceMsgId,
+            forwardRefId,
+            chatId: sourceChat,
+            time: msg.time,
+          };
+
+      const mediaPayload = msg.mediaUrl ? {
+        type: msg.mediaType || 'photo',
+        url: msg.mediaUrl,
+        key: msg.mediaKey,
+        name: msg.mediaName,
+        mime: msg.mime,
+        audioMetadata: msg.audioMetadata,
+        duration: msg.duration,
+        waveform: msg.waveform,
+        size: msg.fileSize,
+        width: msg.width,
+        height: msg.height,
+        thumbnail: msg.thumbnail,
+        blurPreview: msg.blurPreview,
+      } : undefined;
+
+      await triggerMessage(
+        msg.text || '',
+        mediaPayload,
+        msg.linkPreview,
+        undefined,
+        msg.mediaItems,
+        forwardedFrom,
+        targetChatId
+      );
+    }
+  }, [activeChatId, myCode, myUserId, myNickname, triggerMessage]);
+
+  const forwardMessagesToChats = useCallback(async (targetChatIds: string[], msgsToFwd: Message[]) => {
+    if (!targetChatIds.length || !msgsToFwd.length) return;
+    for (const targetChatId of targetChatIds) {
+      await sendForwardedMessagesToChat(targetChatId, msgsToFwd);
+    }
+  }, [sendForwardedMessagesToChat]);
+
   const handleSendMessage = useCallback(async (overrideText?: string, linkPreview?: LinkPreviewData) => {
     const textToSend = (typeof overrideText === 'string' ? overrideText : inputText).trim();
     const pendingFwd = useChatStore.getState().pendingForwardMessages;
@@ -1165,79 +1248,9 @@ export const useChatMessageSend = ({
     setInputText('');
     stopTyping();
 
-    if (pendingFwd && pendingFwd.length > 0) {
-      const isAnon = useChatStore.getState().anonymousForwardingEnabled;
+    if (pendingFwd && pendingFwd.length > 0 && currentId) {
       useChatStore.getState().setPendingForwardMessages(null);
-      const targetChatObj = currentId ? useChatStore.getState().chats.find((c) => c.id === currentId) : null;
-      const granteeTargets: string[] = currentId === 'notes'
-        ? []
-        : targetChatObj?.type === 'group'
-        ? [currentId, ...(targetChatObj.members || []).map((m) => m.userCode || m.userId)].filter((x): x is string => Boolean(x))
-        : [targetChatObj?.peerCode, targetChatObj?.originalPeerCode, targetChatObj?.numericId, currentId].filter((x): x is string => Boolean(x));
-
-      for (const msg of pendingFwd) {
-        const sourceMsgId = msg.forwardedFrom?.sourceMessageId || msg.id || `msg_${msg.time}_${Math.random().toString(36).slice(2, 7)}`;
-        const sourceChat = msg.forwardedFrom?.sourceChatId || msg.chatId || activeChatId || undefined;
-        const forwardRefId = msg.forwardedFrom?.forwardRefId || `fwd_${sourceMsgId}`;
-
-        if (currentId && currentId !== 'notes' && granteeTargets.length > 0) {
-          supabaseService.grantForwardedMessageAccess({
-            refId: forwardRefId,
-            sourceChatId: isAnon ? 'anonymous' : sourceChat,
-            sourceMessageId: sourceMsgId,
-            creatorCode: myCode || myUserId || myNickname,
-            granteeCodes: granteeTargets,
-            isAnonymous: isAnon,
-            mediaUrl: msg.mediaUrl || null,
-            mediaKey: msg.mediaKey || null,
-          }).catch(() => {});
-        }
-
-        const forwardedFrom = isAnon
-          ? {
-              isAnonymous: true,
-              isIdHidden: true,
-              sourceMessageId: sourceMsgId,
-              forwardRefId,
-              time: msg.time,
-            }
-          : {
-              isAnonymous: false,
-              isIdHidden: false,
-              sender: msg.sender,
-              senderId: msg.senderId,
-              senderAvatarUrl: msg.forwardedFrom?.senderAvatarUrl || null,
-              sourceMessageId: sourceMsgId,
-              forwardRefId,
-              chatId: sourceChat,
-              time: msg.time,
-            };
-
-        const mediaPayload = msg.mediaUrl ? {
-          type: msg.mediaType || 'photo',
-          url: msg.mediaUrl,
-          key: msg.mediaKey,
-          name: msg.mediaName,
-          mime: msg.mime,
-          audioMetadata: msg.audioMetadata,
-          duration: msg.duration,
-          waveform: msg.waveform,
-          size: msg.fileSize,
-          width: msg.width,
-          height: msg.height,
-          thumbnail: msg.thumbnail,
-          blurPreview: msg.blurPreview,
-        } : undefined;
-
-        await triggerMessage(
-          msg.text || '',
-          mediaPayload,
-          msg.linkPreview,
-          undefined,
-          msg.mediaItems,
-          forwardedFrom
-        );
-      }
+      await sendForwardedMessagesToChat(currentId, pendingFwd);
     }
 
     if (textToSend) {
@@ -1379,6 +1392,7 @@ export const useChatMessageSend = ({
   return {
     triggerMessage,
     handleSendMessage,
+    forwardMessagesToChats,
     handleSendAsTxt,
     handleRetryMessage,
   };

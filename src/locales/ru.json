@@ -1910,9 +1910,9 @@
       "names_hidden": "Имена отправителей скрыты",
       "forward_from_author": "Переслано от: {{sender}}",
       "forward_count": "Переслать сообщений: {{count}}",
-      "select_chat": "Выберите чат",
+      "select_chat": "Выберите чаты",
       "all_chats": "Все",
-      "saved_messages_sub": "Личные заметки",
+      "saved_messages_sub": "Сохранить на память",
       "online": "в сети"
     },
     "system": {

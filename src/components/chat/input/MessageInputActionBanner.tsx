@@ -1,7 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { X, Forward } from 'lucide-react';
+import { X } from 'lucide-react';
 import { CustomEditIcon, CustomReplyIcon } from '../ChatIcons';
+import { WebAForwardIcon } from '../../common/WebAIcons';
 import { ChannelMegaphoneIcon } from '../../common/ChannelMegaphoneIcon';
 import { SafeMarkdownText } from '../../common/SafeMarkdownText';
 import { formatPreviewText } from '../../../utils/messageUtils';
@@ -79,7 +80,7 @@ export const MessageInputActionBanner: React.FC<MessageInputActionBannerProps> =
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: 0 }}>
         <div style={{ color: 'var(--accent-color)', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
           {hasForward ? (
-            <Forward size={18} />
+            <WebAForwardIcon size={18} />
           ) : editingIndex !== null ? (
             <CustomEditIcon size={18} />
           ) : (

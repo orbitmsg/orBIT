@@ -1920,9 +1920,9 @@
       "names_hidden": "Sender names hidden",
       "forward_from_author": "Forwarded from: {{sender}}",
       "forward_count": "Forward messages: {{count}}",
-      "select_chat": "Select chat",
+      "select_chat": "Select chats",
       "all_chats": "All",
-      "saved_messages_sub": "Personal cloud",
+      "saved_messages_sub": "Save to Cloud",
       "online": "online"
     },
     "system": {

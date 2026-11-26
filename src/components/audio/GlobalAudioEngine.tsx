@@ -16,7 +16,7 @@ export const GlobalAudioEngine = () => {
     currentTrack?.url || null,
     currentTrack?.sharedSecret,
     currentTrack?.message?.mediaName || currentTrack?.title,
-    currentTrack?.message?.mime || (currentTrack?.mediaType === 'voice' ? (currentTrack.url?.includes('.webm') ? 'audio/webm' : 'audio/ogg; codecs=opus') : undefined),
+    currentTrack?.message?.mime || (currentTrack?.mediaType === 'voice' ? (currentTrack.url?.includes('.webm') ? 'audio/webm' : 'audio/ogg; codecs=opus') : currentTrack?.mediaType === 'video_note' ? 'video/mp4' : undefined),
     currentTrack?.chatId,
     currentTrack?.message?.id || currentTrack?.id
   );
@@ -119,7 +119,7 @@ export const GlobalAudioEngine = () => {
         return;
       }
 
-      if (audio && isPlaying && !isSeeking && audio.duration && isFinite(audio.duration) && audio.duration > 1.5 && currentTrack?.mediaType !== 'voice') {
+      if (audio && isPlaying && !isSeeking && audio.duration && isFinite(audio.duration) && audio.duration > 1.5 && currentTrack?.mediaType !== 'voice' && currentTrack?.mediaType !== 'video_note') {
         const remaining = audio.duration - audio.currentTime;
         const baseVol = useAudioStore.getState().volume;
         if (remaining <= 0.5 && remaining >= 0) {
@@ -131,7 +131,7 @@ export const GlobalAudioEngine = () => {
         }
       }
 
-      if (audio && isPlaying && !isSeeking && currentTrack?.mediaType === 'voice') {
+      if (audio && isPlaying && !isSeeking && (currentTrack?.mediaType === 'voice' || currentTrack?.mediaType === 'video_note')) {
         const dur = (isFinite(audio.duration) && audio.duration > 0)
           ? audio.duration
           : (useAudioStore.getState().duration || currentTrack.duration || 0);

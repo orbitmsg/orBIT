@@ -351,19 +351,31 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
 
   const isOrderActive = isReverseOrder || shuffle || repeat !== 'none';
 
+  const isVideoNote = Boolean(
+    currentTrack?.mediaType === 'video_note' ||
+    currentTrack?.message?.mediaType === 'video_note'
+  );
+
   const isVoice = Boolean(
-    currentTrack?.mediaType === 'voice' ||
-    currentTrack?.message?.mediaType === 'voice' ||
-    currentTrack?.title === 'Voice Message' ||
-    currentTrack?.title === 'Голосовое сообщение' ||
-    currentTrack?.title?.startsWith('voice_') ||
-    currentTrack?.url?.includes('voice_')
+    !isVideoNote && (
+      currentTrack?.mediaType === 'voice' ||
+      currentTrack?.message?.mediaType === 'voice' ||
+      currentTrack?.title === 'Voice Message' ||
+      currentTrack?.title === 'Голосовое сообщение' ||
+      currentTrack?.title?.startsWith('voice_') ||
+      currentTrack?.url?.includes('voice_')
+    )
   );
 
   let displayTitle = currentTrack?.title || '';
   let displayArtist = currentTrack?.artist || '';
 
-  if (isVoice) {
+  if (isVideoNote) {
+    if (!displayArtist && currentTrack?.message?.sender) {
+      displayArtist = currentTrack.message.sender;
+    }
+    displayTitle = t('chatWindow.video_note', 'Видеосообщение');
+  } else if (isVoice) {
     if (!displayArtist && currentTrack?.message?.sender) {
       displayArtist = currentTrack.message.sender;
     }

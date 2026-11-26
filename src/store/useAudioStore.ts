@@ -10,18 +10,18 @@ export interface Track {
   cover: string | null;
   url: string;
   sharedSecret: string;
-  mediaType?: 'audio' | 'voice';
+  mediaType?: 'audio' | 'voice' | 'video_note';
   message?: Message;
 }
 
 function isVoiceTrack(track?: Track | null, msg?: Message | null): boolean {
   if (!track && !msg) return false;
-  if (track?.mediaType === 'voice' || msg?.mediaType === 'voice') return true;
-  if (track?.message?.mediaType === 'voice') return true;
+  if (track?.mediaType === 'voice' || track?.mediaType === 'video_note' || msg?.mediaType === 'voice' || msg?.mediaType === 'video_note') return true;
+  if (track?.message?.mediaType === 'voice' || track?.message?.mediaType === 'video_note') return true;
   const title = track?.title || msg?.mediaName || '';
-  if (title === 'Voice Message' || title === 'Голосовое сообщение' || title.startsWith('voice_')) return true;
+  if (title === 'Voice Message' || title === 'Голосовое сообщение' || title === 'Видеосообщение' || title === 'Video message' || title.startsWith('voice_') || title.startsWith('circle_')) return true;
   const url = track?.url || msg?.mediaUrl || '';
-  if (url.includes('voice_')) return true;
+  if (url.includes('voice_') || url.includes('circle_')) return true;
   return false;
 }
 
@@ -72,6 +72,7 @@ function getChatAudioTracks(chatMsgs: any[], targetChatId: string, isVoice: bool
         }
       });
     } else if (m.mediaUrl) {
+      const msgIsVideoNote = m.mediaType === 'video_note' || m.mediaName?.startsWith('circle_') || m.text?.startsWith('[VideoNote]');
       const msgIsVoice =
         m.mediaType === 'voice' ||
         m.audioMetadata?.title === 'Voice Message' ||
@@ -79,7 +80,20 @@ function getChatAudioTracks(chatMsgs: any[], targetChatId: string, isVoice: bool
         m.mediaName?.startsWith('voice_') ||
         m.mediaUrl?.includes('voice_');
 
-      if (isVoice && msgIsVoice) {
+      if (isVoice && msgIsVideoNote) {
+        list.push({
+          id: m.id!,
+          chatId: targetChatId,
+          title: 'Video message',
+          artist: m.sender || '',
+          duration: m.duration || 0,
+          cover: m.thumbnail || null,
+          url: m.mediaUrl,
+          sharedSecret: m.mediaKey || sharedSecret,
+          mediaType: 'video_note',
+          message: m,
+        });
+      } else if (isVoice && msgIsVoice) {
         list.push({
           id: m.id!,
           chatId: targetChatId,

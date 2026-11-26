@@ -262,7 +262,15 @@ export const ProfileGroupMembers: React.FC<ProfileGroupMembersProps> = ({
                   />
                   <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span className={`truncate ${isSelf ? '' : 'hover:underline'}`} style={{ fontSize: '13.5px', fontWeight: 500, color: 'var(--text-main)' }}>
+                      <span
+                        className={`truncate select-text cursor-text ${isSelf ? '' : 'hover:underline'}`}
+                        onClick={(e) => {
+                          if (window.getSelection()?.toString()?.trim()) {
+                            e.stopPropagation();
+                          }
+                        }}
+                        style={{ fontSize: '13.5px', fontWeight: 500, color: 'var(--text-main)' }}
+                      >
                         {isScreenshotMaskActive ? maskPersonName(effectiveNickname, t('settings.masked_user', 'Пользователь')) : effectiveNickname}
                       </span>
                       {!isScreenshotMaskActive && (

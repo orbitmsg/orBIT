@@ -128,6 +128,7 @@ export function renderFormattedInlineText(
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
+            if (window.getSelection()?.toString()?.trim()) return;
             if (onLinkClick) {
               onLinkClick(fullMatch);
             }
@@ -148,6 +149,7 @@ export function renderFormattedInlineText(
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
+            if (window.getSelection()?.toString()?.trim()) return;
             if (onLinkClick) {
               onLinkClick(targetUrl);
             }
@@ -171,6 +173,7 @@ export function renderFormattedInlineText(
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
+            if (window.getSelection()?.toString()?.trim()) return;
             if (onLinkClick) {
               onLinkClick(targetUrl);
             }

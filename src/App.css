@@ -947,21 +947,6 @@ video {
   -webkit-user-select: none !important;
 }
 
-.select-text,
-.select-text *,
-.selectable-message-text,
-.selectable-message-text * {
-  user-select: text !important;
-  -webkit-user-select: text !important;
-}
-
-input,
-textarea,
-[contenteditable="true"] {
-  user-select: text;
-  -webkit-user-select: text;
-}
-
 .date-badge-pill {
   background-color: var(--tg-menu-bg, rgba(33, 33, 33, 0.78));
   backdrop-filter: var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4);
@@ -1016,6 +1001,16 @@ textarea,
   border-width: 2px !important;
 }
 
+::selection {
+  background: transparent !important;
+  color: inherit !important;
+}
+
+::-moz-selection {
+  background: transparent !important;
+  color: inherit !important;
+}
+
 .select-none,
 .select-none *,
 .message-time-badge,
@@ -1032,22 +1027,6 @@ textarea,
   -webkit-user-select: none !important;
 }
 
-::selection {
-  background: transparent !important;
-  color: inherit !important;
-}
-
-.selectable-message-text::selection,
-.selectable-message-text *::selection,
-.select-text::selection,
-.select-text *::selection,
-input::selection,
-textarea::selection,
-[contenteditable="true"]::selection {
-  background: var(--selection-bg, rgba(92, 84, 229, 0.45)) !important;
-  color: inherit !important;
-}
-
 .select-none::selection,
 .select-none *::selection,
 .message-time-badge::selection,
@@ -1062,6 +1041,83 @@ textarea::selection,
 .message-sender-name *::selection {
   background: transparent !important;
   color: inherit !important;
+}
+
+.select-text,
+.select-text *,
+.selectable-message-text,
+.selectable-message-text *,
+.rich-editor,
+.rich-editor *,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="file"]),
+textarea,
+[contenteditable="true"],
+[contenteditable="true"] * {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+
+.select-text,
+.selectable-message-text,
+.rich-editor,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="file"]),
+textarea,
+[contenteditable="true"] {
+  cursor: text;
+}
+
+.select-text a,
+.selectable-message-text a {
+  cursor: pointer;
+}
+
+.select-text button,
+.select-text button *,
+.selectable-message-text button,
+.selectable-message-text button *,
+.select-text .select-none,
+.select-text .select-none * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+.selectable-message-text::selection,
+.selectable-message-text *::selection,
+.select-text::selection,
+.select-text *::selection,
+.rich-editor::selection,
+.rich-editor *::selection,
+input::selection,
+textarea::selection,
+[contenteditable="true"]::selection,
+[contenteditable="true"] *::selection {
+  background: var(--selection-bg, color-mix(in srgb, var(--accent-color, #5c54e5) 45%, transparent)) !important;
+  color: inherit !important;
+}
+
+.selectable-message-text::-moz-selection,
+.selectable-message-text *::-moz-selection,
+.select-text::-moz-selection,
+.select-text *::-moz-selection,
+.rich-editor::-moz-selection,
+.rich-editor *::-moz-selection,
+input::-moz-selection,
+textarea::-moz-selection,
+[contenteditable="true"]::-moz-selection,
+[contenteditable="true"] *::-moz-selection {
+  background: var(--selection-bg, color-mix(in srgb, var(--accent-color, #5c54e5) 45%, transparent)) !important;
+  color: inherit !important;
+}
+
+.message-time-badge,
+.message-time-badge *,
+.message-time-badge::selection,
+.message-time-badge *::selection,
+button::selection,
+button *::selection {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  background: transparent !important;
 }
 
 .active-call-header-bar {

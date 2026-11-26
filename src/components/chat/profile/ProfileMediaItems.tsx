@@ -241,6 +241,7 @@ export const ProfileFileListItem = memo(({ msg, sharedSecret, i18nLang, chatId }
   const dateStr = formatTelegramDate(msg.time, i18nLang);
 
   const handleOpenFile = useCallback(async () => {
+    if (window.getSelection()?.toString()?.trim()) return;
     if (!blobUrl) return;
     try {
       const response = await fetch(blobUrl);
@@ -285,7 +286,14 @@ export const ProfileFileListItem = memo(({ msg, sharedSecret, i18nLang, chatId }
       </div>
 
       <div className="flex-1 min-w-0 flex flex-col justify-center">
-        <span className="truncate text-[13.5px] font-medium text-[var(--text-main)] leading-tight">
+        <span
+          className="truncate text-[13.5px] font-medium text-[var(--text-main)] leading-tight select-text cursor-text"
+          onClick={(e) => {
+            if (window.getSelection()?.toString()?.trim()) {
+              e.stopPropagation();
+            }
+          }}
+        >
           {fileName}
         </span>
         <div className="text-[11.5px] text-[var(--text-dim)] flex items-center gap-2 mt-0.5">
@@ -342,6 +350,7 @@ export const ProfileAudioListItem = memo(({ msg, sharedSecret, i18nLang, chatId 
   }, [blobUrl, cover]);
 
   const handlePlayClick = () => {
+    if (window.getSelection()?.toString()?.trim()) return;
     if (!blobUrl) return;
     if (isPlaying) {
       pause();
@@ -387,9 +396,14 @@ export const ProfileAudioListItem = memo(({ msg, sharedSecret, i18nLang, chatId 
         state={!blobUrl ? 'download' : (isPlaying ? 'pause' : 'play')}
       />
 
-      <div className="flex flex-col min-w-0 flex-1 gap-0.5 select-none">
+      <div className="flex flex-col min-w-0 flex-1 gap-0.5">
         <div
-          className="text-sm font-semibold truncate"
+          className="text-sm font-semibold truncate select-text cursor-text"
+          onClick={(e) => {
+            if (window.getSelection()?.toString()?.trim()) {
+              e.stopPropagation();
+            }
+          }}
           style={{
             color: isCurrentTrack ? 'var(--accent-color, #7C3AED)' : 'var(--text-main, #ffffff)',
           }}

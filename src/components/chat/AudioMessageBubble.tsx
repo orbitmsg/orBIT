@@ -217,7 +217,7 @@ export const AudioMessageBubble = memo(({
 
   return (
     <div
-      className="group relative flex flex-col cursor-pointer select-none"
+      className="group relative flex flex-col"
       style={{
         borderRadius: bubbleRadius,
         background: isOwn
@@ -236,20 +236,27 @@ export const AudioMessageBubble = memo(({
       onContextMenu={onContextMenu}
     >
       <div className="flex items-center gap-2.5 h-full pr-12">
-        <AudioCoverWithPlay
-          cover={cover}
-          isPlayingTrack={showPause}
-          size={48}
-          onClick={!blobUrl ? handleDownload : handlePlay}
-          onCancel={onCancelUpload}
-          state={coverState}
-          progress={isUploading ? uploadProgress : (isDownloading ? progress : undefined)}
-          isOwn={isOwn}
-          ariaLabel={isDownloading ? 'Cancel download' : (!blobUrl ? 'Download audio' : (showPause ? 'Pause' : 'Play'))}
-        />
+        <div className="select-none shrink-0">
+          <AudioCoverWithPlay
+            cover={cover}
+            isPlayingTrack={showPause}
+            size={48}
+            onClick={!blobUrl ? handleDownload : handlePlay}
+            onCancel={onCancelUpload}
+            state={coverState}
+            progress={isUploading ? uploadProgress : (isDownloading ? progress : undefined)}
+            isOwn={isOwn}
+            ariaLabel={isDownloading ? 'Cancel download' : (!blobUrl ? 'Download audio' : (showPause ? 'Pause' : 'Play'))}
+          />
+        </div>
         <div className="flex flex-col min-w-0 flex-1 justify-center gap-0.5 overflow-hidden" style={{ maxWidth: '100%' }}>
           <div
-            className="font-semibold truncate"
+            className="font-semibold truncate select-text cursor-text"
+            onClick={(e) => {
+              if (window.getSelection()?.toString()?.trim()) {
+                e.stopPropagation();
+              }
+            }}
             style={{
               fontSize: orbitFs(13),
               color: isOwn ? 'var(--bubble-own-text, #ffffff)' : '#917bbd',
@@ -263,6 +270,7 @@ export const AudioMessageBubble = memo(({
             {artist ? `${artist} – ${title}` : title}
           </div>
           <div
+            className="select-none"
             style={{
               fontSize: orbitFs(11),
               color: isOwn ? 'color-mix(in srgb, var(--bubble-own-text, #ffffff) 80%, transparent)' : 'var(--text-dim)',

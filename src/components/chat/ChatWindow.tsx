@@ -729,58 +729,50 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
   const handleChatWindowMouseUp = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     const sel = window.getSelection();
-    if (sel && sel.toString().trim().length > 0) {
+    if (sel && (!sel.isCollapsed || sel.toString().trim().length > 0)) {
       return;
     }
 
     const target = e.target as HTMLElement | null;
     if (target) {
-      const isInteractive = target.closest(
-        'button, a, input, textarea, select, option, audio, video, [role="button"], [role="menuitem"], [role="dialog"], [role="menu"], .emoji-picker, .modal'
+      const isInteractiveOrSelectable = target.closest(
+        'button, a, input, textarea, select, option, audio, video, [role="button"], [role="menuitem"], [role="dialog"], [role="menu"], .emoji-picker, .modal, .select-text, .selectable-message-text, [data-bubble], [data-message]'
       );
-      if (isInteractive) {
+      if (isInteractiveOrSelectable) {
         return;
       }
     }
 
     if (inputRef.current && document.activeElement !== inputRef.current) {
       inputRef.current.focus();
-      const sel = window.getSelection();
-      if (sel) {
-        const range = document.createRange();
-        range.selectNodeContents(inputRef.current);
-        range.collapse(false);
-        sel.removeAllRanges();
-        sel.addRange(range);
-      }
     }
   }, []);
 
   const handleChatWindowClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     const sel = window.getSelection();
-    if (sel && sel.toString().trim().length > 0) {
+    if (sel && (!sel.isCollapsed || sel.toString().trim().length > 0)) {
       return;
     }
 
     const target = e.target as HTMLElement | null;
     if (target) {
-      const isInteractive = target.closest(
-        'button, a, input, textarea, select, option, audio, video, [role="button"], [role="menuitem"], [role="dialog"], [role="menu"], .emoji-picker, .modal'
+      const isInteractiveOrSelectable = target.closest(
+        'button, a, input, textarea, select, option, audio, video, [role="button"], [role="menuitem"], [role="dialog"], [role="menu"], .emoji-picker, .modal, .select-text, .selectable-message-text, [data-bubble], [data-message]'
       );
-      if (isInteractive) {
+      if (isInteractiveOrSelectable) {
         return;
       }
     }
 
     if (inputRef.current && document.activeElement !== inputRef.current) {
       inputRef.current.focus();
-      const sel = window.getSelection();
-      if (sel) {
+      const s = window.getSelection();
+      if (s) {
         const range = document.createRange();
         range.selectNodeContents(inputRef.current);
         range.collapse(false);
-        sel.removeAllRanges();
-        sel.addRange(range);
+        s.removeAllRanges();
+        s.addRange(range);
       }
     }
   }, []);
@@ -1264,7 +1256,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
 
   return (
     <div
-      className="flex flex-col h-full w-full bg-transparent overflow-hidden min-h-0 relative select-none"
+      className="flex flex-col h-full w-full bg-transparent overflow-hidden min-h-0 relative"
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}

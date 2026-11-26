@@ -1055,9 +1055,14 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                 pointerEvents: 'none',
               }}
             >
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', maxWidth: '100%' }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', maxWidth: '100%', pointerEvents: 'auto' }}>
                 <span
-                  className="truncate"
+                  className="truncate select-text cursor-text"
+                  onClick={(e) => {
+                    if (window.getSelection()?.toString()?.trim()) {
+                      e.stopPropagation();
+                    }
+                  }}
                   style={{
                     fontSize: '20px',
                     fontWeight: 700,
@@ -1129,7 +1134,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
         >
           <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', maxWidth: '100%' }}>
             <span
-              className="truncate"
+              className="truncate select-text cursor-text"
               style={{
                 fontSize: '20px',
                 fontWeight: 700,
@@ -1356,7 +1361,6 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     boxShadow: isDocked || isMobileView ? 'none' : '0 20px 60px rgba(0,0,0,0.5)',
     color: 'var(--text-main, #fff)',
     overflow: 'hidden',
-    userSelect: 'none',
     border: 'none',
     outline: 'none',
   };

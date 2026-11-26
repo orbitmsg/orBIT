@@ -273,7 +273,7 @@ export const InChatSidebarSearch: React.FC<InChatSidebarSearchProps> = ({
   }, []);
 
   return (
-    <div className="flex flex-col h-full overflow-hidden select-none relative bg-transparent">
+    <div className="flex flex-col h-full overflow-hidden relative bg-transparent">
       <div className="px-4 pt-3 pb-1 flex items-center">
         <div style={{ flex: 1, position: 'relative', display: 'flex', alignItems: 'center' }}>
           <input
@@ -282,6 +282,7 @@ export const InChatSidebarSearch: React.FC<InChatSidebarSearchProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('common.search', 'Поиск')}
+            className="select-text cursor-text"
             style={{
               width: '100%',
               height: '36px',

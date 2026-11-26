@@ -164,6 +164,7 @@ export const FileMessage = memo(({
   }, [isCurrentlyUploading, isDownloading, liveProgress, activePercent, fileSizeBytes, uploadFraction, downloadFraction, fileSize, ext, t]);
 
   const handleOpenFile = useCallback(async (e?: React.MouseEvent) => {
+    if (window.getSelection()?.toString()?.trim()) return;
     if (e) e.stopPropagation();
     if (isCurrentlyUploading) return;
     if (!blobUrl) {
@@ -209,7 +210,7 @@ export const FileMessage = memo(({
 
   return (
     <div
-      className="group relative flex flex-col cursor-pointer select-none"
+      className="group relative flex flex-col cursor-pointer"
       style={{
         borderRadius: customRadius || bubbleRadius,
         background: isOwn
@@ -226,29 +227,36 @@ export const FileMessage = memo(({
       onClick={handleOpenFile}
     >
       <div className="flex items-center gap-2.5">
-        <AudioCoverWithPlay
-          cover={null}
-          isPlayingTrack={false}
-          size={48}
-          customIcon={activeState === 'file' ? <FileMessageIcon fileName={displayName} size={26} style={{ color: isOwn ? '#ffffff' : 'var(--accent-text, var(--accent-color))' }} /> : undefined}
-          onClick={handleOpenFile}
-          onCancel={() => {
-            if (isCurrentlyUploading) {
-              if (messageId) {
-                cancelActiveMediaUpload(chatId || useChatStore.getState().activeChatId, messageId);
+        <div className="select-none shrink-0">
+          <AudioCoverWithPlay
+            cover={null}
+            isPlayingTrack={false}
+            size={48}
+            customIcon={activeState === 'file' ? <FileMessageIcon fileName={displayName} size={26} style={{ color: isOwn ? '#ffffff' : 'var(--accent-text, var(--accent-color))' }} /> : undefined}
+            onClick={handleOpenFile}
+            onCancel={() => {
+              if (isCurrentlyUploading) {
+                if (messageId) {
+                  cancelActiveMediaUpload(chatId || useChatStore.getState().activeChatId, messageId);
+                }
+              } else if (isDownloading) {
+                cancel();
               }
-            } else if (isDownloading) {
-              cancel();
-            }
-          }}
-          state={activeState}
-          progress={activeProgress}
-          isOwn={isOwn}
-          ariaLabel={isCurrentlyUploading ? 'Uploading file' : (isDownloading ? 'Cancel download' : (!blobUrl ? 'Download file' : 'Open file'))}
-        />
+            }}
+            state={activeState}
+            progress={activeProgress}
+            isOwn={isOwn}
+            ariaLabel={isCurrentlyUploading ? 'Uploading file' : (isDownloading ? 'Cancel download' : (!blobUrl ? 'Download file' : 'Open file'))}
+          />
+        </div>
         <div className="flex flex-col min-w-0 flex-1 gap-0.5 overflow-hidden" style={{ maxWidth: '100%' }}>
           <div
-            className="font-semibold truncate"
+            className="font-semibold truncate select-text cursor-text"
+            onClick={(e) => {
+              if (window.getSelection()?.toString()?.trim()) {
+                e.stopPropagation();
+              }
+            }}
             style={{
               fontSize: orbitFs(13),
               color: isOwn ? 'var(--bubble-own-text, #ffffff)' : '#917bbd',
@@ -262,7 +270,7 @@ export const FileMessage = memo(({
             {displayName}
           </div>
           <div
-            className="tabular-nums"
+            className="tabular-nums select-none"
             style={{
               fontSize: orbitFs(11),
               color: isOwn ? 'color-mix(in srgb, var(--bubble-own-text, #ffffff) 78%, transparent)' : 'var(--text-dim)',

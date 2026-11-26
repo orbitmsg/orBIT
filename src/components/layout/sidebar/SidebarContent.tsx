@@ -312,7 +312,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = React.memo(({
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t('search.placeholder', 'Поиск')}
                   aria-label={t('search.placeholder', 'Поиск')}
-                  className="w-full bg-transparent border-none outline-none text-[13.5px] text-[var(--text-main,#ffffff)] placeholder-[var(--text-dim,#8e8e93)]"
+                  className="w-full bg-transparent border-none outline-none text-[13.5px] text-[var(--text-main,#ffffff)] placeholder-[var(--text-dim,#8e8e93)] select-text cursor-text"
                   style={{ lineHeight: '18px' }}
                 />
                 {searchQuery && (

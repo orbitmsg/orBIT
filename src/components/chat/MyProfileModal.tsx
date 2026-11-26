@@ -219,6 +219,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
   }, []);
 
   const handleCopyLink = useCallback(() => {
+    if (window.getSelection()?.toString()?.trim()) return;
     const textToCopy = myCode || userId;
     if (textToCopy) {
       navigator.clipboard.writeText(textToCopy);
@@ -228,6 +229,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
   }, [myCode, userId]);
 
   const handleCopyUsername = useCallback(() => {
+    if (window.getSelection()?.toString()?.trim()) return;
     if (username) {
       navigator.clipboard.writeText(`@${username}`);
       setCopyToastOpen(true);
@@ -906,6 +908,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                             }}
                           >
                             <h3
+                              className="select-text cursor-text"
                               style={{
                                 fontSize: '20px',
                                 fontWeight: 700,
@@ -1017,6 +1020,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                               }}
                             >
                               <span
+                                className="select-text cursor-text"
                                 onClick={handleCopyUsername}
                                 style={{
                                   fontSize: '14px',
@@ -1024,7 +1028,6 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                                   lineHeight: '1.35',
                                   fontWeight: 500,
                                   fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
-                                  cursor: 'pointer',
                                   width: 'fit-content',
                                   borderRadius: '10px',
                                   padding: '2px 6px',
@@ -1052,7 +1055,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                                 boxSizing: 'border-box',
                               }}
                             >
-                              <div style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', wordBreak: 'break-word' }}>
+                              <div className="select-text cursor-text" style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', wordBreak: 'break-word' }}>
                                 {isScreenshotMaskActive ? '••••••••••••' : bio}
                               </div>
                               <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
@@ -1069,12 +1072,12 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
                                 gap: '14px',
-                                userSelect: 'none',
                                 boxSizing: 'border-box',
                               }}
                             >
                               <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                                 <span
+                                  className="select-text cursor-text"
                                   onClick={handleCopyLink}
                                   style={{
                                     fontSize: '13px',
@@ -1083,7 +1086,6 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                                     wordBreak: 'break-all',
                                     lineHeight: 1.3,
                                     fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
-                                    cursor: 'pointer',
                                     width: 'fit-content',
                                     borderRadius: '10px',
                                     padding: '2px 6px',
@@ -1123,7 +1125,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                                 boxSizing: 'border-box',
                               }}
                             >
-                              <div style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', fontWeight: 400 }}>
+                              <div className="select-text cursor-text" style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', fontWeight: 400 }}>
                                 {formatBirthday(birthday, i18n.language)}
                               </div>
                               <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>

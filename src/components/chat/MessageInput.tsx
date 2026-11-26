@@ -275,6 +275,10 @@ export const MessageInput = memo<MessageInputProps>(({
   const [contextMenuPos, setContextMenuPos] = useState({ x: 0, y: 0 });
   const [isContextMenuOpen, setIsContextMenuOpen] = useState(false);
   const [hasSelection, setHasSelection] = useState(false);
+  const savedRangeRef = useRef<Range | null>(null);
+  const historyRef = useRef<Array<{ html: string; start: number; end: number }>>([{ html: '', start: 0, end: 0 }]);
+  const historyIndexRef = useRef<number>(0);
+  const [historyMeta, setHistoryMeta] = useState<{ canUndo: boolean; canRedo: boolean }>({ canUndo: false, canRedo: false });
 
   const [linkModalData, setLinkModalData] = useState<{ open: boolean; text: string; url: string; range: Range | null }>({ open: false, text: '', url: '', range: null });
 
@@ -567,37 +571,98 @@ export const MessageInput = memo<MessageInputProps>(({
     }
   }, [currentText, editingIndex]);
 
-  useEffect(() => {
-    const handleWindowPointerDown = (e: MouseEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (!target) return;
-      if (
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target === editorRef.current ||
-        editorRef.current?.contains(target) ||
-        target.closest('input') ||
-        target.closest('textarea') ||
-        target.closest('button') ||
-        target.closest('a') ||
-        target.closest('[role="dialog"]') ||
-        target.closest('.modal-container') ||
-        target.closest('.orbita-context-menu') ||
-        target.closest('.orbita-modal')
-      ) {
-        return;
-      }
-      const sel = window.getSelection();
-      if (sel && sel.toString().length > 0) {
-        return;
-      }
-      requestAnimationFrame(() => {
-        if (editorRef.current && document.activeElement !== editorRef.current) {
-          editorRef.current.focus({ preventScroll: true });
-        }
-      });
-    };
+  const syncHistoryFlags = useCallback(() => {
+    const idx = historyIndexRef.current;
+    const len = historyRef.current.length;
+    const next = { canUndo: idx > 0, canRedo: idx < len - 1 };
+    setHistoryMeta((prev) => (prev.canUndo === next.canUndo && prev.canRedo === next.canRedo ? prev : next));
+  }, []);
 
+  const getSelectionOffsets = useCallback((root: HTMLElement): { start: number; end: number } => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !root.contains(sel.anchorNode)) {
+      const total = (root.textContent || '').length;
+      return { start: total, end: total };
+    }
+    const range = sel.getRangeAt(0);
+    const calcOffset = (container: Node, offset: number) => {
+      const pre = document.createRange();
+      pre.selectNodeContents(root);
+      try {
+        pre.setEnd(container, offset);
+      } catch {
+        return 0;
+      }
+      return pre.toString().length;
+    };
+    const start = calcOffset(range.startContainer, range.startOffset);
+    const end = range.collapsed ? start : calcOffset(range.endContainer, range.endOffset);
+    return { start, end };
+  }, []);
+
+  const restoreSelectionOffsets = useCallback((root: HTMLElement, start: number, end: number) => {
+    const sel = window.getSelection();
+    if (!sel) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    let currentOffset = 0;
+    let startNode: Node | null = null;
+    let startPos = 0;
+    let endNode: Node | null = null;
+    let endPos = 0;
+    let node: Node | null = walker.nextNode();
+    while (node) {
+      const len = (node.textContent || '').length;
+      if (!startNode && currentOffset + len >= start) {
+        startNode = node;
+        startPos = Math.max(0, start - currentOffset);
+      }
+      if (!endNode && currentOffset + len >= end) {
+        endNode = node;
+        endPos = Math.max(0, end - currentOffset);
+        break;
+      }
+      currentOffset += len;
+      node = walker.nextNode();
+    }
+    const range = document.createRange();
+    if (startNode && endNode) {
+      range.setStart(startNode, startPos);
+      range.setEnd(endNode, endPos);
+    } else {
+      range.selectNodeContents(root);
+      range.collapse(false);
+    }
+    sel.removeAllRanges();
+    sel.addRange(range);
+    savedRangeRef.current = range.cloneRange();
+  }, []);
+
+  const pushHistorySnapshot = useCallback((force = false) => {
+    const el = editorRef.current;
+    if (!el) return;
+    const html = el.innerHTML;
+    const current = historyRef.current[historyIndexRef.current];
+    if (!force && current && current.html === html) return;
+    const { start, end } = getSelectionOffsets(el);
+    const nextStack = historyRef.current.slice(0, historyIndexRef.current + 1);
+    nextStack.push({ html, start, end });
+    if (nextStack.length > 100) {
+      nextStack.shift();
+    }
+    historyRef.current = nextStack;
+    historyIndexRef.current = nextStack.length - 1;
+    syncHistoryFlags();
+  }, [getSelectionOffsets, syncHistoryFlags]);
+
+  useEffect(() => {
+    const el = editorRef.current;
+    if (!el) return;
+    historyRef.current = [{ html: el.innerHTML, start: 0, end: 0 }];
+    historyIndexRef.current = 0;
+    syncHistoryFlags();
+  }, [activeChatId, syncHistoryFlags]);
+
+  useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const active = document.activeElement as HTMLElement | null;
@@ -613,38 +678,15 @@ export const MessageInput = memo<MessageInputProps>(({
         return;
       }
       if (e.key.length === 1 && editorRef.current && active !== editorRef.current) {
-        editorRef.current.focus();
         editorRef.current.focus({ preventScroll: true });
       }
     };
 
-    window.addEventListener('pointerdown', handleWindowPointerDown);
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => {
-      window.removeEventListener('pointerdown', handleWindowPointerDown);
       window.removeEventListener('keydown', handleGlobalKeyDown);
     };
   }, []);
-
-  const handleEditorBlur = (e: React.FocusEvent<HTMLDivElement>) => {
-    const related = e.relatedTarget as HTMLElement | null;
-    if (
-      related &&
-      (related.tagName === 'INPUT' ||
-        related.tagName === 'TEXTAREA' ||
-        related.getAttribute('contenteditable') === 'true' ||
-        related.closest('[role="dialog"]') ||
-        related.closest('.modal-container') ||
-        related.closest('.orbita-modal'))
-    ) {
-      return;
-    }
-    requestAnimationFrame(() => {
-      if (editorRef.current && document.activeElement !== editorRef.current) {
-        editorRef.current.focus({ preventScroll: true });
-      }
-    });
-  };
 
   const cancelCurrentAction = () => {
     setShowEmojiAutocomplete(false);
@@ -668,7 +710,13 @@ export const MessageInput = memo<MessageInputProps>(({
   const syncEditorToState = useCallback(() => {
     if (editorRef.current) {
       isInternalInputRef.current = true;
-      const md = htmlToMarkdown(editorRef.current);
+      const rawText = (editorRef.current.textContent || '').replace(/\u200B/g, '');
+      const empty = rawText.trim() === '' && !editorRef.current.querySelector('br, blockquote');
+      if (rawText === '' && editorRef.current.innerHTML !== '') {
+        editorRef.current.innerHTML = '';
+      }
+      setIsEditorEmpty(rawText.trim() === '');
+      const md = rawText.trim() === '' && empty ? '' : htmlToMarkdown(editorRef.current).replace(/\u200B/g, '');
       setCurrentText(md);
     }
   }, [setCurrentText]);
@@ -682,6 +730,7 @@ export const MessageInput = memo<MessageInputProps>(({
     if (empty !== isEditorEmpty) {
       setIsEditorEmpty(empty);
     }
+    pushHistorySnapshot();
 
     const trimmed = raw.trim();
     if (trimmed.startsWith('/')) {
@@ -747,9 +796,13 @@ export const MessageInput = memo<MessageInputProps>(({
     }
     let textToSend = currentText;
     if (editorRef.current) {
-      textToSend = htmlToMarkdown(editorRef.current);
+      textToSend = htmlToMarkdown(editorRef.current).replace(/\u200B/g, '');
       editorRef.current.innerHTML = '';
       setIsEditorEmpty(true);
+      historyRef.current = [{ html: '', start: 0, end: 0 }];
+      historyIndexRef.current = 0;
+      savedRangeRef.current = null;
+      syncHistoryFlags();
     }
     isInternalInputRef.current = false;
     setCurrentText('');
@@ -773,10 +826,298 @@ export const MessageInput = memo<MessageInputProps>(({
     }
   };
 
-  const applyFormatting = (type: FormattingType) => {
+  const restoreEditorRange = useCallback((): Range | null => {
+    const el = editorRef.current;
+    if (!el) return null;
+    if (document.activeElement !== el) {
+      el.focus({ preventScroll: true });
+    }
     const sel = window.getSelection();
-    if (!sel || !sel.rangeCount) return;
-    const range = sel.getRangeAt(0);
+    if (!sel) return null;
+
+    if (savedRangeRef.current && el.contains(savedRangeRef.current.startContainer) && el.contains(savedRangeRef.current.endContainer)) {
+      const r = savedRangeRef.current.cloneRange();
+      sel.removeAllRanges();
+      sel.addRange(r);
+      return r;
+    }
+
+    if (sel.rangeCount > 0 && el.contains(sel.anchorNode)) {
+      return sel.getRangeAt(0);
+    }
+
+    const fallback = document.createRange();
+    fallback.selectNodeContents(el);
+    fallback.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(fallback);
+    return fallback;
+  }, []);
+
+  const saveCurrentSelection = useCallback(() => {
+    const el = editorRef.current;
+    const sel = window.getSelection();
+    if (el && sel && sel.rangeCount > 0 && el.contains(sel.anchorNode)) {
+      const r = sel.getRangeAt(0);
+      savedRangeRef.current = r.cloneRange();
+      setHasSelection(!r.collapsed && r.toString().length > 0);
+    } else {
+      setHasSelection(false);
+    }
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    const el = editorRef.current;
+    if (!el || historyIndexRef.current <= 0) return;
+    historyIndexRef.current -= 1;
+    const snap = historyRef.current[historyIndexRef.current];
+    el.innerHTML = snap.html;
+    el.focus({ preventScroll: true });
+    restoreSelectionOffsets(el, snap.start, snap.end);
+    syncHistoryFlags();
+    syncEditorToState();
+    saveCurrentSelection();
+  }, [restoreSelectionOffsets, syncHistoryFlags, syncEditorToState, saveCurrentSelection]);
+
+  const handleRedo = useCallback(() => {
+    const el = editorRef.current;
+    if (!el || historyIndexRef.current >= historyRef.current.length - 1) return;
+    historyIndexRef.current += 1;
+    const snap = historyRef.current[historyIndexRef.current];
+    el.innerHTML = snap.html;
+    el.focus({ preventScroll: true });
+    restoreSelectionOffsets(el, snap.start, snap.end);
+    syncHistoryFlags();
+    syncEditorToState();
+    saveCurrentSelection();
+  }, [restoreSelectionOffsets, syncHistoryFlags, syncEditorToState, saveCurrentSelection]);
+
+  const findFormatAncestor = (node: Node | null, matcher: (el: HTMLElement) => boolean): HTMLElement | null => {
+    const root = editorRef.current;
+    let cur: Node | null = node;
+    while (cur && cur !== root) {
+      if (cur.nodeType === Node.ELEMENT_NODE && matcher(cur as HTMLElement)) {
+        return cur as HTMLElement;
+      }
+      cur = cur.parentNode;
+    }
+    return null;
+  };
+
+  const unwrapElementKeepSelection = (target: HTMLElement, sel: Selection | null) => {
+    const parent = target.parentNode;
+    if (!parent) return;
+    const range = document.createRange();
+    const firstChild = target.firstChild;
+    const lastChild = target.lastChild;
+    while (target.firstChild) {
+      parent.insertBefore(target.firstChild, target);
+    }
+    parent.removeChild(target);
+    if (sel && firstChild && lastChild) {
+      try {
+        range.setStartBefore(firstChild);
+        range.setEndAfter(lastChild);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      } catch {}
+    }
+  };
+
+  const getWordRangeAtCaret = (range: Range): Range | null => {
+    if (!range.collapsed || range.startContainer.nodeType !== Node.TEXT_NODE) return null;
+    const textNode = range.startContainer;
+    const text = textNode.textContent || '';
+    const offset = range.startOffset;
+    if (!text) return null;
+    let start = offset;
+    let end = offset;
+    while (start > 0 && !/\s/.test(text[start - 1])) start -= 1;
+    while (end < text.length && !/\s/.test(text[end])) end += 1;
+    if (start === end) return null;
+    const wordRange = document.createRange();
+    wordRange.setStart(textNode, start);
+    wordRange.setEnd(textNode, end);
+    return wordRange;
+  };
+
+  const handleContextCopy = useCallback(async () => {
+    const range = restoreEditorRange();
+    if (!range || range.collapsed) return;
+    const selectedText = range.toString();
+    if (!selectedText) return;
+    try {
+      await navigator.clipboard.writeText(selectedText);
+    } catch {
+      try {
+        document.execCommand('copy');
+      } catch {}
+    }
+  }, [restoreEditorRange]);
+
+  const handleContextCut = useCallback(async () => {
+    const range = restoreEditorRange();
+    if (!range || range.collapsed) return;
+    const selectedText = range.toString();
+    if (!selectedText) return;
+    pushHistorySnapshot(true);
+    try {
+      await navigator.clipboard.writeText(selectedText);
+    } catch {
+      try {
+        document.execCommand('copy');
+      } catch {}
+    }
+    range.deleteContents();
+    const sel = window.getSelection();
+    if (sel) {
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    saveCurrentSelection();
+    syncEditorToState();
+    pushHistorySnapshot(true);
+  }, [restoreEditorRange, pushHistorySnapshot, saveCurrentSelection, syncEditorToState]);
+
+  const handleContextPaste = useCallback(async () => {
+    let clipText = '';
+    try {
+      clipText = await navigator.clipboard.readText();
+    } catch {
+      clipText = '';
+    }
+    if (!clipText) return;
+    const range = restoreEditorRange();
+    if (!range) return;
+    pushHistorySnapshot(true);
+    range.deleteContents();
+    const frag = document.createDocumentFragment();
+    const lines = clipText.replace(/\r\n/g, '\n').split('\n');
+    let lastInserted: Node | null = null;
+    lines.forEach((line, idx) => {
+      if (idx > 0) {
+        const br = document.createElement('br');
+        frag.appendChild(br);
+        lastInserted = br;
+      }
+      if (line.length > 0) {
+        const tn = document.createTextNode(line);
+        frag.appendChild(tn);
+        lastInserted = tn;
+      }
+    });
+    range.insertNode(frag);
+    const sel = window.getSelection();
+    if (sel && lastInserted) {
+      const nextRange = document.createRange();
+      nextRange.setStartAfter(lastInserted);
+      nextRange.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(nextRange);
+    }
+    saveCurrentSelection();
+    syncEditorToState();
+    pushHistorySnapshot(true);
+  }, [restoreEditorRange, pushHistorySnapshot, saveCurrentSelection, syncEditorToState]);
+
+  const handleContextDelete = useCallback(() => {
+    const range = restoreEditorRange();
+    if (!range || range.collapsed) return;
+    pushHistorySnapshot(true);
+    range.deleteContents();
+    const sel = window.getSelection();
+    if (sel) {
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    saveCurrentSelection();
+    syncEditorToState();
+    pushHistorySnapshot(true);
+  }, [restoreEditorRange, pushHistorySnapshot, saveCurrentSelection, syncEditorToState]);
+
+  const handleContextSelectAll = useCallback(() => {
+    const el = editorRef.current;
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const sel = window.getSelection();
+    if (sel) {
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    saveCurrentSelection();
+  }, [saveCurrentSelection]);
+
+  const applyFormatting = (type: FormattingType) => {
+    const el = editorRef.current;
+    if (!el) return;
+    let range = restoreEditorRange();
+    if (!range) return;
+    const sel = window.getSelection();
+
+    if (type === 'link') {
+      setIsContextMenuOpen(false);
+      const selected = range.toString();
+      setLinkModalData({ open: true, text: selected, url: '', range: range.cloneRange() });
+      return;
+    }
+
+    pushHistorySnapshot(true);
+
+    const wrapSelectionWith = (createEl: () => HTMLElement, matcher: (node: HTMLElement) => boolean, selectWordIfCollapsed = true) => {
+      if (!range) return;
+      const existing = findFormatAncestor(range.commonAncestorContainer, matcher);
+      if (existing) {
+        unwrapElementKeepSelection(existing, sel);
+        return;
+      }
+
+      if (range.collapsed && selectWordIfCollapsed) {
+        const wordRange = getWordRangeAtCaret(range);
+        if (wordRange) {
+          range = wordRange;
+          if (sel) {
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+        }
+      }
+
+      const wrapper = createEl();
+      if (range.collapsed) {
+        const zwsp = document.createTextNode('\u200B');
+        wrapper.appendChild(zwsp);
+        range.insertNode(wrapper);
+        if (sel) {
+          const inner = document.createRange();
+          inner.setStart(zwsp, 1);
+          inner.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(inner);
+        }
+        return;
+      }
+
+      const contents = range.extractContents();
+      const nested = Array.from(contents.querySelectorAll('*')).filter((n): n is HTMLElement => matcher(n as HTMLElement));
+      nested.forEach((n) => {
+        const p = n.parentNode;
+        if (!p) return;
+        while (n.firstChild) p.insertBefore(n.firstChild, n);
+        p.removeChild(n);
+      });
+      wrapper.appendChild(contents);
+      range.insertNode(wrapper);
+      if (sel) {
+        const newRange = document.createRange();
+        newRange.selectNodeContents(wrapper);
+        sel.removeAllRanges();
+        sel.addRange(newRange);
+      }
+    };
 
     switch (type) {
       case 'bold':
@@ -791,105 +1132,217 @@ export const MessageInput = memo<MessageInputProps>(({
       case 'strikethrough':
         document.execCommand('strikeThrough', false);
         break;
-      case 'monospace': {
-        const codeEl = document.createElement('code');
-        codeEl.style.fontFamily = 'monospace';
-        codeEl.style.backgroundColor = 'rgba(255, 255, 255, 0.12)';
-        codeEl.style.padding = '2px 5px';
-        codeEl.style.borderRadius = '6px';
-        try {
-          range.surroundContents(codeEl);
-        } catch {
-          document.execCommand('insertHTML', false, `<code style="font-family:monospace;background:rgba(255,255,255,0.12);padding:2px 5px;border-radius:6px;">${sel.toString()}</code>`);
-        }
+      case 'monospace':
+        wrapSelectionWith(
+          () => {
+            const codeEl = document.createElement('code');
+            codeEl.style.fontFamily = 'monospace';
+            codeEl.style.backgroundColor = 'rgba(255, 255, 255, 0.12)';
+            codeEl.style.padding = '2px 5px';
+            codeEl.style.borderRadius = '6px';
+            return codeEl;
+          },
+          (n) => n.tagName.toLowerCase() === 'code' || n.style.fontFamily.includes('monospace')
+        );
         break;
-      }
-      case 'quote': {
-        const blockquoteEl = document.createElement('blockquote');
-        blockquoteEl.style.borderLeft = '3px solid var(--accent-color, #7C3AED)';
-        blockquoteEl.style.paddingLeft = '8px';
-        blockquoteEl.style.margin = '4px 0';
-        try {
-          range.surroundContents(blockquoteEl);
-        } catch {
-          document.execCommand('insertHTML', false, `<blockquote style="border-left:3px solid var(--accent-color, #7C3AED);padding-left:8px;margin:4px 0;">${sel.toString() || t('inputContextMenu.quote')}</blockquote>`);
-        }
+      case 'quote':
+        wrapSelectionWith(
+          () => {
+            const blockquoteEl = document.createElement('blockquote');
+            blockquoteEl.style.borderLeft = '3px solid var(--accent-color, #7C3AED)';
+            blockquoteEl.style.paddingLeft = '8px';
+            blockquoteEl.style.margin = '4px 0';
+            return blockquoteEl;
+          },
+          (n) => n.tagName.toLowerCase() === 'blockquote',
+          false
+        );
         break;
-      }
-      case 'link': {
-        setIsContextMenuOpen(false);
-        setLinkModalData({ open: true, text: sel.toString(), url: '', range: range.cloneRange() });
+      case 'spoiler':
+        wrapSelectionWith(
+          () => {
+            const spoilerEl = document.createElement('span');
+            spoilerEl.className = 'spoiler';
+            spoilerEl.setAttribute('data-spoiler', 'true');
+            spoilerEl.style.backgroundColor = 'rgba(255, 255, 255, 0.18)';
+            spoilerEl.style.filter = 'blur(3px)';
+            spoilerEl.style.padding = '0 4px';
+            spoilerEl.style.borderRadius = '6px';
+            return spoilerEl;
+          },
+          (n) => n.classList.contains('spoiler') || n.getAttribute('data-spoiler') === 'true'
+        );
         break;
-      }
-      case 'spoiler': {
-        const spoilerEl = document.createElement('span');
-        spoilerEl.className = 'spoiler';
-        spoilerEl.setAttribute('data-spoiler', 'true');
-        spoilerEl.style.backgroundColor = 'rgba(255, 255, 255, 0.18)';
-        spoilerEl.style.filter = 'blur(3px)';
-        spoilerEl.style.padding = '0 4px';
-        spoilerEl.style.borderRadius = '6px';
-        try {
-          range.surroundContents(spoilerEl);
-        } catch {
-          document.execCommand('insertHTML', false, `<span class="spoiler" data-spoiler="true" style="background:rgba(255,255,255,0.18);filter:blur(3px);padding:0 4px;border-radius:6px;">${sel.toString()}</span>`);
-        }
-        break;
-      }
       case 'date': {
         const dateLocale = i18n.language === 'ru' ? 'ru-RU' : 'en-US';
-        const dateStr = new Date().toLocaleDateString(dateLocale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-        document.execCommand('insertText', false, dateStr);
+        const dateStr = new Date().toLocaleDateString(dateLocale, {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        range.deleteContents();
+        const tn = document.createTextNode(dateStr);
+        range.insertNode(tn);
+        if (sel) {
+          const r = document.createRange();
+          r.setStartAfter(tn);
+          r.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(r);
+        }
         break;
       }
-      case 'clear':
-        document.execCommand('removeFormat', false);
+      case 'clear': {
+        const isFormatTag = (n: HTMLElement) => {
+          const tag = n.tagName.toLowerCase();
+          return (
+            tag === 'b' ||
+            tag === 'strong' ||
+            tag === 'i' ||
+            tag === 'em' ||
+            tag === 'u' ||
+            tag === 's' ||
+            tag === 'strike' ||
+            tag === 'del' ||
+            tag === 'code' ||
+            tag === 'blockquote' ||
+            tag === 'a' ||
+            n.classList.contains('spoiler') ||
+            n.getAttribute('data-spoiler') === 'true' ||
+            (tag === 'span' && Boolean(n.getAttribute('style')))
+          );
+        };
+        if (range.collapsed) {
+          let ancestor = findFormatAncestor(range.commonAncestorContainer, isFormatTag);
+          while (ancestor) {
+            unwrapElementKeepSelection(ancestor, sel);
+            const curNode = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).commonAncestorContainer : null;
+            ancestor = findFormatAncestor(curNode, isFormatTag);
+          }
+          if (sel && sel.rangeCount > 0 && sel.getRangeAt(0).collapsed) {
+            Array.from(el.querySelectorAll('*'))
+              .reverse()
+              .forEach((node) => {
+                if (isFormatTag(node as HTMLElement)) {
+                  const p = node.parentNode;
+                  if (!p) return;
+                  while (node.firstChild) p.insertBefore(node.firstChild, node);
+                  p.removeChild(node);
+                }
+              });
+          }
+        } else {
+          const frag = range.extractContents();
+          Array.from(frag.querySelectorAll('*'))
+            .reverse()
+            .forEach((node) => {
+              if (isFormatTag(node as HTMLElement)) {
+                const p = node.parentNode;
+                if (!p) return;
+                while (node.firstChild) p.insertBefore(node.firstChild, node);
+                p.removeChild(node);
+              }
+            });
+          const wrapperNodes = Array.from(frag.childNodes);
+          range.insertNode(frag);
+          let ancestor = findFormatAncestor(range.commonAncestorContainer, isFormatTag);
+          while (ancestor) {
+            unwrapElementKeepSelection(ancestor, sel);
+            const curNode = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).commonAncestorContainer : null;
+            ancestor = findFormatAncestor(curNode, isFormatTag);
+          }
+          if (sel && wrapperNodes.length > 0 && el.contains(wrapperNodes[0])) {
+            try {
+              const r = document.createRange();
+              r.setStartBefore(wrapperNodes[0]);
+              r.setEndAfter(wrapperNodes[wrapperNodes.length - 1]);
+              sel.removeAllRanges();
+              sel.addRange(r);
+            } catch {}
+          }
+        }
+        try {
+          document.execCommand('removeFormat', false);
+        } catch {}
         break;
+      }
     }
+
+    saveCurrentSelection();
     syncEditorToState();
-    if (editorRef.current) {
-      editorRef.current.focus({ preventScroll: true });
-    }
+    pushHistorySnapshot(true);
+    el.focus({ preventScroll: true });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const isCmdOrCtrl = e.ctrlKey || e.metaKey;
 
     if (isCmdOrCtrl) {
-      if (e.key === 'b' || e.key === 'B') {
+      if (e.code === 'KeyA' && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        handleContextSelectAll();
+        return;
+      }
+      if (e.code === 'KeyZ' && !e.altKey) {
+        e.preventDefault();
+        if (e.shiftKey) {
+          handleRedo();
+        } else {
+          handleUndo();
+        }
+        return;
+      }
+      if (e.code === 'KeyY' && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        handleRedo();
+        return;
+      }
+      if (e.code === 'KeyB' || e.key === 'b' || e.key === 'B') {
         e.preventDefault();
         applyFormatting('bold');
         return;
       }
-      if (e.key === 'i' || e.key === 'I') {
+      if (e.code === 'KeyI' || e.key === 'i' || e.key === 'I') {
         e.preventDefault();
         applyFormatting('italic');
         return;
       }
-      if (e.key === 'u' || e.key === 'U') {
+      if (e.code === 'KeyU' || e.key === 'u' || e.key === 'U') {
         e.preventDefault();
         applyFormatting('underline');
         return;
       }
-      if (e.key === 'k' || e.key === 'K') {
+      if (e.code === 'KeyK' || e.key === 'k' || e.key === 'K') {
         e.preventDefault();
         applyFormatting('link');
         return;
       }
       if (e.shiftKey) {
-        if (e.key === 'X' || e.key === 'x') {
+        if (e.code === 'KeyX' || e.key === 'X' || e.key === 'x') {
           e.preventDefault();
           applyFormatting('strikethrough');
           return;
         }
-        if (e.key === 'M' || e.key === 'm') {
+        if (e.code === 'KeyM' || e.key === 'M' || e.key === 'm') {
           e.preventDefault();
           applyFormatting('monospace');
           return;
         }
-        if (e.key === 'P' || e.key === 'p') {
+        if (e.code === 'KeyP' || e.key === 'P' || e.key === 'p') {
           e.preventDefault();
           applyFormatting('spoiler');
+          return;
+        }
+        if (e.code === 'Period' || e.key === '>' || e.key === '.') {
+          e.preventDefault();
+          applyFormatting('quote');
+          return;
+        }
+        if (e.code === 'KeyN' || e.key === 'N' || e.key === 'n') {
+          e.preventDefault();
+          applyFormatting('clear');
           return;
         }
       }
@@ -988,8 +1441,37 @@ export const MessageInput = memo<MessageInputProps>(({
 
   const handleEditorContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
+    e.stopPropagation();
+    const el = editorRef.current;
+    if (!el) return;
+    el.focus({ preventScroll: true });
     const sel = window.getSelection();
-    setHasSelection(!!(sel && sel.toString().trim().length > 0));
+    if (sel && sel.rangeCount > 0 && el.contains(sel.anchorNode)) {
+      const activeRange = sel.getRangeAt(0);
+      savedRangeRef.current = activeRange.cloneRange();
+      setHasSelection(!activeRange.collapsed && activeRange.toString().length > 0);
+    } else {
+      let caretRange: Range | null = null;
+      if (typeof (document as any).caretRangeFromPoint === 'function') {
+        try {
+          const r = (document as any).caretRangeFromPoint(e.clientX, e.clientY) as Range | null;
+          if (r && el.contains(r.startContainer)) {
+            caretRange = r;
+          }
+        } catch {}
+      }
+      if (!caretRange) {
+        caretRange = document.createRange();
+        caretRange.selectNodeContents(el);
+        caretRange.collapse(false);
+      }
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(caretRange);
+      }
+      savedRangeRef.current = caretRange.cloneRange();
+      setHasSelection(false);
+    }
     setContextMenuPos({ x: e.clientX, y: e.clientY });
     setIsContextMenuOpen(true);
   };
@@ -1191,9 +1673,8 @@ export const MessageInput = memo<MessageInputProps>(({
               }
               onInput={handleEditorInput}
               onKeyDown={handleKeyDown}
-              onBlur={handleEditorBlur}
               onContextMenu={handleEditorContextMenu}
-              className="rich-editor"
+              className="rich-editor select-text"
               style={{
                 flex: 1,
                 position: 'relative',
@@ -1331,33 +1812,18 @@ export const MessageInput = memo<MessageInputProps>(({
         y={contextMenuPos.y}
         isOpen={isContextMenuOpen}
         onClose={() => setIsContextMenuOpen(false)}
-        onUndo={() => document.execCommand('undo')}
-        onRedo={() => document.execCommand('redo')}
-        onCut={() => {
-          document.execCommand('cut');
-          syncEditorToState();
-        }}
-        onCopy={() => {
-          document.execCommand('copy');
-        }}
-        onPaste={async () => {
-          try {
-            const clipText = await navigator.clipboard.readText();
-            if (clipText) {
-              document.execCommand('insertText', false, clipText);
-              syncEditorToState();
-            }
-          } catch { }
-        }}
-        onDelete={() => {
-          document.execCommand('delete');
-          syncEditorToState();
-        }}
-        onSelectAll={() => {
-          document.execCommand('selectAll');
-        }}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onCut={handleContextCut}
+        onCopy={handleContextCopy}
+        onPaste={handleContextPaste}
+        onDelete={handleContextDelete}
+        onSelectAll={handleContextSelectAll}
         onFormat={applyFormatting}
         hasSelection={hasSelection}
+        isEditorEmpty={isEditorEmpty}
+        canUndo={historyMeta.canUndo}
+        canRedo={historyMeta.canRedo}
       />
 
       {linkModalData.open && typeof document !== 'undefined' && createPortal(
@@ -1451,6 +1917,7 @@ export const MessageInput = memo<MessageInputProps>(({
                   setLinkModalData({ ...linkModalData, open: false });
                   if (linkModalData.url && linkModalData.range) {
                     const { text, url, range } = linkModalData;
+                    pushHistorySnapshot(true);
                     const a = document.createElement('a');
                     a.href = url.startsWith('http') ? url : `https://${url}`;
                     a.textContent = text || url;
@@ -1466,10 +1933,19 @@ export const MessageInput = memo<MessageInputProps>(({
                     try {
                       range.deleteContents();
                       range.insertNode(a);
+                      if (sel) {
+                        const after = document.createRange();
+                        after.setStartAfter(a);
+                        after.collapse(true);
+                        sel.removeAllRanges();
+                        sel.addRange(after);
+                      }
                     } catch {
                       document.execCommand('insertHTML', false, a.outerHTML);
                     }
+                    saveCurrentSelection();
                     syncEditorToState();
+                    pushHistorySnapshot(true);
                     if (editorRef.current) {
                       editorRef.current.focus({ preventScroll: true });
                     }

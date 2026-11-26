@@ -429,30 +429,19 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
 
     return (
       <div
-        className="grouped-files-bubble flex flex-col gap-1 p-2 select-none"
+        className="grouped-files-bubble flex flex-col gap-1 p-2"
         style={{
           width: '280px',
           boxSizing: 'border-box',
           position: 'relative',
-          userSelect: 'none',
-          WebkitUserSelect: 'none',
         }}
       >
-        <style>{`
-          .grouped-files-bubble,
-          .grouped-files-bubble * {
-            -webkit-user-select: none !important;
-            -moz-user-select: none !important;
-            -ms-user-select: none !important;
-            user-select: none !important;
-            -webkit-user-drag: none !important;
-          }
-        `}</style>
         {mediaItems.map((file, fIdx) => (
           <div
             key={fIdx}
-            className="flex items-center gap-2.5 p-1.5 rounded-lg transition-colors cursor-pointer select-none"
+            className="flex items-center gap-2.5 p-1.5 rounded-lg transition-colors cursor-pointer"
             onClick={async () => {
+              if (window.getSelection()?.toString()?.trim()) return;
               try {
                 let arrayBuffer: ArrayBuffer | null = null;
                 if (file.url.startsWith('data:') || file.url.startsWith('blob:')) {
@@ -492,11 +481,21 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
             <FileMessageIcon
               fileName={file.name}
               size={36}
-              className="flex-shrink-0"
+              className="flex-shrink-0 select-none"
               style={{ color: mIsOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--accent-text, var(--accent-color))' }}
             />
-            <div className="flex-1 min-w-0 select-none pr-11">
-              <div className="text-[13px] font-semibold truncate select-none leading-snug" style={{ color: mIsOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--chat-bubble-incoming-text, var(--text-main))' }}>{file.name}</div>
+            <div className="flex-1 min-w-0 pr-11">
+              <div
+                className="text-[13px] font-semibold truncate select-text cursor-text leading-snug"
+                onClick={(e) => {
+                  if (window.getSelection()?.toString()?.trim()) {
+                    e.stopPropagation();
+                  }
+                }}
+                style={{ color: mIsOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--chat-bubble-incoming-text, var(--text-main))' }}
+              >
+                {file.name}
+              </div>
               {file.size ? (
                 <div className="text-[11px] font-medium mt-0.5 select-none tabular-nums" style={{ color: mIsOwn ? 'color-mix(in srgb, var(--bubble-own-text, #ffffff) 78%, transparent)' : 'var(--text-dim)' }}>
                   {file.size > 1024 * 1024 ? `${(file.size / (1024 * 1024)).toFixed(1)} MB` : `${Math.round(file.size / 1024)} KB`}
@@ -506,8 +505,8 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
           </div>
         ))}
         {m.text ? (
-          <div className="flex items-end justify-between gap-3 px-1 pt-1 select-none">
-            <div className="text-[13.5px] leading-snug break-words flex-1 select-none" style={{ color: mIsOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--chat-bubble-incoming-text, var(--text-main))' }}>
+          <div className="flex items-end justify-between gap-3 px-1 pt-1">
+            <div className="text-[13.5px] leading-snug break-words flex-1 select-text selectable-message-text cursor-text" style={{ color: mIsOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--chat-bubble-incoming-text, var(--text-main))' }}>
               {renderWithAnimatedEmojis(m.text, 24, 'mg', m.id)}
             </div>
             <div className="flex items-center justify-end gap-1 flex-shrink-0 select-none">

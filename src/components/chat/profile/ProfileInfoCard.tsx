@@ -79,7 +79,7 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                 flexDirection: 'column',
               }}
             >
-              <div style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', wordBreak: 'break-word', userSelect: 'text' }}>
+              <div className="select-text cursor-text" style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', wordBreak: 'break-word' }}>
                 {chat.description}
               </div>
               <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
@@ -117,7 +117,11 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
           >
             <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
               <span
-                onClick={() => onCopyKey(chat.id)}
+                className="select-text cursor-text"
+                onClick={() => {
+                  if (window.getSelection()?.toString()?.trim()) return;
+                  onCopyKey(chat.id);
+                }}
                 style={{
                   fontSize: '13.5px',
                   fontWeight: 600,
@@ -125,7 +129,6 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                   wordBreak: 'break-all',
                   lineHeight: 1.3,
                   fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
-                  cursor: 'pointer',
                   width: 'fit-content',
                   borderRadius: '6px',
                   padding: '2px 6px',
@@ -162,7 +165,9 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
             >
               <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
                 <span
+                  className="select-text cursor-text"
                   onClick={() => {
+                    if (window.getSelection()?.toString()?.trim()) return;
                     const link = buildGroupInviteLink(chat.inviteCode || chat.id, chat.name, chat.creatorNickname);
                     onCopyKey(link);
                   }}
@@ -174,7 +179,6 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                     wordBreak: 'break-all',
                     lineHeight: 1.3,
                     fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
-                    cursor: 'pointer',
                     width: 'fit-content',
                     borderRadius: '6px',
                     padding: '2px 6px',
@@ -323,7 +327,7 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                 flexDirection: 'column',
               }}
             >
-              <div style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', wordBreak: 'break-word', userSelect: 'text' }}>
+              <div className="select-text cursor-text" style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', wordBreak: 'break-word' }}>
                 {chat.description}
               </div>
               <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
@@ -362,7 +366,11 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
             >
               <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
                 <span
-                  onClick={() => onCopyKey(`@${chat.username}`)}
+                  className="select-text cursor-text"
+                  onClick={() => {
+                    if (window.getSelection()?.toString()?.trim()) return;
+                    onCopyKey(`@${chat.username}`);
+                  }}
                   style={{
                     fontSize: '14px',
                     fontWeight: 500,
@@ -370,7 +378,6 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                     wordBreak: 'break-all',
                     lineHeight: 1.3,
                     fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
-                    cursor: 'pointer',
                     width: 'fit-content',
                     borderRadius: '6px',
                     padding: '2px 6px',
@@ -401,7 +408,9 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
           >
             <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
               <span
+                className="select-text cursor-text"
                 onClick={() => {
+                  if (window.getSelection()?.toString()?.trim()) return;
                   const link = buildChannelInviteLink({ id: chat.id, username: chat.username });
                   onCopyKey(link);
                 }}
@@ -412,7 +421,6 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                   wordBreak: 'break-all',
                   lineHeight: 1.3,
                   fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
-                  cursor: 'pointer',
                   width: 'fit-content',
                   borderRadius: '6px',
                   padding: '2px 6px',
@@ -442,7 +450,11 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
           >
             <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
               <span
-                onClick={() => onCopyKey(chat.id)}
+                className="select-text cursor-text"
+                onClick={() => {
+                  if (window.getSelection()?.toString()?.trim()) return;
+                  onCopyKey(chat.id);
+                }}
                 style={{
                   fontSize: '13.5px',
                   fontWeight: 600,
@@ -450,7 +462,6 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                   wordBreak: 'break-all',
                   lineHeight: 1.3,
                   fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
-                  cursor: 'pointer',
                   width: 'fit-content',
                   borderRadius: '6px',
                   padding: '2px 6px',
@@ -483,7 +494,11 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
             >
               <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
                 <span
-                  onClick={() => onCopyKey(`@${chat.username}`)}
+                  className="select-text cursor-text"
+                  onClick={() => {
+                    if (window.getSelection()?.toString()?.trim()) return;
+                    onCopyKey(`@${chat.username}`);
+                  }}
                   style={{
                     fontSize: '14px',
                     fontWeight: 500,
@@ -491,7 +506,6 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                     wordBreak: 'break-all',
                     lineHeight: 1.3,
                     fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
-                    cursor: 'pointer',
                     width: 'fit-content',
                     borderRadius: '6px',
                     padding: '2px 6px',
@@ -519,7 +533,7 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                 flexDirection: 'column',
               }}
             >
-              <div style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', wordBreak: 'break-word', userSelect: 'text' }}>
+              <div className="select-text cursor-text" style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', wordBreak: 'break-word' }}>
                 {chat.description}
               </div>
               <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>
@@ -541,7 +555,11 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
             >
               <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
                 <span
-                  onClick={() => onCopyKey(profileId)}
+                  className="select-text cursor-text"
+                  onClick={() => {
+                    if (window.getSelection()?.toString()?.trim()) return;
+                    onCopyKey(profileId);
+                  }}
                   style={{
                     fontSize: '13.5px',
                     fontWeight: 500,
@@ -549,7 +567,6 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                     wordBreak: 'break-all',
                     lineHeight: 1.3,
                     fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
-                    cursor: 'pointer',
                     width: 'fit-content',
                     borderRadius: '6px',
                     padding: '2px 6px',
@@ -577,7 +594,7 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                 flexDirection: 'column',
               }}
             >
-              <div style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', wordBreak: 'break-word', userSelect: 'text' }}>
+              <div className="select-text cursor-text" style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', wordBreak: 'break-word' }}>
                 {formatBirthday(chat.birthday, i18nLang)}
               </div>
               <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px' }}>

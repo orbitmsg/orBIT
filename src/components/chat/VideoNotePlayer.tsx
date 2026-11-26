@@ -139,7 +139,6 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
   const [localDuration, setLocalDuration] = useState<number>(msg?.duration || 0);
   const [isInView, setIsInView] = useState(true);
   const [isVideoReady, setIsVideoReady] = useState(false);
-  const [isScrubbingUI, setIsScrubbingUI] = useState(false);
 
   useEffect(() => {
     if (isActivePlaying && chatId && trackId && (!isOwn || chatId === 'notes') && !msg?.isListened) {
@@ -629,7 +628,6 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
 
     if (didScrub) {
       isScrubbingRef.current = true;
-      setIsScrubbingUI(true);
       suppressClickRef.current = true;
       if (useAudioStore.getState().currentTrack?.id === trackId) {
         useAudioStore.getState().setSeeking(true);
@@ -656,7 +654,6 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
         }
         didScrub = true;
         isScrubbingRef.current = true;
-        setIsScrubbingUI(true);
         suppressClickRef.current = true;
         if (useAudioStore.getState().currentTrack?.id === trackId) {
           useAudioStore.getState().setSeeking(true);
@@ -672,7 +669,6 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
       if (!didScrub) return;
 
       isScrubbingRef.current = false;
-      setIsScrubbingUI(false);
       setTimeout(() => {
         suppressClickRef.current = false;
       }, 80);
@@ -820,35 +816,6 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
             />
           )}
 
-          {isCurrentTrack && !isActivePlaying && !isScrubbingUI && !isLoading && !isUploading && (
-            <div
-              style={{
-                position: 'absolute',
-                inset: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                pointerEvents: 'none',
-                zIndex: 4,
-              }}
-            >
-              <div
-                style={{
-                  width: '48px',
-                  height: '48px',
-                  borderRadius: '50%',
-                  backgroundColor: 'rgba(0, 0, 0, 0.45)',
-                  color: '#ffffff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Play size={22} fill="currentColor" style={{ marginLeft: '2px' }} />
-              </div>
-            </div>
-          )}
-
           {(isLoading || isUploading) && (
             <div
               style={{
@@ -948,14 +915,17 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
             display: 'inline-flex',
             alignItems: 'center',
             gap: '5px',
-            height: '20px',
-            padding: '0 7px',
-            borderRadius: '10px',
-            backgroundColor: 'rgba(0, 0, 0, 0.42)',
-            color: '#ffffff',
+            height: '22px',
+            padding: '0 8px',
+            borderRadius: '9999px',
+            backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+            backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+            WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+            boxShadow: 'var(--tg-menu-shadow, 0 2px 8px rgba(0, 0, 0, 0.22))',
+            color: 'var(--text-main, #ffffff)',
             fontSize: '12px',
             fontWeight: 500,
-            lineHeight: '20px',
+            lineHeight: 1,
             fontVariantNumeric: 'tabular-nums',
             pointerEvents: 'none',
             zIndex: 5,
@@ -968,7 +938,7 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
                 width: '5px',
                 height: '5px',
                 borderRadius: '50%',
-                backgroundColor: '#ffffff',
+                backgroundColor: 'currentColor',
                 flexShrink: 0,
               }}
             />
@@ -981,11 +951,14 @@ export const VideoNotePlayer: React.FC<VideoNotePlayerProps> = memo(({
               position: 'absolute',
               right: '0px',
               bottom: '0px',
-              height: '20px',
-              padding: '0 7px',
-              borderRadius: '10px',
-              backgroundColor: 'rgba(0, 0, 0, 0.42)',
-              color: '#ffffff',
+              height: '22px',
+              padding: '0 6px 0 9px',
+              borderRadius: '9999px',
+              backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+              backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+              WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+              boxShadow: 'var(--tg-menu-shadow, 0 2px 8px rgba(0, 0, 0, 0.22))',
+              color: 'var(--text-main, #ffffff)',
               display: 'inline-flex',
               alignItems: 'center',
               pointerEvents: 'none',

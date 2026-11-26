@@ -171,6 +171,9 @@ class AblyService {
           this.connectPromise = null;
           this.setOnline(userId);
           this.reattachAllSubscriptions();
+          import('../store/useConnectionStore').then(({ useConnectionStore }) => {
+            useConnectionStore.getState().markServerReachable();
+          }).catch(() => {});
           console.log(`[Ably] Connected with key index ${this.activeKeyIndex} (${activeKey ? activeKey.slice(0, 12) + '...' : 'worker'})`);
           if (typeof window !== 'undefined') {
             (window as any).ablyService = this;
@@ -222,10 +225,16 @@ class AblyService {
 
         this.client.connection.on('disconnected', () => {
           this.isConnected = false;
+          import('../store/useConnectionStore').then(({ useConnectionStore }) => {
+            useConnectionStore.getState().evaluateNetworkState(false);
+          }).catch(() => {});
         });
 
         this.client.connection.on('suspended', () => {
           this.isConnected = false;
+          import('../store/useConnectionStore').then(({ useConnectionStore }) => {
+            useConnectionStore.getState().evaluateNetworkState(false);
+          }).catch(() => {});
         });
 
         this.client.connection.on('update', (stateChange) => {
@@ -234,6 +243,9 @@ class AblyService {
             this.reconnectAttempt = 0;
             this.setOnline(userId);
             this.reattachAllSubscriptions();
+            import('../store/useConnectionStore').then(({ useConnectionStore }) => {
+              useConnectionStore.getState().markServerReachable();
+            }).catch(() => {});
           }
         });
 

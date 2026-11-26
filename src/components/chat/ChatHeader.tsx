@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Hash, Volume2, MoreVertical } from 'lucide-react';
 import { useChatStore, type Chat, type ChatAction, type ChatTypingUser } from '../../store/useChatStore';
+import { useConnectionStore } from '../../store/useConnectionStore';
 import { Avatar } from '../common/Avatar';
 import { NotesAvatar } from '../common/NotesAvatar';
 import { BotAvatar } from '../common/BotAvatar';
@@ -79,6 +80,8 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
 }) => {
   const { t } = useTranslation();
   const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
+  const networkStatus = useConnectionStore((s) => s.networkStatus);
+  const isSyncing = useConnectionStore((s) => s.isSyncing);
   const isLobby = Boolean(activeChatId?.startsWith('lobby_') || activeChat?.id?.startsWith('lobby_') || (activeChat as any)?.isLobby);
   const cleanChannel = activeChannelName
     ? (activeChannelName.replace(/^#+/, '').trim() === 'основной' ? 'Основной чат' : activeChannelName.replace(/^#+/, '').trim())
@@ -267,7 +270,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                       @{activeChat.username}
                     </span>
                   ) : null
-                ) : !isServerConnected ? (
+                ) : !isServerConnected || isSyncing ? (
                   <span
                     className="text-[12.5px] font-medium inline-flex items-center gap-1.5"
                     style={{ color: 'var(--accent-text, var(--accent-color))' }}
@@ -289,7 +292,13 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                         strokeWidth="3"
                       />
                     </svg>
-                    <span>{t('common.updating', 'Обновление...')}</span>
+                    <span>
+                      {networkStatus === 'offline'
+                        ? t('common.network_waiting', 'Ожидание сети...')
+                        : !isServerConnected
+                        ? t('common.network_connecting_title', 'Соединение...')
+                        : t('common.updating', 'Обновление...')}
+                    </span>
                   </span>
                 ) : (
                   <span

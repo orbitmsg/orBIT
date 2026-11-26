@@ -96,11 +96,18 @@ class GatewayManager {
   }
 
   public async checkHealth(timeoutMs = 3000): Promise<boolean> {
+    const notifyReachable = () => {
+      import('../store/useConnectionStore').then(({ useConnectionStore }) => {
+        useConnectionStore.getState().markServerReachable();
+      }).catch(() => {});
+    };
+
     const active = this.getActiveGateway();
     try {
       const res = await networkManager.safeFetch(`${active.url.replace(/\/+$/, '')}/health`, { method: 'GET' }, timeoutMs, 0);
       if (res.ok) {
         active.status = 'healthy';
+        notifyReachable();
         return true;
       }
     } catch {}
@@ -113,6 +120,7 @@ class GatewayManager {
           fallback.status = 'healthy';
           active.status = 'unhealthy';
           this.activeGatewayId = fallback.id;
+          notifyReachable();
           return true;
         }
       } catch {}
@@ -142,6 +150,9 @@ class GatewayManager {
       try {
         const res = await networkManager.safeFetch(url, options, 8000, 1);
         if (res.ok || (res.status >= 400 && res.status < 500)) {
+          import('../store/useConnectionStore').then(({ useConnectionStore }) => {
+            useConnectionStore.getState().markServerReachable();
+          }).catch(() => {});
           return res;
         }
         throw new Error(`Primary gateway returned ${res.status}`);

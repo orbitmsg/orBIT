@@ -1696,26 +1696,30 @@ export const useMainLayoutSync = ({
       const now = Date.now();
       const minInterval = force ? 2000 : 30000;
       if (now - lastSyncTimeRef.current < minInterval) return;
+      const isInitialOrReconnecting = lastSyncTimeRef.current === 0 || !useConnectionStore.getState().isServerConnected;
       lastSyncTimeRef.current = now;
       isSyncingRef.current = true;
-      useConnectionStore.getState().setSyncing(true);
+      if (isInitialOrReconnecting) {
+        useConnectionStore.getState().setSyncing(true);
+      }
 
       try {
         const navOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
+        if (!navOnline) {
+          setIsNetworkOnline(false);
+          useConnectionStore.getState().setNetworkStatus('offline');
+          return;
+        }
 
-        const fastestGateway = await gatewayManager.selectFastestGateway(false);
+        const fastestGateway = await gatewayManager.selectFastestGateway(force && !useConnectionStore.getState().isServerConnected);
         const isGatewayHealthy = Boolean(fastestGateway && fastestGateway.status !== 'unhealthy');
 
         if (isGatewayHealthy) {
           setIsNetworkOnline(true);
-        } else if (!navOnline) {
-          setIsNetworkOnline(false);
-          useConnectionStore.getState().setServerConnected(false);
-          return;
+          useConnectionStore.getState().markServerReachable();
         }
 
         const pusher = getPusher();
-        const pusherConnected = pusher.connection.state === 'connected';
         if (pusher.connection.state === 'disconnected' || pusher.connection.state === 'unavailable' || pusher.connection.state === 'failed') {
           try {
             pusher.connect();
@@ -1739,14 +1743,14 @@ export const useMainLayoutSync = ({
           syncOfflineProfilesRef.current(),
         ]);
 
-        const isConnected = isGatewayHealthy && pusherConnected;
-        useConnectionStore.getState().setServerConnected(isConnected);
-        if (isConnected) {
-          setIsNetworkOnline(true);
+        if (isGatewayHealthy) {
+          useConnectionStore.getState().markServerReachable();
+        } else {
+          await useConnectionStore.getState().evaluateNetworkState(false);
         }
       } catch (err) {
         console.warn('[SyncManager] Sync cycle warning:', err);
-        useConnectionStore.getState().setServerConnected(false);
+        await useConnectionStore.getState().evaluateNetworkState(false);
       } finally {
         isSyncingRef.current = false;
         useConnectionStore.getState().setSyncing(false);
@@ -1812,6 +1816,13 @@ export const useMainLayoutSync = ({
         if (ablyState === 'disconnected' || ablyState === 'suspended' || ablyState === 'failed') {
           ablyService.reconnect();
         }
+        const pusher = getPusher();
+        if (pusher.connection.state === 'disconnected' || pusher.connection.state === 'unavailable' || pusher.connection.state === 'failed') {
+          try {
+            pusher.connect();
+          } catch {}
+        }
+        useConnectionStore.getState().evaluateNetworkState(false);
       }
     }, 15000);
 

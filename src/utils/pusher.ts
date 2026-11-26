@@ -84,15 +84,11 @@ export const getPusher = (): Pusher => {
     pusherInstance.connection.bind('state_change', (states: { previous: string; current: string }) => {
       import('../store/useConnectionStore').then(({ useConnectionStore }) => {
         if (states.current === 'connected') {
-          useConnectionStore.getState().setServerConnected(true);
-        } else if (states.current === 'connecting') {
-          useConnectionStore.getState().setNetworkStatus('connecting');
-        } else if (states.current === 'disconnected' || states.current === 'unavailable' || states.current === 'failed') {
-          if (typeof navigator !== 'undefined' && !navigator.onLine) {
-            useConnectionStore.getState().setNetworkStatus('offline');
-          } else {
-            useConnectionStore.getState().setNetworkStatus('connecting');
-          }
+          useConnectionStore.getState().markServerReachable();
+        } else if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          useConnectionStore.getState().setNetworkStatus('offline');
+        } else {
+          useConnectionStore.getState().evaluateNetworkState(false);
         }
       }).catch(() => {});
     });

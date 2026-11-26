@@ -67,6 +67,8 @@ export interface ConnectionState {
   toggleStatusMinimized: () => void;
   setNetworkStatus: (status: NetworkConnectivityStatus) => void;
   setLastConnectedAt: (timestamp: number) => void;
+  markServerReachable: () => void;
+  evaluateNetworkState: (immediate?: boolean) => Promise<void>;
   checkCriticalServices: (force?: boolean) => Promise<boolean>;
   reconnectCriticalServices: () => Promise<void>;
   setProxyEnabled: (enabled: boolean) => Promise<void>;
@@ -513,6 +515,11 @@ const applyActiveProxy = async (verifyAfterApply = true): Promise<boolean> => {
   }
 };
 
+let lastServerReachableAt = 0;
+let disconnectGraceTimer: ReturnType<typeof setTimeout> | null = null;
+const SERVER_REACHABLE_TTL_MS = 65000;
+const DISCONNECT_GRACE_MS = 3500;
+
 export const useConnectionStore = create<ConnectionState>((set, get) => ({
   proxyEnabled: false,
   activeProxyId: 'default-socks5-1',
@@ -569,13 +576,23 @@ export const useConnectionStore = create<ConnectionState>((set, get) => ({
   setNetworkStatus: (status: NetworkConnectivityStatus) => {
     const isConn = status === 'connected';
     if (isConn) {
+      if (disconnectGraceTimer) {
+        clearTimeout(disconnectGraceTimer);
+        disconnectGraceTimer = null;
+      }
       const now = Date.now();
       try {
         localStorage.setItem('orbita_last_connected_at', String(now));
       } catch {}
       set({ networkStatus: status, isServerConnected: true, lastConnectedAt: now });
     } else {
-      set({ networkStatus: status, isServerConnected: false });
+      if (status === 'offline' && disconnectGraceTimer) {
+        clearTimeout(disconnectGraceTimer);
+        disconnectGraceTimer = null;
+      }
+      if (get().networkStatus !== status || get().isServerConnected) {
+        set({ networkStatus: status, isServerConnected: false });
+      }
     }
   },
 
@@ -586,24 +603,67 @@ export const useConnectionStore = create<ConnectionState>((set, get) => ({
     set({ lastConnectedAt: timestamp });
   },
 
-  checkCriticalServices: async () => {
+  markServerReachable: () => {
+    lastServerReachableAt = Date.now();
+    if (disconnectGraceTimer) {
+      clearTimeout(disconnectGraceTimer);
+      disconnectGraceTimer = null;
+    }
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       get().setNetworkStatus('offline');
-      return false;
+      return;
+    }
+    if (get().networkStatus !== 'connected' || !get().isServerConnected) {
+      get().setNetworkStatus('connected');
+    }
+  },
+
+  evaluateNetworkState: async (immediate = false) => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      get().setNetworkStatus('offline');
+      return;
     }
 
     const { isPusherConnected } = await import('../utils/pusher');
     const { ablyService } = await import('../services/ablyService');
 
     const pusherOk = isPusherConnected();
-    const ablyState = ablyService.getConnectionState();
-    const ablyOk = ablyState === 'connected' || ablyState === 'connecting' || ablyState === 'initialized';
+    const ablyOk = ablyService.getConnectionState() === 'connected';
+    const serverRecentlyReachable = lastServerReachableAt > 0 && Date.now() - lastServerReachableAt < SERVER_REACHABLE_TTL_MS;
 
-    if (pusherOk && ablyOk) {
-      get().setNetworkStatus('connected');
-      return true;
+    if (pusherOk || ablyOk || serverRecentlyReachable) {
+      if (disconnectGraceTimer) {
+        clearTimeout(disconnectGraceTimer);
+        disconnectGraceTimer = null;
+      }
+      if (get().networkStatus !== 'connected' || !get().isServerConnected) {
+        get().setNetworkStatus('connected');
+      }
+      return;
     }
-    return false;
+
+    if (immediate) {
+      if (disconnectGraceTimer) {
+        clearTimeout(disconnectGraceTimer);
+        disconnectGraceTimer = null;
+      }
+      get().setNetworkStatus('connecting');
+      return;
+    }
+
+    if (get().networkStatus === 'connected' && !disconnectGraceTimer) {
+      disconnectGraceTimer = setTimeout(() => {
+        disconnectGraceTimer = null;
+        get().evaluateNetworkState(true);
+      }, DISCONNECT_GRACE_MS);
+    } else if (get().networkStatus !== 'connected' && get().networkStatus !== 'connecting') {
+      get().setNetworkStatus('connecting');
+    }
+  },
+
+  checkCriticalServices: async () => {
+    await get().evaluateNetworkState(true);
+    return get().networkStatus === 'connected';
   },
 
   reconnectCriticalServices: async () => {

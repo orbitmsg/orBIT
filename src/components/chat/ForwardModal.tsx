@@ -552,10 +552,6 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                                 if (topPeersDragRef.current.moved) return;
                                 handleToggleSelection(peer.id);
                               }}
-                              onDoubleClick={() => {
-                                if (topPeersDragRef.current.moved) return;
-                                onForward([peer.id]);
-                              }}
                               aria-label={peer.name}
                               style={{
                                 cursor: isDraggingTopPeers ? 'grabbing' : 'pointer',
@@ -757,7 +753,6 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
                         key={chat.id}
                         type="button"
                         onClick={() => handleToggleSelection(chat.id)}
-                        onDoubleClick={() => onForward([chat.id])}
                         aria-label={chat.name}
                         style={{
                           display: 'flex',

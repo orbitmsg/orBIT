@@ -407,7 +407,7 @@ export const ReactionBadge: React.FC<ReactionBadgeProps> = React.memo(({
         autoplay={isEmojiAnimationEnabled}
         staticOnly={!isEmojiAnimationEnabled}
         loop={false}
-        renderer="svg"
+        renderer="canvas"
         style={{ pointerEvents: 'none' }}
         fallback={
           <span

@@ -232,41 +232,50 @@ function App() {
 
       try {
         initSpriteEngine();
-        prewarmReactionEffects();
-        const quickTgs: string[] = [];
-        const quickWebp: string[] = [];
-        const spriteWarmup: Array<{ tgsUrl?: string; webpUrl?: string }> = [];
-        for (const ch of DEFAULT_QUICK_REACTIONS) {
-          const item = getAnimatedEmojiByChar(ch);
-          const tgsUrl = item ? (item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`) : undefined;
-          const webpUrl = resolveStaticEmojiSource(item?.path, item?.file, item?.id, ch);
-          if (tgsUrl) quickTgs.push(tgsUrl);
-          if (webpUrl) quickWebp.push(webpUrl);
-          if (tgsUrl || webpUrl) spriteWarmup.push({ tgsUrl, webpUrl });
-        }
-        const topEmojis = getAnimatedEmojis().slice(0, 48);
-        const topEmojiUrls = topEmojis
-          .slice(0, 21)
-          .map((item) => item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`);
-        for (const item of topEmojis) {
-          const tgsUrl = item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`;
-          const webpUrl = resolveStaticEmojiSource(tgsUrl, item.file, item.id, item.char);
-          spriteWarmup.push({ tgsUrl, webpUrl });
-        }
-        const prewarmList = Array.from(new Set([...quickTgs, ...topEmojiUrls]));
-        if (prewarmList.length > 0) {
-          prewarmTgsAnimations(prewarmList);
-        }
-        const topStaticUrls = topEmojis
-          .map((item) => resolveStaticEmojiSource(item.path, item.file, item.id, item.char))
-          .filter((u): u is string => Boolean(u));
-        const combinedWebp = Array.from(new Set([...quickWebp, ...topStaticUrls]));
-        if (combinedWebp.length > 0) {
-          preloadStaticEmojiImages(combinedWebp);
-        }
-        if (spriteWarmup.length > 0) {
-          prewarmSpriteAndWebp(spriteWarmup, SPRITE_CELL_PX);
-        }
+        const scheduleWarmup = () => {
+          prewarmReactionEffects();
+          const quickTgs: string[] = [];
+          const quickWebp: string[] = [];
+          const spriteWarmup: Array<{ tgsUrl?: string; webpUrl?: string }> = [];
+          for (const ch of DEFAULT_QUICK_REACTIONS) {
+            const item = getAnimatedEmojiByChar(ch);
+            const tgsUrl = item ? (item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`) : undefined;
+            const webpUrl = resolveStaticEmojiSource(item?.path, item?.file, item?.id, ch);
+            if (tgsUrl) quickTgs.push(tgsUrl);
+            if (webpUrl) quickWebp.push(webpUrl);
+            if (tgsUrl || webpUrl) spriteWarmup.push({ tgsUrl, webpUrl });
+          }
+          const topEmojis = getAnimatedEmojis().slice(0, 20);
+          const topEmojiUrls = topEmojis
+            .slice(0, 12)
+            .map((item) => item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`);
+          for (const item of topEmojis) {
+            const tgsUrl = item.path || `/stickers/RestrictedEmoji_tgs/${item.file}`;
+            const webpUrl = resolveStaticEmojiSource(tgsUrl, item.file, item.id, item.char);
+            spriteWarmup.push({ tgsUrl, webpUrl });
+          }
+          const prewarmList = Array.from(new Set([...quickTgs, ...topEmojiUrls]));
+          if (prewarmList.length > 0) {
+            prewarmTgsAnimations(prewarmList);
+          }
+          const topStaticUrls = topEmojis
+            .map((item) => resolveStaticEmojiSource(item.path, item.file, item.id, item.char))
+            .filter((u): u is string => Boolean(u));
+          const combinedWebp = Array.from(new Set([...quickWebp, ...topStaticUrls]));
+          if (combinedWebp.length > 0) {
+            preloadStaticEmojiImages(combinedWebp);
+          }
+          if (spriteWarmup.length > 0) {
+            prewarmSpriteAndWebp(spriteWarmup, SPRITE_CELL_PX);
+          }
+        };
+        setTimeout(() => {
+          if (typeof requestIdleCallback !== 'undefined') {
+            requestIdleCallback(scheduleWarmup, { timeout: 3000 });
+          } else {
+            scheduleWarmup();
+          }
+        }, 2500);
       } catch {}
     };
 

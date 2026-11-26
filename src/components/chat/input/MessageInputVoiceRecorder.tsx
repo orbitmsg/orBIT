@@ -110,11 +110,17 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
   const waveCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const redDotRef = useRef<HTMLSpanElement | null>(null);
   const iconWrapRef = useRef<HTMLSpanElement | null>(null);
+  const lockCapsuleRef = useRef<HTMLDivElement | null>(null);
+  const lockArcRef = useRef<SVGPathElement | null>(null);
+  const lockArrowRef = useRef<SVGSVGElement | null>(null);
   const recordBlobsRef = useRef<TDesktopBlobs | null>(null);
   const blobsLastUpdateRef = useRef<number>(0);
   const startedAtRef = useRef<number>(0);
   const ampRef = useRef(recordingAmplitude);
   const cancelIntentRef = useRef(isCancelIntent);
+  const lockTargetProgressRef = useRef(lockProgress);
+  const lockAnimProgressRef = useRef(lockProgress);
+  const lockedRef = useRef(isLocked);
   const colorProgressRef = useRef(isCancelIntent ? 0 : 1);
   const lastColorTickRef = useRef<number>(0);
   const [displayedLocked, setDisplayedLocked] = useState(isLocked);
@@ -130,6 +136,14 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
   useEffect(() => {
     cancelIntentRef.current = isCancelIntent;
   }, [isCancelIntent]);
+
+  useEffect(() => {
+    lockTargetProgressRef.current = Math.max(0, Math.min(1, lockProgress || 0));
+  }, [lockProgress]);
+
+  useEffect(() => {
+    lockedRef.current = isLocked;
+  }, [isLocked]);
 
   useEffect(() => {
     if (isLocked === targetLockedRef.current) return;
@@ -200,6 +214,31 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
       if (redDotRef.current) {
         const dotPulse = Math.abs(Math.sin((now - startedAtRef.current) / 400));
         redDotRef.current.style.opacity = String(Math.max(0.15, 1 - dotPulse));
+      }
+
+      if (!lockedRef.current && lockCapsuleRef.current) {
+        const showRaw = Math.min(1, Math.max(0, (now - startedAtRef.current) / 180));
+        const showEase = 1 - Math.pow(1 - showRaw, 3);
+        const targetLock = lockTargetProgressRef.current;
+        const step = Math.min(1, Math.max(0.08, dt * 0.022));
+        lockAnimProgressRef.current += (targetLock - lockAnimProgressRef.current) * step;
+        if (Math.abs(targetLock - lockAnimProgressRef.current) < 0.002) {
+          lockAnimProgressRef.current = targetLock;
+        }
+        const p = Math.max(0, Math.min(1, lockAnimProgressRef.current));
+        const capHeight = 40 + (1 - p) * 44;
+        const slideUpY = (1 - showEase) * 24 - p * 8;
+        const appearScale = 0.84 + 0.16 * showEase;
+        lockCapsuleRef.current.style.height = `${capHeight.toFixed(1)}px`;
+        lockCapsuleRef.current.style.opacity = String(showEase);
+        lockCapsuleRef.current.style.transform = `translateY(${slideUpY.toFixed(2)}px) scale(${appearScale.toFixed(3)})`;
+        if (lockArrowRef.current) {
+          lockArrowRef.current.style.opacity = String(Math.max(0, 1 - p));
+        }
+        if (lockArcRef.current) {
+          const arcDeg = p > 0 && p < 1 ? 15 * p : 0;
+          lockArcRef.current.style.transform = `rotate(${arcDeg.toFixed(2)}deg)`;
+        }
       }
 
       if (iconMorphStartRef.current !== null) {
@@ -386,57 +425,63 @@ export const MessageInputVoiceRecorder: React.FC<MessageInputVoiceRecorderProps>
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'visible', width: '38px', height: '38px', flexShrink: 0 }}>
         {!isLocked && (
           <div
+            ref={lockCapsuleRef}
             style={{
               position: 'absolute',
               bottom: '52px',
-              right: '-2px',
-              width: '42px',
+              right: '-1px',
+              width: '40px',
               height: '84px',
               borderRadius: '9999px',
-              backgroundColor: 'var(--surface-container-high, #27303c)',
+              backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.78))',
+              backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+              WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
               border: 'none',
-              boxShadow: 'none',
+              boxShadow: 'var(--tg-menu-shadow, 0 2px 10px rgba(0, 0, 0, 0.2))',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'space-between',
-              padding: '12px 0 8px 0',
+              padding: '10px 0 8px 0',
               boxSizing: 'border-box',
               pointerEvents: 'none',
+              overflow: 'hidden',
+              transformOrigin: 'center bottom',
+              willChange: 'transform, height, opacity',
               zIndex: 50,
             }}
           >
             <svg
               width="20"
-              height="24"
-              viewBox="0 0 22 26"
+              height="20"
+              viewBox="0 0 22 24"
               fill="none"
-              style={{ overflow: 'visible' }}
+              style={{ overflow: 'visible', flexShrink: 0 }}
             >
-              <rect x="2.5" y="11" width="17" height="12" rx="3.5" fill="#8e9aa8" />
+              <rect x="4" y="11" width="14" height="9" rx="2.5" fill="var(--text-dim, #8e9aa8)" />
               <path
-                d={`M6 11V6a5 5 0 0 1 10 0V${Math.max(5, 11 - lockProgress * 6.5)}`}
-                stroke="#8e9aa8"
-                strokeWidth="2.4"
+                ref={lockArcRef}
+                d="M15 11V8a4 4 0 0 0-8 0v2"
+                stroke="var(--text-dim, #8e9aa8)"
+                strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 style={{
-                  transformOrigin: '6px 11px',
-                  transform: `translateY(-${lockProgress * 4}px) rotate(${lockProgress * -8}deg)`,
-                  transition: 'all 0.05s ease-out',
+                  transformOrigin: '15px 11px',
                 }}
               />
             </svg>
             <svg
+              ref={lockArrowRef}
               width="14"
               height="8"
               viewBox="0 0 14 8"
               fill="none"
-              style={{ animation: 'orbitaChevronFloat 1.2s infinite ease-in-out' }}
+              style={{ animation: 'orbitaChevronFloat 1.2s infinite ease-in-out', flexShrink: 0 }}
             >
               <path
                 d="M2 6.5L7 1.5L12 6.5"
-                stroke="#606d7d"
+                stroke="var(--text-dim, #8e9aa8)"
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"

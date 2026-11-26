@@ -40,11 +40,7 @@ export type {
 const LOG_PREFIX = '[CallStore]';
 
 function isSeparateCallWindowMode(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    !!(window as any).orbita?.openCallWindow &&
-    !!useChatStore.getState().openCallInSeparateWindow
-  );
+  return typeof window !== 'undefined' && !!(window as any).orbita?.openCallWindow;
 }
 
 function computeCallSessionSecret(

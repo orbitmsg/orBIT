@@ -128,14 +128,26 @@ const lottieInitQueue: Array<() => void> = [];
 let lottieInitScheduled = false;
 
 function processLottieQueue() {
-  const batch = lottieInitQueue.splice(0, 4);
-  for (let i = 0; i < batch.length; i++) {
-    batch[i]();
+  const startT = performance.now();
+  let count = 0;
+  while (lottieInitQueue.length > 0 && count < 2 && (count === 0 || performance.now() - startT < 3.5)) {
+    const fn = lottieInitQueue.shift();
+    if (fn) fn();
+    count++;
   }
   if (lottieInitQueue.length > 0) {
     requestAnimationFrame(processLottieQueue);
   } else {
     lottieInitScheduled = false;
+  }
+}
+
+function cloneLottieData(data: any): any {
+  if (!data || typeof data !== 'object') return data;
+  try {
+    return typeof structuredClone === 'function' ? structuredClone(data) : JSON.parse(JSON.stringify(data));
+  } catch {
+    return data;
   }
 }
 
@@ -302,7 +314,7 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
   playOnHover = false,
   syncId,
   staticOnly = false,
-  renderer = 'svg',
+  renderer = 'canvas',
   playbackPriority,
   deferLoad = false,
   placeholderChar,
@@ -540,17 +552,20 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
       try {
         cleanupAnimation(animRef.current, containerRef.current);
 
+        const activeRenderer = renderer || 'canvas';
+        const dpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
         const anim = lottie.loadAnimation({
           container: containerRef.current,
-          renderer: renderer || 'svg',
+          renderer: activeRenderer,
           loop,
           autoplay: false,
-          animationData: animData,
-          rendererSettings: renderer === 'canvas'
+          animationData: cloneLottieData(animData),
+          rendererSettings: activeRenderer === 'canvas'
             ? {
                 preserveAspectRatio: 'xMidYMid meet',
                 clearCanvas: true,
                 progressiveLoad: false,
+                dpr,
               }
             : {
                 preserveAspectRatio: 'xMidYMid meet',
@@ -559,7 +574,7 @@ export const TgsPlayer: React.FC<TgsPlayerProps> = ({
               },
         });
 
-        anim.setSubframe(true);
+        anim.setSubframe(false);
 
         const handleReady = () => {
           if (isReadyRef.current) return;

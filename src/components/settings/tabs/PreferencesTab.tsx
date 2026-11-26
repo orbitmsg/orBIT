@@ -59,8 +59,6 @@ export const PreferencesTab = React.memo(({
   const { t } = useTranslation();
   const openMediaInSeparateWindow = useChatStore((s) => s.openMediaInSeparateWindow);
   const setOpenMediaInSeparateWindow = useChatStore((s) => s.setOpenMediaInSeparateWindow);
-  const openCallInSeparateWindow = useChatStore((s) => s.openCallInSeparateWindow);
-  const setOpenCallInSeparateWindow = useChatStore((s) => s.setOpenCallInSeparateWindow);
   const connectionStatus = useConnectionStore((s) => s.connectionStatus);
 
   return (
@@ -136,11 +134,6 @@ export const PreferencesTab = React.memo(({
                 label={t('settings.open_media_in_separate_window', 'Открывать медиафайлы в отдельном окне')}
                 checked={openMediaInSeparateWindow}
                 onChange={() => setOpenMediaInSeparateWindow(!openMediaInSeparateWindow)}
-              />
-              <PreferenceSwitch
-                label={t('settings.open_call_in_separate_window', 'Открывать звонки в отдельном окне')}
-                checked={openCallInSeparateWindow}
-                onChange={() => setOpenCallInSeparateWindow(!openCallInSeparateWindow)}
               />
             </PreferencesGroup>
 

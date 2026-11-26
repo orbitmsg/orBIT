@@ -1116,7 +1116,6 @@
       "open_at_login": "Открывать при запуске компьютера",
       "minimize_to_tray": "Сворачивать в системный трей",
       "open_media_in_separate_window": "Открывать медиафайлы в отдельном окне",
-      "open_call_in_separate_window": "Открывать звонки в отдельном окне",
       "advanced_settings": "Продвинутые настройки",
       "advanced_settings_sub": "Прокси, окна, автозапуск, обновления",
       "connection_section": "Подключение и прокси",

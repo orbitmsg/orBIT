@@ -1072,8 +1072,7 @@ export const MainLayout = () => {
   const isCallMinimized = useCallStore((state) => state.isMinimized && !!state.activeCall);
   const isVoiceActive = useCallStore((state) => Boolean(state.activeCall && state.callState !== 'idle'));
   const activeChannelId = useChatStore((state) => state.activeChannelId);
-  const openCallInSeparateWindow = useChatStore((state) => state.openCallInSeparateWindow);
-  const showCallModalsInWindow = !((window as any).orbita?.openCallWindow && openCallInSeparateWindow);
+  const showCallModalsInWindow = !((window as any).orbita?.openCallWindow);
 
   const handleBannerReconnect = useCallback(() => {
     setIsNetworkOnline(true);

@@ -1118,7 +1118,6 @@
       "open_at_login": "Launch at system startup",
       "minimize_to_tray": "Minimize to system tray",
       "open_media_in_separate_window": "Open media in separate window",
-      "open_call_in_separate_window": "Open calls in separate window",
       "advanced_settings": "Advanced settings",
       "advanced_settings_sub": "Proxy, windows, startup, updates",
       "connection_section": "Connection & Proxy",

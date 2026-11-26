@@ -560,7 +560,6 @@ export interface ChatState {
   reactionSendAnimation: boolean;
   callAnimationsEnabled: boolean;
   openMediaInSeparateWindow: boolean;
-  openCallInSeparateWindow: boolean;
   f11FullscreenEnabled: boolean;
   maskDataOnScreenshot: boolean;
   isScreenshotMaskActive: boolean;
@@ -576,7 +575,6 @@ export interface ChatState {
   setReactionSendAnimation: (enabled: boolean) => void;
   setCallAnimationsEnabled: (enabled: boolean) => void;
   setOpenMediaInSeparateWindow: (enabled: boolean) => void;
-  setOpenCallInSeparateWindow: (enabled: boolean) => void;
   setF11FullscreenEnabled: (enabled: boolean) => void;
   setMaskDataOnScreenshot: (enabled: boolean) => void;
   setScreenshotMaskActive: (active: boolean) => void;

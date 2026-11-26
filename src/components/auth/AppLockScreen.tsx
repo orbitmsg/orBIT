@@ -181,13 +181,16 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, scale: 0.96 }}
         transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}
-        className="flex flex-col items-center p-7 sm:p-8 max-w-[360px] w-[calc(100%-32px)] relative z-10 rounded-[22px]"
+        className="flex flex-col items-center p-7 sm:p-8 max-w-[360px] w-[calc(100%-32px)] relative z-10"
         style={{
-          backgroundColor: 'var(--tg-menu-bg, var(--settings-surface, var(--bg-secondary, rgba(24, 24, 28, 0.8))))',
-          backdropFilter: 'var(--tg-menu-backdrop-filter, blur(40px)) saturate(1.35)',
-          WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(40px)) saturate(1.35)',
-          border: '1px solid var(--border-color, rgba(255, 255, 255, 0.1))',
-          boxShadow: 'var(--tg-menu-shadow, 0 20px 50px rgba(0, 0, 0, 0.35))',
+          borderRadius: 20,
+          backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
+          backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+          WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+          boxShadow: 'var(--tg-menu-shadow, 0 8px 32px rgba(0, 0, 0, 0.45))',
+          color: 'var(--text-main)',
+          border: 'none',
+          outline: 'none',
         }}
       >
         <h2

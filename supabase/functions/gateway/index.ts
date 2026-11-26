@@ -77,6 +77,7 @@ function parseProfileRow(row: any): any {
   if (!row) return null;
   let bannerUrl = row.banner_url || null;
   let bio = row.bio || null;
+  let profileMusic = row.profile_music || null;
   if (bio && typeof bio === 'string') {
     const bannerMatch = bio.match(/<!--banner:(.*?)-->/);
     if (bannerMatch) {
@@ -85,12 +86,22 @@ function parseProfileRow(row: any): any {
       }
       bio = bio.replace(/<!--banner:.*?-->/g, '').trim() || null;
     }
+    const musicMatch = bio?.match(/<!--music:(.*?)-->/);
+    if (musicMatch) {
+      if (!profileMusic) {
+        try {
+          profileMusic = JSON.parse(decodeURIComponent(musicMatch[1]));
+        } catch {}
+      }
+      bio = bio!.replace(/<!--music:.*?-->/g, '').trim() || null;
+    }
   }
   const username = normalizeUsernameInput(row.username);
   return {
     ...row,
     username: username === undefined ? null : username,
     banner_url: bannerUrl,
+    profile_music: profileMusic,
     bio,
   };
 }
@@ -125,6 +136,7 @@ function coalesceProfileRows(rows: any[]): any {
     username: pickFirst('username'),
     bio: pickFirst('bio'),
     birthday: pickFirst('birthday'),
+    profile_music: pickBooleanOrValue('profile_music'),
     sender_code: pickFirst('sender_code'),
     numeric_id: pickFirst('numeric_id'),
     hide_profile_id: pickBooleanOrValue('hide_profile_id'),
@@ -153,8 +165,8 @@ function stripMissingColumns(payload: Record<string, any>, error: any): boolean 
   const code = String(error?.code || '');
   if (!msg && code !== 'PGRST204') return false;
   let stripped = false;
-  for (const col of ['banner_url', 'birthday', 'username', 'hide_profile_id']) {
-    if (Object.prototype.hasOwnProperty.call(payload, col) && (msg.includes(col) || (code === 'PGRST204' && col === 'banner_url'))) {
+  for (const col of ['banner_url', 'birthday', 'username', 'hide_profile_id', 'profile_music']) {
+    if (Object.prototype.hasOwnProperty.call(payload, col) && (msg.includes(col) || (code === 'PGRST204' && (col === 'banner_url' || col === 'profile_music')))) {
       delete payload[col];
       stripped = true;
     }
@@ -465,13 +477,20 @@ Deno.serve(async (req: Request) => {
       const existingMerged = coalesceProfileRows(existingProfileRows);
 
       let incomingBanner = body.bannerUrl !== undefined ? (body.bannerUrl || null) : undefined;
+      let incomingMusic = body.profileMusic !== undefined ? (body.profileMusic || null) : undefined;
       let incomingBio: string | null | undefined = body.bio !== undefined ? (body.bio || null) : undefined;
       if (typeof incomingBio === 'string') {
         const bannerMatch = incomingBio.match(/<!--banner:(.*?)-->/);
         if (bannerMatch && incomingBanner === undefined) {
           incomingBanner = bannerMatch[1] || null;
         }
-        incomingBio = incomingBio.replace(/<!--banner:.*?-->/g, '').trim() || null;
+        const musicMatch = incomingBio.match(/<!--music:(.*?)-->/);
+        if (musicMatch && incomingMusic === undefined) {
+          try {
+            incomingMusic = JSON.parse(decodeURIComponent(musicMatch[1]));
+          } catch {}
+        }
+        incomingBio = incomingBio.replace(/<!--banner:.*?-->/g, '').replace(/<!--music:.*?-->/g, '').trim() || null;
       }
 
       const mergedNickname = body.nickname !== undefined ? (body.nickname || null) : (existingMerged?.nickname ?? null);
@@ -480,6 +499,7 @@ Deno.serve(async (req: Request) => {
       const mergedBio = incomingBio !== undefined ? incomingBio : (existingMerged?.bio ?? null);
       const mergedUsername = incomingUsername !== undefined ? incomingUsername : (existingMerged?.username ?? null);
       const mergedBirthday = body.birthday !== undefined ? (body.birthday || null) : (existingMerged?.birthday ?? null);
+      const mergedMusic = incomingMusic !== undefined ? incomingMusic : (existingMerged?.profile_music ?? null);
       const mergedHideProfileId = body.hideProfileId !== undefined ? body.hideProfileId : (existingMerged?.hide_profile_id ?? null);
       const mergedSenderCode = incomingSenderCode !== undefined ? incomingSenderCode : (existingMerged?.sender_code ?? null);
 
@@ -487,12 +507,17 @@ Deno.serve(async (req: Request) => {
       if (mergedBannerUrl) {
         effectiveBio = effectiveBio ? `${effectiveBio}\n<!--banner:${mergedBannerUrl}-->` : `<!--banner:${mergedBannerUrl}-->`;
       }
+      if (mergedMusic) {
+        const musicTag = `<!--music:${encodeURIComponent(JSON.stringify(mergedMusic))}-->`;
+        effectiveBio = effectiveBio ? `${effectiveBio}\n${musicTag}` : musicTag;
+      }
 
       const writePayload: Record<string, any> = {
         chat_id: body.chatId,
         nickname: mergedNickname,
         avatar_url: mergedAvatarUrl,
         banner_url: mergedBannerUrl,
+        profile_music: mergedMusic,
         hide_profile_id: mergedHideProfileId,
         sender_code: mergedSenderCode,
         bio: effectiveBio,

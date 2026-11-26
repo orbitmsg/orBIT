@@ -374,51 +374,86 @@ export const SettingsRow = ({
 
 export const M3Switch = memo(({
   checked, onChange, disabled,
-}: { checked: boolean; onChange: () => void; disabled?: boolean }) => (
-  <div
-    onClick={(e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (!disabled) {
-        if (!checked) {
-          uiSounds.playSwitchOn();
-        } else {
-          uiSounds.playSwitchOff();
-        }
-        onChange();
-      }
-    }}
-    style={{
-      width: '34px',
-      height: '14px',
-      borderRadius: '8px',
-      backgroundColor: checked ? 'var(--accent-color, #8774E1)' : 'var(--md-on-surface-var, #707579)',
-      opacity: disabled ? 0.38 : checked ? 1 : 0.72,
-      position: 'relative',
-      cursor: disabled ? 'not-allowed' : 'pointer',
-      transition: 'background-color 150ms ease, opacity 150ms ease',
-      flexShrink: 0,
-      boxSizing: 'border-box',
-      marginRight: '2px',
-    }}
-  >
+}: { checked: boolean; onChange: () => void; disabled?: boolean }) => {
+  const md3Switches = useChatStore((s) => s.md3Switches);
+
+  if (md3Switches) {
+    return (
+      <label
+        className="m3-switch-root"
+        onClick={(e) => e.stopPropagation()}
+        style={{ cursor: disabled ? 'not-allowed' : 'pointer' }}
+      >
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={disabled}
+          onChange={() => {
+            if (disabled) return;
+            if (!checked) {
+              uiSounds.playSwitchOn();
+            } else {
+              uiSounds.playSwitchOff();
+            }
+            onChange();
+          }}
+        />
+        <span className="m3-track" />
+        <span className="m3-thumb-wrap">
+          <span className="m3-thumb">
+            <Check size={14} strokeWidth={3} />
+          </span>
+        </span>
+      </label>
+    );
+  }
+
+  return (
     <div
-      style={{
-        position: 'absolute',
-        top: '-3px',
-        left: 0,
-        width: '20px',
-        height: '20px',
-        borderRadius: '50%',
-        border: `2px solid ${checked ? 'var(--accent-color, #8774E1)' : 'var(--md-on-surface-var, #707579)'}`,
-        backgroundColor: 'var(--settings-surface, #212121)',
-        transform: checked ? 'translateX(16px)' : 'translateX(-2px)',
-        transition: 'transform 180ms cubic-bezier(0.2, 0, 0, 1), border-color 150ms ease',
-        boxSizing: 'border-box',
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!disabled) {
+          if (!checked) {
+            uiSounds.playSwitchOn();
+          } else {
+            uiSounds.playSwitchOff();
+          }
+          onChange();
+        }
       }}
-    />
-  </div>
-));
+      style={{
+        width: '34px',
+        height: '14px',
+        borderRadius: '8px',
+        backgroundColor: checked ? 'var(--accent-color, #8774E1)' : 'var(--md-on-surface-var, #707579)',
+        opacity: disabled ? 0.38 : checked ? 1 : 0.72,
+        position: 'relative',
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        transition: 'background-color 150ms ease, opacity 150ms ease',
+        flexShrink: 0,
+        boxSizing: 'border-box',
+        marginRight: '2px',
+      }}
+    >
+      <div
+        style={{
+          position: 'absolute',
+          top: '-3px',
+          left: 0,
+          width: '20px',
+          height: '20px',
+          borderRadius: '50%',
+          border: `2px solid ${checked ? 'var(--accent-color, #8774E1)' : 'var(--md-on-surface-var, #707579)'}`,
+          backgroundColor: 'var(--settings-surface, #212121)',
+          transform: checked ? 'translateX(16px)' : 'translateX(-2px)',
+          transition: 'transform 180ms cubic-bezier(0.2, 0, 0, 1), border-color 150ms ease',
+          boxSizing: 'border-box',
+        }}
+      />
+    </div>
+  );
+});
 
 export const MenuItem = ({
   icon, label, onClick, rightElement, badge,

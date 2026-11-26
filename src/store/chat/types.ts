@@ -432,6 +432,7 @@ export interface ChatState {
   chatColor: string;
   tgThemePresetId: string;
   increaseContrast: boolean;
+  md3Switches: boolean;
   distanceUnit: DistanceUnit;
   timeFormat: TimeFormatOption;
   chatBackground: ChatBackgroundConfig | null;
@@ -639,6 +640,7 @@ export interface ChatState {
   resetChatColor: () => void;
   setTgThemePresetId: (presetId: string) => void;
   setIncreaseContrast: (enabled: boolean) => void;
+  setMd3Switches: (enabled: boolean) => void;
   setDistanceUnit: (unit: DistanceUnit) => void;
   setTimeFormat: (format: TimeFormatOption) => void;
   setChatBackground: (bg: ChatBackgroundConfig | null) => void;

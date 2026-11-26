@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo, memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, ChevronRight, Contrast, Image as ImageIcon, Palette, X, Zap } from 'lucide-react';
+import { Check, ChevronRight, Contrast, Image as ImageIcon, Palette, ToggleRight, X, Zap } from 'lucide-react';
 import { AnimatedEmoji } from '../chat/AnimatedEmoji';
 import { emojiSyncManager } from '../../services/emojiSyncManager';
 import { useHorizontalScroll } from '../../utils/horizontalScroll';
@@ -799,6 +799,8 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = memo(({
     setChatBackground,
     increaseContrast,
     setIncreaseContrast,
+    md3Switches,
+    setMd3Switches,
     fontFamily,
     setFontFamily,
     textScale,
@@ -828,6 +830,8 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = memo(({
       setChatBackground: s.setChatBackground,
       increaseContrast: s.increaseContrast,
       setIncreaseContrast: s.setIncreaseContrast,
+      md3Switches: s.md3Switches,
+      setMd3Switches: s.setMd3Switches,
       fontFamily: s.fontFamily,
       setFontFamily: s.setFontFamily,
       textScale: s.textScale,
@@ -1051,6 +1055,19 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = memo(({
               <M3Switch
                 checked={increaseContrast}
                 onChange={() => setIncreaseContrast(!increaseContrast)}
+              />
+            }
+          />
+
+          <TgOptionRow
+            icon={<ToggleRight size={20} style={{ color: MD3.onSurface, opacity: 0.78 }} />}
+            label={t('settings.md3_switches', 'Стиль переключателей MD3')}
+            subtitle={t('settings.md3_switches_desc', 'Использовать переключатели в стиле Material Design 3')}
+            onClick={() => setMd3Switches(!md3Switches)}
+            right={
+              <M3Switch
+                checked={md3Switches}
+                onChange={() => setMd3Switches(!md3Switches)}
               />
             }
           />

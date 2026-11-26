@@ -179,6 +179,7 @@ export const useChatStore = create<ChatState>()(
       chatColor: '#8774E1',
       tgThemePresetId: '',
       increaseContrast: false,
+      md3Switches: false,
       distanceUnit: 'kilometers',
       timeFormat: 'h23',
       chatBackground: null,
@@ -1659,6 +1660,7 @@ export const useChatStore = create<ChatState>()(
         set({ increaseContrast: enabled });
         applyThemeToRoot(state.currentTheme, state.chatColor, state.themeTintId, state.tgThemePresetId, enabled);
       },
+      setMd3Switches: (enabled) => set({ md3Switches: enabled }),
       setDistanceUnit: (unit) => set({ distanceUnit: unit }),
       setTimeFormat: (format) => set({ timeFormat: format }),
       setChatBackground: (bg) => set({ chatBackground: bg }),

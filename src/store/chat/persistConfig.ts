@@ -24,6 +24,7 @@ export const chatStorePersistConfig: PersistOptions<ChatState, any> = {
     chatColor: state.chatColor,
     tgThemePresetId: state.tgThemePresetId,
     increaseContrast: state.increaseContrast,
+    md3Switches: state.md3Switches,
     distanceUnit: state.distanceUnit,
     timeFormat: state.timeFormat,
     chatBackground: state.chatBackground,

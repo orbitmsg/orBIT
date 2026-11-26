@@ -359,12 +359,14 @@ export const TelegramStorageChart: React.FC<TelegramStorageChartProps> = ({
       const isLight = document.documentElement.classList.contains('theme-light');
       const trackColor = isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.08)';
 
-      ctx.globalAlpha = Math.max(0.05, appear);
-      ctx.beginPath();
-      ctx.arc(cx, cy, midRadius, 0, Math.PI * 2);
-      ctx.strokeStyle = trackColor;
-      ctx.lineWidth = thickness;
-      ctx.stroke();
+      if (totalSize <= 0 || segmentAppear < 0.995) {
+        ctx.globalAlpha = Math.max(0.05, appear) * (totalSize > 0 ? 1 - segmentAppear : 1);
+        ctx.beginPath();
+        ctx.arc(cx, cy, midRadius, 0, Math.PI * 2);
+        ctx.strokeStyle = trackColor;
+        ctx.lineWidth = thickness;
+        ctx.stroke();
+      }
 
       const selectedIdx = hoveredIdxRef.current >= 0 ? hoveredIdxRef.current : activeIdxRef.current;
       for (let i = 0; i < currentParts.length; i++) {

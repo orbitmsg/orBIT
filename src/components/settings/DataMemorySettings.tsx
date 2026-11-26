@@ -7,9 +7,139 @@ import { Avatar } from '../common/Avatar';
 import { NotesAvatar } from '../common/NotesAvatar';
 import { BotAvatar } from '../common/BotAvatar';
 import { mediaManager } from '../../services/mediaManager';
-import { BubbleSlider, M3Switch, MD3 } from '../chat/SettingsScreen';
+import { M3Switch, MD3 } from '../chat/SettingsScreen';
 import { TelegramStorageChart, type StorageChartPart } from './TelegramStorageChart';
 import { CacheClearingModal } from './CacheClearingModal';
+
+interface TelegramLimitSliderProps {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  formatValue: (val: number) => string;
+  onChange?: (val: number) => void;
+  onChangeCommitted?: (val: number) => void;
+  compact?: boolean;
+}
+
+const TelegramLimitSlider: React.FC<TelegramLimitSliderProps> = ({
+  label,
+  value,
+  min,
+  max,
+  step,
+  formatValue,
+  onChange,
+  onChangeCommitted,
+  compact = false,
+}) => {
+  const [dragValue, setDragValue] = useState<number | null>(null);
+  const effectiveVal = dragValue !== null ? dragValue : value;
+  const pct = max > min ? Math.max(0, Math.min(100, ((effectiveVal - min) / (max - min)) * 100)) : 0;
+
+  return (
+    <div style={{ padding: compact ? '6px 16px 12px' : '10px 16px 12px' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          marginBottom: compact ? 8 : 10,
+        }}
+      >
+        <span
+          style={{
+            fontSize: compact ? 13 : 14,
+            fontWeight: 400,
+            color: compact ? MD3.onSurfaceVar : 'var(--md-on-surface, var(--text-main))',
+          }}
+        >
+          {label}
+        </span>
+        <span
+          style={{
+            fontSize: compact ? 13 : 14,
+            fontWeight: 600,
+            color: 'var(--accent-text, var(--accent-color, #4EA8FF))',
+            fontVariantNumeric: 'tabular-nums',
+            flexShrink: 0,
+          }}
+        >
+          {formatValue(effectiveVal)}
+        </span>
+      </div>
+
+      <div style={{ position: 'relative', height: 18, display: 'flex', alignItems: 'center' }}>
+        <div
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            height: 3,
+            borderRadius: 2,
+            backgroundColor: 'var(--surface-container-strong, rgba(128, 128, 128, 0.25))',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            left: 0,
+            width: `${pct}%`,
+            height: 3,
+            borderRadius: 2,
+            backgroundColor: 'var(--accent-color, #4EA8FF)',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            left: `calc(${pct}% - 7px)`,
+            width: 14,
+            height: 14,
+            borderRadius: '50%',
+            backgroundColor: 'var(--accent-color, #4EA8FF)',
+            boxShadow: '0 1px 4px rgba(0, 0, 0, 0.35)',
+            pointerEvents: 'none',
+          }}
+        />
+        <input
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={effectiveVal}
+          aria-label={label}
+          onChange={(e) => {
+            const next = Number(e.target.value);
+            setDragValue(next);
+            onChange?.(next);
+          }}
+          onMouseUp={(e) => {
+            const finalVal = Number((e.target as HTMLInputElement).value);
+            setDragValue(null);
+            onChangeCommitted?.(finalVal);
+          }}
+          onTouchEnd={(e) => {
+            const finalVal = Number((e.target as HTMLInputElement).value);
+            setDragValue(null);
+            onChangeCommitted?.(finalVal);
+          }}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            opacity: 0,
+            margin: 0,
+            cursor: 'pointer',
+          }}
+        />
+      </div>
+    </div>
+  );
+};
 
 interface DataMemorySettingsProps {
   cacheSizeLimit: number;
@@ -816,7 +946,6 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
         {CATEGORY_CONFIGS.map((cfg) => {
           const size = categoryStats[cfg.id]?.size || 0;
           const isChecked = !!selectedCategories[cfg.id];
-          const percent = totalSize > 0 ? Math.round((size / totalSize) * 100) : 0;
 
           return (
             <div
@@ -857,19 +986,12 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
                   {isChecked && <Check size={13} color="#ffffff" strokeWidth={3} />}
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--md-on-surface, var(--text-main))' }}>
-                    {t(cfg.labelKey)}
-                  </span>
-                  {size > 0 && (
-                    <span style={{ fontSize: 13, fontWeight: 600, color: cfg.color }}>
-                      {percent}%
-                    </span>
-                  )}
-                </div>
+                <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--md-on-surface, var(--text-main))' }}>
+                  {t(cfg.labelKey)}
+                </span>
               </div>
 
-              <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--md-on-surface, var(--text-main))' }}>
+              <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--accent-text, var(--accent-color, var(--text-main)))' }}>
                 {formatBytes(size)}
               </div>
             </div>
@@ -1184,28 +1306,27 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
         </div>
       </div>
 
-      <div style={{ marginBottom: 12 }}>
-        <div
-          style={{
-            fontSize: 12,
-            fontWeight: 600,
-            color: MD3.onSurfaceVar,
-            padding: '0 20px',
-            marginBottom: 8,
-          }}
-        >
-          {t('settings.limits_section_title')}
-        </div>
-
+      <div style={{ marginBottom: 16 }}>
         <div
           style={{
             backgroundColor: MD3.surface,
             borderRadius: 16,
             margin: '0 10px',
-            padding: '16px 0',
+            padding: '4px 0 8px',
           }}
         >
-          <BubbleSlider
+          <div
+            style={{
+              fontSize: 13,
+              fontWeight: 600,
+              color: 'var(--accent-text, var(--accent-color, #4EA8FF))',
+              padding: '12px 16px 4px',
+            }}
+          >
+            {t('settings.limits_section_title')}
+          </div>
+
+          <TelegramLimitSlider
             value={cacheSizeLimit}
             onChangeCommitted={onCacheSizeLimitChange}
             min={100 * 1024 * 1024}
@@ -1215,7 +1336,7 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
             formatValue={(v) => totalDisplay(v / (1024 * 1024))}
           />
 
-          <BubbleSlider
+          <TelegramLimitSlider
             value={mediaCacheLimit}
             onChangeCommitted={onMediaCacheLimitChange}
             min={100 * 1024 * 1024}
@@ -1225,7 +1346,7 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
             formatValue={(v) => mediaDisplay(v / (1024 * 1024))}
           />
 
-          <BubbleSlider
+          <TelegramLimitSlider
             value={cacheCleanupAge}
             onChangeCommitted={onCacheCleanupAgeChange}
             min={0}
@@ -1234,116 +1355,148 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
             label={t('settings.cache_cleanup_age')}
             formatValue={(v) => ageDisplay(v)}
           />
-
-          <div style={{ padding: '8px 20px 0' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '12px 0 4px',
-                gap: 12,
-              }}
-            >
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, color: MD3.onSurface }}>
-                  {t('settings.auto_load_media')}
-                </div>
-                <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>
-                  {t('settings.auto_load_media_desc')}
-                </div>
-              </div>
-              <M3Switch checked={autoLoadMedia} onChange={onAutoLoadMediaChange} />
-            </div>
-
-            {autoLoadMedia && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 14, paddingBottom: 12 }}>
-                <div style={{ padding: '10px 14px', borderRadius: 12, backgroundColor: 'var(--surface-container-soft, rgba(128, 128, 128, 0.05))', border: '1px solid var(--border-color, rgba(128, 128, 128, 0.1))' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: 13, fontWeight: 500, color: MD3.onSurface }}>{t('settings.auto_load_photos')}</span>
-                    <M3Switch checked={autoLoadPhotos} onChange={() => setAutoLoadPhotos(!autoLoadPhotos)} />
-                  </div>
-                  {autoLoadPhotos && (
-                    <div style={{ marginTop: 6 }}>
-                      <BubbleSlider
-                        value={autoLoadMaxPhotoSizeMb}
-                        min={1}
-                        max={30}
-                        step={1}
-                        formatValue={(v) => t('settings.auto_load_up_to', { size: v })}
-                        onChange={(v) => setAutoLoadMaxPhotoSizeMb(v)}
-                        ariaLabel={t('settings.auto_load_photos')}
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div style={{ padding: '10px 14px', borderRadius: 12, backgroundColor: 'var(--surface-container-soft, rgba(128, 128, 128, 0.05))', border: '1px solid var(--border-color, rgba(128, 128, 128, 0.1))' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: 13, fontWeight: 500, color: MD3.onSurface }}>{t('settings.auto_load_videos')}</span>
-                    <M3Switch checked={autoLoadVideos} onChange={() => setAutoLoadVideos(!autoLoadVideos)} />
-                  </div>
-                  {autoLoadVideos && (
-                    <div style={{ marginTop: 6 }}>
-                      <BubbleSlider
-                        value={autoLoadMaxVideoSizeMb}
-                        min={5}
-                        max={100}
-                        step={5}
-                        formatValue={(v) => t('settings.auto_load_up_to', { size: v })}
-                        onChange={(v) => setAutoLoadMaxVideoSizeMb(v)}
-                        ariaLabel={t('settings.auto_load_videos')}
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div style={{ padding: '10px 14px', borderRadius: 12, backgroundColor: 'var(--surface-container-soft, rgba(128, 128, 128, 0.05))', border: '1px solid var(--border-color, rgba(128, 128, 128, 0.1))' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: 13, fontWeight: 500, color: MD3.onSurface }}>{t('settings.auto_load_audio')}</span>
-                    <M3Switch checked={autoLoadAudio} onChange={() => setAutoLoadAudio(!autoLoadAudio)} />
-                  </div>
-                  {autoLoadAudio && (
-                    <div style={{ marginTop: 6 }}>
-                      <BubbleSlider
-                        value={autoLoadMaxAudioSizeMb}
-                        min={1}
-                        max={50}
-                        step={1}
-                        formatValue={(v) => t('settings.auto_load_up_to', { size: v })}
-                        onChange={(v) => setAutoLoadMaxAudioSizeMb(v)}
-                        ariaLabel={t('settings.auto_load_audio')}
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div style={{ padding: '10px 14px', borderRadius: 12, backgroundColor: 'var(--surface-container-soft, rgba(128, 128, 128, 0.05))', border: '1px solid var(--border-color, rgba(128, 128, 128, 0.1))' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: 13, fontWeight: 500, color: MD3.onSurface }}>{t('settings.auto_load_files')}</span>
-                    <M3Switch checked={autoLoadFiles} onChange={() => setAutoLoadFiles(!autoLoadFiles)} />
-                  </div>
-                  {autoLoadFiles && (
-                    <div style={{ marginTop: 6 }}>
-                      <BubbleSlider
-                        value={autoLoadMaxFileSizeMb}
-                        min={1}
-                        max={100}
-                        step={5}
-                        formatValue={(v) => t('settings.auto_load_up_to', { size: v })}
-                        onChange={(v) => setAutoLoadMaxFileSizeMb(v)}
-                        ariaLabel={t('settings.auto_load_files')}
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
         </div>
 
-        <div style={{ padding: '10px 20px', fontSize: 12, color: 'var(--text-dim, var(--md-on-surface-var))', lineHeight: 1.45 }}>
+        <div style={{ padding: '8px 20px 0', fontSize: 12, color: 'var(--text-dim, var(--md-on-surface-var))', lineHeight: 1.45 }}>
           {t('settings.limits_section_desc')}
+        </div>
+      </div>
+
+      <div style={{ marginBottom: 12 }}>
+        <div
+          style={{
+            backgroundColor: MD3.surface,
+            borderRadius: 16,
+            margin: '0 10px',
+            padding: '4px 0 6px',
+            overflow: 'hidden',
+          }}
+        >
+          <div
+            style={{
+              fontSize: 13,
+              fontWeight: 600,
+              color: 'var(--accent-text, var(--accent-color, #4EA8FF))',
+              padding: '12px 16px 2px',
+            }}
+          >
+            {t('settings.auto_load_section_title', 'Автозагрузка медиа')}
+          </div>
+
+          <div
+            onClick={onAutoLoadMediaChange}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '10px 16px 12px',
+              gap: 12,
+              cursor: 'pointer',
+            }}
+          >
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 500, color: MD3.onSurface }}>
+                {t('settings.auto_load_media')}
+              </div>
+              <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2, lineHeight: 1.35 }}>
+                {t('settings.auto_load_media_desc')}
+              </div>
+            </div>
+            <M3Switch checked={autoLoadMedia} onChange={onAutoLoadMediaChange} />
+          </div>
+
+          {autoLoadMedia && (
+            <div style={{ borderTop: '1px solid var(--border-color, rgba(128, 128, 128, 0.1))' }}>
+              {[
+                {
+                  key: 'photos',
+                  label: t('settings.auto_load_photos'),
+                  checked: autoLoadPhotos,
+                  toggle: () => setAutoLoadPhotos(!autoLoadPhotos),
+                  val: autoLoadMaxPhotoSizeMb,
+                  min: 1,
+                  max: 30,
+                  step: 1,
+                  setVal: setAutoLoadMaxPhotoSizeMb,
+                },
+                {
+                  key: 'videos',
+                  label: t('settings.auto_load_videos'),
+                  checked: autoLoadVideos,
+                  toggle: () => setAutoLoadVideos(!autoLoadVideos),
+                  val: autoLoadMaxVideoSizeMb,
+                  min: 5,
+                  max: 100,
+                  step: 5,
+                  setVal: setAutoLoadMaxVideoSizeMb,
+                },
+                {
+                  key: 'audio',
+                  label: t('settings.auto_load_audio'),
+                  checked: autoLoadAudio,
+                  toggle: () => setAutoLoadAudio(!autoLoadAudio),
+                  val: autoLoadMaxAudioSizeMb,
+                  min: 1,
+                  max: 50,
+                  step: 1,
+                  setVal: setAutoLoadMaxAudioSizeMb,
+                },
+                {
+                  key: 'files',
+                  label: t('settings.auto_load_files'),
+                  checked: autoLoadFiles,
+                  toggle: () => setAutoLoadFiles(!autoLoadFiles),
+                  val: autoLoadMaxFileSizeMb,
+                  min: 1,
+                  max: 100,
+                  step: 5,
+                  setVal: setAutoLoadMaxFileSizeMb,
+                },
+              ].map((row, idx) => (
+                <div
+                  key={row.key}
+                  style={{
+                    borderTop: idx > 0 ? '1px solid var(--border-color, rgba(128, 128, 128, 0.08))' : 'none',
+                  }}
+                >
+                  <div
+                    onClick={row.toggle}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '11px 16px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                      <span style={{ fontSize: 14, fontWeight: 500, color: MD3.onSurface }}>
+                        {row.label}
+                      </span>
+                      {row.checked && (
+                        <span style={{ fontSize: 12, color: MD3.onSurfaceVar }}>
+                          {t('settings.auto_load_up_to', { size: row.val })}
+                        </span>
+                      )}
+                    </div>
+                    <M3Switch checked={row.checked} onChange={row.toggle} />
+                  </div>
+                  {row.checked && (
+                    <TelegramLimitSlider
+                      compact
+                      label={row.label}
+                      value={row.val}
+                      min={row.min}
+                      max={row.max}
+                      step={row.step}
+                      formatValue={(v) => t('settings.auto_load_up_to', { size: v })}
+                      onChange={row.setVal}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

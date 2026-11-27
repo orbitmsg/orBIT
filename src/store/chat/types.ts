@@ -177,7 +177,7 @@ export interface Message {
   uploading?: boolean;
   uploadedMb?: number;
   mediaType?: 'photo' | 'video' | 'video_note' | 'audio' | 'voice' | 'file' | 'call' | 'emoji' | 'gif' | 'sticker' | 'system' | null;
-  systemType?: 'join' | 'join_link' | 'pin' | 'leave' | 'title' | 'avatar' | 'admin' | 'unadmin' | 'call' | 'call_ended' | 'kick' | 'create' | 'invite';
+  systemType?: 'join' | 'join_link' | 'pin' | 'unpin' | 'leave' | 'title' | 'avatar' | 'admin' | 'unadmin' | 'call' | 'call_ended' | 'kick' | 'create' | 'invite';
   actorNickname?: string;
   targetNickname?: string;
   roomName?: string;

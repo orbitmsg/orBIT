@@ -9,6 +9,9 @@ import {
   ChevronRight,
   X,
   ExternalLink,
+  ZoomIn,
+  ZoomOut,
+  Forward,
 } from 'lucide-react';
 import { mediaManager } from '../../services/mediaManager';
 import { arrayBufferToBase64 } from '../../utils/messageUtils';
@@ -131,9 +134,13 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
   const [volume, setVolume] = useState(1);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [isVideoControlsHovered, setIsVideoControlsHovered] = useState(false);
+  const [showRemainingTime, setShowRemainingTime] = useState(true);
+  const [isViewerFullscreen, setIsViewerFullscreen] = useState(false);
+  const [bufferedFraction, setBufferedFraction] = useState(0);
   const videoProgressRef = useRef<HTMLDivElement>(null);
   const videoProgressFillRef = useRef<HTMLDivElement>(null);
   const videoTimeDisplayRef = useRef<HTMLSpanElement>(null);
+  const videoRemainingDisplayRef = useRef<HTMLSpanElement>(null);
   const isVideoDraggingRef = useRef(false);
   const [isVideoProgressHovered, setIsVideoProgressHovered] = useState(false);
   const [videoFirstFrame, setVideoFirstFrame] = useState<string | null>(null);
@@ -717,11 +724,42 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
           videoRef.current.pause();
           setIsPlaying(false);
         }
+      } else if ((e.key === 'm' || e.key === 'M' || e.key === 'ь' || e.key === 'Ь') && isVideo) {
+        e.preventDefault();
+        setIsMuted((prev) => {
+          const next = !prev;
+          if (videoRef.current) videoRef.current.muted = next;
+          return next;
+        });
+      } else if ((e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А') && isVideo) {
+        e.preventDefault();
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
+        } else {
+          viewerRootRef.current?.requestFullscreen?.().catch(() => {});
+        }
+      } else if ((e.key === '=' || e.key === '+') && isPhoto) {
+        e.preventDefault();
+        setZoomScale((prev) => Math.min(8, Number((prev * 1.25).toFixed(2))));
+      } else if ((e.key === '-' || e.key === '_') && isPhoto) {
+        e.preventDefault();
+        setZoomScale((prev) => {
+          const next = Math.max(1, Number((prev / 1.25).toFixed(2)));
+          if (next <= 1.05) {
+            setPanOffset({ x: 0, y: 0 });
+            return 1;
+          }
+          return next;
+        });
+      } else if (e.key === '0' && isPhoto) {
+        e.preventDefault();
+        setZoomScale(1);
+        setPanOffset({ x: 0, y: 0 });
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, currentIndex, items.length, isVideo, duration, handleAnimatedClose, resetIdleTimer, navigateToIndex]);
+  }, [isOpen, currentIndex, items.length, isVideo, isPhoto, duration, handleAnimatedClose, resetIdleTimer, navigateToIndex]);
 
   useEffect(() => {
     if (!showOptionsMenu) return;
@@ -1016,6 +1054,47 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
     }
   }, []);
 
+  const handleSeekRelative = useCallback((deltaSec: number) => {
+    const v = videoRef.current;
+    if (!v) return;
+    const dur = (v.duration && isFinite(v.duration)) ? v.duration : (duration || 0);
+    const nextTime = Math.max(0, Math.min(dur > 0 ? dur : Infinity, v.currentTime + deltaSec));
+    v.currentTime = nextTime;
+    setCurrentTime(nextTime);
+  }, [duration]);
+
+  const handleTogglePiP = useCallback(async () => {
+    const v = videoRef.current;
+    if (!v) return;
+    try {
+      if (document.pictureInPictureElement === v) {
+        await document.exitPictureInPicture();
+      } else if (v.requestPictureInPicture) {
+        await v.requestPictureInPicture();
+      }
+    } catch {}
+  }, []);
+
+  const handleToggleFullscreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (viewerRootRef.current?.requestFullscreen) {
+        await viewerRootRef.current.requestFullscreen();
+      } else if (videoRef.current?.requestFullscreen) {
+        await videoRef.current.requestFullscreen();
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    const handleFsChange = () => {
+      setIsViewerFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', handleFsChange);
+    return () => document.removeEventListener('fullscreenchange', handleFsChange);
+  }, []);
+
   const handleCopyFrame = useCallback(async () => {
     if (!videoRef.current) return;
     const v = videoRef.current;
@@ -1094,14 +1173,28 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
   useEffect(() => {
     if (!isVideo) return;
     let animId: number;
+    const syncTimeDom = (cur: number, dur: number, videoEl: HTMLVideoElement | null) => {
+      const pct = dur > 0 ? (cur / dur) * 100 : 0;
+      if (videoProgressFillRef.current) videoProgressFillRef.current.style.width = `${pct}%`;
+      if (videoTimeDisplayRef.current) videoTimeDisplayRef.current.textContent = formatVideoTime(cur);
+      if (videoRemainingDisplayRef.current) {
+        videoRemainingDisplayRef.current.textContent = showRemainingTime
+          ? `-${formatVideoTime(Math.max(0, dur - cur))}`
+          : formatVideoTime(dur);
+      }
+      if (videoEl && dur > 0 && videoEl.buffered && videoEl.buffered.length > 0) {
+        try {
+          const end = videoEl.buffered.end(videoEl.buffered.length - 1);
+          setBufferedFraction(Math.max(0, Math.min(1, end / dur)));
+        } catch {}
+      }
+    };
     const tick = () => {
       const v = videoRef.current;
       if (v && !isVideoDraggingRef.current) {
         const cur = v.currentTime;
         const dur = (v.duration && isFinite(v.duration)) ? v.duration : (duration || 0);
-        const pct = dur > 0 ? (cur / dur) * 100 : 0;
-        if (videoProgressFillRef.current) videoProgressFillRef.current.style.width = `${pct}%`;
-        if (videoTimeDisplayRef.current) videoTimeDisplayRef.current.textContent = `${formatVideoTime(cur)}/${formatVideoTime(dur)}`;
+        syncTimeDom(cur, dur, v);
       }
       if (videoRef.current && !videoRef.current.paused) {
         animId = requestAnimationFrame(tick);
@@ -1113,14 +1206,12 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
       const v = videoRef.current;
       const cur = v ? v.currentTime : currentTime;
       const dur = (v && v.duration && isFinite(v.duration)) ? v.duration : (duration || 0);
-      const pct = dur > 0 ? (cur / dur) * 100 : 0;
-      if (videoProgressFillRef.current) videoProgressFillRef.current.style.width = `${pct}%`;
-      if (videoTimeDisplayRef.current) videoTimeDisplayRef.current.textContent = `${formatVideoTime(cur)}/${formatVideoTime(dur)}`;
+      syncTimeDom(cur, dur, v);
     }
     return () => {
       if (animId) cancelAnimationFrame(animId);
     };
-  }, [isVideo, isPlaying, duration, currentTime]);
+  }, [isVideo, isPlaying, duration, currentTime, showRemainingTime]);
 
   const updateVideoProgress = useCallback((clientX: number) => {
     const el = videoProgressRef.current;
@@ -1132,9 +1223,14 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
     const clampedPercent = Math.max(0, Math.min(rawPercent, 1));
     const newTime = clampedPercent * dur;
     if (videoProgressFillRef.current) videoProgressFillRef.current.style.width = `${clampedPercent * 100}%`;
-    if (videoTimeDisplayRef.current) videoTimeDisplayRef.current.textContent = `${formatVideoTime(newTime)}/${formatVideoTime(dur)}`;
+    if (videoTimeDisplayRef.current) videoTimeDisplayRef.current.textContent = formatVideoTime(newTime);
+    if (videoRemainingDisplayRef.current) {
+      videoRemainingDisplayRef.current.textContent = showRemainingTime
+        ? `-${formatVideoTime(Math.max(0, dur - newTime))}`
+        : formatVideoTime(dur);
+    }
     return newTime;
-  }, [duration]);
+  }, [duration, showRemainingTime]);
 
   const handleProgressMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     e.stopPropagation();
@@ -1576,11 +1672,19 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
             playbackRate={playbackRate}
             currentTime={currentTime}
             duration={duration}
+            bufferedFraction={bufferedFraction}
+            isFullscreen={isViewerFullscreen}
             videoProgressRef={videoProgressRef}
             videoProgressFillRef={videoProgressFillRef}
             videoTimeDisplayRef={videoTimeDisplayRef}
+            videoRemainingDisplayRef={videoRemainingDisplayRef}
+            showRemaining={showRemainingTime}
+            onToggleRemaining={() => setShowRemainingTime((prev) => !prev)}
             onTogglePlay={handleTogglePlay}
             onToggleMute={handleToggleMute}
+            onSeekRelative={handleSeekRelative}
+            onTogglePiP={handleTogglePiP}
+            onToggleFullscreen={handleToggleFullscreen}
             onVolumeChange={handleVolumeChange}
             onSelectSpeed={handleSelectSpeed}
             onProgressMouseDown={handleProgressMouseDown}
@@ -1588,6 +1692,44 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
             setIsVideoControlsHovered={setIsVideoControlsHovered}
             setIsVideoProgressHovered={setIsVideoProgressHovered}
           />
+        </div>
+      )}
+
+      {currentItem?.caption && currentItem.caption.trim().length > 0 && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            position: 'fixed',
+            bottom: isVideo
+              ? (carouselItems.length > 1 ? 174 : 108)
+              : (carouselItems.length > 1 ? 86 : 76),
+            left: '50%',
+            transform: 'translateX(-50%)',
+            maxWidth: 'min(580px, calc(100vw - 64px))',
+            maxHeight: '110px',
+            overflowY: 'auto',
+            padding: '7px 14px',
+            backgroundColor: 'rgba(18, 20, 24, 0.72)',
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+            borderRadius: '10px',
+            color: '#ffffff',
+            fontSize: '13.5px',
+            lineHeight: 1.4,
+            textAlign: 'center',
+            opacity: areControlsVisible ? 1 : 0,
+            pointerEvents: areControlsVisible ? 'auto' : 'none',
+            transition: 'opacity 0.16s ease',
+            zIndex: 115,
+            userSelect: 'text',
+            WebkitUserSelect: 'text',
+            whiteSpace: 'pre-wrap',
+            wordBreak: 'break-word',
+          }}
+          className="custom-scrollbar"
+        >
+          {currentItem.caption}
         </div>
       )}
 
@@ -1600,23 +1742,57 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
             bottom: 0,
             left: 0,
             right: 0,
-            height: 70,
-            padding: '0 24px',
+            height: 78,
+            padding: '8px 24px 0 24px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            background: 'linear-gradient(to top, rgba(0, 0, 0, 0.35) 0%, rgba(0, 0, 0, 0) 100%)',
+            background: 'linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.34) 55%, rgba(0, 0, 0, 0) 100%)',
             opacity: areControlsVisible ? 1 : 0,
             pointerEvents: areControlsVisible ? 'auto' : 'none',
-            transition: 'opacity 0.15s ease',
+            transition: 'opacity 0.16s ease',
             zIndex: 100,
           }}
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 200, textShadow: '0 1px 4px rgba(0,0,0,0.8)' }}>
-            <span style={{ fontSize: '13px', fontWeight: 600, color: '#ffffff' }}>
-              {items.length > 1 ? t('mediaViewer.counter', { type: typeLabel, current: currentIndex + 1, total: items.length }) : typeLabel}
-            </span>
-            <span style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.85)' }}>
+          <div
+            onClick={() => {
+              if (currentItem.messageId && onGoToMessage) {
+                onGoToMessage(currentItem.messageId);
+                handleAnimatedClose();
+              }
+            }}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 2,
+              minWidth: 180,
+              maxWidth: '28vw',
+              textShadow: '0 1px 4px rgba(0,0,0,0.85)',
+              cursor: currentItem.messageId && onGoToMessage ? 'pointer' : 'default',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#ffffff' }} className="truncate">
+                {items.length > 1 ? t('mediaViewer.counter', { type: typeLabel, current: currentIndex + 1, total: items.length }) : typeLabel}
+              </span>
+              {resolvedActive.mediaDimensions && resolvedActive.mediaDimensions.width > 0 && (
+                <span
+                  style={{
+                    fontSize: '10.5px',
+                    fontWeight: 600,
+                    color: 'rgba(255,255,255,0.72)',
+                    backgroundColor: 'rgba(255,255,255,0.12)',
+                    padding: '1px 6px',
+                    borderRadius: '6px',
+                    fontVariantNumeric: 'tabular-nums',
+                    flexShrink: 0,
+                  }}
+                >
+                  {resolvedActive.mediaDimensions.width}×{resolvedActive.mediaDimensions.height}
+                </span>
+              )}
+            </div>
+            <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.78)' }} className="truncate">
               {senderStr ? `${senderStr} • ` : ''}{dateStr}
             </span>
           </div>
@@ -1628,7 +1804,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 gap: 5,
-                maxWidth: 'min(500px, 50vw)',
+                maxWidth: 'min(500px, 46vw)',
                 overflowX: 'auto',
                 padding: '4px 0',
               }}
@@ -1654,37 +1830,144 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
             </div>
           )}
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 200, justifyContent: 'flex-end', position: 'relative' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 180, justifyContent: 'flex-end', position: 'relative' }}>
             {isPhoto && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setZoomScale((prev) => {
+                    const next = Math.max(1, Number((prev / 1.35).toFixed(2)));
+                    if (next <= 1.05) {
+                      setPanOffset({ x: 0, y: 0 });
+                      return 1;
+                    }
+                    return next;
+                  })}
+                  disabled={zoomScale <= 1}
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                    border: 'none',
+                    color: '#ffffff',
+                    opacity: zoomScale <= 1 ? 0.35 : 0.92,
+                    cursor: zoomScale <= 1 ? 'default' : 'pointer',
+                    width: 36,
+                    height: 36,
+                    borderRadius: '50%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                  className="hover:bg-white/20 active:scale-95 transition-all"
+                  aria-label={t('mediaViewer.zoomOut', 'Отдалить')}
+                >
+                  <ZoomOut size={18} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZoomScale((prev) => Math.min(8, Number((prev * 1.35).toFixed(2))))}
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                    border: 'none',
+                    color: '#ffffff',
+                    cursor: 'pointer',
+                    width: 36,
+                    height: 36,
+                    borderRadius: '50%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                  className="hover:bg-white/20 active:scale-95 transition-all"
+                  aria-label={t('mediaViewer.zoomIn', 'Приблизить')}
+                >
+                  <ZoomIn size={18} />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRotate}
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                    border: 'none',
+                    color: '#ffffff',
+                    cursor: 'pointer',
+                    width: 36,
+                    height: 36,
+                    borderRadius: '50%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                  className="hover:bg-white/20 active:scale-95 transition-all"
+                  aria-label={t('mediaViewer.rotate', 'Повернуть')}
+                >
+                  <RotateCw size={18} />
+                </button>
+              </>
+            )}
+
+            {currentItem.messageId && onForwardMessage && (
               <button
                 type="button"
-                onClick={handleRotate}
-                style={{ background: 'none', border: 'none', color: '#ffffff', filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.6))', cursor: 'pointer', padding: 6, borderRadius: '50%' }}
-                className="hover:text-white hover:bg-white/15 transition-colors"
-                aria-label={t('mediaViewer.rotate', 'Повернуть')}
+                onClick={() => onForwardMessage(currentItem.messageId!)}
+                style={{
+                  backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                  border: 'none',
+                  color: '#ffffff',
+                  cursor: 'pointer',
+                  width: 36,
+                  height: 36,
+                  borderRadius: '50%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                className="hover:bg-white/20 active:scale-95 transition-all"
+                aria-label={t('mediaViewer.forward', 'Переслать')}
               >
-                <RotateCw size={19} />
+                <Forward size={18} />
               </button>
             )}
 
             <button
               type="button"
               onClick={handleDownload}
-              style={{ background: 'none', border: 'none', color: '#ffffff', filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.6))', cursor: 'pointer', padding: 6, borderRadius: '50%' }}
-              className="hover:text-white hover:bg-white/15 transition-colors"
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                border: 'none',
+                color: '#ffffff',
+                cursor: 'pointer',
+                width: 36,
+                height: 36,
+                borderRadius: '50%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              className="hover:bg-white/20 active:scale-95 transition-all"
               aria-label={t('mediaViewer.save', 'Сохранить')}
             >
-              <Download size={20} />
+              <Download size={18} />
             </button>
 
             <button
               type="button"
               onClick={() => setShowOptionsMenu(!showOptionsMenu)}
-              style={{ background: 'none', border: 'none', color: '#ffffff', filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.6))', cursor: 'pointer', padding: 6, borderRadius: '50%' }}
-              className="hover:text-white hover:bg-white/15 transition-colors"
+              style={{
+                backgroundColor: showOptionsMenu ? 'rgba(255, 255, 255, 0.20)' : 'rgba(255, 255, 255, 0.08)',
+                border: 'none',
+                color: '#ffffff',
+                cursor: 'pointer',
+                width: 36,
+                height: 36,
+                borderRadius: '50%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              className="hover:bg-white/20 active:scale-95 transition-all"
               aria-label={t('mediaViewer.options', 'Опции')}
             >
-              <MoreVertical size={20} />
+              <MoreVertical size={18} />
             </button>
 
             {showOptionsMenu && (

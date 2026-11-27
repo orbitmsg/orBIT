@@ -11,6 +11,7 @@ import { deriveGroupKey, isValidGroupCode } from '../../../lib/groupCrypto';
 
 import { showNotification } from '../../../utils/notification';
 import { isAppInFocusAndVisible } from './layoutSyncUtils';
+import { recordPinStateSystemMessage } from '../../../utils/pinSystemMessage';
 
 export interface UseGroupSubscriptionsParams {
   activeSubscriptions: React.MutableRefObject<Map<string, { channel: any; handler: (data: any) => void }>>;
@@ -132,7 +133,17 @@ export const useGroupSubscriptions = ({
         }
         return;
       }
-      if (data.type === 'unpin' || data.type === 'unpin-message') { updateChat(chatId, { pinnedMessage: null }); return; }
+      if (data.type === 'unpin' || data.type === 'unpin-message') {
+        updateChat(chatId, { pinnedMessage: null });
+        recordPinStateSystemMessage({
+          chatId,
+          action: 'unpin',
+          actor: data.sender || data.actorNickname || '',
+          timestamp: data.systemMessage?.time || Date.now(),
+          systemMessage: data.systemMessage,
+        });
+        return;
+      }
       if (data.type === 'member-joined') {
         if (data.members) {
           updateChat(chatId, { members: data.members, membersCount: data.members.length });

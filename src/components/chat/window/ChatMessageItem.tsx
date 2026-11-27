@@ -660,6 +660,8 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
           displayedText = act ? t('system.member_joined_link', { actor: act, defaultValue: `${act} вступил(а) в лобби по ссылке-приглашению` }) : t('system.member_joined_link_generic', { defaultValue: 'Участник вступил в лобби по ссылке-приглашению' });
         } else if (msg.systemType === 'pin') {
           displayedText = act ? t('system.message_pinned', { actor: act, defaultValue: `${act} закрепил(а) сообщение` }) : t('system.message_pinned_generic', { defaultValue: 'Сообщение закреплено' });
+        } else if (msg.systemType === 'unpin') {
+          displayedText = act ? t('system.message_unpinned', { actor: act, defaultValue: `${act} открепил(а) сообщение` }) : t('system.message_unpinned_generic', { defaultValue: 'Сообщение откреплено' });
         } else if (msg.systemType === 'title' && act) {
           displayedText = t('system.title_changed', { actor: act, defaultValue: `${act} изменил(а) имя лобби` });
         } else if (msg.systemType === 'avatar' && act) {
@@ -697,48 +699,15 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
           onClick={canScrollToPin ? handleSystemClick : undefined}
         >
           <div
+            className="system-badge-pill select-none"
             style={{
-              backgroundColor: 'var(--surface-container)',
-              color: 'var(--text-main)',
-              fontSize: '12px',
-              fontWeight: 500,
-              padding: '3px 6px 3px 12px',
-              borderRadius: '9999px',
-              display: 'inline-flex',
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: 'none',
-              border: 'none',
-              outline: 'none',
-              filter: 'none',
-              backdropFilter: 'none',
-              WebkitBackdropFilter: 'none',
               userSelect: 'none',
               WebkitUserSelect: 'none',
-              maxWidth: '92%',
-              gap: '6px',
-              whiteSpace: 'nowrap',
               cursor: canScrollToPin ? 'pointer' : 'default',
             }}
           >
             <span className="truncate">{displayedText}</span>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 600,
-                color: 'var(--text-dim)',
-                backgroundColor: 'var(--surface-container-soft)',
-                padding: '1px 7px',
-                borderRadius: '9999px',
-                lineHeight: 1.35,
-                flexShrink: 0,
-                boxShadow: 'none',
-                filter: 'none',
-                backdropFilter: 'none',
-                WebkitBackdropFilter: 'none',
-              }}
-            >
+            <span className="system-badge-time">
               {timeStr}
             </span>
           </div>

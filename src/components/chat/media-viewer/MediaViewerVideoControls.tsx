@@ -2,9 +2,15 @@ import React, { RefObject, useState, useRef, useEffect, useCallback } from 'reac
 import { useTranslation } from 'react-i18next';
 import {
   Volume2,
+  Volume1,
   VolumeX,
-  Settings,
+  RotateCcw,
+  RotateCw,
+  PictureInPicture2,
+  Maximize2,
+  Minimize2,
   Check,
+  Gauge,
 } from 'lucide-react';
 import { formatVideoTime } from './types';
 
@@ -19,11 +25,19 @@ interface MediaViewerVideoControlsProps {
   playbackRate: number;
   currentTime: number;
   duration: number;
+  bufferedFraction?: number;
+  isFullscreen?: boolean;
   videoProgressRef: RefObject<HTMLDivElement | null>;
   videoProgressFillRef: RefObject<HTMLDivElement | null>;
   videoTimeDisplayRef: RefObject<HTMLSpanElement | null>;
+  videoRemainingDisplayRef?: RefObject<HTMLSpanElement | null>;
+  showRemaining: boolean;
+  onToggleRemaining: () => void;
   onTogglePlay: () => void;
   onToggleMute: () => void;
+  onSeekRelative?: (deltaSec: number) => void;
+  onTogglePiP?: () => void;
+  onToggleFullscreen?: () => void;
   onVolumeChange?: (newVolume: number) => void;
   onSelectSpeed?: (speed: number) => void;
   onProgressMouseDown: (e: React.MouseEvent<HTMLDivElement>) => void;
@@ -43,11 +57,19 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
   playbackRate,
   currentTime,
   duration,
+  bufferedFraction = 0,
+  isFullscreen = false,
   videoProgressRef,
   videoProgressFillRef,
   videoTimeDisplayRef,
+  videoRemainingDisplayRef,
+  showRemaining,
+  onToggleRemaining,
   onTogglePlay,
   onToggleMute,
+  onSeekRelative,
+  onTogglePiP,
+  onToggleFullscreen,
   onVolumeChange,
   onSelectSpeed,
   onProgressMouseDown,
@@ -58,16 +80,16 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
   const { t } = useTranslation();
   const [isVolumeHovered, setIsVolumeHovered] = useState(false);
   const [isSpeedMenuOpen, setIsSpeedMenuOpen] = useState(false);
-  const [showRemaining, setShowRemaining] = useState(true);
+  const [hoverSeek, setHoverSeek] = useState<{ ratio: number; time: number } | null>(null);
   const volumeTrackRef = useRef<HTMLDivElement>(null);
   const speedMenuRef = useRef<HTMLDivElement>(null);
 
   const speedPresets = [
     { speed: 0.5, label: t('mediaViewer.speedSlow', 'Медленно') },
     { speed: 1.0, label: t('mediaViewer.speedNormal', 'По умолчанию') },
-    { speed: 1.2, label: t('mediaViewer.speedFast', 'Ускоренно') },
+    { speed: 1.25, label: t('mediaViewer.speedFast', 'Ускоренно') },
     { speed: 1.5, label: t('mediaViewer.speedFaster', 'Быстро') },
-    { speed: 1.7, label: t('mediaViewer.speedVeryFast', 'Очень быстро') },
+    { speed: 1.75, label: t('mediaViewer.speedVeryFast', 'Очень быстро') },
     { speed: 2.0, label: t('mediaViewer.speedSuperFast', 'Сверхбыстро') },
   ];
 
@@ -93,10 +115,7 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
   const handleVolumeMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     e.stopPropagation();
     updateVolumeFromEvent(e.clientX);
-
-    const onMouseMove = (ev: MouseEvent) => {
-      updateVolumeFromEvent(ev.clientX);
-    };
+    const onMouseMove = (ev: MouseEvent) => updateVolumeFromEvent(ev.clientX);
     const onMouseUp = () => {
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onMouseUp);
@@ -108,7 +127,6 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
   const handleVolumeTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     e.stopPropagation();
     if (e.touches[0]) updateVolumeFromEvent(e.touches[0].clientX);
-
     const onTouchMove = (ev: TouchEvent) => {
       if (ev.touches[0]) updateVolumeFromEvent(ev.touches[0].clientX);
     };
@@ -120,30 +138,43 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
     window.addEventListener('touchend', onTouchEnd);
   };
 
+  const handleProgressHoverMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    const el = videoProgressRef.current;
+    if (!el || !duration || duration <= 0) {
+      setHoverSeek(null);
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    setHoverSeek({ ratio, time: ratio * duration });
+  }, [duration, videoProgressRef]);
+
   const currentVol = isMuted ? 0 : volume;
+  const visible = !isPlaying || areControlsVisible || isVideoControlsHovered || isSpeedMenuOpen;
 
   return (
     <div
       style={{
         position: 'fixed',
-        bottom: carouselItemsLength > 1 ? 75 : 16,
+        bottom: carouselItemsLength > 1 ? 82 : 16,
         left: '50%',
         transform: 'translateX(-50%)',
-        width: 'min(440px, calc(100% - 32px))',
-        padding: '10px 18px 9px 18px',
-        backgroundColor: 'rgba(24, 24, 27, 0.94)',
-        backdropFilter: 'blur(20px)',
-        borderRadius: '10px',
-        border: 'none',
+        width: 'min(472px, calc(100% - 32px))',
+        padding: '10px 16px 8px 16px',
+        backgroundColor: 'rgba(20, 22, 26, 0.78)',
+        backdropFilter: 'blur(28px) saturate(1.3)',
+        WebkitBackdropFilter: 'blur(28px) saturate(1.3)',
+        borderRadius: '14px',
+        border: '1px solid rgba(255, 255, 255, 0.08)',
         outline: 'none',
         display: 'flex',
         flexDirection: 'column',
         gap: 6,
         color: '#ffffff',
-        opacity: (!isPlaying || areControlsVisible || isVideoControlsHovered || isSpeedMenuOpen) ? 1 : 0,
-        pointerEvents: (!isPlaying || areControlsVisible || isVideoControlsHovered || isSpeedMenuOpen) ? 'auto' : 'none',
-        transition: 'opacity 0.15s ease',
-        boxShadow: 'none',
+        opacity: visible ? 1 : 0,
+        pointerEvents: visible ? 'auto' : 'none',
+        transition: 'opacity 0.16s ease',
+        boxShadow: '0 10px 32px rgba(0, 0, 0, 0.45)',
         zIndex: 120,
         boxSizing: 'border-box',
       }}
@@ -151,8 +182,144 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
       onMouseLeave={() => setIsVideoControlsHovered(false)}
       onClick={(e) => e.stopPropagation()}
     >
+      <div style={{ display: 'flex', alignItems: 'center', width: '100%', gap: 10 }}>
+        <span
+          ref={videoTimeDisplayRef}
+          style={{
+            fontSize: '11.5px',
+            fontWeight: 500,
+            color: 'rgba(255, 255, 255, 0.88)',
+            fontVariantNumeric: 'tabular-nums',
+            minWidth: 38,
+            userSelect: 'none',
+          }}
+        >
+          {formatVideoTime(currentTime)}
+        </span>
+
+        <div
+          ref={videoProgressRef}
+          onMouseDown={onProgressMouseDown}
+          onTouchStart={onProgressTouchStart}
+          onMouseEnter={() => setIsVideoProgressHovered(true)}
+          onMouseMove={handleProgressHoverMove}
+          onMouseLeave={() => {
+            setIsVideoProgressHovered(false);
+            setHoverSeek(null);
+          }}
+          style={{
+            position: 'relative',
+            flex: 1,
+            height: '16px',
+            display: 'flex',
+            alignItems: 'center',
+            cursor: 'pointer',
+            userSelect: 'none',
+          }}
+        >
+          {isVideoProgressHovered && hoverSeek && (
+            <div
+              style={{
+                position: 'absolute',
+                bottom: '22px',
+                left: `${hoverSeek.ratio * 100}%`,
+                transform: 'translateX(-50%)',
+                padding: '3px 7px',
+                borderRadius: '6px',
+                backgroundColor: 'rgba(15, 16, 20, 0.92)',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                color: '#ffffff',
+                fontSize: '11px',
+                fontWeight: 600,
+                fontVariantNumeric: 'tabular-nums',
+                whiteSpace: 'nowrap',
+                pointerEvents: 'none',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.4)',
+              }}
+            >
+              {formatVideoTime(hoverSeek.time)}
+            </div>
+          )}
+
+          <div
+            style={{
+              position: 'relative',
+              width: '100%',
+              height: isVideoProgressHovered ? '5px' : '3px',
+              backgroundColor: 'rgba(255, 255, 255, 0.20)',
+              borderRadius: '999px',
+              transition: 'height 0.12s ease',
+              overflow: 'visible',
+            }}
+          >
+            {bufferedFraction > 0 && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  height: '100%',
+                  width: `${Math.min(100, bufferedFraction * 100)}%`,
+                  backgroundColor: 'rgba(255, 255, 255, 0.22)',
+                  borderRadius: '999px',
+                  pointerEvents: 'none',
+                }}
+              />
+            )}
+
+            <div
+              ref={videoProgressFillRef}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                height: '100%',
+                width: `${duration > 0 ? (currentTime / duration) * 100 : 0}%`,
+                backgroundColor: '#ffffff',
+                borderRadius: '999px',
+                willChange: 'width',
+              }}
+            >
+              <div
+                style={{
+                  position: 'absolute',
+                  right: '-5.5px',
+                  top: '50%',
+                  width: '11px',
+                  height: '11px',
+                  borderRadius: '50%',
+                  backgroundColor: '#ffffff',
+                  boxShadow: '0 1px 4px rgba(0, 0, 0, 0.55)',
+                  opacity: isVideoProgressHovered ? 1 : 0,
+                  transform: isVideoProgressHovered ? 'translateY(-50%) scale(1)' : 'translateY(-50%) scale(0)',
+                  transition: 'opacity 0.12s ease, transform 0.12s ease',
+                  pointerEvents: 'none',
+                }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <span
+          ref={videoRemainingDisplayRef}
+          onClick={onToggleRemaining}
+          style={{
+            fontSize: '11.5px',
+            fontWeight: 500,
+            color: 'rgba(255, 255, 255, 0.72)',
+            fontVariantNumeric: 'tabular-nums',
+            minWidth: 42,
+            textAlign: 'right',
+            cursor: 'pointer',
+            userSelect: 'none',
+          }}
+        >
+          {showRemaining ? `-${formatVideoTime(Math.max(0, duration - currentTime))}` : formatVideoTime(duration || 0)}
+        </span>
+      </div>
+
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', height: '32px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 108 }}>
           <button
             type="button"
             onClick={onToggleMute}
@@ -166,17 +333,16 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              width: '26px',
-              height: '26px',
-              borderRadius: '999px',
-              opacity: isMuted ? 0.6 : 0.95,
-              transition: 'opacity 0.15s',
+              width: '28px',
+              height: '28px',
+              borderRadius: '50%',
+              opacity: isMuted ? 0.6 : 0.92,
+              transition: 'opacity 0.15s, background-color 0.15s',
               padding: 0,
             }}
-            onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.opacity = isMuted ? '0.6' : '0.95'; }}
+            className="hover:bg-white/10 hover:opacity-100"
           >
-            {isMuted ? <VolumeX size={17} /> : <Volume2 size={17} />}
+            {isMuted || currentVol === 0 ? <VolumeX size={17} /> : currentVol < 0.5 ? <Volume1 size={17} /> : <Volume2 size={17} />}
           </button>
 
           <div
@@ -187,22 +353,23 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
             onMouseLeave={() => setIsVolumeHovered(false)}
             style={{
               position: 'relative',
-              width: '56px',
-              height: '14px',
+              width: '62px',
+              height: '16px',
               display: 'flex',
               alignItems: 'center',
               cursor: 'pointer',
               userSelect: 'none',
             }}
-            aria-label="Volume"
+            aria-label={t('mediaViewer.mute', 'Громкость')}
           >
             <div
               style={{
                 position: 'relative',
                 width: '100%',
-                height: '3px',
-                backgroundColor: 'rgba(255, 255, 255, 0.22)',
+                height: isVolumeHovered ? '4px' : '3px',
+                backgroundColor: 'rgba(255, 255, 255, 0.24)',
                 borderRadius: '999px',
+                transition: 'height 0.12s ease',
                 overflow: 'visible',
               }}
             >
@@ -213,19 +380,20 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
                   left: 0,
                   height: '100%',
                   width: `${currentVol * 100}%`,
-                  backgroundColor: 'var(--accent-color, #7C3AED)',
+                  backgroundColor: '#ffffff',
                   borderRadius: '999px',
                 }}
               >
                 <div
                   style={{
                     position: 'absolute',
-                    right: '-4px',
+                    right: '-4.5px',
                     top: '50%',
                     width: '9px',
                     height: '9px',
                     borderRadius: '50%',
-                    backgroundColor: 'var(--accent-color, #7C3AED)',
+                    backgroundColor: '#ffffff',
+                    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.5)',
                     opacity: isVolumeHovered ? 1 : 0,
                     transform: isVolumeHovered ? 'translateY(-50%) scale(1)' : 'translateY(-50%) scale(0)',
                     transition: 'opacity 0.12s ease, transform 0.12s ease',
@@ -237,79 +405,38 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onTogglePlay}
-          aria-label={isPlaying ? t('mediaViewer.pause', 'Пауза') : t('mediaViewer.play', 'Воспроизведение')}
-          style={{
-            background: 'none',
-            backgroundColor: 'transparent',
-            border: 'none',
-            outline: 'none',
-            boxShadow: 'none',
-            color: '#ffffff',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '36px',
-            height: '36px',
-            borderRadius: '999px',
-            padding: 0,
-            opacity: 0.95,
-            transition: 'opacity 0.15s ease, transform 0.1s ease',
-          }}
-          onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.92)'; }}
-          onMouseUp={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
-          onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.opacity = '0.95';
-            e.currentTarget.style.transform = 'scale(1)';
-          }}
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 512 512"
-            style={{
-              width: '22px',
-              height: '22px',
-              overflow: 'visible',
-              display: 'block',
-            }}
-          >
-            <path
-              fill="#ffffff"
-              d="M133 440a35.37 35.37 0 0 1-17.5-4.67c-12-6.8-19.46-20-19.46-34.33V111c0-14.37 7.46-27.53 19.46-34.33a35.13 35.13 0 0 1 35.77.45l247.85 148.36a36 36 0 0 1 0 61l-247.89 148.4A35.5 35.5 0 0 1 133 440"
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {onSeekRelative && (
+            <button
+              type="button"
+              onClick={() => onSeekRelative(-5)}
+              aria-label={t('mediaViewer.rewind5', 'Назад на 5 сек')}
               style={{
-                transformOrigin: '256px 256px',
-                transform: isPlaying ? 'scale(0.5) rotate(90deg)' : 'scale(1) rotate(0deg)',
-                opacity: isPlaying ? 0 : 1,
-                transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease',
+                background: 'none',
+                border: 'none',
+                outline: 'none',
+                color: 'rgba(255, 255, 255, 0.84)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '30px',
+                height: '30px',
+                borderRadius: '50%',
+                padding: 0,
               }}
-            />
-            <g
-              fill="#ffffff"
-              style={{
-                transformOrigin: '256px 256px',
-                transform: isPlaying ? 'scale(1) rotate(0deg)' : 'scale(0.5) rotate(-90deg)',
-                opacity: isPlaying ? 1 : 0,
-                transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease',
-              }}
+              className="hover:bg-white/10 hover:text-white active:scale-90 transition-all"
             >
-              <rect x="120" y="72" width="96" height="368" rx="36" ry="36" />
-              <rect x="296" y="72" width="96" height="368" rx="36" ry="36" />
-            </g>
-          </svg>
-        </button>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 64, justifyContent: 'flex-end', position: 'relative' }}>
+              <RotateCcw size={16} />
+            </button>
+          )}
 
           <button
             type="button"
-            onClick={() => setIsSpeedMenuOpen((prev) => !prev)}
-            aria-label={t('mediaViewer.playbackSpeed', 'Скорость воспроизведения')}
+            onClick={onTogglePlay}
+            aria-label={isPlaying ? t('mediaViewer.pause', 'Пауза') : t('mediaViewer.play', 'Воспроизведение')}
             style={{
-              background: isSpeedMenuOpen ? 'rgba(255, 255, 255, 0.2)' : 'none',
+              background: 'rgba(255, 255, 255, 0.10)',
               border: 'none',
               outline: 'none',
               color: '#ffffff',
@@ -317,18 +444,154 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              width: '26px',
-              height: '26px',
-              borderRadius: '999px',
-              opacity: isSpeedMenuOpen ? 1 : 0.85,
-              transition: 'opacity 0.15s, background-color 0.15s',
+              width: '34px',
+              height: '34px',
+              borderRadius: '50%',
               padding: 0,
+              transition: 'background-color 0.15s ease, transform 0.1s ease',
             }}
-            onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.opacity = isSpeedMenuOpen ? '1' : '0.85'; }}
+            className="hover:bg-white/20 active:scale-90"
           >
-            <Settings size={17} />
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 512 512"
+              style={{
+                width: '19px',
+                height: '19px',
+                overflow: 'visible',
+                display: 'block',
+              }}
+            >
+              <path
+                fill="#ffffff"
+                d="M133 440a35.37 35.37 0 0 1-17.5-4.67c-12-6.8-19.46-20-19.46-34.33V111c0-14.37 7.46-27.53 19.46-34.33a35.13 35.13 0 0 1 35.77.45l247.85 148.36a36 36 0 0 1 0 61l-247.89 148.4A35.5 35.5 0 0 1 133 440"
+                style={{
+                  transformOrigin: '256px 256px',
+                  transform: isPlaying ? 'scale(0.5) rotate(90deg)' : 'scale(1) rotate(0deg)',
+                  opacity: isPlaying ? 0 : 1,
+                  transition: 'transform 0.24s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease',
+                }}
+              />
+              <g
+                fill="#ffffff"
+                style={{
+                  transformOrigin: '256px 256px',
+                  transform: isPlaying ? 'scale(1) rotate(0deg)' : 'scale(0.5) rotate(-90deg)',
+                  opacity: isPlaying ? 1 : 0,
+                  transition: 'transform 0.24s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease',
+                }}
+              >
+                <rect x="120" y="72" width="96" height="368" rx="36" ry="36" />
+                <rect x="296" y="72" width="96" height="368" rx="36" ry="36" />
+              </g>
+            </svg>
           </button>
+
+          {onSeekRelative && (
+            <button
+              type="button"
+              onClick={() => onSeekRelative(5)}
+              aria-label={t('mediaViewer.forward5', 'Вперёд на 5 сек')}
+              style={{
+                background: 'none',
+                border: 'none',
+                outline: 'none',
+                color: 'rgba(255, 255, 255, 0.84)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '30px',
+                height: '30px',
+                borderRadius: '50%',
+                padding: 0,
+              }}
+              className="hover:bg-white/10 hover:text-white active:scale-90 transition-all"
+            >
+              <RotateCw size={16} />
+            </button>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 108, justifyContent: 'flex-end', position: 'relative' }}>
+          <button
+            type="button"
+            onClick={() => setIsSpeedMenuOpen((prev) => !prev)}
+            aria-label={t('mediaViewer.playbackSpeed', 'Скорость воспроизведения')}
+            style={{
+              background: isSpeedMenuOpen ? 'rgba(255, 255, 255, 0.18)' : 'none',
+              border: 'none',
+              outline: 'none',
+              color: '#ffffff',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 3,
+              height: '28px',
+              padding: playbackRate !== 1 ? '0 7px' : '0 6px',
+              borderRadius: '999px',
+              opacity: isSpeedMenuOpen ? 1 : 0.88,
+              fontSize: '11.5px',
+              fontWeight: 600,
+              transition: 'opacity 0.15s, background-color 0.15s',
+            }}
+            className="hover:bg-white/10 hover:opacity-100"
+          >
+            {playbackRate !== 1 ? <span>{playbackRate}x</span> : <Gauge size={16} />}
+          </button>
+
+          {onTogglePiP && typeof document !== 'undefined' && 'pictureInPictureEnabled' in document && (
+            <button
+              type="button"
+              onClick={onTogglePiP}
+              aria-label={t('mediaViewer.pip', 'Картинка в картинке')}
+              style={{
+                background: 'none',
+                border: 'none',
+                outline: 'none',
+                color: '#ffffff',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '28px',
+                height: '28px',
+                borderRadius: '50%',
+                opacity: 0.88,
+                padding: 0,
+              }}
+              className="hover:bg-white/10 hover:opacity-100"
+            >
+              <PictureInPicture2 size={16} />
+            </button>
+          )}
+
+          {onToggleFullscreen && (
+            <button
+              type="button"
+              onClick={onToggleFullscreen}
+              aria-label={isFullscreen ? t('mediaViewer.exitFullscreen', 'Выйти из полноэкранного режима') : t('mediaViewer.fullscreen', 'Во весь экран')}
+              style={{
+                background: 'none',
+                border: 'none',
+                outline: 'none',
+                color: '#ffffff',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '28px',
+                height: '28px',
+                borderRadius: '50%',
+                opacity: 0.88,
+                padding: 0,
+              }}
+              className="hover:bg-white/10 hover:opacity-100"
+            >
+              {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+            </button>
+          )}
 
           {isSpeedMenuOpen && (
             <div
@@ -337,12 +600,13 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
                 position: 'absolute',
                 bottom: 'calc(100% + 14px)',
                 right: 0,
-                width: '210px',
+                width: '214px',
                 padding: '12px 14px',
-                backgroundColor: 'rgba(28, 30, 36, 0.96)',
-                backdropFilter: 'blur(20px)',
+                backgroundColor: 'rgba(24, 26, 32, 0.94)',
+                backdropFilter: 'blur(24px)',
+                WebkitBackdropFilter: 'blur(24px)',
                 borderRadius: '14px',
-                border: 'none',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
                 outline: 'none',
                 boxShadow: '0 12px 36px rgba(0, 0, 0, 0.7)',
                 zIndex: 1000,
@@ -352,19 +616,19 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
               onClick={(e) => e.stopPropagation()}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginBottom: 10 }}>
-                <span style={{ fontSize: '13px', fontWeight: 700, color: '#ffffff', minWidth: '32px' }}>
+                <span style={{ fontSize: '13px', fontWeight: 700, color: '#ffffff', minWidth: '36px' }}>
                   {playbackRate}x
                 </span>
                 <input
                   type="range"
                   min="0.5"
                   max="2.0"
-                  step="0.1"
+                  step="0.05"
                   value={playbackRate}
                   onChange={(e) => onSelectSpeed?.(parseFloat(e.target.value))}
                   style={{
                     flex: 1,
-                    accentColor: 'var(--accent-color, #7C3AED)',
+                    accentColor: '#ffffff',
                     cursor: 'pointer',
                     height: '4px',
                   }}
@@ -376,7 +640,7 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 {speedPresets.map((preset) => {
-                  const isSelected = Math.abs(playbackRate - preset.speed) < 0.05;
+                  const isSelected = Math.abs(playbackRate - preset.speed) < 0.04;
                   return (
                     <button
                       key={preset.speed}
@@ -393,7 +657,7 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
                         background: 'none',
                         border: 'none',
                         outline: 'none',
-                        color: isSelected ? 'var(--accent-color, #a78bfa)' : '#ffffff',
+                        color: isSelected ? '#ffffff' : 'rgba(255, 255, 255, 0.86)',
                         fontSize: '12.5px',
                         fontWeight: isSelected ? 600 : 500,
                         borderRadius: '6px',
@@ -405,10 +669,10 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
                       className="hover:bg-white/10"
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <span style={{ opacity: isSelected ? 1 : 0.7, width: 30 }}>{preset.speed}x</span>
+                        <span style={{ opacity: isSelected ? 1 : 0.65, width: 34 }}>{preset.speed}x</span>
                         <span>{preset.label}</span>
                       </div>
-                      {isSelected && <Check size={15} color="var(--accent-color, #a78bfa)" />}
+                      {isSelected && <Check size={15} color="#ffffff" />}
                     </button>
                   );
                 })}
@@ -416,98 +680,6 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
             </div>
           )}
         </div>
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'center', width: '100%', gap: 10 }}>
-        <span
-          ref={videoTimeDisplayRef}
-          style={{
-            fontSize: '11px',
-            fontWeight: 600,
-            color: 'rgba(255,255,255,0.75)',
-            fontVariantNumeric: 'tabular-nums',
-            minWidth: 36,
-            userSelect: 'none',
-          }}
-        >
-          {formatVideoTime(currentTime)}
-        </span>
-
-        <div
-          ref={videoProgressRef}
-          onMouseDown={onProgressMouseDown}
-          onTouchStart={onProgressTouchStart}
-          onMouseEnter={() => setIsVideoProgressHovered(true)}
-          onMouseLeave={() => setIsVideoProgressHovered(false)}
-          style={{
-            position: 'relative',
-            flex: 1,
-            height: '14px',
-            display: 'flex',
-            alignItems: 'center',
-            cursor: 'pointer',
-            userSelect: 'none',
-          }}
-        >
-          <div
-            style={{
-              position: 'relative',
-              width: '100%',
-              height: isVideoProgressHovered ? '4px' : '3px',
-              backgroundColor: 'rgba(255, 255, 255, 0.22)',
-              borderRadius: '999px',
-              transition: 'height 0.12s ease',
-              overflow: 'visible',
-            }}
-          >
-            <div
-              ref={videoProgressFillRef}
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                height: '100%',
-                width: `${duration > 0 ? (currentTime / duration) * 100 : 0}%`,
-                backgroundColor: 'var(--accent-color, #7C3AED)',
-                borderRadius: '999px',
-                willChange: 'width',
-              }}
-            >
-              <div
-                style={{
-                  position: 'absolute',
-                  right: '-5px',
-                  top: '50%',
-                  width: isVideoProgressHovered ? '10px' : '8px',
-                  height: isVideoProgressHovered ? '10px' : '8px',
-                  borderRadius: '50%',
-                  backgroundColor: 'var(--accent-color, #7C3AED)',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.5)',
-                  opacity: isVideoProgressHovered ? 1 : 0,
-                  transform: isVideoProgressHovered ? 'translateY(-50%) scale(1)' : 'translateY(-50%) scale(0)',
-                  transition: 'opacity 0.12s ease, transform 0.12s ease',
-                  pointerEvents: 'none',
-                }}
-              />
-            </div>
-          </div>
-        </div>
-
-        <span
-          onClick={() => setShowRemaining((prev) => !prev)}
-          style={{
-            fontSize: '11px',
-            fontWeight: 600,
-            color: 'rgba(255,255,255,0.75)',
-            fontVariantNumeric: 'tabular-nums',
-            minWidth: 36,
-            textAlign: 'right',
-            cursor: 'pointer',
-            userSelect: 'none',
-          }}
-        >
-          {showRemaining ? `-${formatVideoTime(Math.max(0, duration - currentTime))}` : formatVideoTime(duration || 0)}
-        </span>
       </div>
     </div>
   );

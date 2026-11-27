@@ -965,6 +965,39 @@ video {
   outline: none !important;
 }
 
+.system-badge-pill {
+  background-color: var(--tg-menu-bg, rgba(33, 33, 33, 0.78));
+  backdrop-filter: var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4);
+  -webkit-backdrop-filter: var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4);
+  box-shadow: var(--tg-menu-shadow, 0 4px 20px rgba(0, 0, 0, 0.32));
+  color: var(--text-main, #ffffff);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  padding: 4px 6px 4px 12px;
+  border-radius: 9999px;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  border: none !important;
+  outline: none !important;
+  max-width: 92%;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.system-badge-time {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim, rgba(255, 255, 255, 0.72));
+  background-color: rgba(128, 128, 128, 0.16);
+  padding: 1px 7px;
+  border-radius: 9999px;
+  line-height: 1.35;
+  flex-shrink: 0;
+}
+
 .message-date-group {
   display: flex;
   flex-direction: column;

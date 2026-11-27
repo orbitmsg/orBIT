@@ -9,6 +9,7 @@ import { generateKeyPair, derivePublicKey, deriveSharedSecret, deriveRootKey } f
 import { deriveGroupKey, isValidGroupCode } from '../../../lib/groupCrypto';
 import { DoubleRatchet } from '../../../lib/double-ratchet';
 import { revalidateDevelopersOnConnection } from '../../ui/DeveloperBadge';
+import { recordPinStateSystemMessage } from '../../../utils/pinSystemMessage';
 
 const isValidProfileString = (val: unknown): val is string =>
   typeof val === 'string' && val.trim().length > 0 && val.trim() !== 'undefined' && val.trim() !== 'null';
@@ -534,6 +535,13 @@ export const useHandshakeListeners = ({
       if (data.type === 'unpin' || data.type === 'unpin-message') {
         if (data.chatId) {
           updateChat(data.chatId, { pinnedMessage: null });
+          recordPinStateSystemMessage({
+            chatId: data.chatId,
+            action: 'unpin',
+            actor: data.sender || data.actorNickname || '',
+            timestamp: data.systemMessage?.time || Date.now(),
+            systemMessage: data.systemMessage,
+          });
         }
         return;
       }

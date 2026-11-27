@@ -205,6 +205,8 @@ export const useChatRealtime = ({
               const actor = parsedData?.actorNickname || (row as any).actor_nickname || (row as any).actorNickname || (row.sender_nickname && row.sender_nickname !== 'system' ? row.sender_nickname : '');
               if (parsedData?.systemType === 'pin') {
                 text = actor ? `${actor} закрепил(а) сообщение` : 'Сообщение закреплено';
+              } else if (parsedData?.systemType === 'unpin') {
+                text = actor ? `${actor} открепил(а) сообщение` : 'Сообщение откреплено';
               } else if (parsedData?.systemType === 'join_link') {
                 text = actor ? `${actor} вступил(а) в группу по ссылке-приглашению` : 'Участник вступил в группу по ссылке-приглашению';
               } else {

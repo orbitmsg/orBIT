@@ -14,6 +14,7 @@ import { showNotification } from '../../../utils/notification';
 import { isAppInFocusAndVisible } from './layoutSyncUtils';
 import { receiptQueue } from '../../../services/receiptService';
 import { p2pDataService } from '../../../services/p2pDataService';
+import { recordPinStateSystemMessage } from '../../../utils/pinSystemMessage';
 
 const isValidProfileString = (val: unknown): val is string =>
   typeof val === 'string' && val.trim().length > 0 && val.trim() !== 'undefined' && val.trim() !== 'null';
@@ -600,6 +601,13 @@ export const usePrivateChatSubscriptions = ({
 
       if (data.type === 'unpin' || data.type === 'unpin-message') {
         updateChat(chatId, { pinnedMessage: null });
+        recordPinStateSystemMessage({
+          chatId,
+          action: 'unpin',
+          actor: data.sender || data.actorNickname || '',
+          timestamp: data.systemMessage?.time || Date.now(),
+          systemMessage: data.systemMessage,
+        });
         return;
       }
 

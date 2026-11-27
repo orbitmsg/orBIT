@@ -18,6 +18,7 @@ import { sendEncryptedReadReceipt, receiptQueue } from '../../../services/receip
 import { showNotification } from '../../../utils/notification';
 import { isAppInFocusAndVisible } from './layoutSyncUtils';
 import { useProfileSync, isValidProfileString } from './useProfileSync';
+import { recordPinStateSystemMessage } from '../../../utils/pinSystemMessage';
 
 export interface UseMainLayoutSyncParams {
   nickname: string | null;
@@ -616,6 +617,13 @@ export const useMainLayoutSync = ({
           if (messageData?.type === 'unpin' || messageData?.type === 'unpin-message') {
             processedMessageIds.current.add(record.id);
             updateChat(targetChatId, { pinnedMessage: null });
+            recordPinStateSystemMessage({
+              chatId: targetChatId,
+              action: 'unpin',
+              actor: messageData.sender || messageData.actorNickname || '',
+              timestamp: messageData.systemMessage?.time || Date.now(),
+              systemMessage: messageData.systemMessage,
+            });
             deliveredIds.push(record.id);
             continue;
           }
@@ -1011,6 +1019,13 @@ export const useMainLayoutSync = ({
             if (messageData?.type === 'unpin' || messageData?.type === 'unpin-message') {
               processedMessageIds.current.add(record.id);
               updateChat(record.chat_id, { pinnedMessage: null });
+              recordPinStateSystemMessage({
+                chatId: record.chat_id,
+                action: 'unpin',
+                actor: messageData.sender || messageData.actorNickname || '',
+                timestamp: messageData.systemMessage?.time || Date.now(),
+                systemMessage: messageData.systemMessage,
+              });
               nonDeliveredIds.push(record.id);
               continue;
             }

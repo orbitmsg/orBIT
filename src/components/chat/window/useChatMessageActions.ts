@@ -423,6 +423,21 @@ export const useChatMessageActions = ({
 
     updateChat(activeChatId, { pinnedMessage: null });
 
+    const unpinSystemMsg: Message = {
+      id: `sys_unpin_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      sender: 'system',
+      text: `${myNickname} открепил(а) сообщение`,
+      time: Date.now(),
+      status: 'sent',
+      mediaType: 'system',
+      systemType: 'unpin',
+      actorNickname: myNickname,
+    };
+    useChatStore.getState().addMessage(activeChatId, unpinSystemMsg);
+    try {
+      (window as any).orbita?.storageAddMessage?.(activeChatId, unpinSystemMsg.id, unpinSystemMsg);
+    } catch {}
+
     if (activeChatId === 'notes') {
       setContextMenu((prev) => ({ ...prev, visible: false }));
       return;
@@ -431,6 +446,8 @@ export const useChatMessageActions = ({
     const unpinPayload = {
       type: 'unpin-message',
       sender: myNickname,
+      actorNickname: myNickname,
+      systemMessage: unpinSystemMsg,
     };
     ablyService.sendMessage(activeChatId, unpinPayload).catch(() => {});
 
@@ -447,6 +464,22 @@ export const useChatMessageActions = ({
       channel.unbind('pusher:subscription_succeeded', send);
     };
     if (channel.subscribed) send(); else channel.bind('pusher:subscription_succeeded', send);
+
+    if (isGroup) {
+      groupService.sendGroupMessage({
+        id: unpinSystemMsg.id,
+        groupId: activeChatId,
+        senderNickname: myNickname || 'system',
+        senderCode: 'system',
+        ciphertext: JSON.stringify({
+          text: unpinSystemMsg.text,
+          mediaType: 'system',
+          systemType: 'unpin',
+          actorNickname: myNickname,
+        }),
+        mediaType: 'system',
+      }).catch(() => {});
+    }
 
     setContextMenu((prev) => ({ ...prev, visible: false }));
   };

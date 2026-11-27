@@ -4,11 +4,8 @@ import {
   Volume2,
   Volume1,
   VolumeX,
-  PictureInPicture2,
-  Maximize2,
-  Minimize2,
+  Settings,
   Check,
-  SlidersHorizontal,
 } from 'lucide-react';
 import { formatVideoTime } from './types';
 
@@ -24,7 +21,6 @@ interface MediaViewerVideoControlsProps {
   currentTime: number;
   duration: number;
   bufferedFraction?: number;
-  isFullscreen?: boolean;
   isClosing?: boolean;
   videoProgressRef: RefObject<HTMLDivElement | null>;
   videoProgressFillRef: RefObject<HTMLDivElement | null>;
@@ -34,14 +30,28 @@ interface MediaViewerVideoControlsProps {
   onToggleRemaining: () => void;
   onTogglePlay: () => void;
   onToggleMute: () => void;
-  onTogglePiP?: () => void;
-  onToggleFullscreen?: () => void;
   onVolumeChange?: (newVolume: number) => void;
   onSelectSpeed?: (speed: number) => void;
   onProgressMouseDown: (e: React.MouseEvent<HTMLDivElement>) => void;
   onProgressTouchStart: (e: React.TouchEvent<HTMLDivElement>) => void;
   setIsVideoControlsHovered: (hovered: boolean) => void;
   setIsVideoProgressHovered: (hovered: boolean) => void;
+}
+
+const SPEED_MIN = 0.5;
+const SPEED_MAX = 2.5;
+const SPEED_SNAP_VALUES = [0.8, 1.0, 1.2, 1.5, 1.7, 2.0, 2.2];
+
+function clampSpeedFromRatio(ratio: number): number {
+  const raw = ratio * (SPEED_MAX - SPEED_MIN) + SPEED_MIN;
+  let rounded = Math.round(raw * 10) / 10;
+  for (const snap of SPEED_SNAP_VALUES) {
+    if (Math.abs(rounded - snap) <= 0.05) {
+      rounded = snap;
+      break;
+    }
+  }
+  return Math.max(SPEED_MIN, Math.min(SPEED_MAX, rounded));
 }
 
 export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> = ({
@@ -56,7 +66,6 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
   currentTime,
   duration,
   bufferedFraction = 0,
-  isFullscreen = false,
   isClosing = false,
   videoProgressRef,
   videoProgressFillRef,
@@ -66,8 +75,6 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
   onToggleRemaining,
   onTogglePlay,
   onToggleMute,
-  onTogglePiP,
-  onToggleFullscreen,
   onVolumeChange,
   onSelectSpeed,
   onProgressMouseDown,
@@ -80,15 +87,16 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
   const [isSpeedMenuOpen, setIsSpeedMenuOpen] = useState(false);
   const [hoverSeek, setHoverSeek] = useState<{ ratio: number; time: number } | null>(null);
   const volumeTrackRef = useRef<HTMLDivElement>(null);
+  const speedSliderTrackRef = useRef<HTMLDivElement>(null);
   const speedMenuRef = useRef<HTMLDivElement>(null);
 
   const speedPresets = [
-    { speed: 0.5, label: t('mediaViewer.speedSlow', 'Медленно') },
-    { speed: 1.0, label: t('mediaViewer.speedNormal', 'По умолчанию') },
-    { speed: 1.2, label: t('mediaViewer.speedFast', 'Ускоренно') },
-    { speed: 1.5, label: t('mediaViewer.speedFaster', 'Быстро') },
-    { speed: 1.7, label: t('mediaViewer.speedVeryFast', 'Очень быстро') },
-    { speed: 2.0, label: t('mediaViewer.speedSuperFast', 'Сверхбыстро') },
+    { speed: 0.5, shortLabel: '0.5x', label: t('mediaViewer.speedSlow', 'Медленно') },
+    { speed: 1.0, shortLabel: '1x', label: t('mediaViewer.speedNormal', 'По умолчанию') },
+    { speed: 1.2, shortLabel: '1.2x', label: t('mediaViewer.speedFast', 'Ускоренно') },
+    { speed: 1.5, shortLabel: '1.5x', label: t('mediaViewer.speedFaster', 'Быстро') },
+    { speed: 1.7, shortLabel: '1.7x', label: t('mediaViewer.speedVeryFast', 'Очень быстро') },
+    { speed: 2.0, shortLabel: '2x', label: t('mediaViewer.speedSuperFast', 'Сверхбыстро') },
   ];
 
   useEffect(() => {
@@ -136,6 +144,39 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
     window.addEventListener('touchend', onTouchEnd);
   };
 
+  const updateSpeedFromEvent = useCallback((clientX: number) => {
+    if (!speedSliderTrackRef.current || !onSelectSpeed) return;
+    const rect = speedSliderTrackRef.current.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+    onSelectSpeed(clampSpeedFromRatio(ratio));
+  }, [onSelectSpeed]);
+
+  const handleSpeedMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    updateSpeedFromEvent(e.clientX);
+    const onMouseMove = (ev: MouseEvent) => updateSpeedFromEvent(ev.clientX);
+    const onMouseUp = () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  };
+
+  const handleSpeedTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (e.touches[0]) updateSpeedFromEvent(e.touches[0].clientX);
+    const onTouchMove = (ev: TouchEvent) => {
+      if (ev.touches[0]) updateSpeedFromEvent(ev.touches[0].clientX);
+    };
+    const onTouchEnd = () => {
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
+    };
+    window.addEventListener('touchmove', onTouchMove);
+    window.addEventListener('touchend', onTouchEnd);
+  };
+
   const handleProgressHoverMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     const el = videoProgressRef.current;
     if (!el || !duration || duration <= 0) {
@@ -149,6 +190,7 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
 
   const currentVol = isMuted ? 0 : volume;
   const visible = !isClosing && (!isPlaying || areControlsVisible || isVideoControlsHovered || isSpeedMenuOpen);
+  const speedPercent = Math.max(0, Math.min(100, ((playbackRate - SPEED_MIN) / (SPEED_MAX - SPEED_MIN)) * 100));
 
   return (
     <div
@@ -332,68 +374,16 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
       </button>
 
       <div
+        ref={speedMenuRef}
         style={{
           position: 'absolute',
           right: '8px',
           top: '6px',
           display: 'flex',
           alignItems: 'center',
-          gap: '4px',
           height: '32px',
         }}
       >
-        {onToggleFullscreen && (
-          <button
-            type="button"
-            onClick={onToggleFullscreen}
-            aria-label={isFullscreen ? t('mediaViewer.exitFullscreen', 'Выйти из полноэкранного режима') : t('mediaViewer.fullscreen', 'Во весь экран')}
-            style={{
-              background: 'none',
-              border: 'none',
-              outline: 'none',
-              color: '#ffffff',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '32px',
-              height: '32px',
-              borderRadius: '50%',
-              opacity: 0.88,
-              padding: 0,
-            }}
-            className="hover:bg-white/10 hover:opacity-100"
-          >
-            {isFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
-          </button>
-        )}
-
-        {onTogglePiP && typeof document !== 'undefined' && 'pictureInPictureEnabled' in document && (
-          <button
-            type="button"
-            onClick={onTogglePiP}
-            aria-label={t('mediaViewer.pip', 'Картинка в картинке')}
-            style={{
-              background: 'none',
-              border: 'none',
-              outline: 'none',
-              color: '#ffffff',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '32px',
-              height: '32px',
-              borderRadius: '50%',
-              opacity: 0.88,
-              padding: 0,
-            }}
-            className="hover:bg-white/10 hover:opacity-100"
-          >
-            <PictureInPicture2 size={17} />
-          </button>
-        )}
-
         <button
           type="button"
           onClick={() => setIsSpeedMenuOpen((prev) => !prev)}
@@ -402,68 +392,114 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
             background: isSpeedMenuOpen ? 'rgba(255, 255, 255, 0.16)' : 'none',
             border: 'none',
             outline: 'none',
-            color: '#ffffff',
+            color: playbackRate !== 1 ? '#6ab2f2' : '#ffffff',
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            minWidth: '32px',
+            width: '32px',
             height: '32px',
-            padding: playbackRate !== 1 ? '0 7px' : '0',
             borderRadius: '50%',
-            opacity: isSpeedMenuOpen ? 1 : 0.88,
-            fontSize: '12px',
-            fontWeight: 600,
+            opacity: isSpeedMenuOpen || playbackRate !== 1 ? 1 : 0.9,
+            padding: 0,
+            transition: 'opacity 0.15s, background-color 0.15s',
           }}
           className="hover:bg-white/10 hover:opacity-100"
         >
-          {playbackRate !== 1 ? <span>{playbackRate}x</span> : <SlidersHorizontal size={16} />}
+          <Settings size={17} />
         </button>
 
         {isSpeedMenuOpen && (
           <div
-            ref={speedMenuRef}
             style={{
               position: 'absolute',
-              bottom: 'calc(100% + 12px)',
+              bottom: 'calc(100% + 10px)',
               right: 0,
-              width: '210px',
-              padding: '10px 12px',
-              backgroundColor: 'rgba(23, 33, 43, 0.96)',
-              borderRadius: '8px',
+              width: '220px',
+              padding: '4px 0 6px 0',
+              backgroundColor: 'rgba(28, 30, 34, 0.96)',
+              backdropFilter: 'blur(24px)',
+              WebkitBackdropFilter: 'blur(24px)',
+              borderRadius: '10px',
               border: 'none',
               outline: 'none',
-              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.5)',
+              boxShadow: '0 8px 28px rgba(0, 0, 0, 0.55)',
               zIndex: 1000,
               display: 'flex',
               flexDirection: 'column',
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginBottom: 8 }}>
-              <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#ffffff', minWidth: '34px' }}>
-                {playbackRate}x
-              </span>
-              <input
-                type="range"
-                min="0.5"
-                max="2.0"
-                step="0.1"
-                value={playbackRate}
-                onChange={(e) => onSelectSpeed?.(parseFloat(e.target.value))}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                padding: '9px 14px 9px 12px',
+              }}
+            >
+              <span
                 style={{
-                  flex: 1,
-                  accentColor: '#ffffff',
-                  cursor: 'pointer',
-                  height: '3px',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  color: '#ffffff',
+                  minWidth: '34px',
+                  textAlign: 'center',
+                  fontVariantNumeric: 'tabular-nums',
                 }}
+              >
+                {playbackRate.toFixed(1)}x
+              </span>
+
+              <div
+                ref={speedSliderTrackRef}
+                onMouseDown={handleSpeedMouseDown}
+                onTouchStart={handleSpeedTouchStart}
                 aria-label={t('mediaViewer.playbackSpeed', 'Скорость воспроизведения')}
-              />
+                style={{
+                  position: 'relative',
+                  flex: 1,
+                  height: '18px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  cursor: 'pointer',
+                  userSelect: 'none',
+                }}
+              >
+                <div
+                  style={{
+                    position: 'relative',
+                    width: '100%',
+                    height: '6px',
+                    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+                    borderRadius: '999px',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      height: '100%',
+                      width: `${speedPercent}%`,
+                      backgroundColor: '#5ea5e6',
+                      borderRadius: '999px',
+                    }}
+                  />
+                </div>
+              </div>
             </div>
 
-            <div style={{ height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.08)', marginBottom: 6 }} />
+            <div
+              style={{
+                height: '5px',
+                backgroundColor: 'rgba(0, 0, 0, 0.28)',
+                marginBottom: '4px',
+              }}
+            />
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
               {speedPresets.map((preset) => {
                 const isSelected = Math.abs(playbackRate - preset.speed) < 0.05;
                 return (
@@ -478,25 +514,38 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      padding: '6px 8px',
+                      padding: '7px 14px',
                       background: 'none',
                       border: 'none',
                       outline: 'none',
-                      color: isSelected ? '#6ab2f2' : '#ffffff',
-                      fontSize: '12.5px',
-                      fontWeight: isSelected ? 600 : 400,
-                      borderRadius: '6px',
+                      color: isSelected ? '#ffffff' : 'rgba(255, 255, 255, 0.88)',
+                      fontSize: '13px',
+                      fontWeight: 400,
                       cursor: 'pointer',
                       textAlign: 'left',
                       width: '100%',
+                      transition: 'background-color 0.12s',
                     }}
                     className="hover:bg-white/10"
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span style={{ opacity: isSelected ? 1 : 0.65, width: 32 }}>{preset.speed}x</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          minWidth: '30px',
+                          fontSize: '11.5px',
+                          fontWeight: 600,
+                          color: isSelected ? '#5ea5e6' : 'rgba(255, 255, 255, 0.60)',
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {preset.shortLabel}
+                      </span>
                       <span>{preset.label}</span>
                     </div>
-                    {isSelected && <Check size={15} color="#6ab2f2" />}
+                    {isSelected && <Check size={16} color="#5ea5e6" strokeWidth={2.4} />}
                   </button>
                 );
               })}

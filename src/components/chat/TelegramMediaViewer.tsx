@@ -128,7 +128,6 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
   const [playbackRate, setPlaybackRate] = useState(1);
   const [isVideoControlsHovered, setIsVideoControlsHovered] = useState(false);
   const [showRemainingTime, setShowRemainingTime] = useState(true);
-  const [isViewerFullscreen, setIsViewerFullscreen] = useState(false);
   const [bufferedFraction, setBufferedFraction] = useState(0);
   const videoProgressRef = useRef<HTMLDivElement>(null);
   const videoProgressFillRef = useRef<HTMLDivElement>(null);
@@ -1058,47 +1057,6 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
     setCurrentTime(cur);
   }, []);
 
-  const handleTogglePiP = useCallback(async () => {
-    const v = videoRef.current;
-    if (!v) return;
-    try {
-      if (v.hasAttribute('disablePictureInPicture')) {
-        v.removeAttribute('disablePictureInPicture');
-      }
-      (v as any).disablePictureInPicture = false;
-      if (document.pictureInPictureElement === v) {
-        await document.exitPictureInPicture();
-      } else if (typeof v.requestPictureInPicture === 'function') {
-        if (v.readyState < 1) {
-          v.play().catch(() => {});
-        }
-        await v.requestPictureInPicture();
-      }
-    } catch (err) {
-      console.warn('[MediaViewer] PiP failed:', err);
-    }
-  }, []);
-
-  const handleToggleFullscreen = useCallback(async () => {
-    try {
-      if (document.fullscreenElement) {
-        await document.exitFullscreen();
-      } else if (viewerRootRef.current?.requestFullscreen) {
-        await viewerRootRef.current.requestFullscreen();
-      } else if (videoRef.current?.requestFullscreen) {
-        await videoRef.current.requestFullscreen();
-      }
-    } catch {}
-  }, []);
-
-  useEffect(() => {
-    const handleFsChange = () => {
-      setIsViewerFullscreen(Boolean(document.fullscreenElement));
-    };
-    document.addEventListener('fullscreenchange', handleFsChange);
-    return () => document.removeEventListener('fullscreenchange', handleFsChange);
-  }, []);
-
   const handleCopyFrame = useCallback(async () => {
     if (!videoRef.current) return;
     const v = videoRef.current;
@@ -1670,7 +1628,6 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
             currentTime={currentTime}
             duration={duration}
             bufferedFraction={bufferedFraction}
-            isFullscreen={isViewerFullscreen}
             isClosing={isClosingViewer}
             videoProgressRef={videoProgressRef}
             videoProgressFillRef={videoProgressFillRef}
@@ -1680,8 +1637,6 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
             onToggleRemaining={() => setShowRemainingTime((prev) => !prev)}
             onTogglePlay={handleTogglePlay}
             onToggleMute={handleToggleMute}
-            onTogglePiP={handleTogglePiP}
-            onToggleFullscreen={handleToggleFullscreen}
             onVolumeChange={handleVolumeChange}
             onSelectSpeed={handleSelectSpeed}
             onProgressMouseDown={handleProgressMouseDown}

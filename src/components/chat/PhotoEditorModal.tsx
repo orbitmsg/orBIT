@@ -1086,11 +1086,13 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
       onClick={(e) => e.stopPropagation()}
       style={{
         position: 'fixed',
-        inset: 0,
+        top: 'var(--titlebar-height, 0px)',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: 'calc(100% - var(--titlebar-height, 0px))',
         zIndex: 1300,
-        backgroundColor: 'rgba(13, 14, 18, 0.96)',
-        backdropFilter: 'blur(24px)',
-        WebkitBackdropFilter: 'blur(24px)',
+        backgroundColor: 'rgba(18, 20, 24, 0.94)',
         display: 'flex',
         flexDirection: 'column',
         color: '#ffffff',
@@ -1099,197 +1101,11 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
       }}
     >
       <div
-        style={{
-          height: '56px',
-          padding: '0 20px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-          flexShrink: 0,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <span style={{ fontSize: '15.5px', fontWeight: 600 }}>
-            {t('photoEditor.title', 'Редактор фото')}
-          </span>
-          <div
-            style={{
-              display: 'inline-flex',
-              backgroundColor: 'rgba(255, 255, 255, 0.08)',
-              borderRadius: '10px',
-              padding: '3px',
-              gap: '2px',
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => setTab('paint')}
-              aria-label={t('photoEditor.paint', 'Рисование')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '5px 12px',
-                borderRadius: '8px',
-                border: 'none',
-                backgroundColor: tab === 'paint' ? 'rgba(255, 255, 255, 0.16)' : 'transparent',
-                color: tab === 'paint' ? '#ffffff' : 'rgba(255, 255, 255, 0.65)',
-                fontSize: '13px',
-                fontWeight: 500,
-                cursor: 'pointer',
-              }}
-            >
-              <Pencil size={14} />
-              <span>{t('photoEditor.paint', 'Рисование')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (editingTextId) commitActiveTextEdit();
-                setTab('crop');
-              }}
-              aria-label={t('photoEditor.crop', 'Обрезка')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '5px 12px',
-                borderRadius: '8px',
-                border: 'none',
-                backgroundColor: tab === 'crop' ? 'rgba(255, 255, 255, 0.16)' : 'transparent',
-                color: tab === 'crop' ? '#ffffff' : 'rgba(255, 255, 255, 0.65)',
-                fontSize: '13px',
-                fontWeight: 500,
-                cursor: 'pointer',
-              }}
-            >
-              <Crop size={14} />
-              <span>{t('photoEditor.crop', 'Обрезка')}</span>
-            </button>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button
-            type="button"
-            onClick={handleUndo}
-            disabled={undoStack.length === 0}
-            aria-label={t('photoEditor.undo', 'Отменить')}
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: '50%',
-              border: 'none',
-              backgroundColor: 'rgba(255, 255, 255, 0.08)',
-              color: '#ffffff',
-              opacity: undoStack.length === 0 ? 0.35 : 0.92,
-              cursor: undoStack.length === 0 ? 'default' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Undo2 size={17} />
-          </button>
-          <button
-            type="button"
-            onClick={handleRedo}
-            disabled={redoStack.length === 0}
-            aria-label={t('photoEditor.redo', 'Повторить')}
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: '50%',
-              border: 'none',
-              backgroundColor: 'rgba(255, 255, 255, 0.08)',
-              color: '#ffffff',
-              opacity: redoStack.length === 0 ? 0.35 : 0.92,
-              cursor: redoStack.length === 0 ? 'default' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Redo2 size={17} />
-          </button>
-          <button
-            type="button"
-            onClick={handleResetAll}
-            aria-label={t('photoEditor.reset', 'Сбросить')}
-            style={{
-              height: 34,
-              padding: '0 12px',
-              borderRadius: '999px',
-              border: 'none',
-              backgroundColor: 'rgba(255, 255, 255, 0.08)',
-              color: 'rgba(255, 255, 255, 0.88)',
-              fontSize: '13px',
-              fontWeight: 500,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-            }}
-          >
-            <RefreshCw size={14} />
-            <span>{t('photoEditor.reset', 'Сбросить')}</span>
-          </button>
-          <div style={{ width: 1, height: 22, backgroundColor: 'rgba(255, 255, 255, 0.1)', margin: '0 4px' }} />
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('common.cancel', 'Отмена')}
-            style={{
-              height: 34,
-              padding: '0 14px',
-              borderRadius: '999px',
-              border: 'none',
-              backgroundColor: 'rgba(255, 255, 255, 0.08)',
-              color: '#ffffff',
-              fontSize: '13px',
-              fontWeight: 500,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-            }}
-          >
-            <X size={15} />
-            <span>{t('common.cancel', 'Отмена')}</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={isSaving || isLoadingImg || !imageEl}
-            aria-label={t('photoEditor.done', 'Готово')}
-            style={{
-              height: 34,
-              padding: '0 18px',
-              borderRadius: '999px',
-              border: 'none',
-              backgroundColor: 'var(--accent-color, #7C3AED)',
-              color: '#ffffff',
-              fontSize: '13.5px',
-              fontWeight: 600,
-              cursor: isSaving ? 'wait' : 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              opacity: isSaving || isLoadingImg ? 0.65 : 1,
-            }}
-          >
-            {isSaving ? <MD3CircularSpinner size="small" color="#ffffff" /> : <Check size={16} />}
-            <span>{t('photoEditor.done', 'Готово')}</span>
-          </button>
-        </div>
-      </div>
-
-      <div
         ref={stageRef}
         style={{
           flex: 1,
           minHeight: 0,
+          paddingTop: '14px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -1298,16 +1114,15 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
         }}
       >
         {isLoadingImg ? (
-          <MD3CircularSpinner size="large" color="var(--accent-color, #7C3AED)" />
+          <MD3CircularSpinner size="large" color="#ffffff" />
         ) : imageEl ? (
           <div
             style={{
               position: 'relative',
               width: displaySize.w,
               height: displaySize.h,
-              borderRadius: '6px',
+              borderRadius: '4px',
               overflow: 'hidden',
-              boxShadow: '0 18px 50px rgba(0, 0, 0, 0.7)',
             }}
           >
             <canvas
@@ -1350,7 +1165,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
                   top: `${editingTextItem.y * 100}%`,
                   transform: 'translate(-50%, -50%)',
                   zIndex: 20,
-                  minWidth: '150px',
+                  minWidth: '140px',
                   maxWidth: '90%',
                 }}
                 onClick={(e) => e.stopPropagation()}
@@ -1370,14 +1185,20 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
                   rows={1}
                   style={{
                     width: '100%',
-                    minWidth: '160px',
-                    padding: '6px 10px',
-                    borderRadius: '8px',
-                    backgroundColor: 'rgba(18, 20, 26, 0.88)',
-                    border: `2px solid ${editingTextItem.color}`,
-                    color: '#ffffff',
+                    minWidth: '150px',
+                    padding: '6px 12px',
+                    borderRadius: '10px',
+                    backgroundColor: editingTextItem.styleMode === 'pill'
+                      ? editingTextItem.color
+                      : 'rgba(20, 20, 24, 0.85)',
+                    border: editingTextItem.styleMode === 'pill'
+                      ? '2px solid rgba(255,255,255,0.65)'
+                      : `2px solid ${editingTextItem.color}`,
+                    color: editingTextItem.styleMode === 'pill'
+                      ? getContrastTextColor(editingTextItem.color)
+                      : '#ffffff',
                     fontSize: '15px',
-                    fontWeight: 600,
+                    fontWeight: 700,
                     textAlign: 'center',
                     outline: 'none',
                     resize: 'none',
@@ -1404,7 +1225,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
                     top: `${crop.y * 100}%`,
                     width: `${crop.w * 100}%`,
                     height: `${crop.h * 100}%`,
-                    boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.58)',
+                    boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.6)',
                     border: '2px solid #ffffff',
                     cursor: 'move',
                     pointerEvents: 'auto',
@@ -1428,15 +1249,14 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
                         onPointerUp={handleCropPointerUp}
                         style={{
                           position: 'absolute',
-                          width: 18,
-                          height: 18,
-                          top: isTop ? -7 : undefined,
-                          bottom: !isTop ? -7 : undefined,
-                          left: isLeft ? -7 : undefined,
-                          right: !isLeft ? -7 : undefined,
+                          width: 16,
+                          height: 16,
+                          top: isTop ? -6 : undefined,
+                          bottom: !isTop ? -6 : undefined,
+                          left: isLeft ? -6 : undefined,
+                          right: !isLeft ? -6 : undefined,
                           backgroundColor: '#ffffff',
                           borderRadius: '50%',
-                          boxShadow: '0 2px 6px rgba(0,0,0,0.5)',
                           cursor: (corner === 'cropTL' || corner === 'cropBR') ? 'nwse-resize' : 'nesw-resize',
                         }}
                       />
@@ -1451,276 +1271,485 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
 
       <div
         style={{
-          padding: '12px 20px 14px',
-          borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-          backgroundColor: 'rgba(18, 20, 25, 0.92)',
+          padding: '8px 16px 14px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          gap: 10,
+          gap: 8,
           flexShrink: 0,
         }}
       >
-        {tab === 'paint' ? (
-          <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', justifyContent: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                {SWATCH_COLORS.map((swatch) => {
-                  const active = color.toLowerCase() === swatch.toLowerCase();
+        <div
+          style={{
+            backgroundColor: 'rgba(33, 33, 33, 0.88)',
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+            borderRadius: '10px',
+            padding: '8px 14px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 8,
+            maxWidth: 'calc(100% - 24px)',
+          }}
+        >
+          {tab === 'paint' ? (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                  {SWATCH_COLORS.map((swatch) => {
+                    const active = color.toLowerCase() === swatch.toLowerCase();
+                    return (
+                      <button
+                        key={swatch}
+                        type="button"
+                        onClick={() => handleColorPick(swatch)}
+                        aria-label={swatch}
+                        style={{
+                          width: 20,
+                          height: 20,
+                          borderRadius: '50%',
+                          backgroundColor: swatch,
+                          border: active ? '2px solid #ffffff' : '1px solid rgba(255,255,255,0.22)',
+                          transform: active ? 'scale(1.22)' : 'scale(1)',
+                          cursor: 'pointer',
+                          transition: 'transform 0.12s ease',
+                        }}
+                      />
+                    );
+                  })}
+                  <input
+                    type="color"
+                    value={color}
+                    onChange={(e) => handleColorPick(e.target.value)}
+                    aria-label="Custom color"
+                    style={{
+                      width: 20,
+                      height: 20,
+                      border: 'none',
+                      borderRadius: '50%',
+                      padding: 0,
+                      background: 'transparent',
+                      cursor: 'pointer',
+                    }}
+                  />
+                </div>
+
+                <div style={{ width: 1, height: 18, backgroundColor: 'rgba(255,255,255,0.14)' }} />
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <input
+                    type="range"
+                    min={isTextContext ? 20 : 4}
+                    max={isTextContext ? 96 : 46}
+                    value={isTextContext ? textFontSize : brushSize}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value, 10);
+                      if (isTextContext) handleFontSizeChange(val);
+                      else setBrushSize(val);
+                    }}
+                    style={{
+                      width: 88,
+                      accentColor: '#ffffff',
+                      cursor: 'pointer',
+                    }}
+                    aria-label={t('photoEditor.size', 'Размер')}
+                  />
+                  <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'rgba(255,255,255,0.8)', minWidth: 22, fontVariantNumeric: 'tabular-nums' }}>
+                    {isTextContext ? textFontSize : brushSize}
+                  </span>
+                </div>
+
+                {isTextContext && (
+                  <>
+                    <div style={{ width: 1, height: 18, backgroundColor: 'rgba(255,255,255,0.14)' }} />
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+                      {([
+                        { id: 'pill', label: t('photoEditor.textStylePill', 'Фон') },
+                        { id: 'outline', label: t('photoEditor.textStyleOutline', 'Контур') },
+                        { id: 'plain', label: t('photoEditor.textStylePlain', 'Обычный') },
+                      ] as const).map((st) => (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => handleTextStylePick(st.id)}
+                          style={{
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            border: 'none',
+                            backgroundColor: (selectedTextItem?.styleMode ?? textStyleMode) === st.id
+                              ? 'rgba(255,255,255,0.2)'
+                              : 'transparent',
+                            color: '#ffffff',
+                            fontSize: '11.5px',
+                            fontWeight: 500,
+                            cursor: 'pointer',
+                          }}
+                          className="hover:bg-white/10"
+                        >
+                          {st.label}
+                        </button>
+                      ))}
+                      {selectedTextItem && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            pushSnapshot();
+                            setAnnotations((prev) => prev.filter((a) => a.id !== selectedTextItem.id));
+                            setSelectedTextId(null);
+                          }}
+                          aria-label={t('common.delete', 'Удалить')}
+                          style={{
+                            width: 24,
+                            height: 24,
+                            borderRadius: '6px',
+                            border: 'none',
+                            backgroundColor: 'transparent',
+                            color: '#ff595a',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                          }}
+                          className="hover:bg-white/10"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                {paintTools.map((pt) => {
+                  const active = tool === pt.id;
                   return (
                     <button
-                      key={swatch}
+                      key={pt.id}
                       type="button"
-                      onClick={() => handleColorPick(swatch)}
-                      aria-label={swatch}
-                      style={{
-                        width: 22,
-                        height: 22,
-                        borderRadius: '50%',
-                        backgroundColor: swatch,
-                        border: active ? '2.5px solid #ffffff' : '1.5px solid rgba(255,255,255,0.25)',
-                        transform: active ? 'scale(1.18)' : 'scale(1)',
-                        cursor: 'pointer',
-                        transition: 'transform 0.12s ease',
-                        boxShadow: active ? '0 0 0 2px var(--accent-color, #7C3AED)' : 'none',
+                      onClick={() => {
+                        setTool(pt.id);
+                        if (pt.id !== 'text') setSelectedTextId(null);
                       }}
-                    />
+                      aria-label={pt.label}
+                      style={{
+                        width: 34,
+                        height: 32,
+                        borderRadius: '8px',
+                        border: 'none',
+                        backgroundColor: active ? 'rgba(255, 255, 255, 0.2)' : 'transparent',
+                        color: active ? '#ffffff' : 'rgba(255, 255, 255, 0.72)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                        transition: 'background-color 0.12s ease, color 0.12s ease',
+                      }}
+                      className="hover:bg-white/10 hover:text-white"
+                    >
+                      {pt.icon}
+                    </button>
                   );
                 })}
-                <input
-                  type="color"
-                  value={color}
-                  onChange={(e) => handleColorPick(e.target.value)}
-                  aria-label="Custom color"
-                  style={{
-                    width: 24,
-                    height: 24,
-                    border: 'none',
-                    borderRadius: '50%',
-                    padding: 0,
-                    background: 'transparent',
-                    cursor: 'pointer',
-                  }}
-                />
               </div>
-
-              <div style={{ width: 1, height: 22, backgroundColor: 'rgba(255,255,255,0.12)' }} />
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.72)' }}>
-                  {t('photoEditor.size', 'Размер')}
-                </span>
-                <input
-                  type="range"
-                  min={isTextContext ? 20 : 4}
-                  max={isTextContext ? 96 : 46}
-                  value={isTextContext ? textFontSize : brushSize}
-                  onChange={(e) => {
-                    const val = parseInt(e.target.value, 10);
-                    if (isTextContext) handleFontSizeChange(val);
-                    else setBrushSize(val);
-                  }}
-                  style={{
-                    width: 110,
-                    accentColor: '#ffffff',
-                    cursor: 'pointer',
-                  }}
-                  aria-label={t('photoEditor.size', 'Размер')}
-                />
-                <span style={{ fontSize: '12px', fontWeight: 600, minWidth: 28, fontVariantNumeric: 'tabular-nums' }}>
-                  {isTextContext ? textFontSize : brushSize}
-                </span>
-              </div>
-
-              {isTextContext && (
-                <>
-                  <div style={{ width: 1, height: 22, backgroundColor: 'rgba(255,255,255,0.12)' }} />
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                    {([
-                      { id: 'pill', label: t('photoEditor.textStylePill', 'Фон') },
-                      { id: 'outline', label: t('photoEditor.textStyleOutline', 'Контур') },
-                      { id: 'plain', label: t('photoEditor.textStylePlain', 'Обычный') },
-                    ] as const).map((st) => (
-                      <button
-                        key={st.id}
-                        type="button"
-                        onClick={() => handleTextStylePick(st.id)}
-                        style={{
-                          padding: '4px 10px',
-                          borderRadius: '8px',
-                          border: 'none',
-                          backgroundColor: (selectedTextItem?.styleMode ?? textStyleMode) === st.id
-                            ? 'rgba(255,255,255,0.2)'
-                            : 'rgba(255,255,255,0.07)',
-                          color: '#ffffff',
-                          fontSize: '12px',
-                          fontWeight: 500,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {st.label}
-                      </button>
-                    ))}
-                    {selectedTextItem && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          pushSnapshot();
-                          setAnnotations((prev) => prev.filter((a) => a.id !== selectedTextItem.id));
-                          setSelectedTextId(null);
-                        }}
-                        aria-label={t('common.delete', 'Удалить')}
-                        style={{
-                          width: 28,
-                          height: 28,
-                          borderRadius: '8px',
-                          border: 'none',
-                          backgroundColor: 'rgba(255, 89, 90, 0.18)',
-                          color: '#ff595a',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          cursor: 'pointer',
-                          marginLeft: 4,
-                        }}
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-
+            </>
+          ) : (
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
-              {paintTools.map((pt) => {
-                const active = tool === pt.id;
-                return (
-                  <button
-                    key={pt.id}
-                    type="button"
-                    onClick={() => {
-                      setTool(pt.id);
-                      if (pt.id !== 'text') setSelectedTextId(null);
-                    }}
-                    aria-label={pt.label}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      padding: '6px 12px',
-                      borderRadius: '10px',
-                      border: 'none',
-                      backgroundColor: active ? 'var(--accent-color, #7C3AED)' : 'rgba(255, 255, 255, 0.08)',
-                      color: '#ffffff',
-                      fontSize: '12.5px',
-                      fontWeight: active ? 600 : 500,
-                      cursor: 'pointer',
-                      transition: 'background-color 0.14s ease',
-                    }}
-                  >
-                    {pt.icon}
-                    <span>{pt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        ) : (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-            <button
-              type="button"
-              onClick={() => {
-                pushSnapshot();
-                setRotation((r) => (r + 270) % 360);
-              }}
-              aria-label={t('photoEditor.rotateLeft', 'Повернуть влево')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '7px 13px',
-                borderRadius: '10px',
-                border: 'none',
-                backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                color: '#ffffff',
-                fontSize: '13px',
-                cursor: 'pointer',
-              }}
-            >
-              <RotateCcw size={15} />
-              <span>-90°</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                pushSnapshot();
-                setRotation((r) => (r + 90) % 360);
-              }}
-              aria-label={t('photoEditor.rotateRight', 'Повернуть вправо')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '7px 13px',
-                borderRadius: '10px',
-                border: 'none',
-                backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                color: '#ffffff',
-                fontSize: '13px',
-                cursor: 'pointer',
-              }}
-            >
-              <RotateCw size={15} />
-              <span>+90°</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                pushSnapshot();
-                setFlipH((f) => !f);
-              }}
-              aria-label={t('photoEditor.flipHorizontal', 'Отразить')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '7px 13px',
-                borderRadius: '10px',
-                border: 'none',
-                backgroundColor: flipH ? 'var(--accent-color, #7C3AED)' : 'rgba(255, 255, 255, 0.08)',
-                color: '#ffffff',
-                fontSize: '13px',
-                cursor: 'pointer',
-              }}
-            >
-              <FlipHorizontal2 size={15} />
-              <span>{t('photoEditor.flipHorizontal', 'Отразить')}</span>
-            </button>
-
-            <div style={{ width: 1, height: 22, backgroundColor: 'rgba(255,255,255,0.12)', margin: '0 4px' }} />
-
-            {(['free', '1:1', '4:3', '16:9', '3:2'] as const).map((r) => (
               <button
-                key={r}
                 type="button"
-                onClick={() => applyAspectRatioCrop(r)}
+                onClick={() => {
+                  pushSnapshot();
+                  setRotation((r) => (r + 270) % 360);
+                }}
+                aria-label={t('photoEditor.rotateLeft', 'Повернуть влево')}
                 style={{
-                  padding: '6px 12px',
-                  borderRadius: '10px',
+                  width: 34,
+                  height: 32,
+                  borderRadius: '8px',
                   border: 'none',
-                  backgroundColor: cropRatio === r ? 'var(--accent-color, #7C3AED)' : 'rgba(255, 255, 255, 0.08)',
+                  backgroundColor: 'transparent',
                   color: '#ffffff',
-                  fontSize: '12.5px',
-                  fontWeight: cropRatio === r ? 600 : 500,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                   cursor: 'pointer',
                 }}
+                className="hover:bg-white/10"
               >
-                {r === 'free' ? t('photoEditor.ratioFree', 'Свободно') : r}
+                <RotateCcw size={17} />
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => {
+                  pushSnapshot();
+                  setRotation((r) => (r + 90) % 360);
+                }}
+                aria-label={t('photoEditor.rotateRight', 'Повернуть вправо')}
+                style={{
+                  width: 34,
+                  height: 32,
+                  borderRadius: '8px',
+                  border: 'none',
+                  backgroundColor: 'transparent',
+                  color: '#ffffff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+                className="hover:bg-white/10"
+              >
+                <RotateCw size={17} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  pushSnapshot();
+                  setFlipH((f) => !f);
+                }}
+                aria-label={t('photoEditor.flipHorizontal', 'Отразить')}
+                style={{
+                  width: 34,
+                  height: 32,
+                  borderRadius: '8px',
+                  border: 'none',
+                  backgroundColor: flipH ? 'rgba(255, 255, 255, 0.2)' : 'transparent',
+                  color: '#ffffff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+                className="hover:bg-white/10"
+              >
+                <FlipHorizontal2 size={17} />
+              </button>
+
+              <div style={{ width: 1, height: 18, backgroundColor: 'rgba(255,255,255,0.14)', margin: '0 2px' }} />
+
+              {(['free', '1:1', '4:3', '16:9', '3:2'] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => applyAspectRatioCrop(r)}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    backgroundColor: cropRatio === r ? 'rgba(255, 255, 255, 0.2)' : 'transparent',
+                    color: cropRatio === r ? '#ffffff' : 'rgba(255, 255, 255, 0.72)',
+                    fontSize: '12px',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                  }}
+                  className="hover:bg-white/10 hover:text-white"
+                >
+                  {r === 'free' ? t('photoEditor.ratioFree', 'Свободно') : r}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div
+          style={{
+            width: 'min(440px, calc(100% - 24px))',
+            height: '44px',
+            padding: '0 8px',
+            backgroundColor: 'rgba(33, 33, 33, 0.90)',
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+            borderRadius: '10px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('common.cancel', 'Отмена')}
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: '8px',
+              border: 'none',
+              background: 'transparent',
+              color: 'rgba(255, 255, 255, 0.85)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+            className="hover:bg-white/10 hover:text-white"
+          >
+            <X size={19} />
+          </button>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={undoStack.length === 0}
+              aria-label={t('photoEditor.undo', 'Отменить')}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: '8px',
+                border: 'none',
+                background: 'transparent',
+                color: '#ffffff',
+                opacity: undoStack.length === 0 ? 0.3 : 0.88,
+                cursor: undoStack.length === 0 ? 'default' : 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              className={undoStack.length > 0 ? 'hover:bg-white/10' : ''}
+            >
+              <Undo2 size={17} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (editingTextId) commitActiveTextEdit();
+                setTab('crop');
+              }}
+              aria-label={t('photoEditor.crop', 'Обрезка')}
+              style={{
+                width: 36,
+                height: 34,
+                borderRadius: '8px',
+                border: 'none',
+                backgroundColor: tab === 'crop' ? 'rgba(255, 255, 255, 0.16)' : 'transparent',
+                color: tab === 'crop' ? '#ffffff' : 'rgba(255, 255, 255, 0.72)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              className="hover:bg-white/10 hover:text-white"
+            >
+              <Crop size={18} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTab('paint');
+                if (tool === 'text') setTool('pen');
+              }}
+              aria-label={t('photoEditor.paint', 'Рисование')}
+              style={{
+                width: 36,
+                height: 34,
+                borderRadius: '8px',
+                border: 'none',
+                backgroundColor: tab === 'paint' && tool !== 'text' ? 'rgba(255, 255, 255, 0.16)' : 'transparent',
+                color: tab === 'paint' && tool !== 'text' ? '#ffffff' : 'rgba(255, 255, 255, 0.72)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              className="hover:bg-white/10 hover:text-white"
+            >
+              <Pencil size={17} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTab('paint');
+                setTool('text');
+              }}
+              aria-label={t('photoEditor.text', 'Текст')}
+              style={{
+                width: 36,
+                height: 34,
+                borderRadius: '8px',
+                border: 'none',
+                backgroundColor: tab === 'paint' && tool === 'text' ? 'rgba(255, 255, 255, 0.16)' : 'transparent',
+                color: tab === 'paint' && tool === 'text' ? '#ffffff' : 'rgba(255, 255, 255, 0.72)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              className="hover:bg-white/10 hover:text-white"
+            >
+              <Type size={18} />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={redoStack.length === 0}
+              aria-label={t('photoEditor.redo', 'Повторить')}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: '8px',
+                border: 'none',
+                background: 'transparent',
+                color: '#ffffff',
+                opacity: redoStack.length === 0 ? 0.3 : 0.88,
+                cursor: redoStack.length === 0 ? 'default' : 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              className={redoStack.length > 0 ? 'hover:bg-white/10' : ''}
+            >
+              <Redo2 size={17} />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleResetAll}
+              aria-label={t('photoEditor.reset', 'Сбросить')}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: '8px',
+                border: 'none',
+                background: 'transparent',
+                color: 'rgba(255, 255, 255, 0.72)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              className="hover:bg-white/10 hover:text-white"
+            >
+              <RefreshCw size={16} />
+            </button>
           </div>
-        )}
+
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={isSaving || isLoadingImg || !imageEl}
+            aria-label={t('photoEditor.done', 'Готово')}
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: '50%',
+              border: 'none',
+              backgroundColor: 'var(--accent-color, #40a7e3)',
+              color: '#ffffff',
+              cursor: isSaving ? 'wait' : 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: isSaving || isLoadingImg ? 0.6 : 1,
+            }}
+          >
+            {isSaving ? <MD3CircularSpinner size="small" color="#ffffff" /> : <Check size={18} />}
+          </button>
+        </div>
       </div>
     </div>
   );

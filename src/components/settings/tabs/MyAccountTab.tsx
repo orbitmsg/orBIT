@@ -8,7 +8,7 @@ import { formatBirthday } from '../../../utils/birthday';
 import { MD3, Block } from '../SettingsShared';
 import { useChatStore } from '../../../store/useChatStore';
 import { useAuthStore } from '../../../store/useAuthStore';
-import { MAX_PROFILE_MUSIC_SIZE, SUPPORTED_AUDIO_EXTENSIONS } from '../../../utils/staticImageValidation';
+import { MAX_PROFILE_MUSIC_SIZE, SUPPORTED_AUDIO_EXTENSIONS, buildMediaPublicId } from '../../../utils/staticImageValidation';
 import { broadcastProfileUpdate } from '../broadcastProfileUpdate';
 import { ProfileMusicBar } from '../../profile/ProfileMusicBar';
 import { maskPersonName } from '../../../utils/screenshotMask';
@@ -373,12 +373,12 @@ export const MyAccountTab = ({
                 if (!filePath) return;
                 const sizeBytes = await window.orbita.getFileSize(filePath);
                 if (sizeBytes > MAX_PROFILE_MUSIC_SIZE) {
-                  alert(t('profile.music_too_large_10mb', 'Размер трека не должен превышать 10 МБ'));
+                  alert(t('profile.music_too_large_10mb', 'Размер трека не должен превышать 25 МБ'));
                   return;
                 }
                 setIsMusicUploading(true);
                 const meta = await window.orbita.getAudioMetadata(filePath);
-                const publicId = `profile_music_${Date.now()}`;
+                const publicId = buildMediaPublicId('music', myCode || userId);
                 const uploadRes = await window.orbita.uploadToCloudinary(filePath, publicId);
                 if (uploadRes?.success && uploadRes.secure_url) {
                   const nextMusic = {

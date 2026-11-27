@@ -41,7 +41,7 @@ import { QrCodeView } from './QrCodeView';
 
 import { EmojiAvatarModal } from '../settings/EmojiAvatarModal';
 import { AvatarCropperModal } from '../settings/AvatarCropperModal';
-import { isStaticImageFile, isStaticImageDataUrl, MAX_AVATAR_BANNER_SIZE, isAnimatedMedia, getMediaInfoFromDataUrl, SUPPORTED_MEDIA_EXTENSIONS } from '../../utils/staticImageValidation';
+import { isStaticImageFile, isStaticImageDataUrl, MAX_AVATAR_BANNER_SIZE, isAnimatedMedia, SUPPORTED_MEDIA_EXTENSIONS, compressAvatarDataUrl, buildMediaPublicId } from '../../utils/staticImageValidation';
 
 import { ChatFoldersSettings } from '../settings/ChatFoldersSettings';
 import { mediaManager } from '../../services/mediaManager';
@@ -444,22 +444,22 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   const handleAvatarSave = async (dataUrl: string) => {
     try {
-      setAvatarUrl(dataUrl);
-      let finalUrl = dataUrl;
-      const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
-      const { ext, mime } = getMediaInfoFromDataUrl(dataUrl);
+      const prepared = await compressAvatarDataUrl(dataUrl);
+      setAvatarUrl(prepared.dataUrl);
+      let finalUrl = prepared.dataUrl;
+      const { base64, ext, mime } = prepared;
       try {
         const binaryStr = atob(base64);
         const bytes = new Uint8Array(binaryStr.length);
         for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
         const avatarBlob = new Blob([bytes], { type: mime });
-        mediaManager.setDirectDecryptedMedia(dataUrl, '', avatarBlob, mime);
+        mediaManager.setDirectDecryptedMedia(prepared.dataUrl, '', avatarBlob, mime);
       } catch {}
 
       if (typeof window !== 'undefined' && window.orbita?.writeTempFile && window.orbita?.uploadToCloudinary) {
         const tempPath = await window.orbita.writeTempFile(base64, ext);
         if (tempPath) {
-          const publicId = `avatar_${Date.now()}`;
+          const publicId = buildMediaPublicId('avatar', myCode || userId);
           const result = await window.orbita.uploadToCloudinary(tempPath, publicId);
           if (result.success && result.secure_url) {
             finalUrl = result.secure_url;
@@ -494,9 +494,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         if (!filePath) return;
 
         const sizeBytes = await window.orbita.getFileSize(filePath);
-        const isAnimFile = /\.(gif|mp4|webm|mov|m4v)$/i.test(filePath);
-        const maxAllowedBytes = isAnimFile ? 25 * 1024 * 1024 : MAX_AVATAR_BANNER_SIZE;
-        if (sizeBytes > maxAllowedBytes) {
+        if (sizeBytes > MAX_AVATAR_BANNER_SIZE) {
           alert(t('settings.file_too_large_3mb'));
           return;
         }

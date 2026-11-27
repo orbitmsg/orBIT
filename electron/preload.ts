@@ -72,8 +72,8 @@ contextBridge.exposeInMainWorld('orbita', {
   getVideoMetadata: (filePath: string) =>
     ipcRenderer.invoke('orbita:getVideoMetadata', filePath),
 
-  prepareVideoForUpload: (filePath: string) =>
-    ipcRenderer.invoke('orbita:prepareVideoForUpload', filePath),
+  prepareVideoForUpload: (filePath: string, qualityMode?: 'sd' | 'hd') =>
+    ipcRenderer.invoke('orbita:prepareVideoForUpload', filePath, qualityMode),
 
   convertAnimatedAvatar: (params: {
     dataUrl?: string;
@@ -505,6 +505,8 @@ contextBridge.exposeInMainWorld('orbita', {
     ipcRenderer.invoke('storage:search-bm25-in-memory', docsJson, query, limit),
   compressImageNative: (data: Uint8Array | ArrayBuffer, maxWidth: number, maxHeight: number, quality?: number, format?: string) =>
     ipcRenderer.invoke('native:compress-image', data, maxWidth, maxHeight, quality, format),
+  compressAvatarNative: (data: Uint8Array | ArrayBuffer, maxSize?: number, quality?: number) =>
+    ipcRenderer.invoke('native:compress-avatar', data, maxSize, quality),
   generateBlurPreview: (data: Uint8Array | ArrayBuffer, thumbSize?: number) =>
     ipcRenderer.invoke('native:generate-blur-preview', data, thumbSize),
   encryptFileStream: (sourcePath: string, targetPath: string, keyHex: string) =>

@@ -6,6 +6,7 @@ import { ensureValidUuid } from '../../../lib/crypto';
 import { mediaManager } from '../../../services/mediaManager';
 import { stripExifMetadataAsync } from '../../../lib/exifStripper';
 import { generateEphemeralKey, encryptFile, MAX_FILE_MB, type AudioMetadata } from './chatWindowHelpers';
+import { buildMediaPublicId } from '../../../utils/staticImageValidation';
 import { type AttachedFile } from '../FileAttachmentModal';
 import { useAudioRecorder } from '../../../hooks/useAudioRecorder';
 
@@ -227,7 +228,7 @@ export const useChatAudioAndFiles = ({
           return;
         }
 
-        const publicId = `orbita_${Date.now()}`;
+        const publicId = buildMediaPublicId('voice');
         const unsub = window.orbita?.onUploadProgress(({ publicId: pid, uploadedBytes, totalBytes }: any) => {
           if (pid === publicId) {
             useUploadProgressStore.getState().setProgress(optimisticMessageId, uploadedBytes, totalBytes);
@@ -368,7 +369,7 @@ export const useChatAudioAndFiles = ({
         shouldDeleteTemp = true;
       }
 
-      const publicId = `orbita_circle_${Date.now()}`;
+      const publicId = buildMediaPublicId('circle');
       const unsub = window.orbita?.onUploadProgress?.(({ publicId: pid, uploadedBytes, totalBytes }: any) => {
         if (pid === publicId) {
           useUploadProgressStore.getState().setProgress(optimisticMessageId, uploadedBytes, totalBytes);
@@ -700,7 +701,7 @@ export const useChatAudioAndFiles = ({
     }
   }, [getMediaDimensionsForFile, setIsAttachmentModalOpen, setIsDiscordFileLimitModalOpen, setAttachedFiles]);
 
-  const handleSendFiles = async (caption: string, group: boolean, asFile: boolean) => {
+  const handleSendFiles = async (caption: string, group: boolean, asFile: boolean, qualityMode: 'sd' | 'hd' = 'sd') => {
     if (!activeChatId || attachedFiles.length === 0) return;
     const targetChatId = activeChatId;
 
@@ -805,7 +806,7 @@ export const useChatAudioAndFiles = ({
         const shouldConvertGif = !asFile && isGifName(file.name);
         if (!asFile && (file.fileType === 'video' || shouldConvertGif) && window.orbita?.prepareVideoForUpload && file.filePath) {
           try {
-            const prep = await window.orbita.prepareVideoForUpload(file.filePath);
+            const prep = await window.orbita.prepareVideoForUpload(file.filePath, qualityMode);
             if (prep && prep.preparedPath) {
               effectiveFilePath = prep.preparedPath;
               isTranscodedTemp = Boolean(prep.transcoded);
@@ -821,18 +822,21 @@ export const useChatAudioAndFiles = ({
         let uploadTotalBytes = 0;
         const isPublic = isChannel || isBotChat;
         const ext = isTranscodedTemp ? 'mp4' : (file.name?.match(/\.([^.]+)$/) || [])[1]?.toLowerCase();
+        const photoMaxDim = qualityMode === 'hd' ? 2560 : 1600;
+        const photoQuality = qualityMode === 'hd' ? 92 : 82;
+        const smallMediaSkipMb = 160 / 1024;
 
         if (!asFile && !isTranscodedTemp && file.fileType === 'photo' && effectiveFilePath && window.orbita?.rustPrepareImageFile) {
           try {
             if (!isPublic) {
               fileKey = generateEphemeralKey();
             }
-            const shouldCompress = (file.sizeMb || 0) > 1.2;
+            const shouldCompress = (file.sizeMb || 0) > smallMediaSkipMb;
             const prepImg = await window.orbita.rustPrepareImageFile({
               sourcePath: effectiveFilePath,
-              maxWidth: shouldCompress ? 2048 : undefined,
-              maxHeight: shouldCompress ? 2048 : undefined,
-              quality: shouldCompress ? 80 : undefined,
+              maxWidth: shouldCompress ? photoMaxDim : undefined,
+              maxHeight: shouldCompress ? photoMaxDim : undefined,
+              quality: shouldCompress ? photoQuality : undefined,
               encryptionKeyHex: isPublic ? undefined : fileKey,
               includeBlur: !file.blurPreview,
             });
@@ -863,11 +867,11 @@ export const useChatAudioAndFiles = ({
               if (binary) {
                 let processBinary = binary;
                 if (!asFile && !isTranscodedTemp && file.fileType === 'photo') {
-                  const isUnderThreshold = binary.byteLength <= 1.2 * 1024 * 1024;
+                  const isUnderThreshold = binary.byteLength <= 160 * 1024;
                   if (!isUnderThreshold) {
                     if (window.orbita?.compressImageNative) {
                       try {
-                        const comp = await window.orbita.compressImageNative(binary, 2048, 2048, 80);
+                        const comp = await window.orbita.compressImageNative(binary, photoMaxDim, photoMaxDim, photoQuality);
                         if (comp && comp.data && comp.data.length < binary.length) {
                           processBinary = comp.data;
                           if (comp.width && comp.height) {
@@ -880,7 +884,7 @@ export const useChatAudioAndFiles = ({
                       }
                     } else if (window.orbita?.rustResizeImage) {
                       try {
-                        const resized = await window.orbita.rustResizeImage(binary, 1920, 1920, 80);
+                        const resized = await window.orbita.rustResizeImage(binary, photoMaxDim, photoMaxDim, photoQuality);
                         if (resized && resized.length < binary.length) processBinary = resized;
                       } catch (e) {
                         console.warn('[Rust] Image resize failed, falling back to original:', e);
@@ -954,7 +958,7 @@ export const useChatAudioAndFiles = ({
           return null;
         }
 
-        const publicId = `orbita_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+        const publicId = buildMediaPublicId('vault');
 
         const unsub = window.orbita?.onUploadProgress(({ publicId: pid, uploadedBytes, totalBytes }: any) => {
           if (pid === publicId && onProgress) {

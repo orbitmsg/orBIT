@@ -1,7 +1,10 @@
 use base64::prelude::*;
+use image::imageops::FilterType;
 use image::ImageReader;
 use napi::bindgen_prelude::*;
 use std::io::Cursor;
+
+const SMALL_IMAGE_SKIP_BYTES: usize = 160 * 1024;
 
 #[napi(object)]
 pub struct RustCompressedImage {
@@ -12,6 +15,42 @@ pub struct RustCompressedImage {
     pub size: u32,
 }
 
+fn format_to_mime(fmt: Option<image::ImageFormat>) -> &'static str {
+    match fmt {
+        Some(image::ImageFormat::Png) => "image/png",
+        Some(image::ImageFormat::WebP) => "image/webp",
+        _ => "image/jpeg",
+    }
+}
+
+fn has_effective_alpha(img: &image::DynamicImage) -> bool {
+    if !img.color().has_alpha() {
+        return false;
+    }
+    let rgba = img.to_rgba8();
+    rgba.pixels().any(|p| p.0[3] < 255)
+}
+
+fn encode_compressed_internal(
+    img: &image::DynamicImage,
+    use_webp: bool,
+    quality: u8,
+) -> Result<Vec<u8>> {
+    let mut out_bytes = Vec::new();
+    let mut out_cursor = Cursor::new(&mut out_bytes);
+    if use_webp {
+        img.write_to(&mut out_cursor, image::ImageFormat::WebP)
+            .map_err(|e| Error::new(Status::GenericFailure, format!("Failed to encode WebP: {}", e)))?;
+    } else {
+        let rgb = img.to_rgb8();
+        let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out_cursor, quality);
+        encoder
+            .encode_image(&rgb)
+            .map_err(|e| Error::new(Status::GenericFailure, format!("Failed to encode JPEG: {}", e)))?;
+    }
+    Ok(out_bytes)
+}
+
 #[napi]
 pub fn compress_image_native(
     data: Buffer,
@@ -20,7 +59,9 @@ pub fn compress_image_native(
     quality: Option<u32>,
     format: Option<String>,
 ) -> Result<RustCompressedImage> {
-    let cursor = Cursor::new(data.as_ref());
+    let raw = data.as_ref();
+    let stripped = internal_strip_metadata_bytes(raw, None);
+    let cursor = Cursor::new(&stripped);
     let reader = ImageReader::new(cursor)
         .with_guessed_format()
         .map_err(|e| Error::new(Status::InvalidArg, format!("Failed to read image header: {}", e)))?;
@@ -31,10 +72,22 @@ pub fn compress_image_native(
         .map_err(|e| Error::new(Status::GenericFailure, format!("Failed to decode image: {}", e)))?;
 
     let (w, h) = (img.width(), img.height());
-    let resized = if (max_width > 0 && w > max_width) || (max_height > 0 && h > max_height) {
+    let needs_resize = (max_width > 0 && w > max_width) || (max_height > 0 && h > max_height);
+    if !needs_resize && stripped.len() <= SMALL_IMAGE_SKIP_BYTES && format.is_none() {
+        let size = stripped.len() as u32;
+        return Ok(RustCompressedImage {
+            data: stripped.into(),
+            width: w,
+            height: h,
+            mime: format_to_mime(guessed_format).to_string(),
+            size,
+        });
+    }
+
+    let resized = if needs_resize {
         let target_w = if max_width > 0 { max_width } else { w };
         let target_h = if max_height > 0 { max_height } else { h };
-        img.thumbnail(target_w, target_h)
+        img.resize(target_w, target_h, FilterType::Lanczos3)
     } else {
         img
     };
@@ -43,11 +96,7 @@ pub fn compress_image_native(
         Some("webp") => (true, "image/webp".to_string()),
         Some("jpeg") | Some("jpg") => (false, "image/jpeg".to_string()),
         _ => {
-            if guessed_format == Some(image::ImageFormat::WebP) {
-                (true, "image/webp".to_string())
-            } else if guessed_format == Some(image::ImageFormat::Jpeg) {
-                (false, "image/jpeg".to_string())
-            } else if resized.color().has_alpha() {
+            if guessed_format == Some(image::ImageFormat::WebP) || has_effective_alpha(&resized) {
                 (true, "image/webp".to_string())
             } else {
                 (false, "image/jpeg".to_string())
@@ -55,19 +104,90 @@ pub fn compress_image_native(
         }
     };
 
-    let mut out_bytes = Vec::new();
-    let mut out_cursor = Cursor::new(&mut out_bytes);
+    let q = quality.unwrap_or(85).clamp(1, 100) as u8;
+    let out_bytes = encode_compressed_internal(&resized, use_webp, q)?;
 
-    if use_webp {
-        resized
-            .write_to(&mut out_cursor, image::ImageFormat::WebP)
-            .map_err(|e| Error::new(Status::GenericFailure, format!("Failed to encode WebP: {}", e)))?;
+    if !needs_resize && out_bytes.len() >= stripped.len() && format.is_none() {
+        let size = stripped.len() as u32;
+        return Ok(RustCompressedImage {
+            data: stripped.into(),
+            width: w,
+            height: h,
+            mime: format_to_mime(guessed_format).to_string(),
+            size,
+        });
+    }
+
+    let final_width = resized.width();
+    let final_height = resized.height();
+    let size = out_bytes.len() as u32;
+
+    Ok(RustCompressedImage {
+        data: out_bytes.into(),
+        width: final_width,
+        height: final_height,
+        mime,
+        size,
+    })
+}
+
+#[napi]
+pub fn compress_avatar_native(
+    data: Buffer,
+    max_size: Option<u32>,
+    quality: Option<u32>,
+) -> Result<RustCompressedImage> {
+    let raw = data.as_ref();
+    let stripped = internal_strip_metadata_bytes(raw, None);
+    let cursor = Cursor::new(&stripped);
+    let reader = ImageReader::new(cursor)
+        .with_guessed_format()
+        .map_err(|e| Error::new(Status::InvalidArg, format!("Failed to read avatar header: {}", e)))?;
+
+    let guessed_format = reader.format();
+    let img = reader
+        .decode()
+        .map_err(|e| Error::new(Status::GenericFailure, format!("Failed to decode avatar: {}", e)))?;
+
+    let target = max_size.unwrap_or(512).clamp(128, 1024);
+    let (w, h) = (img.width(), img.height());
+    let needs_resize = w > target || h > target;
+    let is_compact_web_format = matches!(
+        guessed_format,
+        Some(image::ImageFormat::Jpeg) | Some(image::ImageFormat::WebP)
+    );
+
+    if !needs_resize && is_compact_web_format && stripped.len() <= SMALL_IMAGE_SKIP_BYTES {
+        let size = stripped.len() as u32;
+        return Ok(RustCompressedImage {
+            data: stripped.into(),
+            width: w,
+            height: h,
+            mime: format_to_mime(guessed_format).to_string(),
+            size,
+        });
+    }
+
+    let resized = if needs_resize {
+        img.resize(target, target, FilterType::Lanczos3)
     } else {
-        let q = quality.unwrap_or(85).clamp(1, 100) as u8;
-        let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out_cursor, q);
-        encoder
-            .encode_image(&resized)
-            .map_err(|e| Error::new(Status::GenericFailure, format!("Failed to encode JPEG: {}", e)))?;
+        img
+    };
+
+    let has_alpha = has_effective_alpha(&resized);
+    let q = quality.unwrap_or(88).clamp(60, 96) as u8;
+    let out_bytes = encode_compressed_internal(&resized, has_alpha, q)?;
+    let mime = if has_alpha { "image/webp" } else { "image/jpeg" }.to_string();
+
+    if !needs_resize && is_compact_web_format && out_bytes.len() >= stripped.len() {
+        let size = stripped.len() as u32;
+        return Ok(RustCompressedImage {
+            data: stripped.into(),
+            width: w,
+            height: h,
+            mime: format_to_mime(guessed_format).to_string(),
+            size,
+        });
     }
 
     let final_width = resized.width();
@@ -294,7 +414,7 @@ pub fn rust_prepare_image_file(
     let mw = max_width.unwrap_or(0);
     let mh = max_height.unwrap_or(0);
 
-    let (final_bytes, width, height, mime, blur_preview) = if mw > 0 || mh > 0 || format.is_some() {
+    let (final_bytes, width, height, mime, blur_preview) = if stripped.len() > SMALL_IMAGE_SKIP_BYTES && (mw > 0 || mh > 0 || format.is_some()) {
         let compressed = compress_image_native(stripped.into(), mw, mh, quality, format)?;
         let blur = if include_blur.unwrap_or(true) {
             generate_blur_preview(compressed.data.as_ref().to_vec().into(), Some(24)).ok()

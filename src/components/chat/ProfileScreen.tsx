@@ -13,7 +13,7 @@ import { SUPPORT_AVATAR_URL } from '../../services/supportService';
 import { AddGroupMemberModal } from './AddGroupMemberModal';
 import { DeleteGroupModal } from './DeleteGroupModal';
 import { formatLastSeen } from '../../utils/messageUtils';
-import { isStaticImageFile, MAX_AVATAR_BANNER_SIZE, getMediaInfoFromDataUrl } from '../../utils/staticImageValidation';
+import { isStaticImageFile, MAX_AVATAR_BANNER_SIZE, uploadAvatarDataUrl } from '../../utils/staticImageValidation';
 import { handleScrollbarThumbMouseDown, handleScrollbarTrackMouseDown } from '../../utils/scrollbarDrag';
 import { useHorizontalScroll } from '../../utils/horizontalScroll';
 import { useChatStore, type Chat } from '../../store/useChatStore';
@@ -691,37 +691,19 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     try {
       let finalAvatarUrl = initialAvatar;
       if (initialAvatar && initialAvatar.startsWith('data:')) {
-        const base64 = initialAvatar.includes(',') ? initialAvatar.split(',')[1] : initialAvatar;
-        const { ext, mime } = getMediaInfoFromDataUrl(initialAvatar);
         try {
-          const binaryStr = atob(base64);
+          const uploaded = await uploadAvatarDataUrl(initialAvatar, `ch_${chat.id}`);
+          const binaryStr = atob(uploaded.base64);
           const bytes = new Uint8Array(binaryStr.length);
           for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
-          const avatarBlob = new Blob([bytes], { type: mime });
-          mediaManager.setDirectDecryptedMedia(initialAvatar, '', avatarBlob, mime);
-        } catch {}
-
-        if (typeof window !== 'undefined' && window.orbita?.writeTempFile && window.orbita?.uploadToCloudinary) {
-          try {
-            const tempPath = await window.orbita.writeTempFile(base64, ext);
-            if (tempPath) {
-              const publicId = `channel_avatar_${chat.id}_${Date.now()}`;
-              const result = await window.orbita.uploadToCloudinary(tempPath, publicId);
-              if (result.success && result.secure_url) {
-                finalAvatarUrl = result.secure_url;
-                try {
-                  const binaryStr = atob(base64);
-                  const bytes = new Uint8Array(binaryStr.length);
-                  for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
-                  const avatarBlob = new Blob([bytes], { type: mime });
-                  mediaManager.setDirectDecryptedMedia(finalAvatarUrl, '', avatarBlob, mime);
-                } catch {}
-              }
-              await window.orbita.deleteTempFile(tempPath);
-            }
-          } catch (uploadErr) {
-            console.error('[ProfileScreen] Failed to upload channel avatar:', uploadErr);
+          const avatarBlob = new Blob([bytes], { type: uploaded.mime });
+          mediaManager.setDirectDecryptedMedia(initialAvatar, '', avatarBlob, uploaded.mime);
+          if (uploaded.url) {
+            finalAvatarUrl = uploaded.url;
+            mediaManager.setDirectDecryptedMedia(finalAvatarUrl, '', avatarBlob, uploaded.mime);
           }
+        } catch (uploadErr) {
+          console.error('[ProfileScreen] Failed to upload channel avatar:', uploadErr);
         }
       }
 

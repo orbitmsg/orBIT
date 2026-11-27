@@ -16,7 +16,7 @@ import {
 import { useChatStore } from '../../store/useChatStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { lobbyService } from '../../services/lobbyService';
-import { getMediaInfoFromDataUrl } from '../../utils/staticImageValidation';
+import { uploadAvatarDataUrl } from '../../utils/staticImageValidation';
 import { extractGroupCode } from '../../lib/groupCrypto';
 
 export interface CreateLobbyModalProps {
@@ -86,20 +86,9 @@ export const CreateLobbyModal: React.FC<CreateLobbyModalProps> = ({
     try {
       let finalAvatarUrl: string | null = avatarData;
       if (avatarData && avatarData.startsWith('data:')) {
-        const base64 = avatarData.includes(',') ? avatarData.split(',')[1] : avatarData;
-        const { ext } = getMediaInfoFromDataUrl(avatarData);
-        if (typeof window !== 'undefined' && window.orbita?.writeTempFile && window.orbita?.uploadToCloudinary) {
-          try {
-            const tempPath = await window.orbita.writeTempFile(base64, ext);
-            if (tempPath) {
-              const publicId = `lobby_avatar_${Date.now()}`;
-              const uploadRes = await window.orbita.uploadToCloudinary(tempPath, publicId);
-              if (uploadRes.success && uploadRes.secure_url) {
-                finalAvatarUrl = uploadRes.secure_url;
-              }
-              await window.orbita.deleteTempFile(tempPath);
-            }
-          } catch {}
+        const uploaded = await uploadAvatarDataUrl(avatarData, myCode);
+        if (uploaded.url) {
+          finalAvatarUrl = uploaded.url;
         }
       }
 

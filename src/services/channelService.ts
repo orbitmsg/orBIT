@@ -7,7 +7,7 @@ import { getVercelBaseUrl } from './gatewayManager';
 import { deriveChannelKey, encryptMessage, decryptMessage } from '../lib/crypto';
 import { sqliteStorage } from './sqliteStorage';
 import { mediaManager } from './mediaManager';
-import { getMediaInfoFromDataUrl } from '../utils/staticImageValidation';
+import { uploadAvatarDataUrl } from '../utils/staticImageValidation';
 
 export interface ChannelInfo {
   id: string;
@@ -117,20 +117,9 @@ class ChannelService {
     const cleanUsername = username ? username.replace(/^@+/, '').trim().toLowerCase() : null;
     let finalAvatarUrl = avatarUrl;
     if (avatarUrl && avatarUrl.startsWith('data:')) {
-      const base64 = avatarUrl.includes(',') ? avatarUrl.split(',')[1] : avatarUrl;
-      const { ext } = getMediaInfoFromDataUrl(avatarUrl);
-      if (typeof window !== 'undefined' && window.orbita?.writeTempFile && window.orbita?.uploadToCloudinary) {
-        try {
-          const tempPath = await window.orbita.writeTempFile(base64, ext);
-          if (tempPath) {
-            const publicId = `channel_avatar_${idToUse}_${Date.now()}`;
-            const result = await window.orbita.uploadToCloudinary(tempPath, publicId);
-            if (result.success && result.secure_url) {
-              finalAvatarUrl = result.secure_url;
-            }
-            await window.orbita.deleteTempFile(tempPath);
-          }
-        } catch {}
+      const uploaded = await uploadAvatarDataUrl(avatarUrl, `ch_${idToUse}`);
+      if (uploaded.url) {
+        finalAvatarUrl = uploaded.url;
       }
     }
     const now = Date.now();
@@ -198,20 +187,9 @@ class ChannelService {
       ? (typeof data.username === 'string' && data.username.trim() ? data.username.replace(/^@+/, '').trim().toLowerCase() : null)
       : undefined;
     if (finalAvatarUrl && finalAvatarUrl.startsWith('data:')) {
-      const base64 = finalAvatarUrl.includes(',') ? finalAvatarUrl.split(',')[1] : finalAvatarUrl;
-      const { ext } = getMediaInfoFromDataUrl(finalAvatarUrl);
-      if (typeof window !== 'undefined' && window.orbita?.writeTempFile && window.orbita?.uploadToCloudinary) {
-        try {
-          const tempPath = await window.orbita.writeTempFile(base64, ext);
-          if (tempPath) {
-            const publicId = `channel_avatar_${cleanId}_${Date.now()}`;
-            const result = await window.orbita.uploadToCloudinary(tempPath, publicId);
-            if (result.success && result.secure_url) {
-              finalAvatarUrl = result.secure_url;
-            }
-            await window.orbita.deleteTempFile(tempPath);
-          }
-        } catch {}
+      const uploaded = await uploadAvatarDataUrl(finalAvatarUrl, `ch_${cleanId}`);
+      if (uploaded.url) {
+        finalAvatarUrl = uploaded.url;
       }
     }
 

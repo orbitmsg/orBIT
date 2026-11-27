@@ -58,7 +58,7 @@ export interface ChatWindowModalsProps {
   setIsAttachmentModalOpen: (v: boolean) => void;
   setAttachedFiles: React.Dispatch<React.SetStateAction<AttachedFile[]>>;
   handleAddMoreFiles: () => void;
-  handleSendFiles: (caption: string, group: boolean, asFile: boolean) => Promise<void>;
+  handleSendFiles: (caption: string, group: boolean, asFile: boolean, qualityMode?: 'sd' | 'hd') => Promise<void>;
   isSendingFiles: boolean;
   isDragOver: boolean;
   contextMenu: ContextMenuState;

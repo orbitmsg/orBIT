@@ -74,7 +74,7 @@ declare global {
         preview?: string;
         blurPreview?: string;
       }>;
-      prepareVideoForUpload?: (filePath: string) => Promise<{
+      prepareVideoForUpload?: (filePath: string, qualityMode?: 'sd' | 'hd') => Promise<{
         preparedPath: string;
         transcoded: boolean;
         mime: string;
@@ -266,6 +266,7 @@ declare global {
       storageSyncFts?: () => Promise<number>;
       rustSearchBm25InMemory?: (docsJson: string, query: string, limit?: number) => Promise<Array<{ id: string; message_id: string; chat_id: string; snippet?: string }>>;
       compressImageNative?: (data: Uint8Array | ArrayBuffer, maxWidth: number, maxHeight: number, quality?: number, format?: string) => Promise<{ data: Uint8Array; width: number; height: number; mime: string; size: number } | null>;
+      compressAvatarNative?: (data: Uint8Array | ArrayBuffer, maxSize?: number, quality?: number) => Promise<{ data: Uint8Array; width: number; height: number; mime: string; size: number } | null>;
       generateBlurPreview?: (data: Uint8Array | ArrayBuffer, thumbSize?: number) => Promise<string | null>;
       encryptFileStream?: (sourcePath: string, targetPath: string, keyHex: string) => Promise<boolean>;
       decryptFileStream?: (sourcePath: string, targetPath: string, keyHex: string) => Promise<boolean>;

@@ -1574,6 +1574,37 @@ function uploadToCloudinaryWithProgress(
   });
 }
 
+function resolveImageKitTarget(publicId: string, filePath?: string): { folder: string; fileName: string } {
+  const cleanId = String(publicId || '').replace(/^\/+/, '').trim() || `media_${Date.now()}`;
+  const fileExt = filePath ? path.extname(filePath).toLowerCase() : '';
+  const hasSlash = cleanId.includes('/');
+  if (hasSlash) {
+    const parts = cleanId.split('/').filter(Boolean);
+    const baseName = parts.pop() || `media_${Date.now()}`;
+    const folder = `/${parts.join('/')}`;
+    const hasExt = /\.[a-z0-9]{2,6}$/i.test(baseName);
+    const finalName = hasExt ? baseName : (fileExt && fileExt !== '.dat' ? `${baseName}${fileExt}` : baseName);
+    return { folder, fileName: finalName };
+  }
+  if (cleanId.startsWith('avatar_') || cleanId.startsWith('av_')) {
+    const cleanName = cleanId.replace(/^avatar_/, 'av_');
+    const finalName = /\.[a-z0-9]{2,6}$/i.test(cleanName)
+      ? cleanName
+      : (fileExt && fileExt !== '.dat' ? `${cleanName}${fileExt}` : cleanName);
+    return { folder: '/avatars', fileName: finalName };
+  }
+  if (cleanId.startsWith('profile_music_') || cleanId.startsWith('track_')) {
+    const cleanName = cleanId.replace(/^profile_music_/, 'track_');
+    const finalName = /\.[a-z0-9]{2,6}$/i.test(cleanName)
+      ? cleanName
+      : (fileExt ? `${cleanName}${fileExt}` : cleanName);
+    return { folder: '/music', fileName: finalName };
+  }
+  const cleanVaultName = cleanId.replace(/^orbita_circle_/, 'circle_').replace(/^orbita_/, 'media_');
+  const finalVaultName = /\.[a-z0-9]{2,6}$/i.test(cleanVaultName) ? cleanVaultName : `${cleanVaultName}.bin`;
+  return { folder: '/vault', fileName: finalVaultName };
+}
+
 async function cloudinaryUploadWithProgress(event: Electron.IpcMainInvokeEvent, filePath: string, publicId: string) {
   let fields: Record<string, string>;
   let uploadUrl: string;
@@ -1589,8 +1620,11 @@ async function cloudinaryUploadWithProgress(event: Electron.IpcMainInvokeEvent, 
     const signed = await resp.json();
 
     if (signed.provider === 'imagekit') {
+      const target = resolveImageKitTarget(publicId, filePath);
       fields = {
-        fileName: path.basename(filePath) || publicId,
+        fileName: target.fileName,
+        folder: target.folder,
+        useUniqueFileName: 'false',
         token: String(signed.token),
         expire: String(signed.expire),
         signature: String(signed.signature),
@@ -1949,6 +1983,17 @@ ipcMain.handle('native:compress-image', async (_event, dataBuffer: Uint8Array | 
       const buf = Buffer.isBuffer(dataBuffer) ? dataBuffer : Buffer.from(dataBuffer as any);
       return nativeModule.compressImageNative(buf, maxWidth, maxHeight, quality, format);
     } catch (e) {
+      return null;
+    }
+  }
+  return null;
+});
+ipcMain.handle('native:compress-avatar', async (_event, dataBuffer: Uint8Array | ArrayBuffer, maxSize?: number, quality?: number) => {
+  if (nativeModule && typeof nativeModule.compressAvatarNative === 'function') {
+    try {
+      const buf = Buffer.isBuffer(dataBuffer) ? dataBuffer : Buffer.from(dataBuffer as any);
+      return nativeModule.compressAvatarNative(buf, maxSize, quality);
+    } catch {
       return null;
     }
   }
@@ -2435,7 +2480,7 @@ ipcMain.handle('orbita:getVideoMetadata', async (_event, filePath: string) => {
   }
 });
 
-ipcMain.handle('orbita:prepareVideoForUpload', async (_event, filePath: string) => {
+ipcMain.handle('orbita:prepareVideoForUpload', async (_event, filePath: string, qualityMode: 'sd' | 'hd' = 'sd') => {
   if (!filePath || !fs.existsSync(filePath)) {
     return { preparedPath: filePath, transcoded: false, mime: 'video/mp4' };
   }
@@ -2445,11 +2490,13 @@ ipcMain.handle('orbita:prepareVideoForUpload', async (_event, filePath: string) 
     const originalSize = fs.statSync(filePath).size;
     let codecName = '';
     let pixFmt = '';
+    let videoWidth = 0;
+    let videoHeight = 0;
 
     let durationSec = 30;
     const probe = await runProcessCapture('ffprobe', [
       '-v', 'error',
-      '-show_entries', 'stream=codec_type,codec_name,pix_fmt,profile,channels:format=duration',
+      '-show_entries', 'stream=codec_type,codec_name,pix_fmt,profile,channels,width,height:format=duration',
       '-of', 'json',
       filePath,
     ], 8000);
@@ -2468,6 +2515,8 @@ ipcMain.handle('orbita:prepareVideoForUpload', async (_event, filePath: string) 
         if (vStream) {
           codecName = (vStream.codec_name || '').toLowerCase();
           pixFmt = (vStream.pix_fmt || '').toLowerCase();
+          videoWidth = Number(vStream.width) || 0;
+          videoHeight = Number(vStream.height) || 0;
         }
         const aStream = streams.find((s) => s.codec_type === 'audio');
         if (aStream) {
@@ -2481,12 +2530,17 @@ ipcMain.handle('orbita:prepareVideoForUpload', async (_event, filePath: string) 
       } catch {}
     }
 
-    const isDirectPlayable =
+    const isCompatibleCodec =
       (ext === '.mp4' || ext === '.webm') &&
       (!codecName || ['h264', 'avc1', 'vp8', 'vp9', 'av01', 'av1'].includes(codecName)) &&
       (pixFmt === 'yuv420p' || !pixFmt) &&
-      (!hasAudio || isAudioPlayable) &&
-      originalSize <= 50 * 1024 * 1024;
+      (!hasAudio || isAudioPlayable);
+
+    const isHd = qualityMode === 'hd';
+    const skipForSmallFile = isCompatibleCodec && originalSize <= 180 * 1024;
+    const isDirectPlayable =
+      skipForSmallFile ||
+      (isCompatibleCodec && originalSize <= 25 * 1024 * 1024 && (isHd || (originalSize <= 4 * 1024 * 1024 && videoWidth <= 1280 && videoHeight <= 720)));
 
     if (isDirectPlayable) {
       return { preparedPath: filePath, transcoded: false, mime: ext === '.webm' ? 'video/webm' : 'video/mp4' };
@@ -2515,42 +2569,52 @@ ipcMain.handle('orbita:prepareVideoForUpload', async (_event, filePath: string) 
       try { fs.unlinkSync(outPath); } catch {}
     }
 
-    const targetBits = 7.8 * 8 * 1024 * 1024;
-    const targetVideoKbps = Math.max(250, Math.min(2200, Math.floor((targetBits / durationSec - 96000) / 1000)));
+    const maxTargetMb = isHd ? 24.0 : 12.0;
+    const maxW = isHd ? 1920 : 1280;
+    const maxH = isHd ? 1080 : 720;
+    const maxKbps = isHd ? 4500 : 1800;
+    const audioKbps = isHd ? 128 : 96;
+    const targetBits = maxTargetMb * 8 * 1024 * 1024;
+    const targetVideoKbps = Math.max(350, Math.min(maxKbps, Math.floor((targetBits / Math.max(1, durationSec) - audioKbps * 1000) / 1000)));
 
     const conv = await runProcessCapture('ffmpeg', [
       '-i', filePath,
       '-c:v', 'libx264',
-      '-preset', 'ultrafast',
+      '-preset', isHd ? 'fast' : 'veryfast',
+      '-crf', isHd ? '21' : '24',
       '-threads', '0',
-      '-b:v', `${targetVideoKbps}k`,
-      '-maxrate', `${Math.round(targetVideoKbps * 1.25)}k`,
+      '-maxrate', `${Math.round(targetVideoKbps * 1.2)}k`,
       '-bufsize', `${Math.round(targetVideoKbps * 2)}k`,
-      '-vf', 'scale=min(1280\\,iw):min(720\\,ih):force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2',
+      '-vf', `scale=min(${maxW}\\,iw):min(${maxH}\\,ih):force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2`,
       '-pix_fmt', 'yuv420p',
       '-c:a', 'aac',
-      '-b:a', '96k',
+      '-b:a', `${audioKbps}k`,
       '-ar', '44100',
       '-movflags', '+faststart',
       '-y',
       outPath,
-    ], 60000);
+    ], 90000);
 
     if (conv.code === 0 && fs.existsSync(outPath)) {
       const outSize = fs.statSync(outPath).size;
-      if (outSize <= 9.3 * 1024 * 1024 && outSize > 0) {
+      if (outSize > 0 && outSize <= 24.5 * 1024 * 1024) {
+        if (isCompatibleCodec && outSize >= originalSize && originalSize <= 25 * 1024 * 1024) {
+          try { fs.unlinkSync(outPath); } catch {}
+          return { preparedPath: filePath, transcoded: false, mime: ext === '.webm' ? 'video/webm' : 'video/mp4' };
+        }
         return { preparedPath: outPath, transcoded: true, mime: 'video/mp4' };
       }
       const outPathSmall = path.join(tempDir, `orbita_upload_small_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.mp4`);
+      const fallbackVideoKbps = Math.max(250, Math.min(2200, Math.floor((23.5 * 8 * 1024 * 1024 / Math.max(1, durationSec) - 64000) / 1000)));
       const conv2 = await runProcessCapture('ffmpeg', [
         '-i', outPath,
         '-c:v', 'libx264',
-        '-preset', 'ultrafast',
+        '-preset', 'veryfast',
         '-threads', '0',
-        '-b:v', '550k',
-        '-maxrate', '700k',
-        '-bufsize', '1000k',
-        '-vf', 'scale=min(854\\,iw):min(480\\,ih):force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2',
+        '-b:v', `${fallbackVideoKbps}k`,
+        '-maxrate', `${Math.round(fallbackVideoKbps * 1.2)}k`,
+        '-bufsize', `${Math.round(fallbackVideoKbps * 2)}k`,
+        '-vf', 'scale=min(1280\\,iw):min(720\\,ih):force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2',
         '-pix_fmt', 'yuv420p',
         '-c:a', 'aac',
         '-b:a', '64k',
@@ -2558,7 +2622,7 @@ ipcMain.handle('orbita:prepareVideoForUpload', async (_event, filePath: string) 
         '-movflags', '+faststart',
         '-y',
         outPathSmall,
-      ], 60000);
+      ], 90000);
       try { fs.unlinkSync(outPath); } catch {}
       if (conv2.code === 0 && fs.existsSync(outPathSmall) && fs.statSync(outPathSmall).size > 0) {
         return { preparedPath: outPathSmall, transcoded: true, mime: 'video/mp4' };
@@ -2702,7 +2766,7 @@ ipcMain.handle('orbita:convertAnimatedAvatar', async (_event, params: {
     }
 
     const outBuf = fs.readFileSync(tempOut);
-    if (outBuf.length > 2.9 * 1024 * 1024) {
+    if (outBuf.length > 4.8 * 1024 * 1024) {
       const tempOutSmall = path.join(tempDir, `orbita_anim_avatar_small_${stamp}.mp4`);
       const conv2 = await runProcessCapture('ffmpeg', [
         '-y',

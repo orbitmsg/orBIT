@@ -97,11 +97,12 @@ interface FileAttachmentModalProps {
   onAddFiles: () => void;
   onRemoveFile?: (index: number) => void;
   onUpdateFile?: (index: number, updated: AttachedFile) => void;
-  onSend: (caption: string, group: boolean, asFile: boolean) => void;
+  onSend: (caption: string, group: boolean, asFile: boolean, qualityMode?: 'sd' | 'hd') => void;
   isSending: boolean;
 }
 
 const SEND_AS_FILE_STORAGE_KEY = 'orbita_send_as_file_pref';
+const MEDIA_QUALITY_STORAGE_KEY = 'orbita_media_quality_pref';
 
 export const FileAttachmentModal = ({
   files,
@@ -121,6 +122,13 @@ export const FileAttachmentModal = ({
       return localStorage.getItem(SEND_AS_FILE_STORAGE_KEY) === 'true';
     } catch {
       return false;
+    }
+  });
+  const [qualityMode, setQualityMode] = useState<'sd' | 'hd'>(() => {
+    try {
+      return localStorage.getItem(MEDIA_QUALITY_STORAGE_KEY) === 'hd' ? 'hd' : 'sd';
+    } catch {
+      return 'sd';
     }
   });
   const [initialAsFile, setInitialAsFile] = useState(false);
@@ -222,7 +230,10 @@ export const FileAttachmentModal = ({
         localStorage.setItem(SEND_AS_FILE_STORAGE_KEY, String(asFile));
       } catch {}
     }
-    onSend(caption, group, asFile);
+    try {
+      localStorage.setItem(MEDIA_QUALITY_STORAGE_KEY, qualityMode);
+    } catch {}
+    onSend(caption, group, asFile, qualityMode);
     setCaption('');
   };
 
@@ -378,27 +389,76 @@ export const FileAttachmentModal = ({
               >
                 {title}
               </h3>
-              <button
-                type="button"
-                aria-label={t('common.menu', 'Меню')}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setHeaderMenuOpen((v) => !v);
-                }}
-                style={{
-                  background: headerMenuOpen ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
-                  border: 'none',
-                  color: 'var(--text-dim, #9ca3af)',
-                  padding: '5px',
-                  borderRadius: '50%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                }}
-              >
-                <MoreVertical size={18} />
-              </button>
+              <div className="flex items-center gap-1.5 flex-shrink-0">
+                {allPhotosOrVideos && !asFile && (
+                  <div
+                    role="group"
+                    aria-label={qualityMode === 'hd' ? t('chatWindow.quality_hd_aria', 'Высокое качество (HD)') : t('chatWindow.quality_sd_aria', 'Стандартное качество (SD)')}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      borderRadius: '8px',
+                      backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                      padding: '2px',
+                      gap: '2px',
+                    }}
+                  >
+                    {(['sd', 'hd'] as const).map((mode) => {
+                      const active = qualityMode === mode;
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          aria-label={mode === 'hd' ? t('chatWindow.quality_hd_aria', 'Высокое качество (HD)') : t('chatWindow.quality_sd_aria', 'Стандартное качество (SD)')}
+                          aria-pressed={active}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setQualityMode(mode);
+                            try {
+                              localStorage.setItem(MEDIA_QUALITY_STORAGE_KEY, mode);
+                            } catch {}
+                          }}
+                          style={{
+                            border: 'none',
+                            borderRadius: '6px',
+                            padding: '2px 7px',
+                            fontSize: '11.5px',
+                            fontWeight: 700,
+                            letterSpacing: '0.02em',
+                            cursor: 'pointer',
+                            backgroundColor: active ? 'var(--accent-color, #9b7dd4)' : 'transparent',
+                            color: active ? '#ffffff' : 'var(--text-dim, #9ca3af)',
+                            transition: 'all 0.14s ease',
+                          }}
+                        >
+                          {mode === 'hd' ? t('chatWindow.quality_hd', 'HD') : t('chatWindow.quality_sd', 'SD')}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  aria-label={t('common.menu', 'Меню')}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setHeaderMenuOpen((v) => !v);
+                  }}
+                  style={{
+                    background: headerMenuOpen ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
+                    border: 'none',
+                    color: 'var(--text-dim, #9ca3af)',
+                    padding: '5px',
+                    borderRadius: '50%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <MoreVertical size={18} />
+                </button>
+              </div>
 
               {headerMenuOpen && (
                 <div

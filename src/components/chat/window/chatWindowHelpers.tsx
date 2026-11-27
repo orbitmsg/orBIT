@@ -5,7 +5,7 @@ import { resolveStickerUrl } from '../../../lib/stickers-and-gifs';
 import { getOrbitaMediaUrl } from '../../../lib/media-utils';
 import type { MediaViewerItem } from '../TelegramMediaViewer';
 
-export const MAX_FILE_MB = 10;
+export const MAX_FILE_MB = 25;
 
 export const getOptimalMessageBatchSize = (): number => {
   if (typeof window === 'undefined') return 35;

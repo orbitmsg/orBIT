@@ -21,7 +21,7 @@ import { supabaseService } from '../../services/supabaseService';
 import { formatBirthday } from '../../utils/birthday';
 import { formatLastSeen } from '../../utils/messageUtils';
 import { useConnectionStore } from '../../store/useConnectionStore';
-import { isStaticImageDataUrl, isStaticImageFile, MAX_AVATAR_BANNER_SIZE, MAX_PROFILE_MUSIC_SIZE, SUPPORTED_AUDIO_EXTENSIONS, isAnimatedMedia, getMediaInfoFromDataUrl, SUPPORTED_MEDIA_EXTENSIONS, isVideoAvatarUrl } from '../../utils/staticImageValidation';
+import { isStaticImageDataUrl, isStaticImageFile, MAX_AVATAR_BANNER_SIZE, MAX_PROFILE_MUSIC_SIZE, SUPPORTED_AUDIO_EXTENSIONS, isAnimatedMedia, SUPPORTED_MEDIA_EXTENSIONS, isVideoAvatarUrl, compressAvatarDataUrl, buildMediaPublicId } from '../../utils/staticImageValidation';
 import { broadcastProfileUpdate } from '../settings/broadcastProfileUpdate';
 import { ProfileMusicBar } from '../profile/ProfileMusicBar';
 import { maskPersonName } from '../../utils/screenshotMask';
@@ -258,22 +258,22 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
 
   const handleAvatarSave = async (dataUrl: string) => {
     try {
-      setAvatarUrl(dataUrl);
-      let finalUrl = dataUrl;
-      const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
-      const { ext, mime } = getMediaInfoFromDataUrl(dataUrl);
+      const prepared = await compressAvatarDataUrl(dataUrl);
+      setAvatarUrl(prepared.dataUrl);
+      let finalUrl = prepared.dataUrl;
+      const { base64, ext, mime } = prepared;
       try {
         const binaryStr = atob(base64);
         const bytes = new Uint8Array(binaryStr.length);
         for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
         const avatarBlob = new Blob([bytes], { type: mime });
-        mediaManager.setDirectDecryptedMedia(dataUrl, '', avatarBlob, mime);
-      } catch { }
+        mediaManager.setDirectDecryptedMedia(prepared.dataUrl, '', avatarBlob, mime);
+      } catch {}
 
       if (typeof window !== 'undefined' && window.orbita?.writeTempFile && window.orbita?.uploadToCloudinary) {
         const tempPath = await window.orbita.writeTempFile(base64, ext);
         if (tempPath) {
-          const publicId = `avatar_${Date.now()}`;
+          const publicId = buildMediaPublicId('avatar', myCode || userId);
           const result = await window.orbita.uploadToCloudinary(tempPath, publicId);
           if (result.success && result.secure_url) {
             finalUrl = result.secure_url;
@@ -283,7 +283,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
               for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
               const avatarBlob = new Blob([bytes], { type: mime });
               mediaManager.setDirectDecryptedMedia(finalUrl, '', avatarBlob, mime);
-            } catch { }
+            } catch {}
             setAvatarUrl(finalUrl);
           }
           await window.orbita.deleteTempFile(tempPath);
@@ -308,9 +308,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
         if (!filePath) return;
 
         const sizeBytes = await window.orbita.getFileSize(filePath);
-        const isAnimFile = /\.(gif|mp4|webm|mov|m4v)$/i.test(filePath);
-        const maxAllowedBytes = isAnimFile ? 25 * 1024 * 1024 : MAX_AVATAR_BANNER_SIZE;
-        if (sizeBytes > maxAllowedBytes) {
+        if (sizeBytes > MAX_AVATAR_BANNER_SIZE) {
           alert(t('settings.file_too_large_3mb'));
           return;
         }
@@ -966,12 +964,12 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                                 if (!filePath) return;
                                 const sizeBytes = await window.orbita.getFileSize(filePath);
                                 if (sizeBytes > MAX_PROFILE_MUSIC_SIZE) {
-                                  alert(t('profile.music_too_large_10mb', 'Размер трека не должен превышать 10 МБ'));
+                                  alert(t('profile.music_too_large_10mb', 'Размер трека не должен превышать 25 МБ'));
                                   return;
                                 }
                                 setIsMusicUploading(true);
                                 const meta = await window.orbita.getAudioMetadata(filePath);
-                                const publicId = `profile_music_${Date.now()}`;
+                                const publicId = buildMediaPublicId('music', myCode || userId);
                                 const uploadRes = await window.orbita.uploadToCloudinary(filePath, publicId);
                                 if (uploadRes?.success && uploadRes.secure_url) {
                                   const nextMusic = {

@@ -283,6 +283,7 @@ class BrowserOrbitaAdapter {
       storageSyncFts: async () => 0,
       rustSearchBm25InMemory: async () => [],
       compressImageNative: async () => null,
+      compressAvatarNative: async () => null,
       generateBlurPreview: async () => null,
       encryptFileStream: async () => false,
       decryptFileStream: async () => false,
@@ -531,7 +532,14 @@ class BrowserOrbitaAdapter {
       const formData = new FormData();
       formData.append('file', fileBlob, publicId);
       if (isImageKit) {
-        formData.append('fileName', publicId);
+        const cleanId = String(publicId || '').replace(/^\/+/, '').trim() || `media_${Date.now()}`;
+        const parts = cleanId.split('/').filter(Boolean);
+        const rawName = parts.length > 1 ? parts.pop()! : cleanId.replace(/^avatar_/, 'av_').replace(/^profile_music_/, 'track_').replace(/^orbita_/, 'media_');
+        const folder = parts.length > 0 ? `/${parts.join('/')}` : (cleanId.startsWith('avatar_') ? '/avatars' : cleanId.startsWith('profile_music_') ? '/music' : '/vault');
+        const fileName = /\.[a-z0-9]{2,6}$/i.test(rawName) ? rawName : `${rawName}.bin`;
+        formData.append('fileName', fileName);
+        formData.append('folder', folder);
+        formData.append('useUniqueFileName', 'false');
         formData.append('token', String(signed.token));
         formData.append('expire', String(signed.expire));
         formData.append('signature', String(signed.signature));

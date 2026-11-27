@@ -11,7 +11,7 @@ interface DiscordFileLimitModalProps {
 export const DiscordFileLimitModal: React.FC<DiscordFileLimitModalProps> = ({
   isOpen,
   onClose,
-  maxMb = 10,
+  maxMb = 25,
 }) => {
   if (!isOpen) return null;
 

@@ -85,6 +85,7 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
   const { t } = useTranslation();
   const [isVolumeHovered, setIsVolumeHovered] = useState(false);
   const [isSpeedMenuOpen, setIsSpeedMenuOpen] = useState(false);
+  const [isSettingsHovered, setIsSettingsHovered] = useState(false);
   const [hoverSeek, setHoverSeek] = useState<{ ratio: number; time: number } | null>(null);
   const volumeTrackRef = useRef<HTMLDivElement>(null);
   const speedSliderTrackRef = useRef<HTMLDivElement>(null);
@@ -202,9 +203,11 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
         width: 'min(480px, calc(100% - 32px))',
         height: '72px',
         padding: '0',
-        backgroundColor: 'rgba(17, 17, 17, 0.80)',
-        borderRadius: '9px',
-        border: 'none',
+        backgroundColor: 'rgba(33, 33, 33, 0.68)',
+        backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+        WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+        borderRadius: '12px',
+        border: '1px solid rgba(255, 255, 255, 0.08)',
         outline: 'none',
         boxShadow: 'none',
         color: '#ffffff',
@@ -387,12 +390,14 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
         <button
           type="button"
           onClick={() => setIsSpeedMenuOpen((prev) => !prev)}
+          onMouseEnter={() => setIsSettingsHovered(true)}
+          onMouseLeave={() => setIsSettingsHovered(false)}
           aria-label={t('mediaViewer.playbackSpeed', 'Скорость воспроизведения')}
           style={{
             background: isSpeedMenuOpen ? 'rgba(255, 255, 255, 0.16)' : 'none',
             border: 'none',
             outline: 'none',
-            color: playbackRate !== 1 ? '#6ab2f2' : '#ffffff',
+            color: playbackRate !== 1 ? 'var(--accent-color, #9b7dd4)' : '#ffffff',
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
@@ -406,7 +411,13 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
           }}
           className="hover:bg-white/10 hover:opacity-100"
         >
-          <Settings size={17} />
+          <Settings
+            size={17}
+            style={{
+              transform: isSettingsHovered || isSpeedMenuOpen ? 'rotate(90deg)' : 'rotate(0deg)',
+              transition: 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+          />
         </button>
 
         {isSpeedMenuOpen && (
@@ -417,13 +428,13 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
               right: 0,
               width: '220px',
               padding: '4px 0 6px 0',
-              backgroundColor: 'rgba(28, 30, 34, 0.96)',
-              backdropFilter: 'blur(24px)',
-              WebkitBackdropFilter: 'blur(24px)',
-              borderRadius: '10px',
-              border: 'none',
+              backgroundColor: 'rgba(33, 33, 33, 0.72)',
+              backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+              WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+              borderRadius: '14px',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
               outline: 'none',
-              boxShadow: '0 8px 28px rgba(0, 0, 0, 0.55)',
+              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.42)',
               zIndex: 1000,
               display: 'flex',
               flexDirection: 'column',
@@ -483,7 +494,7 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
                       left: 0,
                       height: '100%',
                       width: `${speedPercent}%`,
-                      backgroundColor: '#5ea5e6',
+                      backgroundColor: 'var(--accent-color, #9b7dd4)',
                       borderRadius: '999px',
                     }}
                   />
@@ -493,9 +504,9 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
 
             <div
               style={{
-                height: '5px',
-                backgroundColor: 'rgba(0, 0, 0, 0.28)',
-                marginBottom: '4px',
+                height: '1px',
+                backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                margin: '2px 0 4px 0',
               }}
             />
 
@@ -537,7 +548,7 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
                           minWidth: '30px',
                           fontSize: '11.5px',
                           fontWeight: 600,
-                          color: isSelected ? '#5ea5e6' : 'rgba(255, 255, 255, 0.60)',
+                          color: isSelected ? 'var(--accent-color, #9b7dd4)' : 'rgba(255, 255, 255, 0.60)',
                           fontVariantNumeric: 'tabular-nums',
                         }}
                       >
@@ -545,7 +556,7 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
                       </span>
                       <span>{preset.label}</span>
                     </div>
-                    {isSelected && <Check size={16} color="#5ea5e6" strokeWidth={2.4} />}
+                    {isSelected && <Check size={16} color="var(--accent-color, #9b7dd4)" strokeWidth={2.4} />}
                   </button>
                 );
               })}
@@ -608,8 +619,11 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
                 left: `${hoverSeek.ratio * 100}%`,
                 transform: 'translateX(-50%)',
                 padding: '2px 7px',
-                borderRadius: '4px',
-                backgroundColor: 'rgba(17, 17, 17, 0.90)',
+                borderRadius: '6px',
+                backgroundColor: 'rgba(33, 33, 33, 0.72)',
+                backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+                WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
                 color: '#ffffff',
                 fontSize: '11px',
                 fontWeight: 600,

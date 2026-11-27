@@ -1424,7 +1424,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
                     style={{
                       background: 'none',
                       border: 'none',
-                      color: '#6ab2f2',
+                      color: 'var(--accent-color, #9b7dd4)',
                       fontSize: '13px',
                       fontWeight: 600,
                       cursor: 'pointer',
@@ -1477,7 +1477,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
                           borderRadius: '14px',
                           border: 'none',
                           backgroundColor: selectedTextItem.styleMode === st.id ? 'rgba(255,255,255,0.16)' : 'transparent',
-                          color: selectedTextItem.styleMode === st.id ? '#6ab2f2' : '#ffffff',
+                          color: selectedTextItem.styleMode === st.id ? 'var(--accent-color, #9b7dd4)' : '#ffffff',
                           fontSize: '12.5px',
                           fontWeight: 600,
                           cursor: 'pointer',
@@ -1607,7 +1607,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
                             borderRadius: '50%',
                             border: 'none',
                             background: 'transparent',
-                            color: active ? '#6ab2f2' : 'rgba(255,255,255,0.78)',
+                            color: active ? 'var(--accent-color, #9b7dd4)' : 'rgba(255,255,255,0.78)',
                             cursor: 'pointer',
                             display: 'flex',
                             alignItems: 'center',
@@ -1746,7 +1746,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
                   borderRadius: '50%',
                   border: 'none',
                   background: 'transparent',
-                  color: tool !== 'text' && !isShapeActive ? '#6ab2f2' : 'rgba(255,255,255,0.8)',
+                  color: tool !== 'text' && !isShapeActive ? 'var(--accent-color, #9b7dd4)' : 'rgba(255,255,255,0.8)',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
@@ -1770,7 +1770,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
                   borderRadius: '50%',
                   border: 'none',
                   background: 'transparent',
-                  color: tool === 'text' ? '#6ab2f2' : 'rgba(255,255,255,0.8)',
+                  color: tool === 'text' ? 'var(--accent-color, #9b7dd4)' : 'rgba(255,255,255,0.8)',
                   fontSize: '20px',
                   fontWeight: 600,
                   lineHeight: 1,
@@ -1795,7 +1795,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
                     borderRadius: '50%',
                     border: 'none',
                     background: 'transparent',
-                    color: isShapeActive || shapesMenuOpen ? '#6ab2f2' : 'rgba(255,255,255,0.8)',
+                    color: isShapeActive || shapesMenuOpen ? 'var(--accent-color, #9b7dd4)' : 'rgba(255,255,255,0.8)',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
@@ -1844,7 +1844,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
                           background: 'transparent',
                           border: 'none',
                           borderRadius: '6px',
-                          color: tool === shape.id ? '#6ab2f2' : '#ffffff',
+                          color: tool === shape.id ? 'var(--accent-color, #9b7dd4)' : '#ffffff',
                           fontSize: '13px',
                           fontWeight: 500,
                           cursor: 'pointer',
@@ -1870,7 +1870,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
                   borderRadius: '20px',
                   border: 'none',
                   backgroundColor: 'transparent',
-                  color: '#6ab2f2',
+                  color: 'var(--accent-color, #9b7dd4)',
                   fontSize: '14px',
                   fontWeight: 600,
                   cursor: isSaving ? 'wait' : 'pointer',
@@ -1880,7 +1880,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
                 }}
                 className="hover:bg-black/30 transition-colors"
               >
-                {isSaving ? <MD3CircularSpinner size="small" color="#6ab2f2" /> : t('photoEditor.done', 'Готово')}
+                {isSaving ? <MD3CircularSpinner size="small" color="var(--accent-color, #9b7dd4)" /> : t('photoEditor.done', 'Готово')}
               </button>
             </div>
           </>
@@ -1931,7 +1931,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
                 borderRadius: '50%',
                 border: 'none',
                 background: 'transparent',
-                color: flipH ? '#6ab2f2' : 'rgba(255,255,255,0.85)',
+                color: flipH ? 'var(--accent-color, #9b7dd4)' : 'rgba(255,255,255,0.85)',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
@@ -1998,7 +1998,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
                   borderRadius: '50%',
                   border: 'none',
                   background: 'transparent',
-                  color: cropRatio !== 'free' || ratioMenuOpen ? '#6ab2f2' : 'rgba(255,255,255,0.85)',
+                  color: cropRatio !== 'free' || ratioMenuOpen ? 'var(--accent-color, #9b7dd4)' : 'rgba(255,255,255,0.85)',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
@@ -2046,7 +2046,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
                         background: 'transparent',
                         border: 'none',
                         borderRadius: '6px',
-                        color: cropRatio === opt.id ? '#6ab2f2' : '#ffffff',
+                        color: cropRatio === opt.id ? 'var(--accent-color, #9b7dd4)' : '#ffffff',
                         fontSize: '13px',
                         fontWeight: 500,
                         cursor: 'pointer',
@@ -2055,7 +2055,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
                       className="hover:bg-white/10"
                     >
                       <span>{opt.label}</span>
-                      {cropRatio === opt.id && <Check size={14} color="#6ab2f2" />}
+                      {cropRatio === opt.id && <Check size={14} color="var(--accent-color, #9b7dd4)" />}
                     </button>
                   ))}
                 </div>
@@ -2072,7 +2072,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
                 borderRadius: '20px',
                 border: 'none',
                 backgroundColor: 'transparent',
-                color: '#6ab2f2',
+                color: 'var(--accent-color, #9b7dd4)',
                 fontSize: '14px',
                 fontWeight: 600,
                 cursor: isSaving ? 'wait' : 'pointer',
@@ -2082,7 +2082,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
               }}
               className="hover:bg-black/30 transition-colors"
             >
-              {isSaving ? <MD3CircularSpinner size="small" color="#6ab2f2" /> : t('photoEditor.done', 'Готово')}
+              {isSaving ? <MD3CircularSpinner size="small" color="var(--accent-color, #9b7dd4)" /> : t('photoEditor.done', 'Готово')}
             </button>
           </div>
         )}

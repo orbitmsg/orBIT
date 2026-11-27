@@ -174,9 +174,13 @@ export const chatStorePersistConfig: PersistOptions<ChatState, any> = {
       state.pinnedChatIds = [];
     }
     if (state && Array.isArray(state.chats)) {
-      const privateChats = state.chats.filter((c) => c.type === 'private' && c.id !== 'notes');
-      const groupChats = state.chats.filter((c) => c.type === 'group');
-      const otherChats = state.chats
+      const deletedSet = new Set<string>(Array.isArray(state.deletedChatIds) ? state.deletedChatIds : []);
+      const activeChatsList = deletedSet.size > 0
+        ? state.chats.filter((c) => c && c.id && !deletedSet.has(c.id))
+        : state.chats;
+      const privateChats = activeChatsList.filter((c) => c.type === 'private' && c.id !== 'notes');
+      const groupChats = activeChatsList.filter((c) => c.type === 'group');
+      const otherChats = activeChatsList
         .filter((c) => c.type !== 'private' && c.type !== 'group' || c.id === 'notes')
         .filter((c) => !(c.type === 'channel' && !c.isOwner && c.isSubscribed === false))
         .map((c) => ({
@@ -185,6 +189,17 @@ export const chatStorePersistConfig: PersistOptions<ChatState, any> = {
         }));
 
       const messagesMap = state.messagesByChatId || {};
+      for (const delId of deletedSet) {
+        delete messagesMap[delId];
+        for (const key of Object.keys(messagesMap)) {
+          if (key.startsWith(`${delId}:`)) {
+            delete messagesMap[key];
+          }
+        }
+      }
+      if (deletedSet.size > 0 && Array.isArray(state.pinnedChatIds)) {
+        state.pinnedChatIds = state.pinnedChatIds.filter((id) => !deletedSet.has(id));
+      }
 
       const getChatScore = (chat: any): number => {
         let score = 0;

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { useAuthStore } from '../store/useAuthStore';
 import { useChatStore } from '../store/useChatStore';
+import { registerAccountChatMirror } from '../store/chat/storage';
 import { ablyService } from './ablyService';
 import { isUserPublicId } from '../lib/codes';
 import { supabaseService } from './supabaseService';
@@ -213,9 +214,13 @@ export const useAccountStore = create<AccountStoreState>((set, get) => ({
           const chat = useChatStore.getState();
           if (parsedChat1.myCode && !chat.myCode) chat.setMyCode(parsedChat1.myCode);
           const liveChats = useChatStore.getState().chats || [];
+          const liveDeleted = new Set<string>(useChatStore.getState().deletedChatIds || []);
           const liveRealCount = liveChats.filter((c: any) => c && c.id && c.id !== 'notes' && c.id !== 'system_support').length;
-          const parsedRealChats = (parsedChat1.chats || []).filter((c: any) => c && c.id && c.id !== 'notes' && c.id !== 'system_support');
-          if (liveRealCount === 0 && parsedRealChats.length > 0) {
+          const parsedRealChats = (parsedChat1.chats || []).filter(
+            (c: any) => c && c.id && c.id !== 'notes' && c.id !== 'system_support' && !liveDeleted.has(c.id)
+          );
+          const hasLiveAccountState = Boolean(chat.myCode && chat.myCode.trim().length > 0) || liveDeleted.size > 0;
+          if (!hasLiveAccountState && liveRealCount === 0 && parsedRealChats.length > 0) {
             chat.importChatState(parsedChat1);
           }
         }
@@ -318,6 +323,12 @@ export const useAccountStore = create<AccountStoreState>((set, get) => ({
         activeAccountId: currentActiveId,
         accounts: registry.accounts,
         isSwitching: false,
+      });
+      registerAccountChatMirror(() => {
+        const st = get();
+        if (st.isSwitching || st.isAddingSecondAccount || isRestoringSecondAccount) return;
+        const freshChat = useChatStore.getState();
+        storageSet(`${CHAT_STORAGE_PREFIX}${st.activeAccountId}`, JSON.stringify(freshChat.exportChatState())).catch(() => {});
       });
       syncActiveAccountScope(currentActiveId);
       isInitialized = true;

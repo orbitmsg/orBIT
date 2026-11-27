@@ -277,17 +277,34 @@ class AccountSyncService {
       );
     }
 
-    const restoredChats: Chat[] = Array.isArray(payload.chatStore.chats)
-      ? payload.chatStore.chats.map((c: any) => ({
-          ...c,
-          online: false,
-          lastMsg: '',
-          unreadCount: 0,
-        }))
+    const mergedDeletedSet = new Set<string>([
+      ...(Array.isArray(payload.chatStore.deletedChatIds) ? payload.chatStore.deletedChatIds : []),
+      ...(isSameUser && Array.isArray(chatState.deletedChatIds) ? chatState.deletedChatIds : []),
+    ]);
+
+    const rawCloudChats: Chat[] = Array.isArray(payload.chatStore.chats)
+      ? payload.chatStore.chats
+          .filter((c: any) => c && c.id && !mergedDeletedSet.has(c.id))
+          .map((c: any) => ({
+            ...c,
+            online: false,
+            lastMsg: '',
+            unreadCount: 0,
+          }))
       : [];
+
+    let restoredChats: Chat[] = rawCloudChats;
+    if (preferLocal) {
+      const localActiveChats = (chatState.chats || []).filter((c) => c && c.id && !mergedDeletedSet.has(c.id));
+      const mergedMap = new Map<string, Chat>();
+      for (const c of rawCloudChats) mergedMap.set(c.id, c);
+      for (const c of localActiveChats) mergedMap.set(c.id, c);
+      restoredChats = Array.from(mergedMap.values());
+    }
 
     useChatStore.setState({
       ...(payload.chatStore as any),
+      deletedChatIds: Array.from(mergedDeletedSet),
       usersById: mergedUsersById,
       chats: restoredChats,
       messagesByChatId: chatState.messagesByChatId || {},

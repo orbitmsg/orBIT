@@ -22,7 +22,7 @@ import {
   clampTextScale,
   ChatState,
 } from './chat/types';
-import { flushStorageSet, setHydratedChecker, pickBestRatchetState } from './chat/storage';
+import { flushStorageSet, setHydratedChecker, pickBestRatchetState, notifyAccountChatChanged } from './chat/storage';
 import { chatStorePersistConfig } from './chat/persistConfig';
 
 export type {
@@ -974,7 +974,12 @@ export const useChatStore = create<ChatState>()(
           });
           if (typeof window !== 'undefined' && (window as any).orbita?.storageDeleteMessage) {
             (window as any).orbita.storageDeleteMessage(messageId).catch(() => {});
+            if (baseId && baseId !== messageId) {
+              (window as any).orbita.storageDeleteMessage(baseId).catch(() => {});
+            }
           }
+          flushStorageSet();
+          notifyAccountChatChanged();
         };
 
         if (state.messageDeleteAnimation !== false && typeof document !== 'undefined' && state.activeChatId === chatId) {
@@ -1025,14 +1030,17 @@ export const useChatStore = create<ChatState>()(
           });
           if (typeof window !== 'undefined') {
             const orb = (window as any).orbita;
+            const idsForStorage = Array.from(idSet);
             if (orb?.storageDeleteMessagesByIds) {
-              orb.storageDeleteMessagesByIds(cleanIds).catch(() => {});
+              orb.storageDeleteMessagesByIds(idsForStorage).catch(() => {});
             } else if (orb?.storageDeleteMessage) {
-              cleanIds.forEach(id => {
+              idsForStorage.forEach(id => {
                 orb.storageDeleteMessage(id).catch(() => {});
               });
             }
           }
+          flushStorageSet();
+          notifyAccountChatChanged();
         };
 
         if (cleanIds.length <= 12 && state.messageDeleteAnimation !== false && typeof document !== 'undefined' && state.activeChatId === chatId) {
@@ -1551,13 +1559,16 @@ export const useChatStore = create<ChatState>()(
               const updated = { ...state.messagesByChatId };
               const updatedChats = [...state.chats];
               let chatsChanged = false;
+              const deletedSet = new Set<string>(state.deletedChatIds || []);
               for (const [rawChatId, msgs] of Object.entries(recent)) {
                 if (Array.isArray(msgs) && msgs.length > 0) {
+                  if (deletedSet.has(rawChatId)) continue;
                   const targetChat = state.chats.find(c =>
                     c.id === rawChatId ||
                     (c.type === 'private' && (c.peerCode === rawChatId || c.originalPeerCode === rawChatId))
                   );
                   const chatId = targetChat ? targetChat.id : rawChatId;
+                  if (deletedSet.has(chatId)) continue;
                   if (chatId !== rawChatId && typeof window !== 'undefined' && (window as any).orbita?.storageMigrateChat) {
                     (window as any).orbita.storageMigrateChat(rawChatId, chatId).catch(() => {});
                   }
@@ -2193,7 +2204,16 @@ export const useChatStore = create<ChatState>()(
 
         if (typeof window !== 'undefined' && (window as any).orbita?.storageDeleteMessages) {
           (window as any).orbita.storageDeleteMessages(actualChatId).catch(() => {});
+          if (targetChat.peerCode && targetChat.peerCode !== actualChatId) {
+            const hasAnotherChatWithPeer = get().chats.some(
+              (c) => c.id !== actualChatId && (c.peerCode === targetChat.peerCode || c.originalPeerCode === targetChat.peerCode)
+            );
+            if (!hasAnotherChatWithPeer) {
+              (window as any).orbita.storageDeleteMessages(targetChat.peerCode).catch(() => {});
+            }
+          }
         }
+        sqliteStorage.remove(`orbita_reactions_${actualChatId}`).catch(() => {});
 
         if (actualChatId.startsWith('lobby_')) {
           sqliteStorage.getJson<any[]>(`orbita_lobby_channels_${actualChatId}`, []).then((channels) => {
@@ -2213,6 +2233,7 @@ export const useChatStore = create<ChatState>()(
           }).catch(() => {});
         }
         flushStorageSet();
+        notifyAccountChatChanged();
       },
 
       restoreDeletedChat: (chatId) => {

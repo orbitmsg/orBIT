@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo, Suspense, lazy } from 'react';
 import { useChatStore, type Chat } from '../../store/useChatStore';
+import { flushStorageSet, notifyAccountChatChanged } from '../../store/chat/storage';
 import { useAuthStore, getInitialNumericId } from '../../store/useAuthStore';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getPusher, getGroupPusher } from '../../utils/pusher';
@@ -627,6 +628,8 @@ export const MainLayout = () => {
       unreadCount: 0,
       lastReadTimestamp: Date.now()
     });
+    flushStorageSet();
+    notifyAccountChatChanged();
     setChatContextMenu(prev => ({ ...prev, visible: false }));
   };
 
@@ -719,6 +722,11 @@ export const MainLayout = () => {
         unsub();
         ablyMessageUnsubscribes.current.delete(chatId);
       }
+    }
+    if (deliveryUnsubscribes.current.has(chatId)) {
+      const unsub = deliveryUnsubscribes.current.get(chatId)!;
+      try { unsub(); } catch {}
+      deliveryUnsubscribes.current.delete(chatId);
     }
     useChatStore.getState().deleteChat(chatId);
     if (useChatStore.getState().activeChatId === chatId) {

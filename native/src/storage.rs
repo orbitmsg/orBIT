@@ -625,12 +625,15 @@ pub fn rust_storage_delete_messages(db_path: String, chat_id: String) -> Result<
     let is_account_1 = chat_id.starts_with("account_1:::");
 
     if is_account_2 {
+        let _ = conn.execute("DELETE FROM messages_fts WHERE chat_id = ?1", params![chat_id]);
         conn.execute("DELETE FROM messages WHERE chat_id = ?1", params![chat_id])
     } else if is_account_1 {
         let raw_id = chat_id.replace("account_1:::", "");
+        let _ = conn.execute("DELETE FROM messages_fts WHERE chat_id IN (?1, ?2)", params![chat_id, raw_id]);
         conn.execute("DELETE FROM messages WHERE chat_id IN (?1, ?2)", params![chat_id, raw_id])
     } else {
         let scoped_id = format!("account_1:::{}", chat_id);
+        let _ = conn.execute("DELETE FROM messages_fts WHERE chat_id IN (?1, ?2)", params![chat_id, scoped_id]);
         conn.execute("DELETE FROM messages WHERE chat_id IN (?1, ?2)", params![chat_id, scoped_id])
     }.map_err(|e| Error::new(Status::GenericFailure, format!("Delete messages failed: {}", e)))?;
 
@@ -644,12 +647,15 @@ pub fn rust_storage_delete_message(db_path: String, id: String) -> Result<bool> 
     let is_account_1 = id.starts_with("account_1:::");
 
     if is_account_2 {
+        let _ = conn.execute("DELETE FROM messages_fts WHERE message_id = ?1", params![id]);
         conn.execute("DELETE FROM messages WHERE id = ?1", params![id])
     } else if is_account_1 {
         let raw_id = id.replace("account_1:::", "");
+        let _ = conn.execute("DELETE FROM messages_fts WHERE message_id IN (?1, ?2)", params![id, raw_id]);
         conn.execute("DELETE FROM messages WHERE id IN (?1, ?2)", params![id, raw_id])
     } else {
         let scoped_id = format!("account_1:::{}", id);
+        let _ = conn.execute("DELETE FROM messages_fts WHERE message_id IN (?1, ?2)", params![id, scoped_id]);
         conn.execute("DELETE FROM messages WHERE id IN (?1, ?2)", params![id, scoped_id])
     }.map_err(|e| Error::new(Status::GenericFailure, format!("Delete message failed: {}", e)))?;
 

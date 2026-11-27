@@ -1206,17 +1206,12 @@ class SupabaseService {
     if (!primary) return;
     const url = `${primary.url}/relay/presence`;
     try {
-      if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
-        const blob = new Blob([payloadStr], { type: 'application/json' });
-        if (navigator.sendBeacon(url, blob)) return;
-      }
-    } catch {}
-    try {
       fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: payloadStr,
         keepalive: true,
+        credentials: 'omit',
       }).catch(() => {});
     } catch {}
   }

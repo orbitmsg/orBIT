@@ -846,12 +846,13 @@ export const usePrivateChatSubscriptions = ({
   }, [chats, deletedChatSessions]);
 
   useEffect(() => {
+    const deletedSet = new Set(useChatStore.getState().deletedChatIds || []);
     const allRelevantChats = [
       ...chats,
       ...Object.values(deletedChatSessions || {}),
     ];
     for (const chat of allRelevantChats) {
-      if (!chat?.id || chat.id === 'notes') continue;
+      if (!chat?.id || chat.id === 'notes' || deletedSet.has(chat.id)) continue;
       if (!activeSubscriptions.current.has(chat.id)) {
         if (chat.type === 'private' && chat.sharedSecret) {
           subscribeToChat(chat.id, chat.sharedSecret);

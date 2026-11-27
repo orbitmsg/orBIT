@@ -325,7 +325,9 @@ export const useMainLayoutSync = ({
             continue;
           }
 
-          if (useChatStore.getState().deletedChatIds?.includes(record.chat_id)) {
+          const deletedChatIds = useChatStore.getState().deletedChatIds || [];
+          const directFallbackId = (myCode && record.sender_id) ? getDirectChatId(myCode, record.sender_id) : null;
+          if (deletedChatIds.includes(record.chat_id) || (directFallbackId && deletedChatIds.includes(directFallbackId))) {
             processedMessageIds.current.add(record.id);
             deliveredIds.push(record.id);
             continue;

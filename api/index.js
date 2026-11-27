@@ -24,6 +24,19 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Requested-With, X-Admin-Token, x-user-id',
 };
 
+function applyCorsHeaders(req, res) {
+  const origin = req && req.headers ? req.headers.origin : null;
+  if (origin && typeof origin === 'string') {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Vary', 'Origin');
+  } else {
+    res.setHeader('Access-Control-Allow-Origin', CORS_HEADERS['Access-Control-Allow-Origin']);
+  }
+  res.setHeader('Access-Control-Allow-Methods', CORS_HEADERS['Access-Control-Allow-Methods']);
+  res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS['Access-Control-Allow-Headers']);
+}
+
 const PUSHER_CONFIGS = [
   {
     appId: ENV.PUSHER_APP_ID,
@@ -60,8 +73,10 @@ try {
 function sendJson(res, data, status = 200) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');
-  for (const [k, v] of Object.entries(CORS_HEADERS)) {
-    res.setHeader(k, v);
+  if (!res.getHeader('Access-Control-Allow-Origin')) {
+    for (const [k, v] of Object.entries(CORS_HEADERS)) {
+      res.setHeader(k, v);
+    }
   }
   res.end(JSON.stringify(data));
 }
@@ -430,9 +445,7 @@ async function getParsedBody(req) {
 }
 
 module.exports = async function handler(req, res) {
-  for (const [k, v] of Object.entries(CORS_HEADERS)) {
-    res.setHeader(k, v);
-  }
+  applyCorsHeaders(req, res);
 
   if (req.method === 'OPTIONS') {
     res.statusCode = 200;

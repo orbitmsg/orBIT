@@ -7,6 +7,17 @@ export const setHydratedChecker = (fn: () => boolean) => {
   checkHydrated = fn;
 };
 
+let accountChatMirror: (() => void) | null = null;
+export const registerAccountChatMirror = (fn: (() => void) | null) => {
+  accountChatMirror = fn;
+};
+
+export const notifyAccountChatChanged = () => {
+  try {
+    accountChatMirror?.();
+  } catch {}
+};
+
 const SYSTEM_CHAT_IDS = new Set(['notes', 'system_support', 'system_orbitos', 'system_notifications']);
 
 export const countRealChats = (jsonStrOrObj: any): number => {
@@ -84,8 +95,13 @@ export const ipcStorage: StateStorage = {
               .filter((c: any) => c && c.id && !SYSTEM_CHAT_IDS.has(c.id))
               .map((c: any) => c.id)
           : [];
+        const prevDeleted = new Set<string>(Array.isArray(prevState?.deletedChatIds) ? prevState.deletedChatIds : []);
         const nextDeleted = new Set<string>(Array.isArray(nextState?.deletedChatIds) ? nextState.deletedChatIds : []);
-        const allDeletedExplicitly = prevRealChatIds.length > 0 && prevRealChatIds.every((id) => nextDeleted.has(id));
+        const hasNewDeletion =
+          nextDeleted.size > prevDeleted.size ||
+          prevRealChatIds.some((id) => nextDeleted.has(id) && !prevDeleted.has(id));
+        const allDeletedExplicitly =
+          hasNewDeletion || (prevRealChatIds.length > 0 && prevRealChatIds.every((id) => nextDeleted.has(id)));
 
         if (allDeletedExplicitly) {
           allowSave = true;
@@ -93,7 +109,9 @@ export const ipcStorage: StateStorage = {
           const hasUsers = nextState?.usersById && typeof nextState.usersById === 'object' && Object.keys(nextState.usersById).length > 0;
           const hasActiveSession = typeof nextState?.myCode === 'string' && nextState.myCode.trim().length > 0;
           if ((hasUsers || hasActiveSession) && nextState?.myCode !== '') {
-            const preservedChats = Array.isArray(prevState?.chats) ? prevState.chats : [];
+            const preservedChats = Array.isArray(prevState?.chats)
+              ? prevState.chats.filter((c: any) => c && c.id && !nextDeleted.has(c.id))
+              : [];
             if (nextParsed?.state) {
               valueToPersist = JSON.stringify({
                 ...nextParsed,

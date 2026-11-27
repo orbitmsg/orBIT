@@ -381,7 +381,7 @@ async function getParsedBody(req) {
   });
 }
 
-async function handler(req, res) {
+module.exports = async function handler(req, res) {
   for (const [k, v] of Object.entries(CORS_HEADERS)) {
     res.setHeader(k, v);
   }

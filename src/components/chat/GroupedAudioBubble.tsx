@@ -44,11 +44,10 @@ const AudioTrackRow = memo(({
   const msgId = msg.id;
   const resolvedChatId = chatId || (msg as any).chatId || (msg as any).chat_id || useChatStore.getState().activeChatId || undefined;
   const { t } = useTranslation();
+  const fileFallbackTitle = item.name?.replace(/\.[^.]+$/, '') || t('chatWindow.audio', 'Аудио');
   const [cover, setCover] = useState<string | null>(item.audioMetadata?.cover || null);
   const [duration, setDuration] = useState<number>(item.audioMetadata?.duration || item.duration || 0);
-  const [title, setTitle] = useState<string>(
-    item.audioMetadata?.title || item.name?.replace(/\.[^.]+$/, '') || t('chatWindow.audio', 'Аудио')
-  );
+  const [title, setTitle] = useState<string>(item.audioMetadata?.title || fileFallbackTitle);
   const [artist, setArtist] = useState<string>(item.audioMetadata?.artist || '');
 
   const autoLoad = useChatStore((state) => state.shouldAutoLoadMedia('audio', item.size || item.audioMetadata?.size, isOwn));
@@ -70,19 +69,19 @@ const AudioTrackRow = memo(({
     if ((item.audioMetadata?.duration || item.duration) && duration === 0) {
       setDuration(item.audioMetadata?.duration || item.duration || 0);
     }
-    if (item.audioMetadata?.title && (!title || title === t('chatWindow.audio', 'Аудио'))) {
+    if (item.audioMetadata?.title && (title === fileFallbackTitle || !title || title === t('chatWindow.audio', 'Аудио'))) {
       setTitle(item.audioMetadata.title);
     }
     if (item.audioMetadata?.artist && !artist) {
       setArtist(item.audioMetadata.artist);
     }
-  }, [item.audioMetadata, item.duration, cover, duration, title, artist, t]);
+  }, [item.audioMetadata, item.duration, cover, duration, title, artist, t, fileFallbackTitle]);
 
   useEffect(() => {
     if (!blobUrl) return;
     let cancelled = false;
 
-    if (!cover && !item.audioMetadata?.cover && typeof window.jsmediatags !== 'undefined') {
+    if (typeof window.jsmediatags !== 'undefined' && (!item.audioMetadata?.title || !item.audioMetadata?.artist || (!cover && !item.audioMetadata?.cover))) {
       fetch(blobUrl)
         .then((res) => res.blob())
         .then((blob) => {
@@ -90,7 +89,7 @@ const AudioTrackRow = memo(({
             onSuccess: (tag: any) => {
               if (cancelled) return;
               const tags = tag.tags;
-              if (tags?.title && (!title || title === t('chatWindow.audio', 'Аудио'))) {
+              if (tags?.title && (title === fileFallbackTitle || !title || title === t('chatWindow.audio', 'Аудио'))) {
                 setTitle(tags.title);
               }
               if (tags?.artist && !artist) {

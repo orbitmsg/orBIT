@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { useChatStore, type Message } from '../../../store/useChatStore';
+import { useToastStore } from '../../../store/useToastStore';
+import { useAudioStore } from '../../../store/useAudioStore';
+import { addTrackToMyProfilePlaylist } from '../../../utils/profileMusic';
 import { mediaManager } from '../../../services/mediaManager';
 import { ActionConfirmModal, type ConfirmActionType } from '../../common/ActionConfirmModal';
 import { type MediaViewerItem } from '../TelegramMediaViewer';
@@ -353,6 +356,31 @@ export const ChatWindowModals: React.FC<ChatWindowModalsProps> = ({
                 }
               } : undefined}
               onSaveAs={() => handleSaveAs(contextMenu.messageId || contextMenu.messageIndex)}
+              onAddToPlaylist={contextMenu.isAudioMusic ? async () => {
+                const msg = (contextMenu.messageId ? messages.find((m) => m.id === contextMenu.messageId) : null) || messages[contextMenu.messageIndex];
+                if (!msg) return;
+                const media = parseMedia(msg);
+                const audioItem = msg.mediaItems?.find((mi) => mi.type === 'audio' || mi.mime?.startsWith('audio/'));
+                const trackUrl = audioItem?.url || media.url || msg.mediaUrl;
+                if (!trackUrl) return;
+                const audioState = useAudioStore.getState();
+                const liveTrack = audioState.currentTrack?.url === trackUrl
+                  ? audioState.currentTrack
+                  : audioState.queue.find((q) => q.url === trackUrl);
+                const rawName = (audioItem?.name || media.fileName || msg.mediaName || '').replace(/\.[^/.]+$/, '');
+                await addTrackToMyProfilePlaylist({
+                  id: msg.id ? `pm_chat_${msg.id}` : undefined,
+                  url: trackUrl,
+                  key: audioItem?.key || msg.mediaKey || sharedSecret || null,
+                  title: msg.audioMetadata?.title || liveTrack?.title || rawName || t('profile.music', 'Музыка'),
+                  artist: msg.audioMetadata?.artist ?? liveTrack?.artist ?? null,
+                  duration: audioItem?.duration || msg.duration || msg.audioMetadata?.duration || liveTrack?.duration || 0,
+                  size: msg.fileSize || media.size,
+                  cover: msg.audioMetadata?.cover || liveTrack?.cover || null,
+                  mime: audioItem?.mime || media.mime || msg.mime || null,
+                });
+                useToastStore.getState().showToast(t('profile.added_to_playlist', 'Трек добавлен в плейлист профиля'), 'text');
+              } : undefined}
               onForward={onForwardMessage ? () => onForwardMessage(contextMenu.messageId || contextMenu.messageIndex) : undefined}
               onSelect={handleSelectFromMenu}
               onSelectReaction={(emoji, sourceRect) => triggerReactionMessage(contextMenu.messageId ?? contextMenu.messageIndex, emoji, sourceRect)}

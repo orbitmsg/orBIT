@@ -257,6 +257,29 @@ export const usePrivateChatSubscriptions = ({
 
       if (!chat) return;
 
+      if (data.type === 'account-deleted' || data.isDeleted === true || data.nickname === '__ORBITA_DELETED__') {
+        const myCode = useChatStore.getState().myCode;
+        const myUserId = useAuthStore.getState().userId;
+        const isMine =
+          (myUserId && (data.senderUserId === myUserId || data.senderId === myUserId)) ||
+          (myCode && (data.senderCode === myCode || data.senderId === myCode));
+        if (!isMine) {
+          updateChat(targetChatId, {
+            isDeletedAccount: true,
+            name: '__ORBITA_DELETED__',
+            avatarUrl: undefined,
+            bannerUrl: undefined,
+            username: undefined,
+            description: undefined,
+            birthday: undefined,
+            profileMusic: null,
+            online: false,
+            lastSeen: undefined,
+          });
+        }
+        return;
+      }
+
       if (data.type === 'profile-update') {
         const myCode = useChatStore.getState().myCode;
         const myUserId = useAuthStore.getState().userId;

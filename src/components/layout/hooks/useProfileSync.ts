@@ -153,6 +153,22 @@ export const useProfileSync = ({
         try {
           const profile = await supabaseService.lookupPublicProfile(targetCode);
           if (profile) {
+            if ((profile as any).is_deleted || profile.nickname === '__ORBITA_DELETED__') {
+              updateChat(chat.id, {
+                isDeletedAccount: true,
+                name: '__ORBITA_DELETED__',
+                avatarUrl: undefined,
+                bannerUrl: undefined,
+                username: undefined,
+                description: undefined,
+                birthday: undefined,
+                profileMusic: null,
+                online: false,
+                lastSeen: undefined,
+              });
+              checkedRecoveryChatsRef.current.add(chat.id);
+              continue;
+            }
             if (!recoveredName && profile.nickname && !/^\d{8}$/.test(profile.nickname.trim()) && profile.nickname !== 'undefined' && profile.nickname !== 'null') {
               recoveredName = profile.nickname.trim();
             }
@@ -394,6 +410,23 @@ export const useProfileSync = ({
         }
 
         if (sources.length === 0) {
+          continue;
+        }
+
+        if (sources.some((s: any) => s.is_deleted || s.nickname === '__ORBITA_DELETED__')) {
+          updateChat(chat.id, {
+            isDeletedAccount: true,
+            name: '__ORBITA_DELETED__',
+            avatarUrl: undefined,
+            bannerUrl: undefined,
+            username: undefined,
+            description: undefined,
+            birthday: undefined,
+            profileMusic: null,
+            online: false,
+            lastSeen: undefined,
+          });
+          lastProfileCheckTimeRef.current.set(chat.id, now);
           continue;
         }
 

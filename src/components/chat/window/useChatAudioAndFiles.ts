@@ -1175,6 +1175,7 @@ export const useChatAudioAndFiles = ({
           localFilePath: file.filePath,
           name: file.name,
           mime: itemMime,
+          audioMetadata: file.audioMetadata,
           size: fileSizeBytes,
           width: file.width,
           height: file.height,

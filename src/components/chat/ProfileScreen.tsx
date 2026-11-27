@@ -930,9 +930,13 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     return `${c} подписчиков`;
   };
 
+  const isDeletedPeer = Boolean(chat.isDeletedAccount || chat.name === '__ORBITA_DELETED__');
+
   const statusText = (chatId === 'notes' || chat.type === 'bot')
     ? ''
-    : chat.type === 'channel'
+    : isDeletedPeer
+      ? t('profile.deleted_last_seen', 'был(а) очень давно')
+      : chat.type === 'channel'
       ? formatSubscribers(chat.subscribersCount || 0)
       : chat.type === 'group'
         ? (() => {
@@ -1012,8 +1016,8 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           <NotesAvatar className="w-full h-full" style={{ width: '100%', height: '100%', borderRadius: 0 }} />
         ) : (
           <Avatar
-            src={chat.id === 'system_support' ? (chat.avatarUrl || SUPPORT_AVATAR_URL) : chat.avatarUrl}
-            alt={chat.name}
+            src={isDeletedPeer ? undefined : (chat.id === 'system_support' ? (chat.avatarUrl || SUPPORT_AVATAR_URL) : chat.avatarUrl)}
+            alt={isDeletedPeer ? t('profile.deleted_account', 'Удаленный аккаунт') : chat.name}
             size={0}
             className="w-full h-full"
             style={{ width: '100%', height: '100%', borderRadius: 0, fontSize: isAvatarExpanded ? '72px' : '38px' }}
@@ -1065,12 +1069,14 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                     ? t('connectModal.notes')
                     : isScreenshotMaskActive
                     ? maskChatTitle(chat.type, t)
+                    : isDeletedPeer
+                    ? t('profile.deleted_account', 'Удаленный аккаунт')
                     : chat.name}
                 </span>
-                {(chat.isOfficial || chat.id === 'system_support') && (
+                {!isDeletedPeer && (chat.isOfficial || chat.id === 'system_support') && (
                   <VerifiedBadge size={18} className="flex-shrink-0" />
                 )}
-                {!isScreenshotMaskActive && (
+                {!isScreenshotMaskActive && !isDeletedPeer && (
                   <DeveloperBadge
                     userId={chat.peerCode || (chat.name && /^\d{8}$/.test(chat.name.trim()) ? chat.name.trim() : undefined) || (chatId !== 'notes' ? chatId : undefined)}
                     nickname={chat.name}
@@ -1098,7 +1104,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           </>
         )}
 
-        {!isAvatarExpanded && chat.type === 'private' && chatId !== 'notes' && chat.id !== 'system_support' && (
+        {!isAvatarExpanded && !isDeletedPeer && chat.type === 'private' && chatId !== 'notes' && chat.id !== 'system_support' && (
           <OnlineIndicator
             online={chat.online}
             showOffline={false}
@@ -1136,12 +1142,14 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                 ? t('connectModal.notes')
                 : isScreenshotMaskActive
                 ? maskChatTitle(chat.type, t)
+                : isDeletedPeer
+                ? t('profile.deleted_account', 'Удаленный аккаунт')
                 : chat.name}
             </span>
-            {(chat.isOfficial || chat.id === 'system_support') && (
+            {!isDeletedPeer && (chat.isOfficial || chat.id === 'system_support') && (
               <VerifiedBadge size={18} className="flex-shrink-0" />
             )}
-            {!isScreenshotMaskActive && (
+            {!isScreenshotMaskActive && !isDeletedPeer && (
               <DeveloperBadge
                 userId={chat.peerCode || (chat.name && /^\d{8}$/.test(chat.name.trim()) ? chat.name.trim() : undefined) || (chatId !== 'notes' ? chatId : undefined)}
                 nickname={chat.name}
@@ -1155,8 +1163,8 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
               className="truncate"
               style={{
                 fontSize: '13px',
-                color: (!isChannel && chatId !== 'notes' && chat.online) ? 'var(--accent-color)' : 'var(--text-dim)',
-                fontWeight: (!isChannel && chatId !== 'notes' && chat.online) ? 600 : 400,
+                color: (!isDeletedPeer && !isChannel && chatId !== 'notes' && chat.online) ? 'var(--accent-color)' : 'var(--text-dim)',
+                fontWeight: (!isDeletedPeer && !isChannel && chatId !== 'notes' && chat.online) ? 600 : 400,
                 lineHeight: 1.25,
                 marginTop: '3px',
               }}
@@ -1164,7 +1172,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
               {statusText}
             </span>
           )}
-          {chat.type === 'private' && chat.profileMusic && (
+          {!isDeletedPeer && chat.type === 'private' && chat.profileMusic && (
             <div style={{ width: '100%', marginTop: '10px' }}>
               <ProfileMusicBar
                 music={chat.profileMusic}

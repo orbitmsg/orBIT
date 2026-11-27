@@ -827,6 +827,14 @@ export const useChatMessageActions = ({
     const hasMultipleImages = msg.mediaItems ? msg.mediaItems.filter((item) => item.type === 'photo').length > 1 : false;
     const isFailed = msg.status === 'failed' || msg.status === 'error';
     const isRead = Boolean(msg.read || msg.status === 'read');
+    const parsedMedia = parseMedia(msg);
+    const isAudioMusic = Boolean(
+      (parsedMedia.type === 'music' || msg.mediaType === 'audio') &&
+      msg.mediaType !== 'voice' &&
+      parsedMedia.type !== 'voice' &&
+      msg.mediaType !== 'video_note' &&
+      parsedMedia.type !== 'video_note'
+    );
     setContextMenu({
       visible: true,
       x,
@@ -836,6 +844,7 @@ export const useChatMessageActions = ({
       isOwn,
       type,
       hasMultipleImages,
+      isAudioMusic,
       isFailed,
       isRead,
       readAt: msg.readAt,

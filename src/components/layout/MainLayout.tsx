@@ -709,7 +709,28 @@ export const MainLayout = () => {
           try { ablyService.sendMessage(rId, deletePayload).catch(() => {}); } catch {}
         }
 
-        supabaseService.deleteChatData(chatId, recipients.length > 0 ? recipients : undefined, myCode).catch(() => {});
+        const rawMessages = useChatStore.getState().messagesByChatId[chatId] || [];
+        const chatMediaUrls = new Set<string>();
+        for (const m of rawMessages) {
+          if (m.mediaType === 'audio') continue;
+          if (m.mediaUrl && m.mediaUrl.includes('ik.imagekit.io')) {
+            chatMediaUrls.add(m.mediaUrl);
+          }
+          if (Array.isArray(m.mediaItems)) {
+            for (const item of m.mediaItems) {
+              if (item && item.type !== 'audio' && item.url && item.url.includes('ik.imagekit.io')) {
+                chatMediaUrls.add(item.url);
+              }
+            }
+          }
+        }
+
+        supabaseService.deleteChatData(
+          chatId,
+          recipients.length > 0 ? recipients : undefined,
+          myCode,
+          chatMediaUrls.size > 0 ? Array.from(chatMediaUrls) : undefined
+        ).catch(() => {});
       }
       if (activeSubscriptions.current.has(chatId)) {
         const sub = activeSubscriptions.current.get(chatId)!;

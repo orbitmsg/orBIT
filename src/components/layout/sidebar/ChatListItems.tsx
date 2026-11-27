@@ -137,6 +137,8 @@ export const ChatListItem = React.memo(({
         <div style={{ width: 49, height: 49, marginRight: 12, flexShrink: 0, position: 'relative' }}>
           {chat.id === 'notes' ? (
             <NotesAvatar className="w-[49px] h-[49px] rounded-full" style={{ borderRadius: '9999px' }} />
+          ) : (chat.isDeletedAccount || chat.name === '__ORBITA_DELETED__') ? (
+            <Avatar src={undefined} alt={t('profile.deleted_account', 'Удаленный аккаунт')} className="w-[49px] h-[49px] rounded-full" style={{ borderRadius: '9999px' }} />
           ) : chat.avatarUrl ? (
             <Avatar src={chat.avatarUrl} alt={chat.name} className="w-[49px] h-[49px] rounded-full" style={{ borderRadius: '9999px' }} />
           ) : chat.type === 'bot' ? (
@@ -144,7 +146,7 @@ export const ChatListItem = React.memo(({
           ) : (
             <Avatar src={chat.avatarUrl} alt={chat.name} className="w-[49px] h-[49px] rounded-full" style={{ borderRadius: '9999px' }} />
           )}
-          {chat.type === 'private' && chat.id !== 'notes' && (
+          {chat.type === 'private' && chat.id !== 'notes' && !chat.isDeletedAccount && chat.name !== '__ORBITA_DELETED__' && (
             <OnlineIndicator
               online={chat.online}
               size="sm"
@@ -215,12 +217,14 @@ export const ChatListItem = React.memo(({
                   ? t('connectModal.notes')
                   : isScreenshotMaskActive
                   ? maskChatTitle(chat.type, t)
+                  : (chat.isDeletedAccount || chat.name === '__ORBITA_DELETED__')
+                  ? t('profile.deleted_account', 'Удаленный аккаунт')
                   : chat.name}
               </span>
               {(chat.isOfficial || chat.id === 'system_support') && (
                 <VerifiedBadge size={16} className="flex-shrink-0" />
               )}
-              {!isScreenshotMaskActive && (
+              {!isScreenshotMaskActive && !chat.isDeletedAccount && chat.name !== '__ORBITA_DELETED__' && (
                 <DeveloperBadge
                   userId={chat.peerCode || chat.originalPeerCode || (chat.name && /^\d{8}$/.test(chat.name.trim()) ? chat.name.trim() : undefined) || (chat.type === 'private' ? chat.id : undefined)}
                   nickname={chat.name}

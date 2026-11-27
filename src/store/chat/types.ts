@@ -124,14 +124,20 @@ export interface LinkPreviewData {
   image?: string;
 }
 
-export interface ProfileMusic {
+export interface ProfileMusicTrack {
+  id?: string;
   url: string;
   title: string;
   artist?: string | null;
   duration?: number;
   size?: number;
   cover?: string | null;
+  key?: string | null;
   mime?: string | null;
+}
+
+export interface ProfileMusic extends ProfileMusicTrack {
+  tracks?: ProfileMusicTrack[];
 }
 
 export interface ForwardedFrom {
@@ -346,6 +352,7 @@ export interface Chat {
   peerCode?: string;
   originalPeerCode?: string;
   isBlocked?: boolean;
+  isDeletedAccount?: boolean;
   isDraft?: boolean;
   peerPublicKey?: string | null;
   updatedAt?: number;

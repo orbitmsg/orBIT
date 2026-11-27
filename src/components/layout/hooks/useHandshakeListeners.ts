@@ -489,6 +489,40 @@ export const useHandshakeListeners = ({
         }
       }
 
+      if (data.type === 'account-deleted' || data.isDeleted === true || data.nickname === '__ORBITA_DELETED__') {
+        const currentMyCode = useChatStore.getState().myCode;
+        const myUserId = useAuthStore.getState().userId;
+        const isMine =
+          (myUserId && (data.senderUserId === myUserId || data.senderId === myUserId)) ||
+          (currentMyCode && (data.senderCode === currentMyCode || data.senderId === currentMyCode));
+        if (!isMine) {
+          const allChats = useChatStore.getState().chats;
+          for (const c of allChats) {
+            if (c.type !== 'private' || c.id === 'notes' || c.id === 'system_support') continue;
+            const matches =
+              (data.chatId && c.id === data.chatId) ||
+              (data.senderCode && (c.peerCode === data.senderCode || c.originalPeerCode === data.senderCode || c.numericId === data.senderCode)) ||
+              (data.numericId && (c.numericId === data.numericId || c.peerCode === data.numericId)) ||
+              (data.senderUserId && c.id === data.senderUserId);
+            if (matches) {
+              updateChat(c.id, {
+                isDeletedAccount: true,
+                name: '__ORBITA_DELETED__',
+                avatarUrl: undefined,
+                bannerUrl: undefined,
+                username: undefined,
+                description: undefined,
+                birthday: undefined,
+                profileMusic: null,
+                online: false,
+                lastSeen: undefined,
+              });
+            }
+          }
+        }
+        return;
+      }
+
       if (data.type === 'delete' || data.type === 'delete-message') {
         const targetId = data.targetMessageId || data.messageId;
         if (targetId) {

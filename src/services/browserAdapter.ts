@@ -491,6 +491,30 @@ class BrowserOrbitaAdapter {
       }
 
       const size = await this.getFileSize(filePath);
+      const blob = await (await fetch(dataUrl)).blob();
+
+      let title = cleanTitle;
+      let artist = '';
+      let cover: string | null = null;
+      if (typeof (window as any).jsmediatags !== 'undefined') {
+        await new Promise<void>((resolve) => {
+          (window as any).jsmediatags.read(blob, {
+            onSuccess: (tag: any) => {
+              const tags = tag?.tags;
+              if (tags?.title) title = tags.title;
+              if (tags?.artist) artist = tags.artist;
+              const pic = tags?.picture;
+              if (pic && pic.data && pic.format) {
+                let binary = '';
+                for (let i = 0; i < pic.data.length; i++) binary += String.fromCharCode(pic.data[i]);
+                cover = `data:${pic.format};base64,${window.btoa(binary)}`;
+              }
+              resolve();
+            },
+            onError: () => resolve(),
+          });
+        });
+      }
 
       const duration = await new Promise<number>((resolve) => {
         const audio = document.createElement('audio');
@@ -501,11 +525,11 @@ class BrowserOrbitaAdapter {
       });
 
       return {
-        title: cleanTitle,
-        artist: '',
+        title,
+        artist,
         duration: Math.round(duration),
         size,
-        cover: null,
+        cover,
       };
     } catch (err) {
       console.warn('[BrowserAdapter] Failed to get audio metadata:', err);

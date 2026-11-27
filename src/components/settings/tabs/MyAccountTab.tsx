@@ -8,9 +8,8 @@ import { formatBirthday } from '../../../utils/birthday';
 import { MD3, Block } from '../SettingsShared';
 import { useChatStore } from '../../../store/useChatStore';
 import { useAuthStore } from '../../../store/useAuthStore';
-import { MAX_PROFILE_MUSIC_SIZE, SUPPORTED_AUDIO_EXTENSIONS, buildMediaPublicId } from '../../../utils/staticImageValidation';
-import { broadcastProfileUpdate } from '../broadcastProfileUpdate';
 import { ProfileMusicBar } from '../../profile/ProfileMusicBar';
+import { pickAndAddTrackToMyProfile, removeTrackFromMyProfilePlaylist, setPrimaryTrackInMyProfilePlaylist } from '../../../utils/profileMusic';
 import { maskPersonName } from '../../../utils/screenshotMask';
 import { hasActiveSelection, triggerCopyMarkerFlash } from '../../../utils/clipboardToast';
 
@@ -68,7 +67,6 @@ export const MyAccountTab = ({
   const { t, i18n } = useTranslation();
   const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
   const profileMusic = useAuthStore((s) => s.profileMusic);
-  const setProfileMusic = useAuthStore((s) => s.setProfileMusic);
   const [isMusicUploading, setIsMusicUploading] = React.useState(false);
   const maskedNick = maskPersonName(nickname, t('settings.masked_user', 'Пользователь'));
   return (
@@ -366,40 +364,18 @@ export const MyAccountTab = ({
             isUploading={isMusicUploading}
             onPickMusic={async () => {
               if (isMusicUploading) return;
+              setIsMusicUploading(true);
               try {
-                const raw = await window.orbita?.pickFile?.(SUPPORTED_AUDIO_EXTENSIONS);
-                if (!raw) return;
-                const filePath = Array.isArray(raw) ? raw[0] : raw;
-                if (!filePath) return;
-                const sizeBytes = await window.orbita.getFileSize(filePath);
-                if (sizeBytes > MAX_PROFILE_MUSIC_SIZE) {
-                  alert(t('profile.music_too_large_10mb', 'Размер трека не должен превышать 25 МБ'));
-                  return;
-                }
-                setIsMusicUploading(true);
-                const meta = await window.orbita.getAudioMetadata(filePath);
-                const publicId = buildMediaPublicId('music', myCode || userId);
-                const uploadRes = await window.orbita.uploadToCloudinary(filePath, publicId);
-                if (uploadRes?.success && uploadRes.secure_url) {
-                  const nextMusic = {
-                    url: uploadRes.secure_url,
-                    title: meta?.title || filePath.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, '') || 'Track',
-                    artist: meta?.artist || null,
-                    duration: meta?.duration || 0,
-                    size: sizeBytes,
-                    cover: meta?.cover || null,
-                  };
-                  setProfileMusic(nextMusic);
-                  await broadcastProfileUpdate({ profileMusic: nextMusic });
-                }
-              } catch {}
-              finally {
+                await pickAndAddTrackToMyProfile();
+              } finally {
                 setIsMusicUploading(false);
               }
             }}
-            onRemoveMusic={async () => {
-              setProfileMusic(null);
-              await broadcastProfileUpdate({ profileMusic: null, clearedFields: ['profileMusic'] });
+            onSetPrimaryTrack={async (idx) => {
+              await setPrimaryTrackInMyProfilePlaylist(idx);
+            }}
+            onRemoveMusic={async (idx = 0) => {
+              await removeTrackFromMyProfilePlaylist(idx);
             }}
             variant="panel"
           />

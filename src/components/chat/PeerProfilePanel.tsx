@@ -296,11 +296,15 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
     return null;
   }
 
-  const cleanUsername = effectiveChat.username ? effectiveChat.username.replace(/^@+/, '').trim() : '';
-  const bioText = effectiveChat.description ? effectiveChat.description.trim() : '';
-  const displayAvatarUrl = effectiveChat.avatarUrl;
+  const isDeletedPeer = Boolean(effectiveChat.isDeletedAccount || effectiveChat.name === '__ORBITA_DELETED__');
+  const displayName = isDeletedPeer ? t('profile.deleted_account', 'Удаленный аккаунт') : effectiveChat.name;
+  const cleanUsername = isDeletedPeer ? '' : (effectiveChat.username ? effectiveChat.username.replace(/^@+/, '').trim() : '');
+  const bioText = isDeletedPeer ? '' : (effectiveChat.description ? effectiveChat.description.trim() : '');
+  const displayAvatarUrl = isDeletedPeer ? undefined : effectiveChat.avatarUrl;
   const hasAvatar = Boolean(displayAvatarUrl);
-  const statusText = effectiveChat.online
+  const statusText = isDeletedPeer
+    ? t('profile.deleted_last_seen', 'был(а) очень давно')
+    : effectiveChat.online
     ? t('userStatus.online', 'В сети')
     : formatLastSeen(effectiveChat.lastSeen, t);
   const badgeUserId =
@@ -410,12 +414,12 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                 </div>
               )}
               <OnlineIndicator
-                online={Boolean(effectiveChat.online)}
+                online={Boolean(!isDeletedPeer && effectiveChat.online)}
                 showOffline={false}
                 size="lg"
                 ringColor="#232428"
                 color="var(--accent-color, #917bbd)"
-                ariaLabel={effectiveChat.online ? t('userStatus.online', 'в сети') : undefined}
+                ariaLabel={!isDeletedPeer && effectiveChat.online ? t('userStatus.online', 'в сети') : undefined}
               />
             </div>
           </div>
@@ -458,16 +462,16 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                     WebkitUserSelect: 'text',
                   }}
                 >
-                  {isScreenshotMaskActive ? maskChatTitle(effectiveChat.type, t) : effectiveChat.name}
+                  {isScreenshotMaskActive ? maskChatTitle(effectiveChat.type, t) : displayName}
                 </span>
-                {(effectiveChat.isOfficial || effectiveChat.id === 'system_support') && (
+                {!isDeletedPeer && (effectiveChat.isOfficial || effectiveChat.id === 'system_support') && (
                   <VerifiedBadge
                     size={17}
                     ariaLabel={t('channel.official', 'Официальный')}
                     className="flex-shrink-0"
                   />
                 )}
-                {!isScreenshotMaskActive && (
+                {!isScreenshotMaskActive && !isDeletedPeer && (
                   <DeveloperBadge
                     userId={badgeUserId}
                     nickname={effectiveChat.name}
@@ -488,8 +492,8 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
                 <span
                   style={{
                     fontSize: '12.5px',
-                    fontWeight: effectiveChat.online ? 600 : 400,
-                    color: effectiveChat.online
+                    fontWeight: (!isDeletedPeer && effectiveChat.online) ? 600 : 400,
+                    color: (!isDeletedPeer && effectiveChat.online)
                       ? 'var(--accent-text, var(--accent-color, #917bbd))'
                       : 'var(--text-dim, #949ba4)',
                     lineHeight: 1.3,
@@ -500,7 +504,7 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
               </div>
             </div>
 
-            {effectiveChat.profileMusic && (
+            {!isDeletedPeer && effectiveChat.profileMusic && (
               <ProfileMusicBar
                 music={effectiveChat.profileMusic}
                 chatId={effectiveChat.id}

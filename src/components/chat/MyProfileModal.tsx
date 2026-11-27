@@ -21,7 +21,8 @@ import { supabaseService } from '../../services/supabaseService';
 import { formatBirthday } from '../../utils/birthday';
 import { formatLastSeen } from '../../utils/messageUtils';
 import { useConnectionStore } from '../../store/useConnectionStore';
-import { isStaticImageDataUrl, isStaticImageFile, MAX_AVATAR_BANNER_SIZE, MAX_PROFILE_MUSIC_SIZE, SUPPORTED_AUDIO_EXTENSIONS, isAnimatedMedia, SUPPORTED_MEDIA_EXTENSIONS, isVideoAvatarUrl, compressAvatarDataUrl, buildMediaPublicId } from '../../utils/staticImageValidation';
+import { isStaticImageDataUrl, isStaticImageFile, MAX_AVATAR_BANNER_SIZE, isAnimatedMedia, SUPPORTED_MEDIA_EXTENSIONS, isVideoAvatarUrl, compressAvatarDataUrl, buildMediaPublicId } from '../../utils/staticImageValidation';
+import { pickAndAddTrackToMyProfile, removeTrackFromMyProfilePlaylist, setPrimaryTrackInMyProfilePlaylist } from '../../utils/profileMusic';
 import { broadcastProfileUpdate } from '../settings/broadcastProfileUpdate';
 import { ProfileMusicBar } from '../profile/ProfileMusicBar';
 import { maskPersonName } from '../../utils/screenshotMask';
@@ -44,7 +45,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
   const { t, i18n } = useTranslation();
   const isServerConnected = useConnectionStore((s) => s.isServerConnected);
   const lastConnectedAt = useConnectionStore((s) => s.lastConnectedAt);
-  const { nickname, avatarUrl, username, bio, birthday, profileMusic, userId, setNickname, setAvatarUrl, setProfileMusic } = useAuthStore(useShallow((s) => ({
+  const { nickname, avatarUrl, username, bio, birthday, profileMusic, userId, setNickname, setAvatarUrl } = useAuthStore(useShallow((s) => ({
     nickname: s.nickname,
     avatarUrl: s.avatarUrl,
     bannerUrl: s.bannerUrl,
@@ -55,7 +56,6 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
     userId: s.userId,
     setNickname: s.setNickname,
     setAvatarUrl: s.setAvatarUrl,
-    setProfileMusic: s.setProfileMusic,
   })));
   const [isMusicUploading, setIsMusicUploading] = useState(false);
   const myCode = useChatStore((s) => s.myCode);
@@ -957,40 +957,18 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                             isUploading={isMusicUploading}
                             onPickMusic={async () => {
                               if (isMusicUploading) return;
+                              setIsMusicUploading(true);
                               try {
-                                const raw = await window.orbita?.pickFile?.(SUPPORTED_AUDIO_EXTENSIONS);
-                                if (!raw) return;
-                                const filePath = Array.isArray(raw) ? raw[0] : raw;
-                                if (!filePath) return;
-                                const sizeBytes = await window.orbita.getFileSize(filePath);
-                                if (sizeBytes > MAX_PROFILE_MUSIC_SIZE) {
-                                  alert(t('profile.music_too_large_10mb', 'Размер трека не должен превышать 25 МБ'));
-                                  return;
-                                }
-                                setIsMusicUploading(true);
-                                const meta = await window.orbita.getAudioMetadata(filePath);
-                                const publicId = buildMediaPublicId('music', myCode || userId);
-                                const uploadRes = await window.orbita.uploadToCloudinary(filePath, publicId);
-                                if (uploadRes?.success && uploadRes.secure_url) {
-                                  const nextMusic = {
-                                    url: uploadRes.secure_url,
-                                    title: meta?.title || filePath.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, '') || 'Track',
-                                    artist: meta?.artist || null,
-                                    duration: meta?.duration || 0,
-                                    size: sizeBytes,
-                                    cover: meta?.cover || null,
-                                  };
-                                  setProfileMusic(nextMusic);
-                                  await sendProfileUpdate({ profileMusic: nextMusic });
-                                }
-                              } catch {}
-                              finally {
+                                await pickAndAddTrackToMyProfile();
+                              } finally {
                                 setIsMusicUploading(false);
                               }
                             }}
-                            onRemoveMusic={async () => {
-                              setProfileMusic(null);
-                              await sendProfileUpdate({ profileMusic: null, clearedFields: ['profileMusic'] });
+                            onSetPrimaryTrack={async (idx) => {
+                              await setPrimaryTrackInMyProfilePlaylist(idx);
+                            }}
+                            onRemoveMusic={async (idx = 0) => {
+                              await removeTrackFromMyProfilePlaylist(idx);
                             }}
                             variant="modal"
                           />

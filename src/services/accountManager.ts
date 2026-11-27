@@ -711,6 +711,27 @@ export const useAccountStore = create<AccountStoreState>((set, get) => ({
       const myCode = chat.myCode || '';
       const numericId = auth.numericId || '';
       if (uid || myCode || numericId) {
+        const deletedPayload = {
+          type: 'account-deleted',
+          senderCode: myCode || undefined,
+          senderUserId: uid || undefined,
+          numericId: numericId || undefined,
+          timestamp: Date.now(),
+        };
+        const privateTargets = Array.from(
+          new Set(
+            chat.chats
+              .filter((c) => c.type === 'private' && c.id !== 'notes' && c.id !== 'system_support' && !c.isDeletedAccount)
+              .flatMap((c) => [c.id, c.peerCode, c.originalPeerCode, c.numericId])
+              .filter((x): x is string => Boolean(x && x !== myCode && x !== uid && x !== numericId))
+          )
+        );
+        if (privateTargets.length > 0) {
+          await Promise.race([
+            Promise.allSettled(privateTargets.map((target) => ablyService.sendMessage(target, deletedPayload))),
+            new Promise((resolve) => setTimeout(resolve, 650)),
+          ]).catch(() => {});
+        }
         let signature: string | undefined;
         let timestamp: number | undefined;
         if (uid && /^[0-9a-f]{64}$/i.test(uid) && auth.masterSeed && isValidMasterSeedHex(auth.masterSeed)) {

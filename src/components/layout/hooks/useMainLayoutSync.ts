@@ -1045,6 +1045,41 @@ export const useMainLayoutSync = ({
               continue;
             }
 
+            if (messageData?.type === 'account-deleted' || messageData?.isDeleted === true || messageData?.nickname === '__ORBITA_DELETED__') {
+              const currentMyCode = useChatStore.getState().myCode;
+              const myUserId = useAuthStore.getState().userId;
+              const isMine =
+                (myUserId && (messageData.senderUserId === myUserId || messageData.senderId === myUserId)) ||
+                (currentMyCode && (messageData.senderCode === currentMyCode || messageData.senderId === currentMyCode));
+              if (!isMine) {
+                const currentChatsForDelete = useChatStore.getState().chats;
+                for (const c of currentChatsForDelete) {
+                  if (c.type !== 'private' || c.id === 'notes' || c.id === 'system_support') continue;
+                  const matches =
+                    c.id === record.chat_id ||
+                    (messageData.senderCode && (c.peerCode === messageData.senderCode || c.originalPeerCode === messageData.senderCode || c.numericId === messageData.senderCode)) ||
+                    (messageData.numericId && (c.numericId === messageData.numericId || c.peerCode === messageData.numericId)) ||
+                    (messageData.senderUserId && c.id === messageData.senderUserId);
+                  if (matches) {
+                    updateChat(c.id, {
+                      isDeletedAccount: true,
+                      name: '__ORBITA_DELETED__',
+                      avatarUrl: undefined,
+                      bannerUrl: undefined,
+                      username: undefined,
+                      description: undefined,
+                      birthday: undefined,
+                      profileMusic: null,
+                      online: false,
+                      lastSeen: undefined,
+                    });
+                  }
+                }
+              }
+              nonDeliveredIds.push(record.id);
+              continue;
+            }
+
             if (messageData?.type === 'profile-update') {
               const currentMyCode = useChatStore.getState().myCode;
               const myUserId = useAuthStore.getState().userId;

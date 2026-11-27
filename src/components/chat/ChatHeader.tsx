@@ -148,6 +148,8 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             <div className="relative flex-shrink-0">
               {activeChatId === 'notes' ? (
                 <NotesAvatar className="w-[38px] h-[38px] rounded-full" style={{ borderRadius: '9999px' }} />
+              ) : (activeChat?.isDeletedAccount || activeChat?.name === '__ORBITA_DELETED__') ? (
+                <Avatar src={undefined} alt={t('profile.deleted_account', 'Удаленный аккаунт')} className="w-[38px] h-[38px] rounded-full flex-shrink-0" style={{ borderRadius: '9999px' }} />
               ) : activeChat?.avatarUrl ? (
                 <Avatar src={activeChat?.avatarUrl} alt={activeChat?.name} className="w-[38px] h-[38px] rounded-full flex-shrink-0" style={{ borderRadius: '9999px' }} />
               ) : activeChat?.type === 'bot' ? (
@@ -155,7 +157,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
               ) : (
                 <Avatar src={activeChat?.avatarUrl} alt={activeChat?.name} className="w-[38px] h-[38px] rounded-full flex-shrink-0" style={{ borderRadius: '9999px' }} />
               )}
-              {(!activeChat?.type || activeChat.type === 'private') && activeChatId !== 'notes' && (
+              {(!activeChat?.type || activeChat.type === 'private') && activeChatId !== 'notes' && !activeChat?.isDeletedAccount && activeChat?.name !== '__ORBITA_DELETED__' && (
                 <OnlineIndicator
                   online={isOnline}
                   size="xs"
@@ -193,12 +195,14 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                     ? t('connectModal.notes')
                     : isScreenshotMaskActive
                     ? maskChatTitle(activeChat?.type, t)
+                    : (activeChat?.isDeletedAccount || activeChat?.name === '__ORBITA_DELETED__')
+                    ? t('profile.deleted_account', 'Удаленный аккаунт')
                     : cleanChannel}
                 </h2>
-                {(activeChat?.isOfficial || activeChatId === 'system_support') && (
+                {!activeChat?.isDeletedAccount && activeChat?.name !== '__ORBITA_DELETED__' && (activeChat?.isOfficial || activeChatId === 'system_support') && (
                   <VerifiedBadge size={18} className="flex-shrink-0" />
                 )}
-                {!isScreenshotMaskActive && (
+                {!isScreenshotMaskActive && !activeChat?.isDeletedAccount && activeChat?.name !== '__ORBITA_DELETED__' && (
                   <DeveloperBadge
                     userId={activeChat?.peerCode || activeChat?.originalPeerCode || (activeChat?.name && /^\d{8}$/.test(activeChat.name.trim()) ? activeChat.name.trim() : undefined) || (activeChat?.type === 'private' ? (activeChatId ?? undefined) : undefined)}
                     nickname={activeChat?.name}
@@ -308,10 +312,12 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                   <span
                     className="text-[12.5px] font-normal"
                     style={{
-                      color: isOnline ? 'var(--accent-text, var(--accent-color))' : 'var(--text-dim, #aaaaaa)',
+                      color: (!activeChat?.isDeletedAccount && activeChat?.name !== '__ORBITA_DELETED__' && isOnline) ? 'var(--accent-text, var(--accent-color))' : 'var(--text-dim, #aaaaaa)',
                     }}
                   >
-                    {otherUserTyping && activeChatId !== 'notes' ? (
+                    {(activeChat?.isDeletedAccount || activeChat?.name === '__ORBITA_DELETED__') ? (
+                      t('profile.deleted_last_seen', 'был(а) очень давно')
+                    ) : otherUserTyping && activeChatId !== 'notes' ? (
                       <span className="text-[12.5px] font-medium inline-flex items-center gap-1.5" style={{ color: 'var(--accent-text, var(--accent-color))' }}>
                         <span>
                           {otherUserAction === 'sticker'

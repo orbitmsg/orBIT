@@ -1166,16 +1166,32 @@ export const useChatMessageSend = ({
       const forwardRefId = msg.forwardedFrom?.forwardRefId || `fwd_${sourceMsgId}`;
 
       if (targetChatId && targetChatId !== 'notes' && granteeTargets.length > 0) {
-        supabaseService.grantForwardedMessageAccess({
-          refId: forwardRefId,
-          sourceChatId: isAnon ? 'anonymous' : sourceChat,
-          sourceMessageId: sourceMsgId,
-          creatorCode: myCode || myUserId || myNickname,
-          granteeCodes: granteeTargets,
-          isAnonymous: isAnon,
-          mediaUrl: msg.mediaUrl || null,
-          mediaKey: msg.mediaKey || null,
-        }).catch(() => {});
+        const forwardUrls: Array<{ refId: string; url: string | null; key: string | null }> = [];
+        if (msg.mediaUrl) {
+          forwardUrls.push({ refId: forwardRefId, url: msg.mediaUrl, key: msg.mediaKey || null });
+        }
+        if (Array.isArray(msg.mediaItems) && msg.mediaItems.length > 0) {
+          msg.mediaItems.forEach((mi, idx) => {
+            if (mi?.url && mi.url !== msg.mediaUrl) {
+              forwardUrls.push({ refId: `${forwardRefId}_item_${idx}`, url: mi.url, key: mi.key || msg.mediaKey || null });
+            }
+          });
+        }
+        if (forwardUrls.length === 0) {
+          forwardUrls.push({ refId: forwardRefId, url: null, key: null });
+        }
+        for (const entry of forwardUrls) {
+          supabaseService.grantForwardedMessageAccess({
+            refId: entry.refId,
+            sourceChatId: isAnon ? 'anonymous' : sourceChat,
+            sourceMessageId: sourceMsgId,
+            creatorCode: myCode || myUserId || myNickname,
+            granteeCodes: granteeTargets,
+            isAnonymous: isAnon,
+            mediaUrl: entry.url,
+            mediaKey: entry.key,
+          }).catch(() => {});
+        }
       }
 
       const forwardedFrom = isAnon

@@ -111,6 +111,22 @@ function normalizeUsernameInput(value) {
 
 function parseProfileRow(row) {
   if (!row) return null;
+  if (row.nickname === '__ORBITA_DELETED__') {
+    return {
+      ...row,
+      nickname: '__ORBITA_DELETED__',
+      username: null,
+      avatar_url: null,
+      banner_url: null,
+      bio: null,
+      birthday: null,
+      profile_music: null,
+      hide_profile_id: true,
+      is_online: false,
+      last_seen_ms: 0,
+      is_deleted: true,
+    };
+  }
   let bannerUrl = row.banner_url || null;
   let profileMusic = row.profile_music || null;
   let bio = row.bio || null;
@@ -142,6 +158,7 @@ function parseProfileRow(row) {
     banner_url: bannerUrl,
     profile_music: profileMusic,
     bio,
+    is_deleted: false,
   };
 }
 
@@ -149,6 +166,8 @@ function coalesceProfileRows(rows) {
   if (!rows || rows.length === 0) return null;
   const parsedRows = rows.map(parseProfileRow).filter(Boolean);
   if (parsedRows.length === 0) return null;
+  const deletedRow = parsedRows.find((r) => r.is_deleted);
+  if (deletedRow) return deletedRow;
   const newest = parsedRows[0];
   const pickFirst = (key) => {
     for (const r of parsedRows) {
@@ -1024,7 +1043,7 @@ module.exports = async function handler(req, res) {
       const lowerCodes = cleanCodes.map((c) => c.toLowerCase());
       const { rows } = await db.query(
         `SELECT * FROM public.profile_updates
-         WHERE LOWER(sender_code) = ANY($1) OR LOWER(chat_id) = ANY($1)
+         WHERE LOWER(sender_code) = ANY($1) OR LOWER(chat_id) = ANY($1) OR LOWER(numeric_id) = ANY($1)
          ORDER BY updated_at DESC`,
         [lowerCodes]
       );
@@ -1035,7 +1054,8 @@ module.exports = async function handler(req, res) {
         const matching = rows.filter(
           (r) =>
             (r.sender_code && String(r.sender_code).toLowerCase() === lc) ||
-            (r.chat_id && String(r.chat_id).toLowerCase() === lc)
+            (r.chat_id && String(r.chat_id).toLowerCase() === lc) ||
+            (r.numeric_id && String(r.numeric_id).toLowerCase() === lc)
         );
         if (matching.length > 0) {
           profiles[code] = coalesceProfileRows(matching);
@@ -1050,7 +1070,7 @@ module.exports = async function handler(req, res) {
       if (!username || username === 'support') return sendJson(res, { available: false });
 
       const { rows } = await db.query(
-        'SELECT sender_code, chat_id FROM public.profile_updates WHERE LOWER(username) = LOWER($1)',
+        "SELECT sender_code, chat_id FROM public.profile_updates WHERE LOWER(username) = LOWER($1) AND (nickname IS NULL OR nickname <> '__ORBITA_DELETED__')",
         [username]
       );
       if (rows.length === 0) return sendJson(res, { available: true });
@@ -1070,7 +1090,7 @@ module.exports = async function handler(req, res) {
       if (!username) return sendJson(res, { user: null });
 
       const { rows } = await db.query(
-        'SELECT * FROM public.profile_updates WHERE LOWER(username) = LOWER($1) ORDER BY updated_at DESC LIMIT 10',
+        "SELECT * FROM public.profile_updates WHERE LOWER(username) = LOWER($1) AND (nickname IS NULL OR nickname <> '__ORBITA_DELETED__') ORDER BY updated_at DESC LIMIT 10",
         [username]
       );
       if (rows.length === 0) {
@@ -1119,7 +1139,8 @@ module.exports = async function handler(req, res) {
 
       const { rows } = await db.query(
         `SELECT * FROM public.profile_updates
-         WHERE username ILIKE $1 OR LOWER(sender_code) = $2
+         WHERE (username ILIKE $1 OR LOWER(sender_code) = $2)
+           AND (nickname IS NULL OR nickname <> '__ORBITA_DELETED__')
          ORDER BY updated_at DESC
          LIMIT $3`,
         [`${q}%`, q, Math.max(limit * 3, 50)]
@@ -1181,7 +1202,7 @@ module.exports = async function handler(req, res) {
 
       const { rows } = await db.query(
         `SELECT * FROM public.profile_updates
-         WHERE chat_id = $1 OR LOWER(sender_code) = LOWER($1)
+         WHERE chat_id = $1 OR LOWER(sender_code) = LOWER($1) OR LOWER(numeric_id) = LOWER($1)
          ORDER BY updated_at DESC
          LIMIT 20`,
         [chatId]
@@ -1220,14 +1241,18 @@ module.exports = async function handler(req, res) {
       const nowIso = new Date(now).toISOString();
 
       let row = await db.queryOne(
-        'SELECT id, bio FROM public.profile_updates WHERE sender_code = $1 LIMIT 1',
+        'SELECT id, bio, nickname FROM public.profile_updates WHERE sender_code = $1 LIMIT 1',
         [userCode]
       );
       if (!row) {
         row = await db.queryOne(
-          'SELECT id, bio FROM public.profile_updates WHERE chat_id = $1 LIMIT 1',
+          'SELECT id, bio, nickname FROM public.profile_updates WHERE chat_id = $1 LIMIT 1',
           [userCode]
         );
+      }
+
+      if (row && row.nickname === '__ORBITA_DELETED__') {
+        return sendJson(res, { status: 'deleted' });
       }
 
       if (row) {
@@ -1259,13 +1284,18 @@ module.exports = async function handler(req, res) {
       const peerCodes = Array.isArray(body.peerCodes) ? body.peerCodes.map((c) => String(c).trim()).filter(Boolean) : [];
       if (peerCodes.length === 0) return sendJson(res, { records: [] });
       const { rows } = await db.query(
-        `SELECT sender_code, updated_at, is_online, last_seen_ms, bio FROM public.profile_updates
-         WHERE sender_code = ANY($1)
+        `SELECT sender_code, numeric_id, nickname, updated_at, is_online, last_seen_ms, bio FROM public.profile_updates
+         WHERE sender_code = ANY($1) OR numeric_id = ANY($1)
          ORDER BY updated_at DESC
          LIMIT $2`,
         [peerCodes, peerCodes.length * 2]
       );
-      return sendJson(res, { records: rows });
+      const records = rows.map((r) => (
+        r.nickname === '__ORBITA_DELETED__'
+          ? { ...r, is_online: false, last_seen_ms: 0, is_deleted: true }
+          : { ...r, is_deleted: false }
+      ));
+      return sendJson(res, { records });
     }
 
     if (pathname === '/relay/keys/upload' && req.method === 'POST') {
@@ -1393,6 +1423,7 @@ module.exports = async function handler(req, res) {
       if (body.avatarUrl && String(body.avatarUrl).includes('ik.imagekit.io')) mediaUrls.add(String(body.avatarUrl));
       if (body.bannerUrl && String(body.bannerUrl).includes('ik.imagekit.io')) mediaUrls.add(String(body.bannerUrl));
 
+      const musicCandidates = new Set();
       try {
         const existingProfiles = await db.query(
           'SELECT avatar_url, profile_music FROM public.profile_updates WHERE LOWER(sender_code) = ANY($1) OR LOWER(chat_id) = ANY($1) OR LOWER(numeric_id) = ANY($1)',
@@ -1402,15 +1433,25 @@ module.exports = async function handler(req, res) {
           if (r.avatar_url && r.avatar_url.includes('ik.imagekit.io')) mediaUrls.add(r.avatar_url);
           if (r.profile_music && typeof r.profile_music === 'object') {
             if (r.profile_music.url && String(r.profile_music.url).includes('ik.imagekit.io')) {
-              mediaUrls.add(String(r.profile_music.url));
+              musicCandidates.add(String(r.profile_music.url));
+            }
+            if (r.profile_music.cover && String(r.profile_music.cover).includes('ik.imagekit.io')) {
+              musicCandidates.add(String(r.profile_music.cover));
             }
             if (r.profile_music.coverUrl && String(r.profile_music.coverUrl).includes('ik.imagekit.io')) {
-              mediaUrls.add(String(r.profile_music.coverUrl));
+              musicCandidates.add(String(r.profile_music.coverUrl));
+            }
+            if (Array.isArray(r.profile_music.tracks)) {
+              for (const tr of r.profile_music.tracks) {
+                if (tr?.url && String(tr.url).includes('ik.imagekit.io')) musicCandidates.add(String(tr.url));
+                if (tr?.cover && String(tr.cover).includes('ik.imagekit.io')) musicCandidates.add(String(tr.cover));
+              }
             }
           }
         }
       } catch {}
 
+      const canonicalCode = myCode || numericId || userId;
       await db.withTx(async (client) => {
         await client.query('DELETE FROM public.one_time_pre_keys WHERE user_code = ANY($1)', [allCodes]);
         await client.query('DELETE FROM public.user_public_keys WHERE user_code = ANY($1)', [allCodes]);
@@ -1424,7 +1465,46 @@ module.exports = async function handler(req, res) {
         await client.query('DELETE FROM public.profile_updates WHERE LOWER(sender_code) = ANY($1) OR LOWER(chat_id) = ANY($1) OR LOWER(numeric_id) = ANY($1)', [lowerCodes]);
         await client.query('DELETE FROM public.developers WHERE LOWER(code) = ANY($1)', [lowerCodes]);
         await client.query('DELETE FROM public.user_accounts WHERE auth_user_id = ANY($1) OR public_id = ANY($1)', [allCodes]);
+        if (canonicalCode) {
+          await client.query(
+            `INSERT INTO public.profile_updates (chat_id, sender_code, numeric_id, nickname, username, bio, birthday, avatar_url, profile_music, hide_profile_id, is_online, last_seen_ms, updated_at)
+             VALUES ($1, $2, $3, '__ORBITA_DELETED__', NULL, NULL, NULL, NULL, NULL, true, false, 0, NOW())`,
+            [userId || canonicalCode, myCode || canonicalCode, numericId || canonicalCode]
+          );
+        }
       });
+
+      if (musicCandidates.size > 0) {
+        try {
+          const protectedUrls = new Set();
+          const refRes = await db.query(
+            'SELECT media_url FROM public.forwarded_message_refs WHERE media_url = ANY($1)',
+            [Array.from(musicCandidates)]
+          );
+          for (const row of refRes.rows) {
+            if (row.media_url) protectedUrls.add(row.media_url);
+          }
+          const musicRes = await db.query(
+            'SELECT profile_music FROM public.profile_updates WHERE profile_music IS NOT NULL'
+          );
+          for (const row of musicRes.rows) {
+            const pm = row.profile_music;
+            if (pm && typeof pm === 'object') {
+              if (pm.url) protectedUrls.add(String(pm.url));
+              if (pm.cover) protectedUrls.add(String(pm.cover));
+              if (Array.isArray(pm.tracks)) {
+                for (const tr of pm.tracks) {
+                  if (tr?.url) protectedUrls.add(String(tr.url));
+                  if (tr?.cover) protectedUrls.add(String(tr.cover));
+                }
+              }
+            }
+          }
+          for (const u of musicCandidates) {
+            if (!protectedUrls.has(u)) mediaUrls.add(u);
+          }
+        } catch {}
+      }
 
       if (mediaUrls.size > 0) {
         await Promise.allSettled(Array.from(mediaUrls).map((u) => destroyImageKitAsset({ url: u })));
@@ -1467,7 +1547,7 @@ module.exports = async function handler(req, res) {
     }
 
     if (pathname === '/relay/delete-chat' && req.method === 'POST') {
-      const { chatId, recipientId, senderId } = body;
+      const { chatId, recipientId, senderId, mediaUrls } = body;
       if (chatId) {
         try {
           await db.query('DELETE FROM public.messages WHERE chat_id = $1', [chatId]);
@@ -1489,6 +1569,43 @@ module.exports = async function handler(req, res) {
                   JSON.stringify({ type: 'system', action: 'delete-chat', chatId }),
                 ]
               );
+            }
+          }
+          const rawCandidates = Array.isArray(mediaUrls)
+            ? Array.from(new Set(mediaUrls.map((u) => String(u || '').trim()).filter((u) => u.includes('ik.imagekit.io')))).slice(0, 200)
+            : [];
+          if (rawCandidates.length > 0) {
+            const protectedUrls = new Set();
+            try {
+              const refRows = await db.query(
+                'SELECT media_url FROM public.forwarded_message_refs WHERE media_url = ANY($1)',
+                [rawCandidates]
+              );
+              for (const row of refRows.rows) {
+                if (row.media_url) protectedUrls.add(row.media_url);
+              }
+            } catch {}
+            try {
+              const musicRows = await db.query(
+                'SELECT profile_music FROM public.profile_updates WHERE profile_music IS NOT NULL'
+              );
+              for (const row of musicRows.rows) {
+                const pm = row.profile_music;
+                if (pm && typeof pm === 'object') {
+                  if (pm.url) protectedUrls.add(String(pm.url));
+                  if (pm.cover) protectedUrls.add(String(pm.cover));
+                  if (Array.isArray(pm.tracks)) {
+                    for (const tr of pm.tracks) {
+                      if (tr?.url) protectedUrls.add(String(tr.url));
+                      if (tr?.cover) protectedUrls.add(String(tr.cover));
+                    }
+                  }
+                }
+              }
+            } catch {}
+            const deletable = rawCandidates.filter((u) => !protectedUrls.has(u));
+            if (deletable.length > 0) {
+              await Promise.allSettled(deletable.map((u) => destroyImageKitAsset({ url: u })));
             }
           }
         } catch {}

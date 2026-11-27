@@ -284,14 +284,14 @@ class SupabaseService {
     }
   }
 
-  async deleteChatData(chatId: string, recipientId?: string | string[], senderId?: string): Promise<void> {
+  async deleteChatData(chatId: string, recipientId?: string | string[], senderId?: string, mediaUrls?: string[]): Promise<void> {
     if (!chatId || chatId === 'notes') return;
     for (const relay of this.getOrderedRelays(chatId)) {
       try {
         const res = await fetch(`${relay.url}/relay/delete-chat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chatId, recipientId, senderId }),
+          body: JSON.stringify({ chatId, recipientId, senderId, mediaUrls: mediaUrls && mediaUrls.length > 0 ? mediaUrls : undefined }),
         });
         if (res.ok) return;
       } catch {}

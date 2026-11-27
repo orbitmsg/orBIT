@@ -36,6 +36,9 @@ export const AudioMessageBubble = memo(({
   onToggleReaction,
 }: AudioMessageBubbleProps) => {
   const { t } = useTranslation();
+  const fallbackTitle = msg.mediaName?.replace(/\.[^.]+$/, '') || t('chatWindow.audio');
+  const [title, setTitle] = useState<string>(msg.audioMetadata?.title || fallbackTitle);
+  const [artist, setArtist] = useState<string>(msg.audioMetadata?.artist || '');
   const [cover, setCover] = useState<string | null>(msg.audioMetadata?.cover || null);
   const [duration, setDuration] = useState<number>(msg.audioMetadata?.duration || 0);
   const [isLoading, setIsLoading] = useState(false);
@@ -52,8 +55,20 @@ export const AudioMessageBubble = memo(({
   const autoLoad = useChatStore((state) => state.shouldAutoLoadMedia('audio', msg.fileSize || (msg as any).size, isOwn));
   const timeFormat = useChatStore((state) => state.timeFormat);
 
-  const title = msg.audioMetadata?.title || msg.mediaName?.replace(/\.[^.]+$/, '') || t('chatWindow.audio');
-  const artist = msg.audioMetadata?.artist || '';
+  useEffect(() => {
+    if (msg.audioMetadata?.title) {
+      setTitle(msg.audioMetadata.title);
+    }
+    if (msg.audioMetadata?.artist) {
+      setArtist(msg.audioMetadata.artist);
+    }
+    if (msg.audioMetadata?.cover && !cover) {
+      setCover(msg.audioMetadata.cover);
+    }
+    if (msg.audioMetadata?.duration && duration === 0) {
+      setDuration(msg.audioMetadata.duration);
+    }
+  }, [msg.audioMetadata, cover, duration]);
 
   const effectiveSecret = msg.mediaKey || sharedSecret;
 
@@ -85,7 +100,7 @@ export const AudioMessageBubble = memo(({
     if (!blobUrl) return;
     let cancelled = false;
 
-    if (!cover && !msg.audioMetadata?.cover && typeof window.jsmediatags !== 'undefined') {
+    if (typeof window.jsmediatags !== 'undefined' && (!msg.audioMetadata?.title || !msg.audioMetadata?.artist || (!cover && !msg.audioMetadata?.cover))) {
       const extractCover = async () => {
         try {
           const response = await fetch(blobUrl);
@@ -93,8 +108,15 @@ export const AudioMessageBubble = memo(({
           window.jsmediatags.read(blob, {
             onSuccess: (tag: any) => {
               if (cancelled) return;
-              const picture = tag.tags?.picture;
-              if (picture) {
+              const tags = tag?.tags;
+              if (tags?.title && (!msg.audioMetadata?.title || title === fallbackTitle)) {
+                setTitle(tags.title);
+              }
+              if (tags?.artist && !artist) {
+                setArtist(tags.artist);
+              }
+              const picture = tags?.picture;
+              if (picture && !cover) {
                 let binary = '';
                 for (let i = 0; i < picture.data.length; i++) {
                   binary += String.fromCharCode(picture.data[i]);

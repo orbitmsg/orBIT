@@ -8,6 +8,7 @@ import { prewarmSpriteAndWebp } from '../../services/tgsSpriteCache';
 import { useChatStore } from '../../store/useChatStore';
 export { DEFAULT_QUICK_REACTIONS, QUICK_REACTIONS } from '../../services/reactionHistory';
 import { formatTimeOfDay } from '../../utils/messageUtils';
+import { ListMusic } from 'lucide-react';
 import {
   DEFAULT_QUICK_REACTIONS,
   normalizeReactionChar,
@@ -42,6 +43,7 @@ export interface ContextMenuState {
   isOwn: boolean;
   type: 'text' | 'singleImage' | 'multipleImages' | 'file' | 'sticker';
   hasMultipleImages: boolean;
+  isAudioMusic?: boolean;
   isFailed?: boolean;
   isRead?: boolean;
   readAt?: number;
@@ -459,6 +461,7 @@ interface MessageContextMenuProps {
   onCopy?: () => void;
   onCopyImage?: () => void;
   onSaveAs?: () => void;
+  onAddToPlaylist?: () => void;
   onForward?: () => void;
   onSelect: () => void;
   onSelectReaction?: (emoji: string, sourceRect?: { left: number; top: number; width: number; height: number } | null) => void;
@@ -477,6 +480,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   onCopy,
   onCopyImage,
   onSaveAs,
+  onAddToPlaylist,
   onForward,
   onSelect,
   onSelectReaction,
@@ -572,6 +576,15 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
       label: isPinned ? t('common.unpin', 'Открепить') : t('common.pin', 'Закрепить'),
       onClick: onPin,
       icon: isPinned ? <WebAUnpinIcon size={20} /> : <WebAPinIcon size={20} />,
+      isDanger: false,
+    });
+  }
+
+  if (menu.isAudioMusic && onAddToPlaylist) {
+    items.push({
+      label: t('profile.add_to_playlist', 'Добавить в плейлист'),
+      onClick: onAddToPlaylist,
+      icon: <ListMusic size={19} />,
       isDanger: false,
     });
   }

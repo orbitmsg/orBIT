@@ -1305,8 +1305,8 @@ export const MainLayout = () => {
 
       {(!isMobileView || !activeChatId) && (
         <ResizableSidebar
-          defaultWidth={370}
-          minWidth={370}
+          defaultWidth={420}
+          minWidth={420}
           maxWidth={570}
           className="flex-none relative z-10"
           resizable={!isMobileView}

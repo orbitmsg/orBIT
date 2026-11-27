@@ -16,7 +16,7 @@ interface ResizableSidebarProps {
 const MOBILE_BREAKPOINT = 680;
 const MIN_CHAT_WIDTH = 300;
 const MAX_WIDTH_PERCENT = 0.75;
-const DEFAULT_SIDEBAR_WIDTH = 392;
+const DEFAULT_SIDEBAR_WIDTH = 420;
 
 export const ResizableSidebar: React.FC<ResizableSidebarProps> = ({
   children,

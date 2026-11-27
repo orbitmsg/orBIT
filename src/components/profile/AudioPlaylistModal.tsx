@@ -29,6 +29,7 @@ import {
   normalizeProfilePlaylist,
   removeTrackFromMyProfilePlaylist,
 } from '../../utils/profileMusic';
+import { PlaybackWaveRing } from '../audio/PlaybackWaveRing';
 import './AudioPlaylistModal.css';
 
 interface AudioPlaylistModalProps {
@@ -90,9 +91,13 @@ export const AudioPlaylistModal: React.FC<AudioPlaylistModalProps> = memo(({
   const myPlaylist = normalizeProfilePlaylist(myProfileMusic);
 
   const listRef = useRef<HTMLDivElement>(null);
+  const seekTrackRef = useRef<HTMLDivElement>(null);
+  const latestDragTimeRef = useRef<number>(0);
   const [orderMenuOpen, setOrderMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [isTogglingProfile, setIsTogglingProfile] = useState(false);
+  const [isDraggingSeek, setIsDraggingSeek] = useState(false);
+  const [dragTime, setDragTime] = useState<number | null>(null);
 
   const activeTrack = activeTrackIdx >= 0 ? tracks[activeTrackIdx] : tracks[0];
   const activeStoreTrack = activeTrackIdx >= 0 ? storeTracks[activeTrackIdx] : storeTracks[0];
@@ -102,7 +107,62 @@ export const AudioPlaylistModal: React.FC<AudioPlaylistModalProps> = memo(({
   );
   const modalTime = isThisTrackLoaded ? currentTime : 0;
   const modalDuration = (isThisTrackLoaded && storeDuration > 0 ? storeDuration : activeTrack?.duration) || 0;
-  const progressPercent = modalDuration > 0 ? Math.min(100, Math.max(0, (modalTime / modalDuration) * 100)) : 0;
+  const displayedTime = dragTime !== null ? dragTime : modalTime;
+  const progressPercent = modalDuration > 0 ? Math.min(100, Math.max(0, (displayedTime / modalDuration) * 100)) : 0;
+
+  const calcSeekTimeFromClientX = (clientX: number): number => {
+    const el = seekTrackRef.current;
+    if (!el || modalDuration <= 0) return 0;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0) return 0;
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    return ratio * modalDuration;
+  };
+
+  useEffect(() => {
+    if (!isDraggingSeek) return;
+    const onPointerMove = (e: PointerEvent) => {
+      const targetTime = calcSeekTimeFromClientX(e.clientX);
+      latestDragTimeRef.current = targetTime;
+      setDragTime(targetTime);
+    };
+    const finishSeek = () => {
+      setIsDraggingSeek(false);
+      setDragTime(null);
+      setSeeking(false);
+      seek(latestDragTimeRef.current);
+    };
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', finishSeek);
+    window.addEventListener('pointercancel', finishSeek);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', finishSeek);
+      window.removeEventListener('pointercancel', finishSeek);
+    };
+  }, [isDraggingSeek, modalDuration, seek, setSeeking]);
+
+  useEffect(() => {
+    if (!isOpen && isDraggingSeek) {
+      setIsDraggingSeek(false);
+      setDragTime(null);
+      setSeeking(false);
+    }
+  }, [isOpen, isDraggingSeek, setSeeking]);
+
+  const handleSeekPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.preventDefault();
+    if (!isThisTrackLoaded && activeStoreTrack) {
+      setQueue(storeTracks);
+      play(activeStoreTrack);
+    }
+    const targetTime = calcSeekTimeFromClientX(e.clientX);
+    latestDragTimeRef.current = targetTime;
+    setDragTime(targetTime);
+    setSeeking(true);
+    setIsDraggingSeek(true);
+  };
 
   const savedMatchIndex = activeTrack
     ? myPlaylist.findIndex((tItem) => tItem.url === activeTrack.url && tItem.title === activeTrack.title)
@@ -279,12 +339,7 @@ export const AudioPlaylistModal: React.FC<AudioPlaylistModalProps> = memo(({
                               className={`tg-playlist-track-row ${isRowActive ? 'tg-playlist-active-row' : ''}`}
                             >
                               <div className="tg-playlist-play-wrapper">
-                                {isRowActive && (
-                                  <span
-                                    className={`tg-playlist-playing-ring ${isRowPlaying ? 'tg-playlist-playing-ring-anim' : ''}`}
-                                    aria-hidden="true"
-                                  />
-                                )}
+                                <PlaybackWaveRing isPlaying={isRowPlaying} size={42} />
                                 <div
                                   className="tg-playlist-toggle-play"
                                   style={{
@@ -372,41 +427,27 @@ export const AudioPlaylistModal: React.FC<AudioPlaylistModalProps> = memo(({
                       </div>
                     </div>
 
-                    <div className="tg-playlist-seek-wrapper">
-                      <input
-                        type="range"
-                        min={0}
-                        max={modalDuration || 1}
-                        step={0.1}
-                        value={Math.min(modalTime, modalDuration || 1)}
-                        aria-label={t('audio.seek', 'Перемотка')}
-                        onPointerDown={() => {
-                          if (!isThisTrackLoaded && activeStoreTrack) {
-                            setQueue(storeTracks);
-                            play(activeStoreTrack);
-                          }
-                          setSeeking(true);
-                        }}
-                        onPointerUp={() => setSeeking(false)}
-                        onMouseUp={() => setSeeking(false)}
-                        onTouchEnd={() => setSeeking(false)}
-                        onChange={(e) => {
-                          const val = Number(e.target.value);
-                          if (!isThisTrackLoaded && activeStoreTrack) {
-                            setQueue(storeTracks);
-                            play(activeStoreTrack);
-                          }
-                          seek(val);
-                        }}
-                        className="tg-playlist-seek-range"
-                        style={{
-                          background: `linear-gradient(to right, var(--accent-color, #8774E1) ${progressPercent}%, rgba(255,255,255,0.16) ${progressPercent}%)`,
-                        }}
-                      />
+                    <div
+                      ref={seekTrackRef}
+                      tabIndex={-1}
+                      role="slider"
+                      aria-label={t('audio.seek', 'Перемотка')}
+                      aria-valuemin={0}
+                      aria-valuemax={Math.round(modalDuration)}
+                      aria-valuenow={Math.round(displayedTime)}
+                      onPointerDown={handleSeekPointerDown}
+                      className="tg-playlist-seek-wrapper"
+                    >
+                      <div className="tg-playlist-seek-track">
+                        <div
+                          className="tg-playlist-seek-fill"
+                          style={{ width: `${progressPercent}%` }}
+                        />
+                      </div>
                     </div>
 
                     <div className="tg-playlist-times">
-                      <span>{formatDuration(modalTime)}</span>
+                      <span>{formatDuration(displayedTime)}</span>
                       <span>{formatDuration(modalDuration)}</span>
                     </div>
 

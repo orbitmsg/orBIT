@@ -5,6 +5,7 @@ import { useUploadProgressStore } from '../../store/useUploadProgressStore';
 import { useDecryptedMedia } from '../../lib/media-utils';
 import { useAudioStore } from '../../store/useAudioStore';
 import { AudioCoverWithPlay } from '../audio/AudioCoverWithPlay';
+import { PlaybackWaveRing } from '../audio/PlaybackWaveRing';
 import { MessageReactions } from './ReactionBadge';
 import { formatTimeOfDay } from '../../utils/messageUtils';
 
@@ -253,23 +254,26 @@ export const AudioMessageBubble = memo(({
         height: hasReactions ? 'auto' : '64px',
         minHeight: '64px',
         boxSizing: 'border-box',
-        overflow: hasReactions ? 'visible' : 'hidden',
+        overflow: hasReactions || showPause ? 'visible' : 'hidden',
       }}
       onContextMenu={onContextMenu}
     >
       <div className="flex items-center gap-2.5 h-full pr-12">
-        <div className="select-none shrink-0">
-          <AudioCoverWithPlay
-            cover={cover}
-            isPlayingTrack={showPause}
-            size={48}
-            onClick={!blobUrl ? handleDownload : handlePlay}
-            onCancel={onCancelUpload}
-            state={coverState}
-            progress={isUploading ? uploadProgress : (isDownloading ? progress : undefined)}
-            isOwn={isOwn}
-            ariaLabel={isDownloading ? 'Cancel download' : (!blobUrl ? 'Download audio' : (showPause ? 'Pause' : 'Play'))}
-          />
+        <div className="select-none shrink-0 relative flex items-center justify-center" style={{ width: 48, height: 48 }}>
+          <PlaybackWaveRing isPlaying={showPause} size={48} isOwn={isOwn} />
+          <div style={{ position: 'relative', zIndex: 2 }}>
+            <AudioCoverWithPlay
+              cover={cover}
+              isPlayingTrack={showPause}
+              size={48}
+              onClick={!blobUrl ? handleDownload : handlePlay}
+              onCancel={onCancelUpload}
+              state={coverState}
+              progress={isUploading ? uploadProgress : (isDownloading ? progress : undefined)}
+              isOwn={isOwn}
+              ariaLabel={isDownloading ? 'Cancel download' : (!blobUrl ? 'Download audio' : (showPause ? 'Pause' : 'Play'))}
+            />
+          </div>
         </div>
         <div className="flex flex-col min-w-0 flex-1 justify-center gap-0.5 overflow-hidden" style={{ maxWidth: '100%' }}>
           <div

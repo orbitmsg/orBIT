@@ -4,6 +4,7 @@ import { MediaItem, Message, useChatStore } from '../../store/useChatStore';
 import { useAudioStore } from '../../store/useAudioStore';
 import { useUploadProgressStore } from '../../store/useUploadProgressStore';
 import { AudioCoverWithPlay, AudioCoverState } from '../audio/AudioCoverWithPlay';
+import { PlaybackWaveRing } from '../audio/PlaybackWaveRing';
 import { useDecryptedMedia } from '../../lib/media-utils';
 
 interface GroupedAudioBubbleProps {
@@ -171,17 +172,22 @@ const AudioTrackRow = memo(({
         WebkitUserSelect: 'none',
       }}
     >
-      <AudioCoverWithPlay
-        cover={cover}
-        isPlayingTrack={isCurrentTrack && isPlaying}
-        size={48}
-        onClick={handleRowClick}
-        onCancel={onCancelUpload}
-        state={coverState}
-        progress={isUploading ? uploadProgress : (mediaLoading ? progress : undefined)}
-        isOwn={isOwn}
-        ariaLabel={mediaLoading ? 'Cancel download' : (!blobUrl ? 'Download audio' : (isCurrentTrack && isPlaying ? 'Pause' : 'Play'))}
-      />
+      <div className="relative shrink-0 flex items-center justify-center" style={{ width: 48, height: 48 }}>
+        <PlaybackWaveRing isPlaying={isCurrentTrack && isPlaying} size={48} isOwn={isOwn} />
+        <div style={{ position: 'relative', zIndex: 2 }}>
+          <AudioCoverWithPlay
+            cover={cover}
+            isPlayingTrack={isCurrentTrack && isPlaying}
+            size={48}
+            onClick={handleRowClick}
+            onCancel={onCancelUpload}
+            state={coverState}
+            progress={isUploading ? uploadProgress : (mediaLoading ? progress : undefined)}
+            isOwn={isOwn}
+            ariaLabel={mediaLoading ? 'Cancel download' : (!blobUrl ? 'Download audio' : (isCurrentTrack && isPlaying ? 'Pause' : 'Play'))}
+          />
+        </div>
+      </div>
 
       <div className="flex flex-col min-w-0 flex-1 justify-center overflow-hidden">
         <span className="truncate text-[13px] font-semibold leading-snug" style={{ color: isOwn ? '#ffffff' : 'var(--text-main)' }}>

@@ -74,7 +74,9 @@ export const GlobalAudioEngine = () => {
 
     const unsub = useAudioStore.subscribe((state, prevState) => {
       if (!audio.src || state.isSeeking) return;
-      if (Math.abs(state.currentTime - prevState.currentTime) > 0.5 && Math.abs(audio.currentTime - state.currentTime) > 0.5) {
+      const justFinishedSeek = prevState.isSeeking && !state.isSeeking;
+      const jumped = Math.abs(state.currentTime - prevState.currentTime) > 0.5;
+      if ((justFinishedSeek || jumped) && Math.abs(audio.currentTime - state.currentTime) > 0.05) {
         audio.currentTime = state.currentTime;
       }
     });

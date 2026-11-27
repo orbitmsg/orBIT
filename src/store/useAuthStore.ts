@@ -262,10 +262,13 @@ export const useAuthStore = create<AuthState>()(
         }
       },
       setBio: (bio) => {
-        set({ bio });
+        const cleanedBio = typeof bio === 'string'
+          ? (bio.replace(/<!--(?:presence|banner|music):.*?-->/g, '').trim() || null)
+          : bio;
+        set({ bio: cleanedBio });
         const uid = get().userId;
         if (uid) {
-          useChatStore.getState().setUserProfile(uid, { bio });
+          useChatStore.getState().setUserProfile(uid, { bio: cleanedBio });
         }
         if (typeof window !== 'undefined') {
           import('../services/accountManager').then((m) => m.useAccountStore.getState().syncCurrentAccountMeta()).catch(() => {});
@@ -450,6 +453,11 @@ export const useAuthStore = create<AuthState>()(
           return;
         }
         if (state) {
+          if (typeof state.bio === 'string' && /<!--(?:presence|banner|music):.*?-->/.test(state.bio)) {
+            const cleanedBio = state.bio.replace(/<!--(?:presence|banner|music):.*?-->/g, '').trim() || null;
+            state.bio = cleanedBio;
+            state.setBio(cleanedBio);
+          }
           if (!state.numericId && state.userId) {
             const generated = getInitialNumericId(state.userId);
             state.numericId = generated;

@@ -703,13 +703,19 @@ export const useHandshakeListeners = ({
       });
     };
 
+    const isValidPusherKey = (val: string) => /^[A-Za-z0-9_\-=@,.;]{1,160}$/.test(val);
+
     keysToListen.forEach((key) => {
+      const unsubAbly = ablyService.subscribeToHandshake(key, handleRequest, handleConfirm);
+      if (!isValidPusherKey(key)) {
+        unsubscribes.push(unsubAbly);
+        return;
+      }
       const channel = pusher.subscribe(`private-handshake-${key}`);
       channel.bind('client-request-identity', handleRequest);
       channel.bind('client-identity-confirmed', handleConfirm);
       channel.bind('client-group-added', handleGroupAdded);
       channel.bind('client-message', handleDirectMessage);
-      const unsubAbly = ablyService.subscribeToHandshake(key, handleRequest, handleConfirm);
 
       unsubscribes.push(() => {
         unsubAbly();

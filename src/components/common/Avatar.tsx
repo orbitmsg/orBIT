@@ -38,13 +38,21 @@ interface AvatarProps {
   size?: number;
 }
 
+function isNonTransformableImageUrl(url: string): boolean {
+  const lower = url.toLowerCase();
+  if (lower.startsWith('data:') || lower.startsWith('blob:')) return true;
+  if (lower.includes('/video/')) return true;
+  const cleanPath = lower.split('?')[0].split('#')[0];
+  return /\.(mp4|mov|avi|webm|mkv|m4v|gif)$/i.test(cleanPath);
+}
+
 export function optimizeAvatarUrl(url: string | null | undefined, size = 128): string | null {
   if (!url || typeof url !== 'string') return null;
   const trimmed = url.trim();
   if (!trimmed || trimmed === 'undefined' || trimmed === 'null' || trimmed.startsWith('undefined') || trimmed.startsWith('null')) {
     return null;
   }
-  if (size <= 0) {
+  if (size <= 0 || isNonTransformableImageUrl(trimmed)) {
     return trimmed;
   }
   if (trimmed.includes('ik.imagekit.io') && !trimmed.includes('tr=')) {
@@ -68,6 +76,9 @@ export function optimizeBannerUrl(url: string | null | undefined, width = 800): 
   const trimmed = url.trim();
   if (!trimmed || trimmed === 'undefined' || trimmed === 'null' || trimmed.startsWith('undefined') || trimmed.startsWith('null')) {
     return null;
+  }
+  if (width <= 0 || isNonTransformableImageUrl(trimmed)) {
+    return trimmed;
   }
   if (trimmed.includes('ik.imagekit.io') && !trimmed.includes('tr=')) {
     const sep = trimmed.includes('?') ? '&' : '?';

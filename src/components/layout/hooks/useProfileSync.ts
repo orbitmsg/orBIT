@@ -9,6 +9,16 @@ import { lobbyService } from '../../../services/lobbyService';
 export const isValidProfileString = (val: unknown): val is string =>
   typeof val === 'string' && val.trim().length > 0 && val.trim() !== 'undefined' && val.trim() !== 'null';
 
+export const sanitizeProfileBio = (val: unknown): string | undefined => {
+  if (!isValidProfileString(val)) return undefined;
+  const cleaned = val
+    .replace(/<!--presence:.*?-->/g, '')
+    .replace(/<!--banner:.*?-->/g, '')
+    .replace(/<!--music:.*?-->/g, '')
+    .trim();
+  return cleaned.length > 0 ? cleaned : undefined;
+};
+
 export const parseProfileTimestamp = (val?: string | number | null): number => {
   if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
   if (typeof val === 'string' && val.trim().length > 0) {
@@ -263,9 +273,14 @@ export const useProfileSync = ({
       const serverNickname = pickServerField(pub?.nickname, upd?.nickname);
       const serverUsername = pickServerField(pub?.username, upd?.username);
       const serverBirthday = pickServerField(pub?.birthday, upd?.birthday);
-      const serverBio = pickServerField(pub?.bio, upd?.bio);
+      const serverBio = sanitizeProfileBio(pickServerField(pub?.bio, upd?.bio));
       const serverBannerUrl = pickServerField(pub?.banner_url, upd?.banner_url);
       const serverAvatarUrl = pickServerField(pub?.avatar_url, upd?.avatar_url);
+
+      if (typeof latestAuth.bio === 'string' && /<!--(?:presence|banner|music):.*?-->/.test(latestAuth.bio)) {
+        const cleanedLocalBio = sanitizeProfileBio(latestAuth.bio) ?? null;
+        latestAuth.setBio(cleanedLocalBio);
+      }
 
       if (!isValidProfileString(latestAuth.nickname) && serverNickname) {
         latestAuth.setNickname(serverNickname);
@@ -276,7 +291,7 @@ export const useProfileSync = ({
       if (!isValidProfileString(latestAuth.birthday) && serverBirthday) {
         latestAuth.setBirthday(serverBirthday);
       }
-      if (!isValidProfileString(latestAuth.bio) && serverBio) {
+      if (!sanitizeProfileBio(latestAuth.bio) && serverBio) {
         latestAuth.setBio(serverBio);
       }
       if (!isValidProfileString(latestAuth.bannerUrl) && serverBannerUrl) {
@@ -415,7 +430,7 @@ export const useProfileSync = ({
         const nextBanner = pickBestString((s) => s.banner_url);
         const nextUsername = pickBestString((s) => s.username);
         const nextBirthday = pickBestString((s) => s.birthday);
-        const nextBio = pickBestString((s) => s.bio);
+        const nextBio = sanitizeProfileBio(pickBestString((s) => s.bio));
         const nextNumericId = pickBestString((s) => s.numeric_id);
         const nextPeerCode = pickBestString((s) => s.user_code);
 

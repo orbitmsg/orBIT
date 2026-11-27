@@ -109,17 +109,20 @@ function parseProfileRow(row) {
       if (!bannerUrl) {
         bannerUrl = bannerMatch[1] || null;
       }
-      bio = bio.replace(/<!--banner:.*?-->/g, '').trim() || null;
     }
-    const musicMatch = bio ? bio.match(/<!--music:(.*?)-->/) : null;
+    const musicMatch = bio.match(/<!--music:(.*?)-->/);
     if (musicMatch) {
       if (!profileMusic) {
         try {
           profileMusic = JSON.parse(decodeURIComponent(musicMatch[1]));
         } catch {}
       }
-      bio = bio.replace(/<!--music:.*?-->/g, '').trim() || null;
     }
+    bio = bio
+      .replace(/<!--banner:.*?-->/g, '')
+      .replace(/<!--music:.*?-->/g, '')
+      .replace(/<!--presence:.*?-->/g, '')
+      .trim() || null;
   }
   const username = normalizeUsernameInput(row.username);
   return {
@@ -918,7 +921,11 @@ module.exports = async function handler(req, res) {
             incomingMusic = JSON.parse(decodeURIComponent(musicMatch[1]));
           } catch {}
         }
-        incomingBio = incomingBio.replace(/<!--banner:.*?-->/g, '').replace(/<!--music:.*?-->/g, '').trim() || null;
+        incomingBio = incomingBio
+          .replace(/<!--banner:.*?-->/g, '')
+          .replace(/<!--music:.*?-->/g, '')
+          .replace(/<!--presence:.*?-->/g, '')
+          .trim() || null;
       }
 
       const mergedNickname = body.nickname !== undefined ? (body.nickname || null) : (existingMerged?.nickname ?? null);
@@ -1191,7 +1198,6 @@ module.exports = async function handler(req, res) {
 
       const now = Date.now();
       const nowIso = new Date(now).toISOString();
-      const presenceTag = `<!--presence:${isOnline ? '1' : '0'}:${now}-->`;
 
       let row = await db.queryOne(
         'SELECT id, bio FROM public.profile_updates WHERE sender_code = $1 LIMIT 1',
@@ -1205,16 +1211,24 @@ module.exports = async function handler(req, res) {
       }
 
       if (row) {
-        const cleanBio = String(row.bio || '').replace(/<!--presence:.*?-->/g, '').trim();
-        const updatedBio = (cleanBio + `\n${presenceTag}`).trim();
-        await db.query(
-          'UPDATE public.profile_updates SET bio = $1, updated_at = $2 WHERE id = $3',
-          [updatedBio, nowIso, row.id]
-        );
+        const cleanBio = typeof row.bio === 'string' && row.bio.includes('<!--presence:')
+          ? (row.bio.replace(/<!--presence:.*?-->/g, '').trim() || null)
+          : undefined;
+        if (cleanBio !== undefined) {
+          await db.query(
+            'UPDATE public.profile_updates SET is_online = $1, last_seen_ms = $2, bio = $3, updated_at = $4 WHERE id = $5',
+            [isOnline, now, cleanBio, nowIso, row.id]
+          );
+        } else {
+          await db.query(
+            'UPDATE public.profile_updates SET is_online = $1, last_seen_ms = $2, updated_at = $3 WHERE id = $4',
+            [isOnline, now, nowIso, row.id]
+          );
+        }
       } else {
         await db.query(
-          'INSERT INTO public.profile_updates (chat_id, sender_code, bio, updated_at) VALUES ($1, $1, $2, $3)',
-          [userCode, presenceTag, nowIso]
+          'INSERT INTO public.profile_updates (chat_id, sender_code, is_online, last_seen_ms, updated_at) VALUES ($1, $1, $2, $3, $4)',
+          [userCode, isOnline, now, nowIso]
         );
       }
 
@@ -1225,7 +1239,7 @@ module.exports = async function handler(req, res) {
       const peerCodes = Array.isArray(body.peerCodes) ? body.peerCodes.map((c) => String(c).trim()).filter(Boolean) : [];
       if (peerCodes.length === 0) return sendJson(res, { records: [] });
       const { rows } = await db.query(
-        `SELECT sender_code, updated_at, bio FROM public.profile_updates
+        `SELECT sender_code, updated_at, is_online, last_seen_ms, bio FROM public.profile_updates
          WHERE sender_code = ANY($1)
          ORDER BY updated_at DESC
          LIMIT $2`,

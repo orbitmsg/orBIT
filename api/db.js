@@ -33,9 +33,10 @@ function getPool() {
   sharedDsn = dsn;
   sharedPool = new Pool({
     connectionString: normalizeConnectionString(dsn, isLocal),
-    max: 5,
-    idleTimeoutMillis: 15000,
+    max: isLocal ? 5 : 1,
+    idleTimeoutMillis: isLocal ? 15000 : 2000,
     connectionTimeoutMillis: 8000,
+    allowExitOnIdle: !isLocal,
     ssl: isLocal ? false : { rejectUnauthorized: false },
   });
   sharedPool.on('error', () => {});

@@ -804,22 +804,29 @@ export const useAccountStore = create<AccountStoreState>((set, get) => ({
       return;
     }
 
-    await storageRemove(REGISTRY_STORAGE_KEY);
-    await storageRemove(`${AUTH_STORAGE_PREFIX}account_1`);
-    await storageRemove(`${CHAT_STORAGE_PREFIX}account_1`);
-    await storageRemove(`${AUTH_STORAGE_PREFIX}account_2`);
-    await storageRemove(`${CHAT_STORAGE_PREFIX}account_2`);
-    await storageRemove('orbita-auth-storage');
-    await storageRemove('orbita-chat-storage');
+    const activeClientId = chat.myCode || auth.userId;
+    if (activeClientId) {
+      ablyService.setOffline(activeClientId);
+    }
+    ablyService.disconnect();
 
     document.documentElement.removeAttribute('data-theme');
     chat.resetChats();
 
-    const newUserId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('orbita:account-switched', { detail: { accountId: 'account_1', deleted: true } }));
+    }
+
     auth.importAuthState({
-      userId: newUserId,
+      userId: '',
+      numericId: '',
       nickname: '',
       avatarUrl: null,
+      bannerUrl: null,
+      username: null,
+      bio: null,
+      birthday: null,
+      profileMusic: null,
       step: 'welcome',
       recoveryKey: null,
       masterSeed: null,
@@ -829,6 +836,10 @@ export const useAccountStore = create<AccountStoreState>((set, get) => ({
       backupEnabled: false,
       backupFolder: null,
       lastBackupTime: null,
+      identityKeyPair: null,
+      signedPreKeyPair: null,
+      identitySigningKeyPair: null,
+      oneTimePreKeys: [],
     });
 
     set({
@@ -837,5 +848,13 @@ export const useAccountStore = create<AccountStoreState>((set, get) => ({
       isAddingSecondAccount: false,
     });
     syncActiveAccountScope('account_1');
+
+    await storageRemove(REGISTRY_STORAGE_KEY);
+    await storageRemove(`${AUTH_STORAGE_PREFIX}account_1`);
+    await storageRemove(`${CHAT_STORAGE_PREFIX}account_1`);
+    await storageRemove(`${AUTH_STORAGE_PREFIX}account_2`);
+    await storageRemove(`${CHAT_STORAGE_PREFIX}account_2`);
+    await storageRemove('orbita-auth-storage');
+    await storageRemove('orbita-chat-storage');
   },
 }));

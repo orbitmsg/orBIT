@@ -373,7 +373,30 @@ export const chatStorePersistConfig: PersistOptions<ChatState, any> = {
         deduplicatedPrivate.push(canonical);
       }
 
-      state.chats = [...otherChats, ...deduplicatedGroups, ...deduplicatedPrivate];
+      state.chats = [...otherChats, ...deduplicatedGroups, ...deduplicatedPrivate].map((c) => {
+        if (typeof c.description === 'string' && /<!--(?:presence|banner|music):.*?-->/.test(c.description)) {
+          return {
+            ...c,
+            description: c.description.replace(/<!--(?:presence|banner|music):.*?-->/g, '').trim() || undefined,
+          };
+        }
+        return c;
+      });
+      if (state.deletedChatSessions && typeof state.deletedChatSessions === 'object') {
+        const cleanedSessions: typeof state.deletedChatSessions = {};
+        for (const [sId, session] of Object.entries(state.deletedChatSessions)) {
+          if (!session) continue;
+          const isNumericSession =
+            /^\d{8}$/.test(String(session.peerCode || '')) ||
+            /^\d{8}$/.test(String(session.originalPeerCode || '')) ||
+            /^\d{8}$/.test(String(session.numericId || ''));
+          if (!isNumericSession) continue;
+          cleanedSessions[sId] = typeof session.description === 'string' && /<!--(?:presence|banner|music):.*?-->/.test(session.description)
+            ? { ...session, description: session.description.replace(/<!--(?:presence|banner|music):.*?-->/g, '').trim() || undefined }
+            : session;
+        }
+        state.deletedChatSessions = cleanedSessions;
+      }
       state.messagesByChatId = messagesMap;
       if (state.activeChatId && !state.chats.some((c) => c.id === state.activeChatId)) {
         state.activeChatId = null;

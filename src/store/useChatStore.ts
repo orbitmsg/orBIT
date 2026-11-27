@@ -612,6 +612,9 @@ export const useChatStore = create<ChatState>()(
           } catch {}
 
           const cleanUpdates = { ...updates };
+          if (typeof cleanUpdates.description === 'string' && /<!--(?:presence|banner|music):.*?-->/.test(cleanUpdates.description)) {
+            cleanUpdates.description = cleanUpdates.description.replace(/<!--(?:presence|banner|music):.*?-->/g, '').trim() || undefined;
+          }
           for (const key of Object.keys(cleanUpdates)) {
             if ((cleanUpdates as any)[key] === undefined) {
               delete (cleanUpdates as any)[key];
@@ -1826,9 +1829,20 @@ export const useChatStore = create<ChatState>()(
         applyThemeToRoot(defaultTheme, defaultBubbleBg, DEFAULT_THEME_TINT_ID);
         mediaManager.clearMemoryCache();
         set({
+          usersById: {},
           chats: [],
+          pinnedChatIds: [],
+          deletedChatIds: [],
+          deletedChatSessions: {},
+          incomingFriendRequests: [],
+          typingByChatId: {},
+          folders: [],
+          activeFolderId: null,
           activeChatId: null,
           activeProfileChatId: null,
+          activeChannelId: null,
+          activeChannelName: null,
+          activeChannelType: null,
           messagesByChatId: {},
           passcode: null,
           currentTheme: defaultTheme,

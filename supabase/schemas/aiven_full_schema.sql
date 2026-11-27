@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS public.profile_updates (
   birthday TEXT,
   profile_music JSONB,
   hide_profile_id BOOLEAN DEFAULT FALSE,
+  is_online BOOLEAN,
+  last_seen_ms BIGINT,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

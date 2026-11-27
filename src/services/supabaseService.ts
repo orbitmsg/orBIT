@@ -1139,7 +1139,15 @@ class SupabaseService {
             body: JSON.stringify({ peerCodes: cleanCodes }),
           });
           if (!res.ok) continue;
-          const payload = (await res.json()) as { records?: Array<{ sender_code?: string; updated_at?: string; bio?: string }> };
+          const payload = (await res.json()) as {
+            records?: Array<{
+              sender_code?: string;
+              updated_at?: string;
+              is_online?: boolean | null;
+              last_seen_ms?: number | string | null;
+              bio?: string;
+            }>;
+          };
           const rows = payload?.records;
           if (Array.isArray(rows)) {
             const now = Date.now();
@@ -1148,15 +1156,23 @@ class SupabaseService {
               if (!key || excludeSet.has(key)) continue;
               const rawUpdatedTime = row.updated_at ? new Date(row.updated_at).getTime() : 0;
               const updatedTime = Number.isFinite(rawUpdatedTime) ? rawUpdatedTime : 0;
-              const bio = row.bio || '';
-              const match = bio.match(/<!--presence:(0|1):(\d+)-->/);
               let isExplicitOnline = false;
               let explicitTimestamp = updatedTime;
-              if (match) {
-                isExplicitOnline = match[1] === '1';
-                const parsedExplicit = Number(match[2]);
-                if (Number.isFinite(parsedExplicit) && parsedExplicit > 0) {
-                  explicitTimestamp = parsedExplicit;
+              if (typeof row.is_online === 'boolean') {
+                isExplicitOnline = row.is_online;
+                const parsedLastSeen = Number(row.last_seen_ms);
+                if (Number.isFinite(parsedLastSeen) && parsedLastSeen > 0) {
+                  explicitTimestamp = parsedLastSeen;
+                }
+              } else {
+                const bio = row.bio || '';
+                const match = bio.match(/<!--presence:(0|1):(\d+)-->/);
+                if (match) {
+                  isExplicitOnline = match[1] === '1';
+                  const parsedExplicit = Number(match[2]);
+                  if (Number.isFinite(parsedExplicit) && parsedExplicit > 0) {
+                    explicitTimestamp = parsedExplicit;
+                  }
                 }
               }
               const recordTimestamp = Math.max(updatedTime, explicitTimestamp);

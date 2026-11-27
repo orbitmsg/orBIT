@@ -233,6 +233,7 @@
       "close": "Close",
       "hide_all": "Hide all",
       "help": "Help",
+      "groups_channels_unavailable": "Groups and channels are temporarily unavailable",
       "clear_identity": "Delete account",
       "edit": "Edit",
       "reply": "Reply",
@@ -2127,9 +2128,6 @@
       "converting": "Converting...",
       "convert_failed": "Failed to convert video to circle",
       "pick_failed": "Failed to open video file"
-    },
-    "common": {
-      "groups_channels_unavailable": "Groups and channels are temporarily unavailable"
     }
   }
 }

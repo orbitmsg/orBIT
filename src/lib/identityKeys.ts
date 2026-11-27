@@ -48,7 +48,7 @@ export async function initializeIdentityKeys(userCode: string) {
       const oneTimePreKeys = [];
       const oneTimePreKeysForUpload = [];
 
-      for (let i = 0; i < 20; i++) {
+      for (let i = 0; i < 5; i++) {
         const otpkRaw = x25519GenKeyPair();
         const otpk = {
           id: nanoid(),

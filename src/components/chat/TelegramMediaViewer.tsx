@@ -38,9 +38,9 @@ export type { MediaOriginRect, MediaViewerItem, TelegramMediaViewerProps };
 export { formatTelegramDate, formatVideoTime };
 
 const SLIDES_GAP = 36;
-const SLIDE_DURATION_MS = 320;
-const GHOST_OPEN_MS = 230;
-const GHOST_CLOSE_MS = 190;
+const SLIDE_DURATION_MS = 280;
+const GHOST_OPEN_MS = 190;
+const GHOST_CLOSE_MS = 160;
 
 function computeFallbackTargetRect(
   viewerRect: DOMRect,
@@ -82,18 +82,14 @@ function computeFallbackTargetRect(
 function buildGhostKeyframeTransform(fromRect: MediaOriginRect, toRect: { left: number; top: number; width: number; height: number }) {
   const safeToW = Math.max(1, toRect.width);
   const safeToH = Math.max(1, toRect.height);
-  const uniformScale = Math.max(fromRect.width / safeToW, fromRect.height / safeToH);
+  const scaleX = fromRect.width / safeToW;
+  const scaleY = fromRect.height / safeToH;
+  const uniformScale = Math.max(0.05, Math.min(scaleX, scaleY));
   const dx = (fromRect.left + fromRect.width / 2) - (toRect.left + safeToW / 2);
   const dy = (fromRect.top + fromRect.height / 2) - (toRect.top + safeToH / 2);
-  const insetX = Math.max(0, (safeToW - fromRect.width / uniformScale) / 2);
-  const insetY = Math.max(0, (safeToH - fromRect.height / uniformScale) / 2);
-  const radiusPx = fromRect.isCircle
-    ? Math.max(safeToW, safeToH) / 2
-    : (parseFloat(fromRect.borderRadius || '0') || 0) / uniformScale;
 
   return {
-    transform: `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${uniformScale.toFixed(4)})`,
-    clipPath: `inset(${insetY.toFixed(2)}px ${insetX.toFixed(2)}px round ${radiusPx.toFixed(2)}px)`,
+    transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${uniformScale.toFixed(4)})`,
   };
 }
 
@@ -149,6 +145,9 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
   const activeMediaBoxRef = useRef<HTMLDivElement>(null);
   const chromeTopRef = useRef<HTMLDivElement>(null);
   const chromeBottomRef = useRef<HTMLDivElement>(null);
+  const videoControlsWrapperRef = useRef<HTMLDivElement>(null);
+  const [isClosingViewer, setIsClosingViewer] = useState(false);
+  const [neighborsMounted, setNeighborsMounted] = useState(false);
   const carouselRef = useRef<HTMLDivElement>(null);
   const optionsMenuRef = useRef<HTMLDivElement>(null);
 
@@ -243,6 +242,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
   const handleAnimatedClose = useCallback(() => {
     if (isClosingRef.current) return;
     isClosingRef.current = true;
+    setIsClosingViewer(true);
 
     if (videoRef.current) {
       try {
@@ -286,8 +286,8 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
       { duration: GHOST_CLOSE_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' }
     );
 
-    [chromeTopRef.current, chromeBottomRef.current].forEach((el) => {
-      el?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: GHOST_CLOSE_MS * 0.75, easing: 'ease-out', fill: 'forwards' });
+    [chromeTopRef.current, chromeBottomRef.current, videoControlsWrapperRef.current].forEach((el) => {
+      el?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90, easing: 'ease-out', fill: 'forwards' });
     });
 
     if (canMorphBack && mediaBoxEl && liveTargetRect) {
@@ -298,13 +298,11 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
           [
             {
               transform: 'translate3d(0, 0, 0) scale(1)',
-              clipPath: 'inset(0px 0px round 0px)',
               opacity: 1,
             },
             {
               transform: keyframeTarget.transform,
-              clipPath: keyframeTarget.clipPath,
-              opacity: 0.92,
+              opacity: 0,
             },
           ],
           {
@@ -324,9 +322,9 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
       const fadeAnim = mediaBoxEl.animate(
         [
           { transform: 'scale(1)', opacity: 1 },
-          { transform: 'scale(0.93)', opacity: 0 },
+          { transform: 'scale(0.94)', opacity: 0 },
         ],
-        { duration: 160, easing: 'ease-out', fill: 'forwards' }
+        { duration: 140, easing: 'ease-out', fill: 'forwards' }
       );
       fadeAnim.onfinish = finishClose;
       fadeAnim.oncancel = finishClose;
@@ -344,6 +342,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
 
     hasPlayedOpenGhostRef.current = true;
     isClosingRef.current = false;
+    setIsClosingViewer(false);
 
     const targetBg = 'rgba(18, 20, 24, 0.90)';
     backdropAnimRef.current = rootEl.animate(
@@ -368,12 +367,10 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
         [
           {
             transform: fromFrame.transform,
-            clipPath: fromFrame.clipPath,
-            opacity: 0.92,
+            opacity: 0.25,
           },
           {
             transform: 'translate3d(0, 0, 0) scale(1)',
-            clipPath: 'inset(0px 0px round 0px)',
             opacity: 1,
           },
         ],
@@ -390,10 +387,10 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
     } else {
       ghostAnimRef.current = mediaBoxEl.animate(
         [
-          { transform: 'scale(0.92)', opacity: 0 },
+          { transform: 'scale(0.94)', opacity: 0 },
           { transform: 'scale(1)', opacity: 1 },
         ],
-        { duration: 200, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'backwards' }
+        { duration: 170, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'backwards' }
       );
       ghostAnimRef.current.onfinish = () => {
         try { ghostAnimRef.current?.cancel(); } catch {}
@@ -406,7 +403,12 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
     if (!isOpen) {
       hasPlayedOpenGhostRef.current = false;
       isClosingRef.current = false;
+      setIsClosingViewer(false);
+      setNeighborsMounted(false);
+      return;
     }
+    const timer = window.setTimeout(() => setNeighborsMounted(true), 160);
+    return () => window.clearTimeout(timer);
   }, [isOpen]);
 
   const navigateToIndex = useCallback((nextIdx: number, fromDragX = 0) => {
@@ -1051,16 +1053,30 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
     }
   }, []);
 
+  const handleVideoMeta = useCallback((_vw: number, _vh: number, dur: number, cur: number) => {
+    setDuration(dur);
+    setCurrentTime(cur);
+  }, []);
+
   const handleTogglePiP = useCallback(async () => {
     const v = videoRef.current;
     if (!v) return;
     try {
+      if (v.hasAttribute('disablePictureInPicture')) {
+        v.removeAttribute('disablePictureInPicture');
+      }
+      (v as any).disablePictureInPicture = false;
       if (document.pictureInPictureElement === v) {
         await document.exitPictureInPicture();
-      } else if (v.requestPictureInPicture) {
+      } else if (typeof v.requestPictureInPicture === 'function') {
+        if (v.readyState < 1) {
+          v.play().catch(() => {});
+        }
         await v.requestPictureInPicture();
       }
-    } catch {}
+    } catch (err) {
+      console.warn('[MediaViewer] PiP failed:', err);
+    }
   }, []);
 
   const handleToggleFullscreen = useCallback(async () => {
@@ -1346,9 +1362,6 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
         #telegram-media-viewer-root * {
           font-family: var(--main-font, inherit) !important;
         }
-        body[data-media-viewer-open="true"] #root * {
-          animation-play-state: paused !important;
-        }
       `}</style>
 
       {!isWindowMode && (
@@ -1526,7 +1539,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
             willChange: 'transform',
           }}
         >
-          {prevItem && zoomScale === 1 && (
+          {neighborsMounted && prevItem && zoomScale === 1 && (
             <div
               key={`prev_${prevItem.id || prevItem.url}_${currentIndex - 1}`}
               style={{
@@ -1599,18 +1612,14 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
                 onDoubleClickMedia={handleImageDoubleClick}
                 onTogglePlay={handleTogglePlay}
                 onVideoHoverChange={setIsVideoControlsHovered}
-                onVideoMeta={(_vw, _vh, dur, cur) => {
-                  setDuration(dur);
-                  setCurrentTime(cur);
-                }}
+                onVideoMeta={handleVideoMeta}
                 onVideoPlayState={setIsPlaying}
-                onVideoTime={setCurrentTime}
                 onCaptureVideoFrame={captureVideoFrame}
               />
             </div>
           )}
 
-          {nextItem && zoomScale === 1 && (
+          {neighborsMounted && nextItem && zoomScale === 1 && (
             <div
               key={`next_${nextItem.id || nextItem.url}_${currentIndex + 1}`}
               style={{
@@ -1647,8 +1656,8 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
         </div>
       </div>
 
-      {isVideo && (
-        <div className="video-controls-bar" onClick={(e) => e.stopPropagation()}>
+      {isVideo && !isClosingViewer && (
+        <div ref={videoControlsWrapperRef} className="video-controls-bar" onClick={(e) => e.stopPropagation()}>
           <MediaViewerVideoControls
             carouselItemsLength={carouselItems.length}
             isPlaying={isPlaying}
@@ -1662,6 +1671,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
             duration={duration}
             bufferedFraction={bufferedFraction}
             isFullscreen={isViewerFullscreen}
+            isClosing={isClosingViewer}
             videoProgressRef={videoProgressRef}
             videoProgressFillRef={videoProgressFillRef}
             videoTimeDisplayRef={videoTimeDisplayRef}

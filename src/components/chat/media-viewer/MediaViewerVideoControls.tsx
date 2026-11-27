@@ -25,6 +25,7 @@ interface MediaViewerVideoControlsProps {
   duration: number;
   bufferedFraction?: number;
   isFullscreen?: boolean;
+  isClosing?: boolean;
   videoProgressRef: RefObject<HTMLDivElement | null>;
   videoProgressFillRef: RefObject<HTMLDivElement | null>;
   videoTimeDisplayRef: RefObject<HTMLSpanElement | null>;
@@ -56,6 +57,7 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
   duration,
   bufferedFraction = 0,
   isFullscreen = false,
+  isClosing = false,
   videoProgressRef,
   videoProgressFillRef,
   videoTimeDisplayRef,
@@ -146,7 +148,7 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
   }, [duration, videoProgressRef]);
 
   const currentVol = isMuted ? 0 : volume;
-  const visible = !isPlaying || areControlsVisible || isVideoControlsHovered || isSpeedMenuOpen;
+  const visible = !isClosing && (!isPlaying || areControlsVisible || isVideoControlsHovered || isSpeedMenuOpen);
 
   return (
     <div

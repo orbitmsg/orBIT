@@ -348,8 +348,6 @@ export const MediaViewerSlide: React.FC<MediaViewerSlideProps> = memo(({
           poster={item.thumbnail && (!item.thumbnail.startsWith('data:') || item.thumbnail.length > 2048) ? item.thumbnail : undefined}
           playsInline
           preload={isActive ? 'auto' : 'metadata'}
-          disableRemotePlayback
-          disablePictureInPicture
           controlsList="nodownload nofullscreen noremoteplayback"
           onClick={isActive ? (e) => { e.stopPropagation(); onTogglePlay?.(); } : undefined}
           onLoadedMetadata={(e) => {
@@ -368,7 +366,6 @@ export const MediaViewerSlide: React.FC<MediaViewerSlideProps> = memo(({
               setLoadedSrc(displaySrc);
             }
             if (isActive) {
-              onCaptureVideoFrame?.();
               onMediaLoadComplete?.();
             }
           }}
@@ -378,7 +375,6 @@ export const MediaViewerSlide: React.FC<MediaViewerSlideProps> = memo(({
               setLoadedSrc(displaySrc);
             }
             if (isActive) {
-              onCaptureVideoFrame?.();
               onMediaLoadComplete?.();
               const v = e.currentTarget;
               if (isPlaying && v.paused) {
@@ -386,24 +382,21 @@ export const MediaViewerSlide: React.FC<MediaViewerSlideProps> = memo(({
               }
             }
           }}
-          onSeeked={() => isActive && onCaptureVideoFrame?.(true)}
+          onSeeked={() => isActive && !item.thumbnail && onCaptureVideoFrame?.(true)}
           onTimeUpdate={(e) => {
             if (!isActive) return;
-            const t = e.currentTarget.currentTime;
-            onVideoTime?.(t);
-            if (!videoFirstFrame && t > 0.05) {
-              onCaptureVideoFrame?.();
-            }
+            onVideoTime?.(e.currentTarget.currentTime);
           }}
           onPlay={() => {
             if (!isActive) return;
             onVideoPlayState?.(true);
-            if (!videoFirstFrame) onCaptureVideoFrame?.();
+            if (!videoFirstFrame && !item.thumbnail) {
+              window.setTimeout(() => onCaptureVideoFrame?.(), 260);
+            }
           }}
           onPlaying={() => {
             if (!isActive) return;
             onVideoPlayState?.(true);
-            if (!videoFirstFrame) onCaptureVideoFrame?.();
           }}
           onPause={() => isActive && onVideoPlayState?.(false)}
           onEnded={() => isActive && onVideoPlayState?.(false)}

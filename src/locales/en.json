@@ -1929,7 +1929,10 @@
       "redo": "Redo",
       "reset": "Reset",
       "done": "Done",
-      "editPhoto": "Edit photo"
+      "editPhoto": "Edit photo",
+      "shapes": "Shapes",
+      "fillShape": "Fill",
+      "original": "Original"
     },
     "forward": {
       "title": "Forward",

@@ -1051,6 +1051,18 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
     }
   }, []);
 
+  const handleTogglePiP = useCallback(async () => {
+    const v = videoRef.current;
+    if (!v) return;
+    try {
+      if (document.pictureInPictureElement === v) {
+        await document.exitPictureInPicture();
+      } else if (v.requestPictureInPicture) {
+        await v.requestPictureInPicture();
+      }
+    } catch {}
+  }, []);
+
   const handleToggleFullscreen = useCallback(async () => {
     try {
       if (document.fullscreenElement) {
@@ -1658,6 +1670,7 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
             onToggleRemaining={() => setShowRemainingTime((prev) => !prev)}
             onTogglePlay={handleTogglePlay}
             onToggleMute={handleToggleMute}
+            onTogglePiP={handleTogglePiP}
             onToggleFullscreen={handleToggleFullscreen}
             onVolumeChange={handleVolumeChange}
             onSelectSpeed={handleSelectSpeed}

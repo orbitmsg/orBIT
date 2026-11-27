@@ -245,6 +245,9 @@ export const ChatWindowModals: React.FC<ChatWindowModalsProps> = ({
                 return next;
               });
             }}
+            onUpdateFile={(idx: number, updated: AttachedFile) => {
+              setAttachedFiles((prev) => prev.map((f, i) => (i === idx ? updated : f)));
+            }}
             onSend={handleSendFiles}
             isSending={isSendingFiles}
           />

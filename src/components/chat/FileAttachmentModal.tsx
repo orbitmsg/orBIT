@@ -1,12 +1,13 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
-import { X, FileText, MoreVertical, Smile, FileInput, Image as ImageIcon, Layers, Plus, Trash2 } from 'lucide-react';
+import { X, FileText, MoreVertical, Smile, FileInput, Image as ImageIcon, Layers, Plus, Trash2, Pencil } from 'lucide-react';
 import { SmoothPlayPauseIcon } from '../audio/SmoothPlayPauseIcon';
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MD3CircularSpinner } from '../common/MD3CircularSpinner';
 import { AudioCoverWithPlay } from '../audio/AudioCoverWithPlay';
 import { EmojiPicker } from './EmojiPicker';
+import { PhotoEditorModal } from './PhotoEditorModal';
 
 interface AudioMetadata {
   title: string;
@@ -95,6 +96,7 @@ interface FileAttachmentModalProps {
   onClose: () => void;
   onAddFiles: () => void;
   onRemoveFile?: (index: number) => void;
+  onUpdateFile?: (index: number, updated: AttachedFile) => void;
   onSend: (caption: string, group: boolean, asFile: boolean) => void;
   isSending: boolean;
 }
@@ -107,6 +109,7 @@ export const FileAttachmentModal = ({
   onClose,
   onAddFiles,
   onRemoveFile,
+  onUpdateFile,
   onSend,
   isSending,
 }: FileAttachmentModalProps) => {
@@ -126,6 +129,7 @@ export const FileAttachmentModal = ({
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [itemMenuIdx, setItemMenuIdx] = useState<number | null>(null);
+  const [editingPhotoIdx, setEditingPhotoIdx] = useState<number | null>(null);
 
   const captionRef = useRef<HTMLTextAreaElement>(null);
   const emojiBtnRef = useRef<HTMLButtonElement>(null);
@@ -144,11 +148,13 @@ export const FileAttachmentModal = ({
       setRememberChoice(false);
       setHeaderMenuOpen(false);
       setItemMenuIdx(null);
+      setEditingPhotoIdx(null);
     } else {
       setCaption('');
       setShowEmojiPicker(false);
       setHeaderMenuOpen(false);
       setItemMenuIdx(null);
+      setEditingPhotoIdx(null);
     }
   }, [isOpen]);
 
@@ -182,6 +188,7 @@ export const FileAttachmentModal = ({
   useEffect(() => {
     if (!isOpen) return;
     const handleEsc = (e: KeyboardEvent) => {
+      if (editingPhotoIdx !== null) return;
       if (e.key === 'Escape') {
         if (showEmojiPicker) {
           setShowEmojiPicker(false);
@@ -199,7 +206,7 @@ export const FileAttachmentModal = ({
     };
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
-  }, [isOpen, showEmojiPicker, headerMenuOpen, itemMenuIdx]);
+  }, [isOpen, showEmojiPicker, headerMenuOpen, itemMenuIdx, editingPhotoIdx]);
 
   const handleClose = () => {
     setCaption('');
@@ -495,7 +502,10 @@ export const FileAttachmentModal = ({
                         <img
                           src={firstFile.preview || firstFile.blurPreview || undefined}
                           alt={firstFile.name}
-                          className="w-full max-h-[260px] object-contain"
+                          onClick={() => {
+                            if (onUpdateFile) setEditingPhotoIdx(0);
+                          }}
+                          className={`w-full max-h-[260px] object-contain ${onUpdateFile ? 'cursor-pointer' : ''}`}
                           style={{ display: 'block' }}
                         />
                       )
@@ -519,6 +529,27 @@ export const FileAttachmentModal = ({
                         zIndex: 10,
                       }}
                     >
+                      {firstFile.fileType === 'photo' && onUpdateFile && (
+                        <button
+                          type="button"
+                          aria-label={t('photoEditor.editPhoto', 'Редактировать фото')}
+                          onClick={() => setEditingPhotoIdx(0)}
+                          style={{
+                            width: '24px',
+                            height: '24px',
+                            border: 'none',
+                            background: 'transparent',
+                            color: '#ffffff',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                            borderRadius: '6px',
+                          }}
+                        >
+                          <Pencil size={14} />
+                        </button>
+                      )}
                       <button
                         type="button"
                         aria-label={t('chatWindow.send_as_file', 'Отправить как файл')}
@@ -604,6 +635,18 @@ export const FileAttachmentModal = ({
                             </div>
                           )}
 
+                          {file.fileType === 'photo' && onUpdateFile && (
+                            <button
+                              type="button"
+                              aria-label={t('photoEditor.editPhoto', 'Редактировать фото')}
+                              onClick={() => setEditingPhotoIdx(idx)}
+                              className={`absolute top-1.5 ${onRemoveFile ? 'right-8' : 'right-1.5'} w-6 h-6 rounded-full bg-black/65 hover:bg-black/85 text-white flex items-center justify-center transition-colors z-10`}
+                              style={{ border: 'none', cursor: 'pointer' }}
+                            >
+                              <Pencil size={12} />
+                            </button>
+                          )}
+
                           {onRemoveFile && (
                             <button
                               type="button"
@@ -668,6 +711,18 @@ export const FileAttachmentModal = ({
                           >
                             <MoreVertical size={16} />
                           </button>
+                          {file.fileType === 'photo' && onUpdateFile && (
+                            <button
+                              type="button"
+                              aria-label={t('photoEditor.editPhoto', 'Редактировать фото')}
+                              onClick={() => setEditingPhotoIdx(idx)}
+                              className={`absolute top-1.5 ${onRemoveFile ? 'right-8' : 'right-1.5'} w-6 h-6 rounded-full bg-black/65 hover:bg-black/85 text-white flex items-center justify-center transition-colors z-10`}
+                              style={{ border: 'none', cursor: 'pointer' }}
+                            >
+                              <Pencil size={12} />
+                            </button>
+                          )}
+
                           {onRemoveFile && (
                             <button
                               type="button"
@@ -710,7 +765,19 @@ export const FileAttachmentModal = ({
                                   <span>{t('chatWindow.compress_images', 'Сжать изображения')}</span>
                                 </button>
                               )}
-                              {onRemoveFile && (
+                              {file.fileType === 'photo' && onUpdateFile && (
+                            <button
+                              type="button"
+                              aria-label={t('photoEditor.editPhoto', 'Редактировать фото')}
+                              onClick={() => setEditingPhotoIdx(idx)}
+                              className={`absolute top-1.5 ${onRemoveFile ? 'right-8' : 'right-1.5'} w-6 h-6 rounded-full bg-black/65 hover:bg-black/85 text-white flex items-center justify-center transition-colors z-10`}
+                              style={{ border: 'none', cursor: 'pointer' }}
+                            >
+                              <Pencil size={12} />
+                            </button>
+                          )}
+
+                          {onRemoveFile && (
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -956,6 +1023,14 @@ export const FileAttachmentModal = ({
       <>
         {createPortal(modalContent, document.body)}
         {emojiPortal}
+        {editingPhotoIdx !== null && files[editingPhotoIdx] && onUpdateFile && (
+          <PhotoEditorModal
+            file={files[editingPhotoIdx]}
+            isOpen={editingPhotoIdx !== null}
+            onClose={() => setEditingPhotoIdx(null)}
+            onSave={(updated) => onUpdateFile(editingPhotoIdx, updated)}
+          />
+        )}
       </>
     );
   }

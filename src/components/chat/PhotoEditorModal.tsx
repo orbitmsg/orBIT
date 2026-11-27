@@ -432,7 +432,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
   const [mode, setMode] = useState<EditorMode>('paint');
   const [tool, setTool] = useState<PaintTool>('pen');
   const [color, setColor] = useState('#ea2739');
-  const [sizeRatio, setSizeRatio] = useState(0.42);
+  const [sizeRatio, setSizeRatio] = useState(0.1);
   const [textFontSize, setTextFontSize] = useState(52);
   const [textStyleMode, setTextStyleMode] = useState<TextStyleMode>('pill');
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -454,6 +454,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
   const [editingDraftValue, setEditingDraftValue] = useState('');
 
   const [sizeSliderHovered, setSizeSliderHovered] = useState(false);
+  const [isDraggingSize, setIsDraggingSize] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -476,6 +477,9 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
     if (!isOpen || !file) return;
     setMode('paint');
     setTool('pen');
+    setSizeRatio(0.1);
+    setSizeSliderHovered(false);
+    setIsDraggingSize(false);
     setPaletteOpen(false);
     setShapesMenuOpen(false);
     setRatioMenuOpen(false);
@@ -977,9 +981,13 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
     const bar = sizeBarRef.current;
     if (!bar) return;
     const rect = bar.getBoundingClientRect();
-    const ratio = clamp(1 - (clientY - rect.top) / Math.max(1, rect.height), 0.1, 1);
+    const topPad = 12;
+    const bottomPad = 4;
+    const usableH = Math.max(1, rect.height - topPad - bottomPad);
+    const normalized = clamp(1 - (clientY - rect.top - topPad) / usableH, 0, 1);
+    const ratio = 0.1 + normalized * 0.9;
     if (selectedTextId) {
-      const fz = Math.round(20 + ratio * 76);
+      const fz = Math.round(20 + normalized * 76);
       setTextFontSize(fz);
       setAnnotations((prev) =>
         prev.map((a) => (a.id === selectedTextId && a.kind === 'text' ? { ...a, fontSize: fz } : a))
@@ -991,9 +999,11 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
 
   const handleSizePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
+    setIsDraggingSize(true);
     updateSizeFromClientY(e.clientY);
     const onMove = (ev: PointerEvent) => updateSizeFromClientY(ev.clientY);
     const onUp = () => {
+      setIsDraggingSize(false);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
     };
@@ -1085,10 +1095,11 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
     : null;
 
   const activeSizeNormalized = selectedTextItem
-    ? clamp((selectedTextItem.fontSize - 20) / 76, 0.1, 1)
-    : sizeRatio;
+    ? clamp((selectedTextItem.fontSize - 20) / 76, 0, 1)
+    : clamp((sizeRatio - 0.1) / 0.9, 0, 1);
 
-  const handleSizePx = clamp(4 + activeSizeNormalized * 20, 6, 24);
+  const handleSizePx = clamp(5 + activeSizeNormalized * 19, 5, 24);
+  const isSizeExpanded = sizeSliderHovered || isDraggingSize;
 
   const brushButtons: Array<{ id: PaintTool; icon: React.ReactNode; label: string }> = [
     { id: 'pen', icon: <Pencil size={17} />, label: t('photoEditor.pen', 'Карандаш') },
@@ -1138,19 +1149,20 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
           <div
             ref={sizeBarRef}
             onPointerDown={handleSizePointerDown}
-            onMouseEnter={() => setSizeSliderHovered(true)}
-            onMouseLeave={() => setSizeSliderHovered(false)}
+            onPointerEnter={() => setSizeSliderHovered(true)}
+            onPointerLeave={() => setSizeSliderHovered(false)}
             aria-label={t('photoEditor.size', 'Размер')}
             style={{
               position: 'absolute',
-              left: '14px',
+              left: '0px',
               top: '50%',
               transform: 'translateY(-50%)',
-              width: '36px',
-              height: 'min(260px, 54%)',
+              width: '56px',
+              height: 'min(264px, 56%)',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
+              justifyContent: 'flex-start',
+              paddingLeft: '8px',
               cursor: 'ns-resize',
               zIndex: 30,
               touchAction: 'none',
@@ -1159,32 +1171,63 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({
             <div
               style={{
                 position: 'relative',
-                width: sizeSliderHovered ? '20px' : '6px',
+                width: '28px',
                 height: '100%',
-                clipPath: sizeSliderHovered
-                  ? 'polygon(0% 0%, 100% 0%, 62% 100%, 38% 100%)'
-                  : 'inset(0 round 999px)',
-                backgroundColor: 'rgba(255, 255, 255, 0.25)',
-                borderRadius: '999px',
-                transition: 'width 0.14s ease',
-              }}
-            />
-            <div
-              style={{
-                position: 'absolute',
-                left: '50%',
-                top: `${(1 - activeSizeNormalized) * 100}%`,
-                transform: 'translate(-50%, -50%)',
-                width: `${handleSizePx}px`,
-                height: `${handleSizePx}px`,
-                borderRadius: '50%',
-                backgroundColor: '#ffffff',
-                border: `2px solid ${tool === 'eraser' || tool === 'blur' ? '#ffffff' : color}`,
-                boxShadow: '0 2px 6px rgba(0, 0, 0, 0.45)',
+                transform: isSizeExpanded ? 'translateX(10px)' : 'translateX(0px)',
+                transition: 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)',
                 pointerEvents: 'none',
-                transition: 'width 0.08s ease, height 0.08s ease',
               }}
-            />
+            >
+              <div
+                style={{
+                  position: 'absolute',
+                  left: '50%',
+                  top: 0,
+                  bottom: 0,
+                  width: '6px',
+                  transform: 'translateX(-50%)',
+                  borderRadius: '999px',
+                  backgroundColor: 'rgba(255, 255, 255, 0.38)',
+                  opacity: isSizeExpanded ? 0 : 1,
+                  transition: 'opacity 0.16s ease',
+                }}
+              />
+
+              <svg
+                viewBox="0 0 28 264"
+                preserveAspectRatio="none"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  opacity: isSizeExpanded ? 1 : 0,
+                  transition: 'opacity 0.16s ease',
+                }}
+              >
+                <path
+                  d="M 2 13 A 12 12 0 0 1 26 13 L 16 261 A 2 2 0 0 1 12 261 Z"
+                  fill="rgba(255, 255, 255, 0.62)"
+                />
+              </svg>
+
+              <div
+                style={{
+                  position: 'absolute',
+                  left: '50%',
+                  top: `calc(12px + (100% - 16px) * ${1 - activeSizeNormalized})`,
+                  transform: 'translate(-50%, -50%)',
+                  width: `${handleSizePx}px`,
+                  height: `${handleSizePx}px`,
+                  borderRadius: '50%',
+                  backgroundColor: 'rgba(255, 255, 255, 0.96)',
+                  border: 'none',
+                  boxShadow: '0 1px 4px rgba(0, 0, 0, 0.28)',
+                  pointerEvents: 'none',
+                  transition: 'width 0.08s ease, height 0.08s ease',
+                }}
+              />
+            </div>
           </div>
         )}
 

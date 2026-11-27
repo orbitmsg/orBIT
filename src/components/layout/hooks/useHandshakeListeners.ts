@@ -365,7 +365,7 @@ export const useHandshakeListeners = ({
       const existing = currentChats.find(c => c.id === data.chatId || (c.type === 'private' && data.senderCode && (c.peerCode === data.senderCode || c.originalPeerCode === data.senderCode)));
       if (!existing) return;
 
-      const peerCode = data.senderCode || existing.peerCode || (existing.name && existing.name.length === 36 ? existing.name : undefined);
+      const peerCode = data.senderCode || existing.peerCode || (existing.name && /^\d{8}$/.test(existing.name.trim()) ? existing.name.trim() : undefined);
       if (peerCode) {
         revalidateDevelopersOnConnection(peerCode);
       }

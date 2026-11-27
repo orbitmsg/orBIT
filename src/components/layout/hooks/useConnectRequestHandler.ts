@@ -378,8 +378,8 @@ export const useConnectRequestHandler = ({
         return;
       }
       const code = extractCodeFromInput(url);
-      if (code && code.length === 36) {
-        handleConnectRequest(code.toUpperCase(), () => {});
+      if (code && /^\d{8}$/.test(code.trim())) {
+        handleConnectRequest(code.trim(), () => {});
       }
     };
 

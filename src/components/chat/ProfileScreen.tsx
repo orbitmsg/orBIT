@@ -965,7 +965,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
   const openAvatarLightbox = (originEl?: HTMLElement | null) => {
     if (!chat.avatarUrl) return;
     const isNotes = chatId === 'notes';
-    const avatarSenderId = isNotes ? myUserId : (chat.peerCode || (chat.id && chat.id.length === 36 ? chat.id : undefined));
+    const avatarSenderId = isNotes ? myUserId : (chat.peerCode || (chat.id && /^\d{8}$/.test(chat.id) ? chat.id : undefined));
     const usersById = useChatStore.getState().usersById || {};
     const actualSender = (avatarSenderId ? (avatarSenderId === myUserId ? myNickname : usersById[avatarSenderId]?.nickname) : undefined) || chat.name;
     const avatarThumb = optimizeAvatarUrl(chat.avatarUrl, 128) || chat.avatarUrl;
@@ -1090,7 +1090,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                 )}
                 {!isScreenshotMaskActive && (
                   <DeveloperBadge
-                    userId={chat.peerCode || (chat.name && chat.name.length === 36 ? chat.name : undefined) || (chatId !== 'notes' ? chatId : undefined)}
+                    userId={chat.peerCode || (chat.name && /^\d{8}$/.test(chat.name.trim()) ? chat.name.trim() : undefined) || (chatId !== 'notes' ? chatId : undefined)}
                     nickname={chat.name}
                     size={28}
                     onClick={triggerDevToast}
@@ -1161,7 +1161,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
             )}
             {!isScreenshotMaskActive && (
               <DeveloperBadge
-                userId={chat.peerCode || (chat.name && chat.name.length === 36 ? chat.name : undefined) || (chatId !== 'notes' ? chatId : undefined)}
+                userId={chat.peerCode || (chat.name && /^\d{8}$/.test(chat.name.trim()) ? chat.name.trim() : undefined) || (chatId !== 'notes' ? chatId : undefined)}
                 nickname={chat.name}
                 size={30}
                 onClick={triggerDevToast}

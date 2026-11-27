@@ -61,22 +61,10 @@ interface AuthState {
 }
 
 export const getInitialNumericId = (seed?: string): string => {
-  if (seed) {
-    let hash = 0;
-    for (let i = 0; i < seed.length; i++) {
-      hash = ((hash << 5) - hash) + seed.charCodeAt(i);
-      hash |= 0;
-    }
-    const positive = Math.abs(hash);
-    const id = 10000000000 + (positive % 90000000000);
-    return id.toString();
+  if (seed && /^\d{8}$/.test(seed.trim())) {
+    return seed.trim();
   }
-  const first = Math.floor(Math.random() * 9) + 1;
-  let rest = '';
-  for (let i = 0; i < 10; i++) {
-    rest += Math.floor(Math.random() * 10).toString();
-  }
-  return `${first}${rest}`;
+  return '';
 };
 
 const getInitialUserId = (): string => {

@@ -8,7 +8,7 @@ import {
   getDirectChatId,
   generateChatId,
 } from '../../lib/crypto';
-import { generateRandomCode } from '../../lib/codes';
+import { isUserPublicId } from '../../lib/codes';
 import { groupService } from '../../services/groupService';
 import { extractCodeFromInput } from '../../utils/inviteLink';
 import { ChatPlaceholder } from '../chat/ChatPlaceholder';
@@ -192,25 +192,16 @@ export const MainLayout = () => {
   }, []);
 
   useEffect(() => {
-    const handleOpenInvite = (e: any) => {
-      const u = e?.detail?.url;
-      if (u) setGroupInviteUrl(u);
+    const showUnavailable = () => {
+      useToastStore.getState().showToast(t('common.groups_channels_unavailable', 'Группы и каналы временно недоступны'));
     };
-    const handleOpenChannelInvite = (e: any) => {
-      const u = e?.detail?.url;
-      const ch = e?.detail?.channel;
-      if (u || ch) {
-        setChannelInviteUrl(u || null);
-        setChannelInviteData(ch || null);
-      }
-    };
-    window.addEventListener('orbita:open-group-invite', handleOpenInvite);
-    window.addEventListener('orbita:open-channel-invite', handleOpenChannelInvite);
+    window.addEventListener('orbita:open-group-invite', showUnavailable);
+    window.addEventListener('orbita:open-channel-invite', showUnavailable);
     return () => {
-      window.removeEventListener('orbita:open-group-invite', handleOpenInvite);
-      window.removeEventListener('orbita:open-channel-invite', handleOpenChannelInvite);
+      window.removeEventListener('orbita:open-group-invite', showUnavailable);
+      window.removeEventListener('orbita:open-channel-invite', showUnavailable);
     };
-  }, []);
+  }, [t]);
   const [isMobileView, setIsMobileView] = useState(() => typeof window !== 'undefined' ? window.innerWidth < 680 : false);
   const [chatContextMenu, setChatContextMenu] = useState<ChatContextMenu>({
     visible: false,
@@ -341,34 +332,45 @@ export const MainLayout = () => {
   }, []);
 
   useEffect(() => {
-    if (_hasHydrated && !myCode && step === 'main') {
+    if (_hasHydrated && (!myCode || !isUserPublicId(myCode)) && step === 'main') {
       const activeId = useAccountStore.getState().activeAccountId;
       const activeAcc = useAccountStore.getState().accounts.find((a) => a.id === activeId);
-      if (activeAcc?.myCode) {
+      if (activeAcc?.myCode && isUserPublicId(activeAcc.myCode)) {
         setMyCode(activeAcc.myCode);
+        useAuthStore.getState().setNumericId(activeAcc.myCode);
         return;
       }
+      const ensureAllocated = () => {
+        const authUid = useAuthStore.getState().userId;
+        const nick = useAuthStore.getState().nickname;
+        if (!authUid) return;
+        supabaseService.allocateUserId(authUid, authUid, nick || null).then((publicId) => {
+          if (publicId && isUserPublicId(publicId)) {
+            setMyCode(publicId);
+            useAuthStore.getState().setNumericId(publicId);
+          }
+        }).catch(() => {});
+      };
       sqliteStorage.getJson<any>('orbita-accounts-registry', null).then((reg) => {
         const found = reg?.accounts?.find((a: any) => a.id === activeId || a.id === 'account_1');
-        if (found?.myCode) {
+        if (found?.myCode && isUserPublicId(found.myCode)) {
           setMyCode(found.myCode);
+          useAuthStore.getState().setNumericId(found.myCode);
           return;
         }
         sqliteStorage.getJson<any>(`orbita-chat-storage_${activeId}`, null).then((parsed) => {
-          if (parsed?.state?.myCode || parsed?.myCode) {
-            setMyCode(parsed.state?.myCode || parsed.myCode);
-          } else if (useAccountStore.getState().accounts.length > 0) {
-            setMyCode(generateRandomCode());
+          const saved = parsed?.state?.myCode || parsed?.myCode;
+          if (isUserPublicId(saved)) {
+            setMyCode(saved);
+            useAuthStore.getState().setNumericId(saved);
+          } else {
+            ensureAllocated();
           }
         }).catch(() => {
-          if (useAccountStore.getState().accounts.length > 0) {
-            setMyCode(generateRandomCode());
-          }
+          ensureAllocated();
         });
       }).catch(() => {
-        if (useAccountStore.getState().accounts.length > 0) {
-          setMyCode(generateRandomCode());
-        }
+        ensureAllocated();
       });
     }
   }, [_hasHydrated, myCode, step, setMyCode]);
@@ -594,7 +596,7 @@ export const MainLayout = () => {
       const recipients = Array.from(new Set([
         chat.peerCode,
         chat.originalPeerCode,
-        chat.name && chat.name.length === 36 ? chat.name : undefined,
+        chat.name && /^\d{8}$/.test(chat.name.trim()) ? chat.name.trim() : undefined,
         chat.numericId,
         chat.username,
       ].filter((r): r is string => Boolean(r && r !== myCode && r !== useAuthStore.getState().userId))));
@@ -689,7 +691,7 @@ export const MainLayout = () => {
         const recipients = Array.from(new Set([
           chat.peerCode,
           chat.originalPeerCode,
-          chat.name && chat.name.length === 36 ? chat.name : undefined,
+          chat.name && /^\d{8}$/.test(chat.name.trim()) ? chat.name.trim() : undefined,
           chat.numericId,
           chat.username,
         ].filter((r): r is string => Boolean(r && r !== myCode && r !== useAuthStore.getState().userId))));
@@ -1343,8 +1345,8 @@ export const MainLayout = () => {
                     globalFoundUsers={globalFoundUsers}
                     handleSelectFoundUser={handleSelectFoundUser}
                     isLightTheme={isLightTheme}
-                    onOpenCreateGroup={() => setConnectModalConfig({ isOpen: true, type: 'group' })}
-                    onOpenCreateChannel={() => setConnectModalConfig({ isOpen: true, type: 'channel' })}
+                    onOpenCreateGroup={() => useToastStore.getState().showToast(t('common.groups_channels_unavailable', 'Группы и каналы временно недоступны'))}
+                    onOpenCreateChannel={() => useToastStore.getState().showToast(t('common.groups_channels_unavailable', 'Группы и каналы временно недоступны'))}
                     onOpenAddFriend={() => setConnectModalConfig({ isOpen: true, type: 'friend' })}
                     onOpenSettings={handleOpenSettings}
                     onOpenProfile={() => setIsMyProfileOpen(true)}

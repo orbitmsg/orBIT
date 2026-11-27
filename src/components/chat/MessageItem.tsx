@@ -333,7 +333,7 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                             <DeveloperBadge
                               userId={
                                 (q as any).senderId ||
-                                (q.sender && q.sender.length === 36 ? q.sender : undefined) ||
+                                (q.sender && /^\d{8}$/.test(q.sender.trim()) ? q.sender.trim() : undefined) ||
                                 (q.sender === activeChat?.name ? (activeChat?.peerCode || activeChat?.id) : undefined) ||
                                 (q.sender === myNickname || q.sender === currentUserId ? myCode : (activeChat?.peerCode || myCode))
                               }

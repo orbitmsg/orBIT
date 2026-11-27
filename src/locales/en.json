@@ -28,7 +28,7 @@
       "inbox": "Inbox",
       "help": "Help",
       "addFriendDesc": "You can add friends using their username, code, or invite link.",
-      "addFriendPlaceholder": "Username, @username, UUID, or invite link",
+      "addFriendPlaceholder": "Username, @username, 8-digit ID, or invite link",
       "sendFriendRequest": "Send Friend Request",
       "sendingRequest": "Sending...",
       "addShort": "Add",
@@ -2127,6 +2127,9 @@
       "converting": "Converting...",
       "convert_failed": "Failed to convert video to circle",
       "pick_failed": "Failed to open video file"
+    },
+    "common": {
+      "groups_channels_unavailable": "Groups and channels are temporarily unavailable"
     }
   }
 }

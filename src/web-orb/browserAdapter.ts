@@ -512,7 +512,7 @@ class BrowserOrbitaAdapter {
       }
 
 
-      const signResp = await fetch(`${WORKER_URL}/cloudinary/sign`, {
+      const signResp = await fetch(`${WORKER_URL}/media/sign`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ publicId }),
@@ -523,14 +523,25 @@ class BrowserOrbitaAdapter {
       }
 
       const signed = await signResp.json();
-      const uploadUrl = signed.uploadUrl || `https://api.cloudinary.com/v1_1/${signed.cloudName}/auto/upload`;
+      const isImageKit = signed.provider === 'imagekit';
+      const uploadUrl = isImageKit
+        ? (signed.uploadUrl || 'https://upload.imagekit.io/api/v1/files/upload')
+        : (signed.uploadUrl || `https://api.cloudinary.com/v1_1/${signed.cloudName}/auto/upload`);
 
       const formData = new FormData();
       formData.append('file', fileBlob, publicId);
-      formData.append('public_id', publicId);
-      formData.append('timestamp', String(signed.timestamp));
-      formData.append('api_key', signed.apiKey);
-      formData.append('signature', signed.signature);
+      if (isImageKit) {
+        formData.append('fileName', publicId);
+        formData.append('token', String(signed.token));
+        formData.append('expire', String(signed.expire));
+        formData.append('signature', String(signed.signature));
+        formData.append('publicKey', String(signed.publicKey));
+      } else {
+        formData.append('public_id', publicId);
+        formData.append('timestamp', String(signed.timestamp));
+        formData.append('api_key', signed.apiKey);
+        formData.append('signature', signed.signature);
+      }
 
 
       const result = await new Promise<{ success: boolean; secure_url: string; bytes?: number; error?: string }>((resolve) => {
@@ -548,13 +559,14 @@ class BrowserOrbitaAdapter {
           this.activeUploadXhrs.delete(publicId);
           try {
             const data = JSON.parse(xhr.responseText);
-            if (xhr.status === 200 && data.secure_url) {
+            const resolvedUrl = data.url || data.secure_url;
+            if (xhr.status >= 200 && xhr.status < 300 && resolvedUrl) {
               if (fileBlob) {
                 this.notifyProgress(publicId, fileBlob.size, fileBlob.size);
               }
-              resolve({ success: true, secure_url: data.secure_url, bytes: data.bytes });
+              resolve({ success: true, secure_url: resolvedUrl, bytes: data.size || data.bytes });
             } else {
-              resolve({ success: false, secure_url: '', error: data.error?.message || `HTTP ${xhr.status}` });
+              resolve({ success: false, secure_url: '', error: data.message || data.error?.message || `HTTP ${xhr.status}` });
             }
           } catch (parseErr: any) {
             resolve({ success: false, secure_url: '', error: parseErr?.message || 'JSON parse error' });

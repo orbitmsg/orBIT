@@ -42,7 +42,7 @@ export const ForwardedMessageBlock: React.FC<ForwardedMessageBlockProps> = ({
     }
 
     const existingChat = chats.find(
-      (c) => c.id !== 'notes' && c.type === 'private' && (c.peerCode === senderId || c.originalPeerCode === senderId || (c.name && c.name.length === 36 && c.name === senderId))
+      (c) => c.id !== 'notes' && c.type === 'private' && (c.peerCode === senderId || c.originalPeerCode === senderId || (c.name && /^\d{8}$/.test(c.name.trim()) && c.name.trim() === senderId))
     );
 
     if (existingChat) {

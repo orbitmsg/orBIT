@@ -1579,7 +1579,7 @@ async function cloudinaryUploadWithProgress(event: Electron.IpcMainInvokeEvent, 
   let uploadUrl: string;
 
   try {
-    const resp = await fetch(`${VERCEL_URL}/cloudinary/sign`, {
+    const resp = await fetch(`${VERCEL_URL}/media/sign`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ publicId }),
@@ -1588,15 +1588,26 @@ async function cloudinaryUploadWithProgress(event: Electron.IpcMainInvokeEvent, 
     if (!resp.ok) throw new Error(`Gateway signing failed: ${resp.statusText}`);
     const signed = await resp.json();
 
-    fields = {
-      public_id: publicId,
-      timestamp: signed.timestamp,
-      api_key: signed.apiKey,
-      signature: signed.signature,
-    };
-    uploadUrl = signed.uploadUrl;
+    if (signed.provider === 'imagekit') {
+      fields = {
+        fileName: path.basename(filePath) || publicId,
+        token: String(signed.token),
+        expire: String(signed.expire),
+        signature: String(signed.signature),
+        publicKey: String(signed.publicKey),
+      };
+      uploadUrl = signed.uploadUrl || 'https://upload.imagekit.io/api/v1/files/upload';
+    } else {
+      fields = {
+        public_id: publicId,
+        timestamp: String(signed.timestamp),
+        api_key: String(signed.apiKey),
+        signature: String(signed.signature),
+      };
+      uploadUrl = signed.uploadUrl;
+    }
   } catch (e: any) {
-    console.error('[Cloudinary] Failed to get signature from worker:', e);
+    console.error('[Media] Failed to get upload signature from worker:', e);
     return { success: false, error: `Failed to sign upload: ${e?.message || e}` };
   }
 
@@ -1629,10 +1640,11 @@ async function cloudinaryUploadWithProgress(event: Electron.IpcMainInvokeEvent, 
         parsed = { error: { message: body || `HTTP ${statusCode}` } };
       }
 
-      if (statusCode === 200 && parsed.secure_url) {
-        return { success: true, secure_url: parsed.secure_url, bytes: parsed.bytes };
+      const resolvedUrl = parsed.url || parsed.secure_url;
+      if (statusCode >= 200 && statusCode < 300 && resolvedUrl) {
+        return { success: true, secure_url: resolvedUrl, bytes: parsed.size || parsed.bytes };
       }
-      lastErr = parsed.error?.message || `HTTP ${statusCode}`;
+      lastErr = parsed.message || parsed.error?.message || `HTTP ${statusCode}`;
     } catch (err: any) {
       lastErr = err?.message || String(err);
     }

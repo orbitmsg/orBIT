@@ -3,9 +3,11 @@ import { Box, Typography, TextField, Button, Stack } from '@mui/material';
 import { Copy, Check, ShieldCheck } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useChatStore } from '../../store/useChatStore';
-import { generateRandomCode } from '../../lib/codes';
+import { isUserPublicId } from '../../lib/codes';
 import { useTranslation } from 'react-i18next';
 import { accountSyncService } from '../../services/accountSyncService';
+import { supabaseService } from '../../services/supabaseService';
+import { useToastStore } from '../../store/useToastStore';
 
 export const NicknameScreen = () => {
   const { t } = useTranslation();
@@ -14,6 +16,7 @@ export const NicknameScreen = () => {
   const masterSeed = useAuthStore((state) => state.masterSeed) || '';
   const [value, setValue] = useState('');
   const [copied, setCopied] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     accountSyncService.ensureMasterSeed();
@@ -29,14 +32,30 @@ export const NicknameScreen = () => {
     } catch {}
   };
 
-  const handleNext = () => {
-    if (value.trim().length >= 1) {
-      setNickname(value.trim());
+  const handleNext = async () => {
+    const cleanNick = value.trim();
+    if (cleanNick.length < 1 || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      accountSyncService.ensureMasterSeed();
+      const authUid = useAuthStore.getState().userId;
       const currentCode = useChatStore.getState().myCode;
-      if (!currentCode) {
-        useChatStore.getState().setMyCode(generateRandomCode());
+      let publicId = isUserPublicId(currentCode) ? currentCode : null;
+      if (!publicId) {
+        publicId = await supabaseService.allocateUserId(authUid, authUid, cleanNick);
       }
+      if (!publicId) {
+        useToastStore.getState().showToast(t('welcome.err_server', 'Ошибка сервера'));
+        return;
+      }
+      setNickname(cleanNick);
+      useChatStore.getState().setMyCode(publicId);
+      useAuthStore.getState().setNumericId(publicId);
       setStep('main');
+    } catch {
+      useToastStore.getState().showToast(t('welcome.err_server', 'Ошибка сервера'));
+    } finally {
+      setIsSubmitting(false);
     }
   };
 

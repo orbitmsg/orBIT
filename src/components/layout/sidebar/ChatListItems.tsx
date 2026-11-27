@@ -222,7 +222,7 @@ export const ChatListItem = React.memo(({
               )}
               {!isScreenshotMaskActive && (
                 <DeveloperBadge
-                  userId={chat.peerCode || chat.originalPeerCode || (chat.name && chat.name.length === 36 ? chat.name : undefined) || (chat.type === 'private' ? chat.id : undefined)}
+                  userId={chat.peerCode || chat.originalPeerCode || (chat.name && /^\d{8}$/.test(chat.name.trim()) ? chat.name.trim() : undefined) || (chat.type === 'private' ? chat.id : undefined)}
                   nickname={chat.name}
                   username={chat.username}
                   numericId={chat.numericId}

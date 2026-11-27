@@ -135,7 +135,7 @@ export const useChatChannelsAndCalls = ({
       }
 
       const myC = useChatStore.getState().myCode;
-      const newChatId = (myC && user.user_code && user.user_code.length === 36)
+      const newChatId = (myC && user.user_code && /^\d{8}$/.test(user.user_code))
         ? getDirectChatId(myC, user.user_code)
         : generateChatId();
       const draftChat = {
@@ -330,7 +330,7 @@ export const useChatChannelsAndCalls = ({
           ((c as any).userId && candidateCodes.has((c as any).userId)) ||
           (targetAvatar && c.avatarUrl && c.avatarUrl === targetAvatar))
     );
-    const existing = matchingChats.find((c) => c.peerCode && c.peerCode.length === 36) || matchingChats[0];
+    const existing = matchingChats.find((c) => c.peerCode && /^\d{8}$/.test(c.peerCode)) || matchingChats[0];
 
     if (existing) {
       matchingChats.forEach((c) => {
@@ -341,7 +341,7 @@ export const useChatChannelsAndCalls = ({
       chatStore.setActiveChat(existing.id);
     } else {
       const myKeys = generateKeyPair();
-      const preferredMyId = storeMyCode || myIds.find((id) => id.length === 36) || myIds[0];
+      const preferredMyId = storeMyCode || myIds.find((id) => /^\d{8}$/.test(id)) || myIds[0];
       const newChatId = (preferredMyId && targetCode) ? getDirectChatId(preferredMyId, targetCode) : generateChatId();
       const targetName = resolvedMember?.nickname || senderName || 'User';
       const targetAv = resolvedMember?.avatarUrl || (resolvedMember as any)?.avatar_url || memberAvatars[targetCode] || null;
@@ -449,7 +449,7 @@ export const useChatChannelsAndCalls = ({
       } else {
         const recipientTargets = Array.from(new Set([
           activeChat?.peerCode,
-          activeChat?.name && activeChat.name.length === 36 ? activeChat.name : undefined,
+          activeChat?.name && /^\d{8}$/.test(activeChat.name.trim()) ? activeChat.name.trim() : undefined,
         ].filter((x): x is string => Boolean(x && x !== myCode && x !== myUserId))));
         for (const rId of recipientTargets) {
           supabaseService.deleteMessage(activeChatId, msgId, rId, myCode).catch(() => {});

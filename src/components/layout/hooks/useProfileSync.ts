@@ -44,12 +44,12 @@ export const useProfileSync = ({
 
     for (const chat of privateChats) {
       if (checkedRecoveryChatsRef.current.has(chat.id)) continue;
-      const is36CharCode = Boolean(chat.name && chat.name.length === 36 && !chat.name.includes(' '));
+      const isPublicCodeName = Boolean(chat.name && /^\d{8}$/.test(chat.name.trim()));
       const isCorruptedName =
         Boolean(nickname && chat.name === nickname) ||
         chat.name === 'undefined' ||
         chat.name === 'null' ||
-        is36CharCode;
+        isPublicCodeName;
 
       const isCorruptedAvatar = Boolean(
         chat.avatarUrl === 'undefined' ||
@@ -76,7 +76,7 @@ export const useProfileSync = ({
           m.sender !== 'YOU' &&
           m.sender !== 'undefined' &&
           m.sender !== 'null' &&
-          m.sender.length !== 36
+          !/^\d{8}$/.test(m.sender.trim())
         ) {
           recoveredName = m.sender.trim();
         }
@@ -97,7 +97,7 @@ export const useProfileSync = ({
         const handshakes = await supabaseService.getHandshakeRecordsForChat(chat.id);
         for (const hs of handshakes) {
           if (hs.sender_code && myCode && hs.sender_code !== myCode && hs.sender_code !== 'undefined' && hs.sender_code !== 'null') {
-            if (!recoveredName && hs.sender_nickname && hs.sender_nickname.length !== 36 && hs.sender_nickname !== 'undefined' && hs.sender_nickname !== 'null') {
+            if (!recoveredName && hs.sender_nickname && !/^\d{8}$/.test(hs.sender_nickname.trim()) && hs.sender_nickname !== 'undefined' && hs.sender_nickname !== 'null') {
               recoveredName = hs.sender_nickname.trim();
             }
             if (!recoveredAvatar && hs.sender_avatar_url && hs.sender_avatar_url !== 'undefined' && hs.sender_avatar_url !== 'null' && hs.sender_avatar_url.trim()) {
@@ -113,7 +113,7 @@ export const useProfileSync = ({
             (!nickname || hs.sender_nickname !== nickname) &&
             hs.sender_nickname !== 'undefined' &&
             hs.sender_nickname !== 'null' &&
-            hs.sender_nickname.length !== 36
+            !/^\d{8}$/.test(hs.sender_nickname.trim())
           ) {
             if (!recoveredName) recoveredName = hs.sender_nickname.trim();
             if (!recoveredAvatar && hs.sender_avatar_url && hs.sender_avatar_url !== 'undefined' && hs.sender_avatar_url !== 'null' && hs.sender_avatar_url.trim()) {
@@ -143,7 +143,7 @@ export const useProfileSync = ({
         try {
           const profile = await supabaseService.lookupPublicProfile(targetCode);
           if (profile) {
-            if (!recoveredName && profile.nickname && profile.nickname.length !== 36 && profile.nickname !== 'undefined' && profile.nickname !== 'null') {
+            if (!recoveredName && profile.nickname && !/^\d{8}$/.test(profile.nickname.trim()) && profile.nickname !== 'undefined' && profile.nickname !== 'null') {
               recoveredName = profile.nickname.trim();
             }
             if (profile.avatar_url && profile.avatar_url !== 'undefined' && profile.avatar_url !== 'null' && profile.avatar_url.trim()) {
@@ -337,8 +337,8 @@ export const useProfileSync = ({
             ? chat.originalPeerCode
             : (chat.numericId && chat.numericId !== currentMyCode)
               ? chat.numericId
-              : (chat.name && chat.name.length === 36 && chat.name !== currentMyCode)
-                ? chat.name
+              : (chat.name && /^\d{8}$/.test(chat.name.trim()) && chat.name !== currentMyCode)
+                ? chat.name.trim()
                 : undefined;
 
         const update = await updatePromise;

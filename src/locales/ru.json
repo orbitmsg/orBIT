@@ -28,7 +28,7 @@
       "inbox": "Почта",
       "help": "Справка",
       "addFriendDesc": "Вы можете добавить друзей по имени пользователя, коду или ссылке-приглашению.",
-      "addFriendPlaceholder": "Имя пользователя, @username, UUID или ссылка",
+      "addFriendPlaceholder": "Имя пользователя, @username, 8-значный ID или ссылка",
       "sendFriendRequest": "Отправить запрос",
       "sendingRequest": "Отправка...",
       "addShort": "Добавить",
@@ -2117,6 +2117,9 @@
       "converting": "Конвертация...",
       "convert_failed": "Не удалось конвертировать видео в кружок",
       "pick_failed": "Не удалось открыть видеофайл"
+    },
+    "common": {
+      "groups_channels_unavailable": "Группы и каналы временно недоступны"
     }
   }
 }

@@ -8,7 +8,6 @@ import { ablyService } from '../../../services/ablyService';
 import { supabaseService, type OfflineMessageRecord } from '../../../services/supabaseService';
 import { gatewayManager } from '../../../services/gatewayManager';
 import { groupService } from '../../../services/groupService';
-import { lobbyService } from '../../../services/lobbyService';
 import { generateKeyPair, deriveSharedSecret, deriveRootKey, derivePublicKey, encryptMessage, getDirectChatId } from '../../../lib/crypto';
 import { networkManager, type OutboxItem } from '../../../services/networkManager';
 import { isValidGroupCode, deriveGroupKey } from '../../../lib/groupCrypto';
@@ -202,7 +201,7 @@ export const useMainLayoutSync = ({
           const rootKey = deriveRootKey(sharedSecret);
           const ratchet = DoubleRatchet.initSymmetric(rootKey, initiatorPrivateKey, initiatorPublicKey, conf.sender_public_key);
 
-          const peerCode = conf.sender_code || existing.peerCode || (existing.name && existing.name.length === 36 ? existing.name : undefined);
+          const peerCode = conf.sender_code || existing.peerCode || (existing.name && /^\d{8}$/.test(existing.name.trim()) ? existing.name.trim() : undefined);
           if (peerCode) {
             revalidateDevelopersOnConnection(peerCode);
           }
@@ -1382,12 +1381,7 @@ export const useMainLayoutSync = ({
 
   useEffect(() => {
     if (!myCode) return;
-    const unsubKicks = lobbyService.subscribeToUserKicks(myCode, (kickedLobbyId) => {
-      useChatStore.getState().deleteChat(kickedLobbyId);
-    });
-    return () => {
-      unsubKicks();
-    };
+    return () => {};
   }, [myCode]);
 
   useEffect(() => {

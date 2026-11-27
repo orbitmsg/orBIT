@@ -227,7 +227,7 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
     const avatarSenderId =
       effectiveChat.peerCode ||
       effectiveChat.originalPeerCode ||
-      (effectiveChat.id && effectiveChat.id.length === 36 ? effectiveChat.id : undefined);
+      (effectiveChat.id && /^\d{8}$/.test(effectiveChat.id) ? effectiveChat.id : undefined);
     const usersById = useChatStore.getState().usersById || {};
     const actualSender =
       (avatarSenderId
@@ -306,7 +306,7 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
   const badgeUserId =
     effectiveChat.peerCode ||
     effectiveChat.originalPeerCode ||
-    (effectiveChat.name && effectiveChat.name.length === 36 ? effectiveChat.name : undefined) ||
+    (effectiveChat.name && /^\d{8}$/.test(effectiveChat.name.trim()) ? effectiveChat.name.trim() : undefined) ||
     effectiveChat.id;
 
   return (

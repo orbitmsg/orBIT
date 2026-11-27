@@ -299,8 +299,8 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
       setIsLoading(true);
       setError(null);
 
-      if (/^[0-9a-zA-Z-]{36}$/.test(rawClean)) {
-        onConnectRequest(rawClean.toUpperCase(), (ok, msg) => {
+      if (/^\d{8}$/.test(rawClean)) {
+        onConnectRequest(rawClean, (ok, msg) => {
           setIsLoading(false);
           if (ok) {
             onClose();

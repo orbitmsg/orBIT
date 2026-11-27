@@ -47,6 +47,10 @@ export function optimizeAvatarUrl(url: string | null | undefined, size = 128): s
   if (size <= 0) {
     return trimmed;
   }
+  if (trimmed.includes('ik.imagekit.io') && !trimmed.includes('tr=')) {
+    const sep = trimmed.includes('?') ? '&' : '?';
+    return `${trimmed}${sep}tr=w-${size},h-${size},fo-auto,f-auto,q-auto`;
+  }
   if (trimmed.includes('res.cloudinary.com') && trimmed.includes('/image/upload/')) {
     if (trimmed.includes('/f_auto') || trimmed.includes('/w_') || trimmed.includes('/q_auto')) {
       return trimmed;
@@ -64,6 +68,10 @@ export function optimizeBannerUrl(url: string | null | undefined, width = 800): 
   const trimmed = url.trim();
   if (!trimmed || trimmed === 'undefined' || trimmed === 'null' || trimmed.startsWith('undefined') || trimmed.startsWith('null')) {
     return null;
+  }
+  if (trimmed.includes('ik.imagekit.io') && !trimmed.includes('tr=')) {
+    const sep = trimmed.includes('?') ? '&' : '?';
+    return `${trimmed}${sep}tr=w-${width},c-at_max,f-auto,q-auto`;
   }
   if (trimmed.includes('res.cloudinary.com') && trimmed.includes('/image/upload/')) {
     if (trimmed.includes('/f_auto') || trimmed.includes('/w_') || trimmed.includes('/q_auto')) {

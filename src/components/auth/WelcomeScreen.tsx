@@ -4,9 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Upload, FileCheck, Loader2 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useChatStore } from '../../store/useChatStore';
-import { generateRandomCode } from '../../lib/codes';
+import { isUserPublicId } from '../../lib/codes';
 import { isValidMasterSeedHex } from '../../lib/zkAccountCrypto';
 import { accountSyncService } from '../../services/accountSyncService';
+import { supabaseService } from '../../services/supabaseService';
 import { restoreAccountBackup } from '../../services/accountBackupService';
 import { useAccountStore } from '../../services/accountManager';
 import packageJson from '../../../package.json';
@@ -80,13 +81,30 @@ export const WelcomeScreen: React.FC = () => {
       return;
     }
 
-    setNicknameStore(trimmed);
-    const currentCode = useChatStore.getState().myCode;
-    if (!currentCode) {
-      useChatStore.getState().setMyCode(generateRandomCode());
+    setIsLoading(true);
+    setHasInputError(false);
+    setErrorMessage(null);
+    try {
+      accountSyncService.ensureMasterSeed();
+      const authUid = useAuthStore.getState().userId;
+      const existingCode = useChatStore.getState().myCode;
+      let publicId = isUserPublicId(existingCode) ? existingCode : null;
+      if (!publicId) {
+        publicId = await supabaseService.allocateUserId(authUid, authUid, trimmed);
+      }
+      if (!publicId) {
+        throw new Error('ID_ALLOCATION_FAILED');
+      }
+      setNicknameStore(trimmed);
+      useChatStore.getState().setMyCode(publicId);
+      useAuthStore.getState().setNumericId(publicId);
+      setStep('main');
+    } catch {
+      setHasInputError(true);
+      setErrorMessage(t('welcome.err_server', 'Ошибка сервера. Попробуйте ещё раз.'));
+    } finally {
+      setIsLoading(false);
     }
-    accountSyncService.ensureMasterSeed();
-    setStep('main');
   };
 
   const cleanMasterKey = masterKey.trim();

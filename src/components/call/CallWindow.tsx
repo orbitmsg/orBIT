@@ -137,8 +137,8 @@ export const CallWindow = () => {
 
     const targetAvatar = memberInfo?.avatarUrl || memberInfo?.avatar_url || (participant as any)?.avatarUrl || null;
     const candidates = Array.from(candidateCodes);
-    const target36 = candidates.find((c) => c.length === 36);
-    const targetCode = target36 || candidates.find((c) => c.length !== 64) || candidates[0];
+    const targetPublicId = candidates.find((c) => /^\d{8}$/.test(c));
+    const targetCode = targetPublicId || candidates.find((c) => c.length !== 64) || candidates[0];
     if (!targetCode) return;
 
     const directChatIds = new Set<string>();
@@ -159,7 +159,7 @@ export const CallWindow = () => {
           ((c as any).userId && candidateCodes.has((c as any).userId)) ||
           (targetAvatar && c.avatarUrl && c.avatarUrl === targetAvatar))
     );
-    const existing = matchingChats.find((c) => c.peerCode && c.peerCode.length === 36) || matchingChats[0];
+    const existing = matchingChats.find((c) => c.peerCode && /^\d{8}$/.test(c.peerCode)) || matchingChats[0];
 
     if (existing) {
       matchingChats.forEach((c) => {
@@ -170,7 +170,7 @@ export const CallWindow = () => {
       chatStore.setActiveChat(existing.id);
     } else {
       const myKeys = generateKeyPair();
-      const preferredMyId = myCode || myIds.find((id) => id.length === 36) || myIds[0];
+      const preferredMyId = myCode || myIds.find((id) => /^\d{8}$/.test(id)) || myIds[0];
       const newChatId = (preferredMyId && targetCode) ? getDirectChatId(preferredMyId, targetCode) : generateChatId();
       chatStore.addChat({
         id: newChatId,

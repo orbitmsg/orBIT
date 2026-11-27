@@ -1590,8 +1590,8 @@ const handleCallAction = (action: { type: string; payload?: any }) => {
           myIds.forEach((id) => candidateCodes.delete(id));
 
           const candidateArray = Array.from(candidateCodes);
-          const target36 = candidateArray.find((c) => c.length === 36);
-          const targetCode = target36 || candidateArray.find((c) => c.length !== 64) || candidateArray[0];
+          const targetPublicId = candidateArray.find((c) => /^\d{8}$/.test(c));
+          const targetCode = targetPublicId || candidateArray.find((c) => c.length !== 64) || candidateArray[0];
 
           const directChatIds = new Set<string>();
           for (const mId of myIds) {
@@ -1610,7 +1610,7 @@ const handleCallAction = (action: { type: string; payload?: any }) => {
                 ((c as any).userId && candidateCodes.has((c as any).userId)) ||
                 (avatarUrl && c.avatarUrl && c.avatarUrl === avatarUrl))
           );
-          const existing = matchingChats.find((c) => c.peerCode && c.peerCode.length === 36) || matchingChats[0];
+          const existing = matchingChats.find((c) => c.peerCode && /^\d{8}$/.test(c.peerCode)) || matchingChats[0];
           if (existing) {
             matchingChats.forEach((c) => {
               if (c.id !== existing.id && c.peerCode && c.peerCode.length === 64) {
@@ -1620,7 +1620,7 @@ const handleCallAction = (action: { type: string; payload?: any }) => {
             chatStore.setActiveChat(existing.id);
           } else if (targetCode) {
             const myKeys = generateKeyPair();
-            const preferredMyId = myCode || myIds.find((id) => id.length === 36) || myIds[0];
+            const preferredMyId = myCode || myIds.find((id) => /^\d{8}$/.test(id)) || myIds[0];
             const newChatId = (preferredMyId && targetCode) ? getDirectChatId(preferredMyId, targetCode) : generateChatId();
             chatStore.addChat({
               id: newChatId,

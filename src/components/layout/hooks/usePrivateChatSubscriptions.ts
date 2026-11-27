@@ -376,7 +376,7 @@ export const usePrivateChatSubscriptions = ({
 
           const chatUpdates: Partial<Chat> = {};
           if (senderNick && (!nickname || senderNick !== nickname) && senderNick !== 'YOU' && senderNick !== 'undefined' && senderNick !== 'null') {
-            if (chat.name.length === 36 || (nickname && chat.name === nickname) || !chat.name) {
+            if (/^\d{8}$/.test(chat.name.trim()) || (nickname && chat.name === nickname) || !chat.name) {
               chatUpdates.name = senderNick;
             }
           }

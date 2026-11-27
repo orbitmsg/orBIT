@@ -143,8 +143,8 @@ export const useChatMessageActions = ({
         chat?.numericId,
         activeChat?.username,
         chat?.username,
-        (activeChat?.name && activeChat.name.length === 36) ? activeChat.name : undefined,
-        (chat?.name && chat.name.length === 36) ? chat.name : undefined,
+        (activeChat?.name && /^\d{8}$/.test(activeChat.name.trim())) ? activeChat.name.trim() : undefined,
+        (chat?.name && /^\d{8}$/.test(chat.name.trim())) ? chat.name.trim() : undefined,
       ].filter((t): t is string => Boolean(t && t !== myCode && t !== myUserId))));
 
       const editPlaintext = JSON.stringify({
@@ -322,7 +322,7 @@ export const useChatMessageActions = ({
         activeChat?.originalPeerCode,
         activeChat?.numericId,
         activeChat?.username,
-        activeChat?.name && activeChat.name.length === 36 ? activeChat.name : undefined,
+        activeChat?.name && /^\d{8}$/.test(activeChat.name.trim()) ? activeChat.name.trim() : undefined,
       ].filter((rec): rec is string => Boolean(rec && rec !== myCode && rec !== myUserId))));
       for (const rId of recipientTargets) {
         supabaseService.deleteMessage(activeChatId, targetMsgId, rId, myCode).catch(() => {});
@@ -579,7 +579,7 @@ export const useChatMessageActions = ({
                 activeChat?.originalPeerCode,
                 activeChat?.numericId,
                 activeChat?.username,
-                activeChat?.name && activeChat.name.length === 36 ? activeChat.name : undefined,
+                activeChat?.name && /^\d{8}$/.test(activeChat.name.trim()) ? activeChat.name.trim() : undefined,
               ].filter((rec): rec is string => Boolean(rec && rec !== myCode && rec !== myUserId))));
               if (activeChat?.type !== 'group') {
                 for (const rId of recipientTargets) {
@@ -741,7 +741,7 @@ export const useChatMessageActions = ({
         activeChat?.originalPeerCode,
         activeChat?.numericId,
         activeChat?.username,
-        activeChat?.name && activeChat.name.length === 36 ? activeChat.name : undefined,
+        activeChat?.name && /^\d{8}$/.test(activeChat.name.trim()) ? activeChat.name.trim() : undefined,
       ].filter((rec): rec is string => Boolean(rec && rec !== myCode && rec !== myUserId))));
 
       if (activeChat?.type === 'group' && activeChat.members) {

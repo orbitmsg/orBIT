@@ -432,7 +432,7 @@ export const useChatStore = create<ChatState>()(
           }
           if (chatEntry.type === 'private' && chatEntry.peerCode && chatEntry.peerCode.length === 64) {
             const hasRealChat = state.chats.some(
-              (c) => c.type === 'private' && c.id !== 'notes' && c.peerCode && c.peerCode.length === 36 &&
+              (c) => c.type === 'private' && c.id !== 'notes' && c.peerCode && /^\d{8}$/.test(c.peerCode) &&
               ((chatEntry.avatarUrl && c.avatarUrl === chatEntry.avatarUrl) || c.name === chatEntry.name)
             );
             if (hasRealChat) {

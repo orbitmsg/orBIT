@@ -37,7 +37,7 @@ export async function sendEncryptedReadReceipt(chatId: string, messageIds: strin
     const myUserId = useAuthStore.getState().userId;
     const recipientTargets = Array.from(new Set([
       chat.peerCode,
-      chat.name && chat.name.length === 36 ? chat.name : undefined,
+      chat.name && /^\d{8}$/.test(chat.name.trim()) ? chat.name.trim() : undefined,
     ].filter((t): t is string => Boolean(t && t !== myCode && t !== myUserId))));
     for (const recipientId of recipientTargets) {
       await supabaseService.sendOfflineMessage(
@@ -103,7 +103,7 @@ export async function sendMediaListenedReceipt(chatId: string, messageId: string
       const recipientTargets = Array.from(new Set([
         chat.peerCode,
         chat.originalPeerCode,
-        chat.name && chat.name.length === 36 ? chat.name : undefined,
+        chat.name && /^\d{8}$/.test(chat.name.trim()) ? chat.name.trim() : undefined,
       ].filter((t): t is string => Boolean(t && t !== myCode && t !== myUserId))));
 
       if (recipientTargets.length > 0) {

@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import { useAuthStore } from '../store/useAuthStore';
 import { useChatStore } from '../store/useChatStore';
 import { ablyService } from './ablyService';
-import { generateRandomCode } from '../lib/codes';
+import { isUserPublicId } from '../lib/codes';
+import { supabaseService } from './supabaseService';
 import { generateMasterSeedHex, deriveAccountKeys } from '../lib/zkAccountCrypto';
 import { sqliteStorage } from './sqliteStorage';
 
@@ -604,9 +605,13 @@ export const useAccountStore = create<AccountStoreState>((set, get) => ({
 
     const newSeed = generateMasterSeedHex();
     const derived = deriveAccountKeys(newSeed);
-    const newCode = data?.myCode || generateRandomCode();
     const newUserId = derived.userId;
     const nick = data?.nickname || 'User';
+    const providedCode = data?.myCode && isUserPublicId(data.myCode) ? data.myCode : null;
+    const newCode = providedCode || (await supabaseService.allocateUserId(newUserId, newUserId, nick));
+    if (!newCode) {
+      throw new Error('ID_ALLOCATION_FAILED');
+    }
     const avatar = data?.avatarUrl || null;
 
     useChatStore.setState({
@@ -624,6 +629,7 @@ export const useAccountStore = create<AccountStoreState>((set, get) => ({
 
     auth.importAuthState({
       userId: newUserId,
+      numericId: newCode,
       nickname: nick,
       avatarUrl: avatar,
       step: 'main',

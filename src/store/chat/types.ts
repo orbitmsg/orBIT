@@ -296,7 +296,7 @@ export function isMessageOutgoing(
     if (chat.originalPeerCode && (msg.senderId === chat.originalPeerCode || (msg as any).senderCode === chat.originalPeerCode || (msg as any).author_id === chat.originalPeerCode)) {
       return false;
     }
-    if (chat.id && chat.id.length === 36 && (msg.senderId === chat.id || (msg as any).senderCode === chat.id || (msg as any).author_id === chat.id)) {
+    if (chat.id && /^\d{8}$/.test(chat.id) && (msg.senderId === chat.id || (msg as any).senderCode === chat.id || (msg as any).author_id === chat.id)) {
       return false;
     }
   }

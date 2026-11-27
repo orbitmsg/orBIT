@@ -527,8 +527,8 @@ export const CallWindowView = () => {
       memberInfo?.user_id,
       participant.identity,
     ].filter((x): x is string => typeof x === 'string' && x.length > 0);
-    const target36 = candidateCodes.find((c) => c.length === 36);
-    const targetCode = target36 || candidateCodes[0] || participant.identity;
+    const targetPublicId = candidateCodes.find((c) => /^\d{8}$/.test(c));
+    const targetCode = targetPublicId || candidateCodes[0] || participant.identity;
     const targetName = participant.name || memberInfo?.nickname || participant.identity;
     const targetAvatar = memberInfo?.avatarUrl || memberInfo?.avatar_url || null;
 

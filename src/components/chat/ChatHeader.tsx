@@ -200,7 +200,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                 )}
                 {!isScreenshotMaskActive && (
                   <DeveloperBadge
-                    userId={activeChat?.peerCode || activeChat?.originalPeerCode || (activeChat?.name && activeChat.name.length === 36 ? activeChat.name : undefined) || (activeChat?.type === 'private' ? (activeChatId ?? undefined) : undefined)}
+                    userId={activeChat?.peerCode || activeChat?.originalPeerCode || (activeChat?.name && /^\d{8}$/.test(activeChat.name.trim()) ? activeChat.name.trim() : undefined) || (activeChat?.type === 'private' ? (activeChatId ?? undefined) : undefined)}
                     nickname={activeChat?.name}
                     username={activeChat?.username}
                     numericId={activeChat?.numericId}

@@ -88,7 +88,7 @@ export function useForwardedAuthor(forwarded: ForwardedFrom) {
 
   const cached = senderId ? profileCache.get(senderId) : undefined;
   const localChat = senderId
-    ? chats.find((c) => c.id !== 'notes' && c.type === 'private' && (c.peerCode === senderId || c.originalPeerCode === senderId || (c.name && c.name.length === 36 && c.name === senderId)))
+    ? chats.find((c) => c.id !== 'notes' && c.type === 'private' && (c.peerCode === senderId || c.originalPeerCode === senderId || (c.name && /^\d{8}$/.test(c.name.trim()) && c.name.trim() === senderId)))
     : undefined;
 
   const resolvedNickname =

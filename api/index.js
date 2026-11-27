@@ -1388,27 +1388,42 @@ module.exports = async function handler(req, res) {
       }
 
       const lowerCodes = codes.map((c) => c.toLowerCase());
+      const allCodes = Array.from(new Set([...codes, ...lowerCodes]));
       const mediaUrls = new Set();
       if (body.avatarUrl && String(body.avatarUrl).includes('ik.imagekit.io')) mediaUrls.add(String(body.avatarUrl));
       if (body.bannerUrl && String(body.bannerUrl).includes('ik.imagekit.io')) mediaUrls.add(String(body.bannerUrl));
 
       try {
         const existingProfiles = await db.query(
-          'SELECT avatar_url FROM public.profile_updates WHERE LOWER(sender_code) = ANY($1) OR LOWER(chat_id) = ANY($1)',
+          'SELECT avatar_url, profile_music FROM public.profile_updates WHERE LOWER(sender_code) = ANY($1) OR LOWER(chat_id) = ANY($1) OR LOWER(numeric_id) = ANY($1)',
           [lowerCodes]
         );
         for (const r of existingProfiles.rows) {
           if (r.avatar_url && r.avatar_url.includes('ik.imagekit.io')) mediaUrls.add(r.avatar_url);
+          if (r.profile_music && typeof r.profile_music === 'object') {
+            if (r.profile_music.url && String(r.profile_music.url).includes('ik.imagekit.io')) {
+              mediaUrls.add(String(r.profile_music.url));
+            }
+            if (r.profile_music.coverUrl && String(r.profile_music.coverUrl).includes('ik.imagekit.io')) {
+              mediaUrls.add(String(r.profile_music.coverUrl));
+            }
+          }
         }
       } catch {}
 
       await db.withTx(async (client) => {
-        await client.query('DELETE FROM public.one_time_pre_keys WHERE user_code = ANY($1)', [codes]);
-        await client.query('DELETE FROM public.user_public_keys WHERE user_code = ANY($1)', [codes]);
-        await client.query('DELETE FROM public.user_configs WHERE user_id = ANY($1)', [codes]);
-        await client.query('DELETE FROM public.handshakes WHERE recipient_code = ANY($1) OR sender_code = ANY($1)', [codes]);
-        await client.query('DELETE FROM public.profile_updates WHERE LOWER(sender_code) = ANY($1) OR LOWER(chat_id) = ANY($1)', [lowerCodes]);
-        await client.query('DELETE FROM public.user_accounts WHERE auth_user_id = ANY($1) OR public_id = ANY($1)', [codes]);
+        await client.query('DELETE FROM public.one_time_pre_keys WHERE user_code = ANY($1)', [allCodes]);
+        await client.query('DELETE FROM public.user_public_keys WHERE user_code = ANY($1)', [allCodes]);
+        await client.query('DELETE FROM public.user_configs WHERE user_id = ANY($1)', [allCodes]);
+        await client.query('DELETE FROM public.handshakes WHERE recipient_code = ANY($1) OR sender_code = ANY($1)', [allCodes]);
+        await client.query('DELETE FROM public.messages WHERE sender_id = ANY($1) OR recipient_id = ANY($1)', [allCodes]);
+        await client.query('DELETE FROM public.non_messages WHERE sender_id = ANY($1) OR recipient_id = ANY($1)', [allCodes]);
+        await client.query('DELETE FROM public.message_reactions WHERE user_id = ANY($1)', [allCodes]);
+        await client.query('DELETE FROM public.forwarded_message_grants WHERE grantee_code = ANY($1) OR granted_by = ANY($1)', [allCodes]);
+        await client.query('DELETE FROM public.forwarded_message_refs WHERE creator_code = ANY($1)', [allCodes]);
+        await client.query('DELETE FROM public.profile_updates WHERE LOWER(sender_code) = ANY($1) OR LOWER(chat_id) = ANY($1) OR LOWER(numeric_id) = ANY($1)', [lowerCodes]);
+        await client.query('DELETE FROM public.developers WHERE LOWER(code) = ANY($1)', [lowerCodes]);
+        await client.query('DELETE FROM public.user_accounts WHERE auth_user_id = ANY($1) OR public_id = ANY($1)', [allCodes]);
       });
 
       if (mediaUrls.size > 0) {

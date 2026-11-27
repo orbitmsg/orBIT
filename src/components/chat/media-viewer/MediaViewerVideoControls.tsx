@@ -203,11 +203,9 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
         width: 'min(480px, calc(100% - 32px))',
         height: '72px',
         padding: '0',
-        backgroundColor: 'rgba(33, 33, 33, 0.68)',
-        backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-        WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-        borderRadius: '12px',
-        border: '1px solid rgba(255, 255, 255, 0.08)',
+        backgroundColor: 'transparent',
+        borderRadius: '10px',
+        border: 'none',
         outline: 'none',
         boxShadow: 'none',
         color: '#ffffff',
@@ -221,6 +219,20 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
       onMouseLeave={() => setIsVideoControlsHovered(false)}
       onClick={(e) => e.stopPropagation()}
     >
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          borderRadius: '10px',
+          backgroundColor: 'rgba(26, 26, 30, 0.88)',
+          backdropFilter: 'blur(36px) saturate(1.3)',
+          WebkitBackdropFilter: 'blur(36px) saturate(1.3)',
+          border: 'none',
+          outline: 'none',
+          boxShadow: 'none',
+          pointerEvents: 'none',
+        }}
+      />
       <div
         style={{
           position: 'absolute',
@@ -394,9 +406,11 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
           onMouseLeave={() => setIsSettingsHovered(false)}
           aria-label={t('mediaViewer.playbackSpeed', 'Скорость воспроизведения')}
           style={{
-            background: isSpeedMenuOpen ? 'rgba(255, 255, 255, 0.16)' : 'none',
+            background: 'none',
+            backgroundColor: 'transparent',
             border: 'none',
             outline: 'none',
+            boxShadow: 'none',
             color: playbackRate !== 1 ? 'var(--accent-color, #9b7dd4)' : '#ffffff',
             cursor: 'pointer',
             display: 'flex',
@@ -404,12 +418,10 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
             justifyContent: 'center',
             width: '32px',
             height: '32px',
-            borderRadius: '50%',
-            opacity: isSpeedMenuOpen || playbackRate !== 1 ? 1 : 0.9,
+            opacity: isSpeedMenuOpen || isSettingsHovered || playbackRate !== 1 ? 1 : 0.88,
             padding: 0,
-            transition: 'opacity 0.15s, background-color 0.15s',
+            transition: 'opacity 0.15s',
           }}
-          className="hover:bg-white/10 hover:opacity-100"
         >
           <Settings
             size={17}
@@ -428,13 +440,13 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
               right: 0,
               width: '220px',
               padding: '4px 0 6px 0',
-              backgroundColor: 'rgba(33, 33, 33, 0.72)',
-              backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-              WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-              borderRadius: '14px',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
+              backgroundColor: 'rgba(26, 26, 30, 0.90)',
+              backdropFilter: 'blur(36px) saturate(1.3)',
+              WebkitBackdropFilter: 'blur(36px) saturate(1.3)',
+              borderRadius: '12px',
+              border: 'none',
               outline: 'none',
-              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.42)',
+              boxShadow: '0 8px 28px rgba(0, 0, 0, 0.45)',
               zIndex: 1000,
               display: 'flex',
               flexDirection: 'column',
@@ -620,10 +632,10 @@ export const MediaViewerVideoControls: React.FC<MediaViewerVideoControlsProps> =
                 transform: 'translateX(-50%)',
                 padding: '2px 7px',
                 borderRadius: '6px',
-                backgroundColor: 'rgba(33, 33, 33, 0.72)',
-                backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-                WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
+                backgroundColor: 'rgba(26, 26, 30, 0.90)',
+                backdropFilter: 'blur(24px)',
+                WebkitBackdropFilter: 'blur(24px)',
+                border: 'none',
                 color: '#ffffff',
                 fontSize: '11px',
                 fontWeight: 600,

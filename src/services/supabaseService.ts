@@ -27,7 +27,8 @@ import type {
 class SupabaseService {
   private client: SupabaseClient | null = null;
   private failedRelays: Map<string, number> = new Map();
-  private presenceHeartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private presenceHeartbeatTimers: Map<string, ReturnType<typeof setInterval>> = new Map();
+  private lastPresenceWriteAt: Map<string, number> = new Map();
 
   constructor() {
     const url = import.meta.env.VITE_SUPABASE_URL || 'https://majmrtymawymomliowbz.supabase.co';
@@ -877,6 +878,31 @@ class SupabaseService {
     }
   }
 
+  private buildCaseVariants(value?: string | null, extraRaw?: string | null): string[] {
+    const variants = new Set<string>();
+    const clean = value ? sanitizePostgrestFilterValue(value) : '';
+    if (clean) {
+      variants.add(clean);
+      variants.add(clean.toLowerCase());
+      variants.add(clean.toUpperCase());
+    }
+    if (extraRaw) {
+      const cleanExtra = sanitizePostgrestFilterValue(extraRaw.replace(/^@+/, ''));
+      if (cleanExtra) variants.add(cleanExtra);
+    }
+    return Array.from(variants);
+  }
+
+  private buildExactOrFilter(columns: string[], values: string[]): string {
+    const parts: string[] = [];
+    for (const col of columns) {
+      for (const val of values) {
+        parts.push(`${col}.eq.${val}`);
+      }
+    }
+    return parts.join(',');
+  }
+
   private normalizeUsername(username?: string | null): string | null | undefined {
     if (username === undefined) return undefined;
     if (username === null) return null;
@@ -937,6 +963,7 @@ class SupabaseService {
     const queryParam = excludeCode ? `&excludeCode=${encodeURIComponent(excludeCode)}` : '';
     const ex = excludeCode ? excludeCode.toLowerCase() : null;
     const candidates: ProfileUpdateRecord[] = [];
+    let hadRelaySuccess = false;
 
     const relayResults = await Promise.allSettled(
       nodes.map(async (relay) => {
@@ -946,27 +973,31 @@ class SupabaseService {
           7000,
           1
         );
-        if (!res.ok) return null;
+        if (!res.ok) return { ok: false as const, profile: null };
         const data = (await res.json()) as { profile: ProfileUpdateRecord | null };
-        return data?.profile ? this.parseProfileRow(data.profile) : null;
+        return { ok: true as const, profile: data?.profile ? this.parseProfileRow(data.profile) : null };
       })
     );
 
     for (const res of relayResults) {
-      if (res.status === 'fulfilled' && res.value) {
-        const p = res.value;
-        if (ex && p.sender_code && p.sender_code.toLowerCase() === ex) continue;
-        candidates.push(p);
+      if (res.status === 'fulfilled' && res.value.ok) {
+        hadRelaySuccess = true;
+        const p = res.value.profile;
+        if (p) {
+          if (ex && p.sender_code && p.sender_code.toLowerCase() === ex) continue;
+          candidates.push(p);
+        }
       }
     }
 
-    if (this.client) {
+    if (!hadRelaySuccess && this.client) {
       const safeChatId = sanitizePostgrestFilterValue(chatId);
-      if (safeChatId) {
+      const idVariants = this.buildCaseVariants(safeChatId);
+      if (idVariants.length > 0) {
         const { data, error } = await this.client
           .from('profile_updates')
           .select('*')
-          .or(`chat_id.eq.${safeChatId},sender_code.ilike.${safeChatId}`)
+          .or(this.buildExactOrFilter(['chat_id', 'sender_code'], idVariants))
           .order('updated_at', { ascending: false })
           .limit(20);
 
@@ -1051,7 +1082,7 @@ class SupabaseService {
           .select('*')
           .eq('chat_id', chatId);
         if (senderCode) {
-          queryBuilder = queryBuilder.ilike('sender_code', senderCode);
+          queryBuilder = queryBuilder.in('sender_code', this.buildCaseVariants(senderCode));
         } else {
           queryBuilder = queryBuilder.is('sender_code', null);
         }
@@ -1397,7 +1428,7 @@ class SupabaseService {
         const { data, error } = await this.client
           .from('profile_updates')
           .select('sender_code, chat_id')
-          .ilike('username', cleanUsername);
+          .in('username', this.buildCaseVariants(cleanUsername, username));
 
         if (!error && data) {
           hadSuccessfulCheck = true;
@@ -1430,10 +1461,12 @@ class SupabaseService {
 
     return networkManager.deduplicateRequest(cacheKey, async () => {
       const nodes = relayRouter.getNodes();
+      let hadRelaySuccess = false;
       for (const relay of nodes) {
         try {
           const res = await networkManager.safeFetch(`${relay.url}/relay/resolve-username?username=${encodeURIComponent(cleanUsername)}`, undefined, 7000, 1);
           if (res.ok) {
+            hadRelaySuccess = true;
             const data = await res.json();
             if (data?.user) {
               const parsed = this.parseProfileRow(data.user);
@@ -1456,12 +1489,16 @@ class SupabaseService {
         } catch {}
       }
 
+      if (hadRelaySuccess) {
+        return null;
+      }
+
       if (this.client) {
         try {
           const { data, error } = await this.client
             .from('profile_updates')
             .select('*')
-            .ilike('username', cleanUsername)
+            .in('username', this.buildCaseVariants(cleanUsername, username))
             .order('updated_at', { ascending: false })
             .limit(10);
 
@@ -1556,12 +1593,14 @@ class SupabaseService {
 
     const seen = new Set<string>();
     const results: UserDirectoryRecord[] = [];
+    let hadRelaySuccess = false;
 
     const nodes = relayRouter.getNodes();
     for (const relay of nodes) {
       try {
         const res = await fetch(`${relay.url}/relay/search-users?q=${encodeURIComponent(cleanQuery)}&limit=${limit}`);
         if (res.ok) {
+          hadRelaySuccess = true;
           const data = await res.json();
           if (Array.isArray(data?.users) && data.users.length > 0) {
             for (const u of data.users) {
@@ -1581,12 +1620,13 @@ class SupabaseService {
       } catch {}
     }
 
-    if (this.client) {
+    if (!hadRelaySuccess && this.client) {
       try {
         const safeLike = sanitizePostgrestLikeValue(cleanQuery);
         const safeEq = sanitizePostgrestFilterValue(cleanQuery);
         if (safeLike && safeEq) {
-          const filter = `username.ilike.${safeLike}%,sender_code.eq.${safeEq}`;
+          const senderFilter = this.buildExactOrFilter(['sender_code'], this.buildCaseVariants(safeEq));
+          const filter = senderFilter ? `username.ilike.${safeLike}%,${senderFilter}` : `username.ilike.${safeLike}%`;
 
           const { data, error } = await this.client
             .from('profile_updates')
@@ -1776,76 +1816,90 @@ class SupabaseService {
   }
 
   async getDeveloperCodes(): Promise<string[]> {
-    const allCodes = new Set<string>();
+    const cacheKey = 'developer_codes_v1';
+    const cached = networkManager.getCached<string[]>(cacheKey);
+    if (cached) return cached;
 
-    if (this.client) {
-      try {
-        const { data, error } = await this.client
-          .from('developers')
-          .select('code');
+    return networkManager.deduplicateRequest(cacheKey, async () => {
+      const allCodes = new Set<string>();
+      let loadedFromPrimary = false;
 
-        if (!error && data && Array.isArray(data)) {
-          data.forEach((row: any) => {
-            if (row.code && typeof row.code === 'string') {
-              allCodes.add(row.code.trim());
-            }
-          });
-        }
-      } catch (err) {
-        console.warn('[Supabase] Direct getDeveloperCodes failed:', err);
-      }
-    }
+      if (this.client) {
+        try {
+          const { data, error } = await this.client
+            .from('developers')
+            .select('code');
 
-    const primaryWorkerUrl = getVercelBaseUrl();
-    const urlsToTry = [
-      `${primaryWorkerUrl}/developers`,
-      `${primaryWorkerUrl}/relay/developers`,
-      'https://majmrtymawymomliowbz.supabase.co/functions/v1/gateway/developers',
-    ];
-
-    for (const url of urlsToTry) {
-      try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 3500);
-        const res = await fetch(url, { method: 'GET', signal: controller.signal });
-        clearTimeout(timeoutId);
-        if (res.ok) {
-          const json = await res.json();
-          const list = json.developers || json.codes || json.data || [];
-          if (Array.isArray(list)) {
-            list.forEach((c: any) => {
-              const codeStr = typeof c === 'string' ? c : c?.code;
-              if (codeStr && typeof codeStr === 'string') {
-                allCodes.add(codeStr.trim());
+          if (!error && data && Array.isArray(data)) {
+            loadedFromPrimary = true;
+            data.forEach((row: any) => {
+              if (row.code && typeof row.code === 'string') {
+                allCodes.add(row.code.trim());
               }
             });
-            break;
           }
+        } catch (err) {
+          console.warn('[Supabase] Direct getDeveloperCodes failed:', err);
         }
-      } catch (e) {}
-    }
+      }
 
-    if (this.client && allCodes.size > 0) {
-      try {
-        const baseCodes = Array.from(allCodes);
-        const { data: profs } = await this.client
-          .from('profile_updates')
-          .select('sender_code, username, nickname')
-          .in('sender_code', baseCodes);
+      if (!loadedFromPrimary) {
+        const primaryWorkerUrl = getVercelBaseUrl();
+        const urlsToTry = [
+          `${primaryWorkerUrl}/developers`,
+          `${primaryWorkerUrl}/relay/developers`,
+          'https://majmrtymawymomliowbz.supabase.co/functions/v1/gateway/developers',
+        ];
 
-        if (profs && Array.isArray(profs)) {
-          for (const p of profs) {
-            if (p.username) {
-              allCodes.add(p.username.trim());
-              allCodes.add(p.username.trim().toLowerCase());
+        for (const url of urlsToTry) {
+          try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 3500);
+            const res = await fetch(url, { method: 'GET', signal: controller.signal });
+            clearTimeout(timeoutId);
+            if (res.ok) {
+              const json = await res.json();
+              const list = json.developers || json.codes || json.data || [];
+              if (Array.isArray(list)) {
+                list.forEach((c: any) => {
+                  const codeStr = typeof c === 'string' ? c : c?.code;
+                  if (codeStr && typeof codeStr === 'string') {
+                    allCodes.add(codeStr.trim());
+                  }
+                });
+                break;
+              }
             }
-            if (p.nickname) allCodes.add(p.nickname.trim());
-          }
+          } catch (e) {}
         }
-      } catch {}
-    }
+      }
 
-    return Array.from(allCodes);
+      if (this.client && allCodes.size > 0) {
+        try {
+          const baseCodes = Array.from(allCodes);
+          const { data: profs } = await this.client
+            .from('profile_updates')
+            .select('sender_code, username, nickname')
+            .in('sender_code', baseCodes);
+
+          if (profs && Array.isArray(profs)) {
+            for (const p of profs) {
+              if (p.username) {
+                allCodes.add(p.username.trim());
+                allCodes.add(p.username.trim().toLowerCase());
+              }
+              if (p.nickname) allCodes.add(p.nickname.trim());
+            }
+          }
+        } catch {}
+      }
+
+      const result = Array.from(allCodes);
+      if (result.length > 0) {
+        networkManager.setCache(cacheKey, result, 10 * 60 * 1000);
+      }
+      return result;
+    });
   }
 
   subscribeToDevelopers(onChange: (codes: string[]) => void): () => void {
@@ -1979,6 +2033,10 @@ class SupabaseService {
     const cleanCode = sanitizePostgrestFilterValue(userCode);
     if (!cleanCode) return;
     const now = Date.now();
+    const lastWrite = this.lastPresenceWriteAt.get(cleanCode) || 0;
+    if (isOnline && now - lastWrite < 30000) return;
+    this.lastPresenceWriteAt.set(cleanCode, now);
+
     const nowIso = new Date(now).toISOString();
     const presenceTag = `<!--presence:${isOnline ? '1' : '0'}:${now}-->`;
 
@@ -1997,25 +2055,38 @@ class SupabaseService {
         this.presenceRowCache.delete(cleanCode);
       }
 
-      const { data: existing } = await this.client
+      let existingRow: { id: string; bio: string | null } | null = null;
+      const { data: bySender } = await this.client
         .from('profile_updates')
         .select('id, bio')
-        .or(`sender_code.eq.${cleanCode},chat_id.eq.${cleanCode}`)
+        .eq('sender_code', cleanCode)
         .limit(1);
 
-      if (existing && existing.length > 0) {
-        const row = existing[0];
-        const rawBio = row.bio || '';
+      if (bySender && bySender.length > 0) {
+        existingRow = bySender[0];
+      } else {
+        const { data: byChat } = await this.client
+          .from('profile_updates')
+          .select('id, bio')
+          .eq('chat_id', cleanCode)
+          .limit(1);
+        if (byChat && byChat.length > 0) {
+          existingRow = byChat[0];
+        }
+      }
+
+      if (existingRow) {
+        const rawBio = existingRow.bio || '';
         const cleanBio = rawBio.replace(/<!--presence:.*?-->/g, '').trim();
         const updatedBio = (cleanBio + `\n${presenceTag}`).trim();
-        this.presenceRowCache.set(cleanCode, { id: row.id, cleanBio, cachedAt: now });
+        this.presenceRowCache.set(cleanCode, { id: existingRow.id, cleanBio, cachedAt: now });
         await this.client
           .from('profile_updates')
           .update({
             bio: updatedBio,
             updated_at: nowIso,
           })
-          .eq('id', row.id);
+          .eq('id', existingRow.id);
       } else {
         const { data: inserted } = await this.client
           .from('profile_updates')
@@ -2034,23 +2105,42 @@ class SupabaseService {
     } catch {}
   }
 
+  private clearPresenceTimer(userCode?: string): boolean {
+    if (userCode) {
+      const clean = userCode.trim();
+      const existing = this.presenceHeartbeatTimers.get(clean);
+      if (existing) {
+        clearInterval(existing);
+        this.presenceHeartbeatTimers.delete(clean);
+        return true;
+      }
+      return false;
+    }
+    const hadAny = this.presenceHeartbeatTimers.size > 0;
+    for (const timer of this.presenceHeartbeatTimers.values()) {
+      clearInterval(timer);
+    }
+    this.presenceHeartbeatTimers.clear();
+    return hadAny;
+  }
+
   startPresenceHeartbeat(userCode: string): void {
-    this.stopPresenceHeartbeat(userCode);
-    if (!userCode || !userCode.trim()) return;
-    this.setUserPresence(userCode, true);
-    this.presenceHeartbeatTimer = setInterval(() => {
+    const clean = userCode?.trim();
+    if (!clean) return;
+    this.clearPresenceTimer(clean);
+    this.setUserPresence(clean, true);
+    const timer = setInterval(() => {
       if (typeof navigator !== 'undefined' && !navigator.onLine) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      this.setUserPresence(userCode, true);
+      this.setUserPresence(clean, true);
     }, 120000);
+    this.presenceHeartbeatTimers.set(clean, timer);
   }
 
   stopPresenceHeartbeat(userCode?: string): void {
-    if (this.presenceHeartbeatTimer) {
-      clearInterval(this.presenceHeartbeatTimer);
-      this.presenceHeartbeatTimer = null;
-    }
-    if (userCode) {
+    const hadTimer = this.clearPresenceTimer(userCode);
+    if (userCode && hadTimer) {
+      this.lastPresenceWriteAt.delete(userCode.trim());
       this.setUserPresence(userCode, false);
     }
   }
@@ -2063,46 +2153,54 @@ class SupabaseService {
       peerCodes
         .map((c) => c?.trim())
         .filter((c): c is string => Boolean(c && !excludeSet.has(c) && c !== 'notes'))
-    ));
+    )).sort();
     if (cleanCodes.length === 0) return result;
 
-    try {
-      const { data, error } = await this.client
-        .from('profile_updates')
-        .select('sender_code, updated_at, bio')
-        .in('sender_code', cleanCodes)
-        .order('updated_at', { ascending: false });
+    const dedupeKey = `peers_presence:${cleanCodes.join(',')}`;
+    const cached = networkManager.getCached<Map<string, { isOnline: boolean; lastSeen: number }>>(dedupeKey);
+    if (cached) return cached;
 
-      if (!error && data && Array.isArray(data)) {
-        const now = Date.now();
-        for (const row of data) {
-          const key = row.sender_code;
-          if (!key || excludeSet.has(key)) continue;
-          const rawUpdatedTime = row.updated_at ? new Date(row.updated_at).getTime() : 0;
-          const updatedTime = Number.isFinite(rawUpdatedTime) ? rawUpdatedTime : 0;
-          const bio = row.bio || '';
-          const match = bio.match(/<!--presence:(0|1):(\d+)-->/);
-          let isExplicitOnline = false;
-          let explicitTimestamp = updatedTime;
-          if (match) {
-            isExplicitOnline = match[1] === '1';
-            const parsedExplicit = Number(match[2]);
-            if (Number.isFinite(parsedExplicit) && parsedExplicit > 0) {
-              explicitTimestamp = parsedExplicit;
+    return networkManager.deduplicateRequest(dedupeKey, async () => {
+      try {
+        const { data, error } = await this.client!
+          .from('profile_updates')
+          .select('sender_code, updated_at, bio')
+          .in('sender_code', cleanCodes)
+          .order('updated_at', { ascending: false })
+          .limit(cleanCodes.length * 2);
+
+        if (!error && data && Array.isArray(data)) {
+          const now = Date.now();
+          for (const row of data) {
+            const key = row.sender_code;
+            if (!key || excludeSet.has(key)) continue;
+            const rawUpdatedTime = row.updated_at ? new Date(row.updated_at).getTime() : 0;
+            const updatedTime = Number.isFinite(rawUpdatedTime) ? rawUpdatedTime : 0;
+            const bio = row.bio || '';
+            const match = bio.match(/<!--presence:(0|1):(\d+)-->/);
+            let isExplicitOnline = false;
+            let explicitTimestamp = updatedTime;
+            if (match) {
+              isExplicitOnline = match[1] === '1';
+              const parsedExplicit = Number(match[2]);
+              if (Number.isFinite(parsedExplicit) && parsedExplicit > 0) {
+                explicitTimestamp = parsedExplicit;
+              }
+            }
+            const recordTimestamp = Math.max(updatedTime, explicitTimestamp);
+            const isFresh = recordTimestamp > 0 && (now - recordTimestamp) < 180000;
+            const isOnline = Boolean(isExplicitOnline && isFresh);
+            const lastSeen = isOnline ? now : (recordTimestamp > 0 ? recordTimestamp : 0);
+            const existing = result.get(key);
+            if (!existing || lastSeen > existing.lastSeen || (isOnline && !existing.isOnline)) {
+              result.set(key, { isOnline, lastSeen });
             }
           }
-          const recordTimestamp = Math.max(updatedTime, explicitTimestamp);
-          const isFresh = recordTimestamp > 0 && (now - recordTimestamp) < 180000;
-          const isOnline = Boolean(isExplicitOnline && isFresh);
-          const lastSeen = isOnline ? now : (recordTimestamp > 0 ? recordTimestamp : 0);
-          const existing = result.get(key);
-          if (!existing || lastSeen > existing.lastSeen || (isOnline && !existing.isOnline)) {
-            result.set(key, { isOnline, lastSeen });
-          }
+          networkManager.setCache(dedupeKey, result, 15000);
         }
-      }
-    } catch {}
-    return result;
+      } catch {}
+      return result;
+    });
   }
 
   async grantForwardedMessageAccess(params: {

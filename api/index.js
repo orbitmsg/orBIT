@@ -81,6 +81,31 @@ function sanitizeFilterVal(val) {
     .trim();
 }
 
+function buildCaseVariants(val, extraRaw) {
+  const variants = new Set();
+  const clean = sanitizeFilterVal(val);
+  if (clean) {
+    variants.add(clean);
+    variants.add(clean.toLowerCase());
+    variants.add(clean.toUpperCase());
+  }
+  if (extraRaw) {
+    const cleanExtra = sanitizeFilterVal(String(extraRaw).replace(/^@+/, ''));
+    if (cleanExtra) variants.add(cleanExtra);
+  }
+  return Array.from(variants);
+}
+
+function buildExactOrFilter(columns, values) {
+  const parts = [];
+  for (const col of columns) {
+    for (const val of values) {
+      parts.push(`${col}.eq.${val}`);
+    }
+  }
+  return parts.join(',');
+}
+
 function safeTimingEqual(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || !a || !b) return false;
   const hashA = crypto.createHash('sha256').update(a).digest();
@@ -1079,7 +1104,7 @@ module.exports = async function handler(req, res) {
         const { data: existingRows, error: checkError } = await supabase
           .from('profile_updates')
           .select('sender_code, chat_id')
-          .ilike('username', incomingUsername);
+          .in('username', buildCaseVariants(incomingUsername, body.username));
 
         if (checkError) return sendError(res, checkError.message, 500);
 
@@ -1097,7 +1122,7 @@ module.exports = async function handler(req, res) {
           .from('profile_updates')
           .select('*')
           .eq('chat_id', body.chatId)
-          .ilike('sender_code', incomingSenderCode)
+          .in('sender_code', buildCaseVariants(incomingSenderCode))
           .order('updated_at', { ascending: false })
           .limit(10);
 
@@ -1231,7 +1256,7 @@ module.exports = async function handler(req, res) {
       const { data, error } = await supabase
         .from('profile_updates')
         .select('sender_code, chat_id')
-        .ilike('username', username);
+        .in('username', buildCaseVariants(username, query.username));
 
       if (error) return sendError(res, error.message, 500);
       if (!data || data.length === 0) return sendJson(res, { available: true });
@@ -1256,7 +1281,7 @@ module.exports = async function handler(req, res) {
       const { data, error } = await supabase
         .from('profile_updates')
         .select('*')
-        .ilike('username', username)
+        .in('username', buildCaseVariants(username, query.username))
         .order('updated_at', { ascending: false })
         .limit(10);
 
@@ -1306,7 +1331,8 @@ module.exports = async function handler(req, res) {
       const limit = Math.max(1, parseInt(query.limit, 10) || 20);
       if (!q) return sendJson(res, { users: [] });
 
-      const filter = `username.ilike.${q}%,sender_code.ilike.${rawQ}`;
+      const senderFilter = buildExactOrFilter(['sender_code'], buildCaseVariants(rawQ));
+      const filter = senderFilter ? `username.ilike.${q}%,${senderFilter}` : `username.ilike.${q}%`;
 
       const { data, error } = await supabase
         .from('profile_updates')
@@ -1578,10 +1604,11 @@ module.exports = async function handler(req, res) {
 
       const safeChatId = sanitizeFilterVal(chatId);
       if (!safeChatId) return sendError(res, 'Invalid chatId parameter', 400);
+      const idVariants = buildCaseVariants(safeChatId);
       const { data, error } = await supabase
         .from('profile_updates')
         .select('*')
-        .or(`chat_id.eq.${safeChatId},sender_code.ilike.${safeChatId}`)
+        .or(buildExactOrFilter(['chat_id', 'sender_code'], idVariants))
         .order('updated_at', { ascending: false })
         .limit(20);
 

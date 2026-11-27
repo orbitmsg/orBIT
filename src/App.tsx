@@ -846,24 +846,29 @@ function App() {
       }).catch((error) => {
         console.error('[App] Failed to connect to Ably:', error);
       });
-      allIds.forEach((id) => supabaseService.startPresenceHeartbeat(id));
+      supabaseService.startPresenceHeartbeat(primaryId);
     }
     return () => {
       allIds.forEach((id) => {
         ablyService.setOffline(id);
-        supabaseService.stopPresenceHeartbeat(id);
       });
+      if (primaryId) {
+        supabaseService.stopPresenceHeartbeat(primaryId);
+      }
       ablyService.disconnect();
     };
   }, [step, userId, myCode, numericId]);
 
   useEffect(() => {
     const handleUnload = () => {
+      const primaryId = myCode || userId || numericId;
       const allIds = Array.from(new Set([myCode, userId, numericId].filter(Boolean))) as string[];
       allIds.forEach((id) => {
         ablyService.setOffline(id);
-        supabaseService.stopPresenceHeartbeat(id);
       });
+      if (primaryId) {
+        supabaseService.stopPresenceHeartbeat(primaryId);
+      }
       ablyService.disconnect();
     };
 

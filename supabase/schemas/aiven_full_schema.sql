@@ -58,6 +58,9 @@ CREATE INDEX IF NOT EXISTS idx_profile_updates_username_trgm
   ON public.profile_updates USING gin (username gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_profile_updates_sender_code_trgm
   ON public.profile_updates USING gin (sender_code gin_trgm_ops);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_profile_updates_unique_sender_code
+  ON public.profile_updates (LOWER(sender_code))
+  WHERE sender_code IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS public.user_public_keys (
   user_code TEXT PRIMARY KEY,
@@ -183,33 +186,6 @@ CREATE TABLE IF NOT EXISTS public.developers (
   code TEXT PRIMARY KEY,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
-CREATE TABLE IF NOT EXISTS public.support_admins (
-  user_code TEXT PRIMARY KEY,
-  role TEXT NOT NULL DEFAULT 'admin',
-  auth_token TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS public.support_tickets (
-  id BIGSERIAL PRIMARY KEY,
-  ticket_number TEXT NOT NULL UNIQUE,
-  user_code TEXT NOT NULL,
-  sender_nickname TEXT,
-  message_text TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'sent',
-  admin_reply TEXT,
-  admin_code TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  answered_at TIMESTAMPTZ
-);
-
-CREATE INDEX IF NOT EXISTS idx_support_tickets_user_code
-  ON public.support_tickets (user_code);
-CREATE INDEX IF NOT EXISTS idx_support_tickets_status
-  ON public.support_tickets (status);
-CREATE INDEX IF NOT EXISTS idx_support_tickets_created_at
-  ON public.support_tickets (created_at DESC);
 
 CREATE TABLE IF NOT EXISTS public.forwarded_message_refs (
   id TEXT PRIMARY KEY,

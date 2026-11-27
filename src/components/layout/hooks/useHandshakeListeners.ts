@@ -806,14 +806,17 @@ export const useHandshakeListeners = ({
 
     const handlePresenceVisibility = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-        if (Date.now() - lastPresenceSyncAt >= 60000) {
+        if (Date.now() - lastPresenceSyncAt >= 120000) {
           syncDbPresence(true);
         }
       }
     };
 
     syncDbPresence(true);
-    const intervalId = setInterval(() => syncDbPresence(false), 180000);
+    const intervalId = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      syncDbPresence(false);
+    }, 240000);
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', handlePresenceVisibility);
     }

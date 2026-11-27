@@ -1273,7 +1273,6 @@ export const useMainLayoutSync = ({
         await Promise.allSettled([
           loadPendingHandshakesRef.current(),
           loadPendingMessagesRef.current(),
-          loadPendingGroupsRef.current(),
           gatewayPromise,
         ]);
 
@@ -1310,9 +1309,16 @@ export const useMainLayoutSync = ({
       useConnectionStore.getState().setNetworkStatus('offline');
     };
 
+    const getFocusMinInterval = () => {
+      const hasRealtime =
+        ablyService.getConnectionState() === 'connected' ||
+        getPusher().connection.state === 'connected';
+      return hasRealtime ? 300000 : 60000;
+    };
+
     const handleFocus = () => {
       const now = Date.now();
-      if (now - lastSyncTimeRef.current >= 60000) {
+      if (now - lastSyncTimeRef.current >= getFocusMinInterval()) {
         syncAll(true);
       }
     };
@@ -1331,7 +1337,7 @@ export const useMainLayoutSync = ({
     const handleVisibility = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         const now = Date.now();
-        if (now - lastSyncTimeRef.current >= 60000) {
+        if (now - lastSyncTimeRef.current >= getFocusMinInterval()) {
           syncAll(true);
         }
       }
@@ -1343,7 +1349,10 @@ export const useMainLayoutSync = ({
     window.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('orbita:sync-now', handleSyncNow);
 
-    const interval = setInterval(() => syncAll(false), 60000);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      syncAll(false);
+    }, 180000);
     const checkTimer = setInterval(() => {
       if (isDestroyed) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;

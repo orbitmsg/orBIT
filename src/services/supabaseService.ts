@@ -1103,7 +1103,7 @@ class SupabaseService {
       if (typeof navigator !== 'undefined' && !navigator.onLine) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       this.setUserPresence(clean, true);
-    }, 120000);
+    }, 240000);
     this.presenceHeartbeatTimers.set(clean, timer);
   }
 

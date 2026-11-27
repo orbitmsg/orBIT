@@ -471,6 +471,8 @@ export const useProfileSync = ({
       } catch {}
     }
 
+    return;
+
     const currentChannels = useChatStore.getState().chats.filter((c) => c.type === 'channel');
     for (const ch of currentChannels) {
       const lastCheck = lastChannelCheckTimeRef.current.get(ch.id) || 0;

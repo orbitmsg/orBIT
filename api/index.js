@@ -18,10 +18,6 @@ const ENV = {
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
 };
 
-const SUPPORT_AVATAR_URL =
-  process.env.SUPPORT_AVATAR_URL ||
-  'https://res.cloudinary.com/djyohgr19/image/upload/v1792231819/orbita_support_avatar.png';
-
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
@@ -241,30 +237,6 @@ function verifyServerEd25519(userIdHex, version, configBlob, signatureHex) {
   return verifyEd25519Signature(cleanUserId, `${cleanUserId}${version}${configBlob}`, signatureHex);
 }
 
-async function checkAdminAuthorization(userCode) {
-  if (!userCode) return null;
-  try {
-    const adminRecord = await db.queryOne(
-      'SELECT user_code, role, auth_token FROM public.support_admins WHERE LOWER(user_code) = LOWER($1) LIMIT 1',
-      [userCode]
-    );
-    if (adminRecord) return adminRecord;
-
-    const devRecord = await db.queryOne(
-      'SELECT code FROM public.developers WHERE LOWER(code) = LOWER($1) LIMIT 1',
-      [userCode]
-    );
-    if (devRecord) {
-      await db.query(
-        'INSERT INTO public.support_admins (user_code, role, auth_token) VALUES ($1, $2, NULL) ON CONFLICT (user_code) DO NOTHING',
-        [userCode, 'superadmin']
-      ).catch(() => {});
-      return { user_code: userCode, role: 'superadmin', auth_token: null };
-    }
-  } catch {}
-  return null;
-}
-
 function createAblyTokenRequest(apiKey, clientId, capability = '{"*":["*"]}', ttl = 3600000) {
   const parts = String(apiKey || '').split(':');
   const keyName = parts[0];
@@ -409,24 +381,7 @@ async function getParsedBody(req) {
   });
 }
 
-async function notifySupportAdmin(eventName, payload) {
-  await Promise.allSettled([
-    triggerPusherEvent('support-admin', eventName, payload),
-    triggerAblyEvent('support-admin', eventName, payload),
-    triggerAblyEvent('chat:support-admin', 'client-message', { type: eventName, ...payload }),
-  ]);
-}
-
-async function notifySupportUser(userCode, eventName, payload) {
-  if (!userCode) return;
-  await Promise.allSettled([
-    triggerPusherEvent(`user-${userCode}`, eventName, payload),
-    triggerAblyEvent(`user-${userCode}`, eventName, payload),
-    triggerAblyEvent(`chat:user-${userCode}`, 'client-message', { type: eventName, ...payload }),
-  ]);
-}
-
-module.exports = async function handler(req, res) {
+async function handler(req, res) {
   for (const [k, v] of Object.entries(CORS_HEADERS)) {
     res.setHeader(k, v);
   }
@@ -865,13 +820,14 @@ module.exports = async function handler(req, res) {
 
       const incomingUsername = normalizeUsernameInput(body.username);
       const incomingSenderCode = body.senderCode ? String(body.senderCode).trim() : undefined;
+      const canonicalChatId = incomingSenderCode || String(body.chatId).trim();
 
       if (incomingUsername) {
         const { rows: existingRows } = await db.query(
           'SELECT sender_code, chat_id FROM public.profile_updates WHERE LOWER(username) = LOWER($1)',
           [incomingUsername]
         );
-        if (existingRows.some((row) => !isSameProfileOwner(row, body.chatId, incomingSenderCode))) {
+        if (existingRows.some((row) => !isSameProfileOwner(row, canonicalChatId, incomingSenderCode))) {
           return sendError(res, 'USERNAME_TAKEN', 409);
         }
       }
@@ -880,27 +836,17 @@ module.exports = async function handler(req, res) {
       if (incomingSenderCode) {
         const resBySender = await db.query(
           `SELECT * FROM public.profile_updates
-           WHERE chat_id = $1 AND LOWER(sender_code) = LOWER($2)
-           ORDER BY updated_at DESC LIMIT 10`,
-          [body.chatId, incomingSenderCode]
+           WHERE LOWER(sender_code) = LOWER($1) OR LOWER(chat_id) = LOWER($1)
+           ORDER BY updated_at DESC LIMIT 20`,
+          [incomingSenderCode]
         );
         existingProfileRows = resBySender.rows;
-
-        if (existingProfileRows.length === 0 && String(body.chatId).toLowerCase() === incomingSenderCode.toLowerCase()) {
-          const resLegacy = await db.query(
-            `SELECT * FROM public.profile_updates
-             WHERE chat_id = $1 AND sender_code IS NULL
-             ORDER BY updated_at DESC LIMIT 10`,
-            [body.chatId]
-          );
-          existingProfileRows = resLegacy.rows;
-        }
       } else {
         const resNoSender = await db.query(
           `SELECT * FROM public.profile_updates
            WHERE chat_id = $1 AND sender_code IS NULL
            ORDER BY updated_at DESC LIMIT 10`,
-          [body.chatId]
+          [canonicalChatId]
         );
         existingProfileRows = resNoSender.rows;
       }
@@ -962,7 +908,7 @@ module.exports = async function handler(req, res) {
            WHERE id = $13
            RETURNING *`,
           [
-            body.chatId,
+            canonicalChatId,
             mergedNickname,
             mergedAvatarUrl,
             mergedBannerUrl,
@@ -994,7 +940,7 @@ module.exports = async function handler(req, res) {
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
            RETURNING *`,
           [
-            body.chatId,
+            canonicalChatId,
             mergedNickname,
             mergedAvatarUrl,
             mergedBannerUrl,
@@ -1147,17 +1093,7 @@ module.exports = async function handler(req, res) {
       const chatId = query.chatId ? String(query.chatId).trim() : '';
       const excludeCode = query.excludeCode;
       if (!chatId) return sendError(res, 'Missing chatId parameter', 400);
-
-      if (chatId === 'system_support') {
-        const ex = await db.queryOne('SELECT id, avatar_url FROM public.profile_updates WHERE sender_code = $1 LIMIT 1', ['system_support']);
-        if (!ex) {
-          await db.query(
-            `INSERT INTO public.profile_updates (chat_id, sender_code, nickname, username, bio, avatar_url, updated_at)
-             VALUES ($1, $1, $2, $3, $4, $5, NOW())`,
-            ['system_support', 'Техническая поддержка', 'support', 'Официальная служба технической поддержки мессенджера Orbita', SUPPORT_AVATAR_URL]
-          ).catch(() => {});
-        }
-      }
+      if (chatId === 'system_support') return sendJson(res, { profile: null });
 
       const { rows } = await db.query(
         `SELECT * FROM public.profile_updates
@@ -1265,14 +1201,18 @@ module.exports = async function handler(req, res) {
                updated_at = NOW()`,
           [userCode, identityKey, signedPreKey, preKeySignature, identitySigningKey || null]
         );
+        await client.query('DELETE FROM public.one_time_pre_keys WHERE user_code = $1', [userCode]);
         if (Array.isArray(oneTimePreKeys) && oneTimePreKeys.length > 0) {
-          for (const k of oneTimePreKeys) {
-            if (k && k.keyId !== undefined && k.publicKey) {
-              await client.query(
-                'INSERT INTO public.one_time_pre_keys (user_code, key_id, public_key) VALUES ($1, $2, $3)',
-                [userCode, Number(k.keyId), String(k.publicKey)]
-              );
-            }
+          const validKeys = oneTimePreKeys.filter((k) => k && k.keyId !== undefined && k.publicKey).slice(0, 50);
+          if (validKeys.length > 0) {
+            const keyIds = validKeys.map((k) => Number(k.keyId));
+            const pubKeys = validKeys.map((k) => String(k.publicKey));
+            await client.query(
+              `INSERT INTO public.one_time_pre_keys (user_code, key_id, public_key)
+               SELECT $1, x.key_id, x.public_key
+               FROM UNNEST($2::int[], $3::text[]) AS x(key_id, public_key)`,
+              [userCode, keyIds, pubKeys]
+            );
           }
         }
       });
@@ -1511,209 +1451,8 @@ module.exports = async function handler(req, res) {
       return sendJson(res, { ref: refRow || null });
     }
 
-    if (pathname === '/support/ticket' && req.method === 'POST') {
-      const { ticketNumber, userCode, senderNickname, messageText } = body;
-      if (!ticketNumber || !messageText) return sendError(res, 'Missing ticket data', 400);
-
-      const existingTicket = await db.queryOne(
-        'SELECT * FROM public.support_tickets WHERE ticket_number = $1 LIMIT 1',
-        [ticketNumber]
-      );
-
-      if (existingTicket) {
-        const updatedMessage = existingTicket.message_text
-          ? `${existingTicket.message_text}\n\n---\n\n${messageText}`
-          : messageText;
-        const nowIso = new Date().toISOString();
-
-        await db.query(
-          `UPDATE public.support_tickets
-           SET message_text = $1, status = 'sent', sender_nickname = $2, created_at = $3
-           WHERE ticket_number = $4`,
-          [updatedMessage, senderNickname || existingTicket.sender_nickname, nowIso, ticketNumber]
-        );
-
-        const payload = {
-          ticket_number: ticketNumber,
-          ticketNumber,
-          user_code: existingTicket.user_code,
-          userCode: existingTicket.user_code,
-          sender_nickname: senderNickname || existingTicket.sender_nickname,
-          senderNickname: senderNickname || existingTicket.sender_nickname,
-          message_text: updatedMessage,
-          messageText: updatedMessage,
-          status: 'sent',
-          admin_reply: existingTicket.admin_reply,
-          created_at: nowIso,
-        };
-
-        await Promise.allSettled([
-          notifySupportAdmin('ticket-updated', payload),
-          notifySupportAdmin('new-ticket', payload),
-        ]);
-        return sendJson(res, { status: 'ok', ticketNumber, updated: true });
-      }
-
-      const ticketPayload = {
-        ticket_number: ticketNumber,
-        user_code: userCode || 'ANON',
-        sender_nickname: senderNickname || 'User',
-        message_text: messageText,
-        status: 'sent',
-        created_at: new Date().toISOString(),
-      };
-
-      await db.query(
-        `INSERT INTO public.support_tickets (ticket_number, user_code, sender_nickname, message_text, status, created_at)
-         VALUES ($1, $2, $3, $4, 'sent', $5)`,
-        [ticketPayload.ticket_number, ticketPayload.user_code, ticketPayload.sender_nickname, ticketPayload.message_text, ticketPayload.created_at]
-      );
-
-      await notifySupportAdmin('new-ticket', { ticket: ticketPayload, ...ticketPayload });
-      return sendJson(res, { status: 'ok', ticketNumber });
-    }
-
-    if (pathname === '/support/tickets' && req.method === 'GET') {
-      const userCode = String(query.userCode || '').trim();
-      if (!userCode) return sendError(res, 'Missing userCode', 400);
-      const { rows } = await db.query(
-        'SELECT * FROM public.support_tickets WHERE user_code = $1 ORDER BY created_at ASC',
-        [userCode]
-      );
-      return sendJson(res, { tickets: rows });
-    }
-
-    if (pathname === '/support/admin/check' && req.method === 'GET') {
-      const userCode = String(query.userCode || '').trim();
-      if (!userCode) return sendError(res, 'Missing userCode', 400);
-      const adminRecord = await checkAdminAuthorization(userCode);
-      if (!adminRecord) return sendJson(res, { isAdmin: false });
-      return sendJson(res, {
-        isAdmin: true,
-        role: adminRecord.role || 'admin',
-        hasToken: Boolean(adminRecord.auth_token),
-      });
-    }
-
-    if (pathname === '/support/admin/register-token' && req.method === 'POST') {
-      const { userCode, adminToken } = body;
-      const currentAdminToken = req.headers['x-admin-token'] || body.currentAdminToken || '';
-      if (!userCode || typeof adminToken !== 'string' || adminToken.length < 32) {
-        return sendError(res, 'Missing or invalid parameters', 400);
-      }
-      const adminRecord = await checkAdminAuthorization(userCode);
-      if (!adminRecord) return sendError(res, 'Access denied', 403);
-      if (adminRecord.auth_token && !safeTimingEqual(adminRecord.auth_token, String(currentAdminToken || adminToken))) {
-        return sendError(res, 'Access denied: admin token already registered', 403);
-      }
-      if (!adminRecord.auth_token) {
-        await db.query('UPDATE public.support_admins SET auth_token = $1 WHERE user_code = $2', [adminToken, adminRecord.user_code]);
-      }
-      return sendJson(res, { status: 'ok' });
-    }
-
-    if (pathname === '/support/admin/tickets' && req.method === 'GET') {
-      const userCode = String(query.userCode || '').trim();
-      const adminToken = req.headers['x-admin-token'] || query.adminToken;
-      if (!userCode) return sendError(res, 'Missing userCode', 400);
-
-      const adminRecord = await checkAdminAuthorization(userCode);
-      if (!adminRecord) return sendError(res, 'Access denied: not an authorized admin', 403);
-      if (adminRecord.auth_token) {
-        if (!safeTimingEqual(adminRecord.auth_token, String(adminToken || ''))) {
-          return sendError(res, 'Access denied: invalid admin token', 403);
-        }
-      } else if (typeof adminToken === 'string' && adminToken.length >= 32) {
-        await db.query('UPDATE public.support_admins SET auth_token = $1 WHERE user_code = $2', [adminToken, adminRecord.user_code]);
-      } else {
-        return sendError(res, 'Access denied: missing admin token', 403);
-      }
-
-      const { rows } = await db.query('SELECT * FROM public.support_tickets ORDER BY created_at DESC LIMIT 100');
-      return sendJson(res, { tickets: rows });
-    }
-
-    if (pathname === '/support/reply' && req.method === 'POST') {
-      const { ticketNumber, adminReply, adminCode } = body;
-      const adminToken = req.headers['x-admin-token'] || body.adminToken;
-      if (!ticketNumber || !adminReply || !adminCode) return sendError(res, 'Missing required fields', 400);
-
-      const adminRecord = await checkAdminAuthorization(adminCode);
-      if (!adminRecord) return sendError(res, 'Access denied: not an authorized admin', 403);
-      if (adminRecord.auth_token) {
-        if (!safeTimingEqual(adminRecord.auth_token, String(adminToken || ''))) {
-          return sendError(res, 'Access denied: invalid admin token', 403);
-        }
-      } else if (typeof adminToken === 'string' && adminToken.length >= 32) {
-        await db.query('UPDATE public.support_admins SET auth_token = $1 WHERE user_code = $2', [adminToken, adminRecord.user_code]);
-      } else {
-        return sendError(res, 'Access denied: missing admin token', 403);
-      }
-
-      const existingTicket = await db.queryOne(
-        'SELECT user_code, message_text, admin_reply FROM public.support_tickets WHERE ticket_number = $1 LIMIT 1',
-        [ticketNumber]
-      );
-      const answeredAt = new Date().toISOString();
-      const updatedAdminReply = existingTicket?.admin_reply
-        ? `${existingTicket.admin_reply}\n\n---\n\n${adminReply}`
-        : adminReply;
-
-      await db.query(
-        'UPDATE public.support_tickets SET admin_reply = $1, status = $2, answered_at = $3 WHERE ticket_number = $4',
-        [updatedAdminReply, 'answered', answeredAt, ticketNumber]
-      );
-
-      if (existingTicket?.user_code) {
-        await notifySupportUser(existingTicket.user_code, 'ticket-reply', {
-          ticketNumber,
-          ticket_number: ticketNumber,
-          adminReply: updatedAdminReply,
-          latestReply: adminReply,
-          answeredAt,
-        });
-      }
-
-      await notifySupportAdmin('ticket-updated', {
-        ticketNumber,
-        adminReply,
-        adminCode,
-        status: 'answered',
-        answeredAt,
-      });
-
-      return sendJson(res, { status: 'ok' });
-    }
-
-    if (pathname === '/support/close' && req.method === 'POST') {
-      const { ticketNumber, adminCode } = body;
-      const adminToken = req.headers['x-admin-token'] || body.adminToken;
-      if (!ticketNumber || !adminCode) return sendError(res, 'Missing required fields', 400);
-
-      const adminRecord = await checkAdminAuthorization(adminCode);
-      if (!adminRecord) return sendError(res, 'Access denied: not an authorized admin', 403);
-      if (adminRecord.auth_token) {
-        if (!safeTimingEqual(adminRecord.auth_token, String(adminToken || ''))) {
-          return sendError(res, 'Access denied: invalid admin token', 403);
-        }
-      } else if (typeof adminToken === 'string' && adminToken.length >= 32) {
-        await db.query('UPDATE public.support_admins SET auth_token = $1 WHERE user_code = $2', [adminToken, adminRecord.user_code]);
-      } else {
-        return sendError(res, 'Access denied: missing admin token', 403);
-      }
-
-      const existingTicket = await db.queryOne(
-        'SELECT user_code FROM public.support_tickets WHERE ticket_number = $1 LIMIT 1',
-        [ticketNumber]
-      );
-      await db.query('DELETE FROM public.support_tickets WHERE ticket_number = $1', [ticketNumber]);
-
-      const closedAt = new Date().toISOString();
-      if (existingTicket?.user_code) {
-        await notifySupportUser(existingTicket.user_code, 'ticket-closed', { ticketNumber, closedAt });
-      }
-      await notifySupportAdmin('ticket-closed', { ticketNumber, closedAt });
-      return sendJson(res, { status: 'ok', ticketNumber });
+    if (pathname.startsWith('/support/')) {
+      return sendJson(res, { error: 'Support service is disabled', disabled: true }, 410);
     }
 
     if ((pathname === '/developers' || pathname === '/relay/developers') && req.method === 'GET') {

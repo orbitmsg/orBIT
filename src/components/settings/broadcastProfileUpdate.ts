@@ -114,17 +114,6 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
   const chats = useChatStore.getState().chats;
   chats.forEach((chat) => {
     if (chat.type === 'private' && chat.id !== 'notes' && chat.id !== 'system_support' && !chat.isOfficial) {
-      supabaseService.saveProfileUpdate(
-        chat.id,
-        finalNickname,
-        finalAvatar,
-        myCode,
-        serverBio,
-        serverUsername,
-        serverBirthday,
-        serverBanner,
-        serverMusic
-      ).catch(() => {});
       ablyService.sendMessage(chat.id, payload).catch(() => {});
       const pusher = getPusher();
       const channel = pusher.subscribe(`private-chat-${chat.id}`);

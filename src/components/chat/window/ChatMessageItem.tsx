@@ -23,7 +23,7 @@ import { CustomPinIcon } from '../ChatIcons';
 import { ChannelMegaphoneIcon } from '../../common/ChannelMegaphoneIcon';
 import { AudioMessageBubble } from '../AudioMessageBubble';
 import { orbitFs } from '../chatUtils';
-import { parseReplyChain, formatTimeOfDay, arrayBufferToBase64 } from '../../../utils/messageUtils';
+import { parseReplyChain, formatTimeOfDay, formatPreviewText, arrayBufferToBase64 } from '../../../utils/messageUtils';
 import { parseMedia, formatTime, isSameDay } from './chatWindowHelpers';
 import { type MediaViewerItem } from '../TelegramMediaViewer';
 import { cancelActiveMediaUpload } from './useChatAudioAndFiles';
@@ -1132,7 +1132,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                                 <span>{t('chatWindow.video_note', 'Видеосообщение')}</span>
                               </span>
                             ) : (
-                              q.text
+                              formatPreviewText(q.text, t) || t('chatWindow.media_items', 'Медиа')
                             )}
                           </p>
                         </div>

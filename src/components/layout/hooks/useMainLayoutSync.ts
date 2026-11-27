@@ -18,6 +18,7 @@ import { showNotification } from '../../../utils/notification';
 import { isAppInFocusAndVisible } from './layoutSyncUtils';
 import { useProfileSync, isValidProfileString } from './useProfileSync';
 import { recordPinStateSystemMessage } from '../../../utils/pinSystemMessage';
+import { stripReplyPrefix } from '../../../utils/messageUtils';
 
 export interface UseMainLayoutSyncParams {
   nickname: string | null;
@@ -1134,7 +1135,7 @@ export const useMainLayoutSync = ({
               if (isRecent && (item.chatId !== activeId || !isAppInFocusAndVisible())) {
                 const targetChat = useChatStore.getState().chats.find((c) => c.id === item.chatId);
                 const senderName = item.message.sender || targetChat?.name || 'Orbita';
-                let bodyText = item.message.text || '';
+                let bodyText = stripReplyPrefix(item.message.text || '');
                 if (item.message.mediaType === 'voice' || /^\[Audio\]\s+voice_/i.test(bodyText) || /^voice_\d+/i.test(bodyText) || bodyText.includes('voice_')) {
                   bodyText = t('chatWindow.voice_message') || 'Голосовое сообщение';
                 } else if (item.message.mediaType === 'sticker' || (/^\[Sticker\]/i.test(bodyText) || /(\.stickers|\/stickers|stickers\/|bisquit)/i.test(bodyText))) {

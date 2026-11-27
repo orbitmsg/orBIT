@@ -12,7 +12,7 @@ import { DoubleRatchet } from '../../../lib/double-ratchet';
 import { clampMenuPosition, type ContextMenuState } from '../MessageContextMenu';
 import { type ConfirmActionType } from '../../common/ActionConfirmModal';
 import { parseMedia, decryptedUrlCache, encryptFile, generateEphemeralKey } from './chatWindowHelpers';
-import { arrayBufferToBase64 } from '../../../utils/messageUtils';
+import { arrayBufferToBase64, buildReplyQuoteText, stripReplyPrefix } from '../../../utils/messageUtils';
 import { playTelegramReactionFlight } from '../../../utils/reactionBurst';
 import { recordReactionUsage } from '../../../services/reactionHistory';
 
@@ -861,7 +861,7 @@ export const useChatMessageActions = ({
       index: realIndex >= 0 ? realIndex : contextMenu.messageIndex,
       sender: originalMessage.sender,
       senderId: originalSenderId,
-      text: originalMessage.text,
+      text: originalMessage.text || buildReplyQuoteText(originalMessage),
       time: originalMessage.time,
     });
     setContextMenu((prev) => ({ ...prev, visible: false }));
@@ -938,7 +938,7 @@ export const useChatMessageActions = ({
       || (contextMenu.messageIndex >= 0 ? messages[contextMenu.messageIndex] : null);
 
     if (msg) {
-      const cleanText = msg.text.replace(/^↩\s(?:\[id:.+?\]\s)?.+?:.+?,\s\d{2}:\d{2}\n/, '');
+      const cleanText = stripReplyPrefix(msg.text);
       navigator.clipboard.writeText(cleanText);
     }
     setContextMenu((prev) => ({ ...prev, visible: false }));
@@ -1112,8 +1112,7 @@ export const useChatMessageActions = ({
     if (selectedMsgs.length === 0) return;
 
     const extractCleanText = (m: Message): string => {
-      const raw = (m.text || '')
-        .replace(/^↩\s(?:\[id:.+?\]\s)?.+?:.+?,\s\d{2}:\d{2}\n/, '')
+      const raw = stripReplyPrefix(m.text)
         .replace(/^\[(?:Photo|Video|GIF|Sticker|Audio|File)\]\s*(?:https?:\/\/\S+)?/i, '')
         .trim();
       return raw;

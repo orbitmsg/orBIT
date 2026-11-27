@@ -360,7 +360,7 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                           </span>
                         ) : (
                           <SafeMarkdownText
-                            text={formatPreviewText(q.text, t)}
+                            text={formatPreviewText(q.text, t) || t('chatWindow.media_items', 'Медиа')}
                             themeColor={isOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--accent-text, var(--accent-color))'}
                             onLinkClick={onLinkClick}
                             singleLine={true}

@@ -15,6 +15,7 @@ import { isAppInFocusAndVisible } from './layoutSyncUtils';
 import { receiptQueue } from '../../../services/receiptService';
 import { p2pDataService } from '../../../services/p2pDataService';
 import { recordPinStateSystemMessage } from '../../../utils/pinSystemMessage';
+import { stripReplyPrefix } from '../../../utils/messageUtils';
 
 const isValidProfileString = (val: unknown): val is string =>
   typeof val === 'string' && val.trim().length > 0 && val.trim() !== 'undefined' && val.trim() !== 'null';
@@ -439,7 +440,7 @@ export const usePrivateChatSubscriptions = ({
             const activeChatId = useChatStore.getState().activeChatId;
             const isRecent = !data.time || (Date.now() - Number(data.time) < 15000);
             if (isRecent && (activeChatId !== actualChatId || !isAppInFocusAndVisible())) {
-              let notifBody = messageData.text;
+              let notifBody = typeof messageData.text === 'string' ? stripReplyPrefix(messageData.text) : messageData.text;
               if (
                 messageData.mediaType === 'sticker' ||
                 (typeof notifBody === 'string' && (/^\[Sticker\]/i.test(notifBody.trim()) || /(\.stickers|\/stickers|stickers\/|bisquit)/i.test(notifBody)))

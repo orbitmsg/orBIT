@@ -14,6 +14,7 @@ import { deriveGroupKey, isValidGroupCode } from '../../../lib/groupCrypto';
 import { encryptMessage, generateKeyPair, ensureValidUuid } from '../../../lib/crypto';
 import { DoubleRatchet } from '../../../lib/double-ratchet';
 import { truncateText, formatTime, generateEphemeralKey, encryptFile } from './chatWindowHelpers';
+import { buildReplyQuoteText } from '../../../utils/messageUtils';
 import { mediaManager } from '../../../services/mediaManager';
 import { type AttachedFile } from '../FileAttachmentModal';
 
@@ -1259,10 +1260,7 @@ export const useChatMessageSend = ({
 
     if (textToSend) {
       if (replyingTo) {
-        let cleanText = replyingTo.text.replace(/^↩\s(?:\[id:.+?\]\s)?.+?:.+?,\s\d{2}:\d{2}\n/, '').replace(/\n/g, ' ').trim();
-        if (/^\[Sticker\]/i.test(cleanText) || cleanText.includes('/stickers/') || cleanText.includes('\\stickers\\') || cleanText.includes('.stickers')) {
-          cleanText = '[Sticker]';
-        }
+        const cleanText = buildReplyQuoteText(replyingTo);
         const idTag = replyingTo.senderId ? `[id:${replyingTo.id || ''}:${replyingTo.senderId}] ` : (replyingTo.id ? `[id:${replyingTo.id}] ` : '');
         await triggerMessage(`↩ ${idTag}${replyingTo.sender}: ${truncateText(cleanText, 200)}, ${formatTime(replyingTo.time)}\n${textToSend}`, undefined, linkPreview);
       } else {

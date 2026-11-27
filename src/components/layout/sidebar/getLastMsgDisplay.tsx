@@ -1,13 +1,13 @@
 import React from 'react';
 import i18n from 'i18next';
 import type { Chat, Message } from '../../../store/useChatStore';
+import { stripReplyPrefix } from '../../../utils/messageUtils';
 
 const SIDEBAR_FORMAT_TOKEN_REGEX =
   /(\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([\s\S]+?)~~|\|\|([\s\S]+?)\|\||`([^`]+)`|\*([^*\n]+)\*|_([^_\n]+)_)/;
 
 const renderFormattedPreview = (rawText: string): { node: React.ReactNode; plain: string } => {
-  const normalized = rawText
-    .replace(/^↩\s(?:\[id:.+?\]\s)?.+?:.+?,\s\d{2}:\d{2}\n?/, '')
+  const normalized = stripReplyPrefix(rawText)
     .replace(/^>\s?/gm, '')
     .replace(/\n+/g, ' ')
     .trim();
@@ -423,7 +423,7 @@ export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, i
     if (text.startsWith('http://') || text.startsWith('https://')) {
       return renderWithPrefix(text);
     }
-    const cleanText = text.replace(/^↩\s.+?:.+?,\s\d{2}:\d{2}\n/, '').replace(/\n/g, ' ');
+    const cleanText = stripReplyPrefix(text).replace(/\n/g, ' ');
     if (/^\[Sticker\]/i.test(cleanText) || cleanText.includes('/stickers/') || cleanText.includes('\\stickers\\') || cleanText.includes('.stickers')) {
       return renderWithPrefix(t('chatWindow.sticker'), true);
     }

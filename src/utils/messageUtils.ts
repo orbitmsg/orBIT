@@ -1,3 +1,35 @@
+export function stripReplyPrefix(text?: string | null): string {
+  if (!text || typeof text !== 'string') return '';
+  return parseReplyChain(text).body.trimStart();
+}
+
+export function buildReplyQuoteText(msg?: {
+  text?: string | null;
+  mediaType?: string | null;
+  mediaName?: string | null;
+  mediaItems?: unknown[] | null;
+} | null): string {
+  if (!msg) return '';
+  const cleanText = stripReplyPrefix(msg.text).replace(/\n+/g, ' ').trim();
+  if (/^\[Sticker\]/i.test(cleanText) || cleanText.includes('/stickers/') || cleanText.includes('\\stickers\\') || cleanText.includes('.stickers')) {
+    return '[Sticker]';
+  }
+  if (cleanText) return cleanText;
+
+  if (Array.isArray(msg.mediaItems) && msg.mediaItems.length > 1) return '[MediaGroup]';
+  const mt = (msg.mediaType || '').toLowerCase();
+  if (mt === 'photo' || mt === 'image') return '[Photo]';
+  if (mt === 'video') return '[Video]';
+  if (mt === 'gif') return '[GIF]';
+  if (mt === 'voice') return '[Voice]';
+  if (mt === 'video_note') return '[VideoNote]';
+  if (mt === 'sticker') return '[Sticker]';
+  if (mt === 'media_group') return '[MediaGroup]';
+  if (mt === 'audio') return msg.mediaName ? `[Audio] ${msg.mediaName}` : '[Audio]';
+  if (mt === 'file') return msg.mediaName ? `[File] ${msg.mediaName}` : '[File]';
+  return msg.mediaName ? msg.mediaName.trim() : '';
+}
+
 export function formatPreviewText(
   rawText: string,
   t: any,
@@ -5,7 +37,7 @@ export function formatPreviewText(
   mediaName?: string | null,
   duration?: number | null
 ): string {
-  const clean = (rawText || '').replace(/^↩\s(?:\[id:.+?\]\s)?.+?:.+?,\s\d{2}:\d{2}\n?/, '').trim();
+  const clean = stripReplyPrefix(rawText).trim();
   const lower = (clean + ' ' + (mediaName || '')).toLowerCase();
 
   const isCall = mediaType === 'call' || clean.startsWith('[Call]') || /^(?:исходящий|входящий|пропущенный|отклонённый)\s+звонок/i.test(clean) || /call/i.test(clean);
@@ -115,13 +147,11 @@ export function parseReplyChain(text: string): {
   body: string;
 } {
   const quotes: Array<{ id?: string; senderId?: string; sender: string; text: string; time: string }> = [];
-  let rest = text;
-  // New format: ↩ [id:msgId:senderId] SenderName: text, 12:34
-  // Legacy format: ↩ [id:msgId] SenderName: text, 12:34
-  // Legacy format without id: ↩ SenderName: text, 12:34
-  const m = rest.match(/^↩\s(?:\[id:([^\]:]+)(?::([^\]]+))?\]\s)?(.+?):\s(.+?),\s(\d{2}:\d{2})\n/);
-  if (m) {
-    quotes.push({ id: m[1] || undefined, senderId: m[2] || undefined, sender: m[3], text: m[4], time: m[5] });
+  let rest = typeof text === 'string' ? text : '';
+  while (rest.startsWith('↩')) {
+    const m = rest.match(/^↩\s(?:\[id:([^\]:]+)(?::([^\]]+))?\]\s)?(.+?):\s?(.*?),\s(\d{1,2}:\d{2}(?:\s?[AP]M)?)\r?\n/);
+    if (!m) break;
+    quotes.push({ id: m[1] || undefined, senderId: m[2] || undefined, sender: m[3], text: (m[4] || '').trim(), time: m[5] });
     rest = rest.slice(m[0].length);
   }
   return { quotes, body: rest };

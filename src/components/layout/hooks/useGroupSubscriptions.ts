@@ -12,6 +12,7 @@ import { deriveGroupKey, isValidGroupCode } from '../../../lib/groupCrypto';
 import { showNotification } from '../../../utils/notification';
 import { isAppInFocusAndVisible } from './layoutSyncUtils';
 import { recordPinStateSystemMessage } from '../../../utils/pinSystemMessage';
+import { stripReplyPrefix } from '../../../utils/messageUtils';
 
 export interface UseGroupSubscriptionsParams {
   activeSubscriptions: React.MutableRefObject<Map<string, { channel: any; handler: (data: any) => void }>>;
@@ -669,7 +670,7 @@ export const useGroupSubscriptions = ({
         } catch {}
 
         if (!isCurrentActive || !isAppInFocusAndVisible()) {
-          let notifBody = msgText;
+          let notifBody = typeof msgText === 'string' ? stripReplyPrefix(msgText) : msgText;
           if (typeof notifBody === 'string' && (notifBody.startsWith('orb_e2e:') || notifBody === '[ENCRYPTED MESSAGE]')) {
             notifBody = '';
           }

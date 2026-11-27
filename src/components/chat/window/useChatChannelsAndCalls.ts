@@ -14,6 +14,7 @@ import { isValidGroupCode, extractGroupCode, isExternalNonOrbitaUrl } from '../.
 import { parseOrbitaLink } from '../../../utils/inviteLink';
 import { useDevicePermissionStore } from '../../../store/useDevicePermissionStore';
 import { mergeReactions } from './chatWindowHelpers';
+import { buildReplyQuoteText } from '../../../utils/messageUtils';
 
 export interface UseChatChannelsAndCallsProps {
   activeChatId: string | null;
@@ -401,7 +402,7 @@ export const useChatChannelsAndCalls = ({
         id: msg.id,
         index: messages.indexOf(msg),
         sender: msg.sender,
-        text: msg.text,
+        text: msg.text || buildReplyQuoteText(msg),
         time: msg.time,
       });
     }

@@ -22,6 +22,7 @@ import { type ConfirmActionType } from '../common/ActionConfirmModal';
 import { type MediaViewerItem } from './TelegramMediaViewer';
 import { type MediaOriginRect, captureOriginRect, buildMediaMvKey, tryOpenInSeparateMediaWindow } from './media-viewer/types';
 import { mediaManager } from '../../services/mediaManager';
+import { stripReplyPrefix } from '../../utils/messageUtils';
 import { EmptyChatGreeting } from './EmptyChatGreeting';
 import { ChannelEmptyCard } from './ChannelEmptyCard';
 export {
@@ -976,8 +977,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
           canDownload = true;
         }
       }
-      const clean = (m.text || '')
-        .replace(/^↩\s(?:\[id:.+?\]\s)?.+?:.+?,\s\d{2}:\d{2}\n/, '')
+      const clean = stripReplyPrefix(m.text)
         .replace(/^\[(?:Photo|Video|GIF|Sticker|Audio|File)\]\s*(?:https?:\/\/\S+)?/i, '')
         .trim();
       if (clean.length > 0) {

@@ -45,6 +45,8 @@ import { ProfileInfoCard } from './profile/ProfileInfoCard';
 import { resolveProfileId } from './profile/resolveProfileId';
 import { isVideoAvatarUrl } from '../../utils/staticImageValidation';
 import { ProfileMusicBar } from '../profile/ProfileMusicBar';
+import { ProfilePhotoGallery } from '../profile/ProfilePhotoGallery';
+import { getProfileAvatarsList } from '../../utils/profileAvatars';
 import { maskChatTitle } from '../../utils/screenshotMask';
 import { useToastStore } from '../../store/useToastStore';
 import { writeClipboardTextSafe } from '../../utils/clipboardToast';
@@ -87,11 +89,30 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
   const [isProfileActive, setIsProfileActive] = useState(false);
   const [scrollOffset, setScrollOffset] = useState(0);
   const [isAvatarExpanded, setIsAvatarExpanded] = useState(false);
+  const [currentPhotoIndex, setCurrentPhotoIndex] = useState(0);
   const isAvatarExpandedRef = useRef(false);
   isAvatarExpandedRef.current = isAvatarExpanded;
   const profileActiveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const hasExpandableAvatar = Boolean(chat?.avatarUrl && chatId !== 'notes');
+  const peerAvatars = useMemo(
+    () => (chat && !chat.isDeletedAccount && chat.name !== '__ORBITA_DELETED__'
+      ? getProfileAvatarsList(chat.avatarUrl, chat.avatars)
+      : []),
+    [chat?.avatarUrl, chat?.avatars, chat?.isDeletedAccount, chat?.name]
+  );
+  const hasExpandableAvatar = Boolean(peerAvatars.length > 0 && chatId !== 'notes');
+
+  useEffect(() => {
+    if (!isAvatarExpanded) {
+      setCurrentPhotoIndex(0);
+    }
+  }, [isAvatarExpanded]);
+
+  useEffect(() => {
+    if (currentPhotoIndex > 0 && currentPhotoIndex >= peerAvatars.length) {
+      setCurrentPhotoIndex(Math.max(0, peerAvatars.length - 1));
+    }
+  }, [currentPhotoIndex, peerAvatars.length]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -460,6 +481,8 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
       try {
         let updateNick: string | undefined = undefined;
         let updateAvatar: string | undefined = undefined;
+        let updateAvatarCleared = false;
+        let updateAvatars: string[] | undefined = undefined;
         let updateBanner: string | undefined = undefined;
         let updateUsername: string | undefined = undefined;
         let updateBirthday: string | undefined = undefined;
@@ -506,6 +529,8 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
         if (validUpdate) {
           if (validUpdate.nickname) updateNick = validUpdate.nickname;
           if (validUpdate.avatar_url) updateAvatar = validUpdate.avatar_url;
+          else if (validUpdate.avatar_url === null) updateAvatarCleared = true;
+          if (Array.isArray(validUpdate.avatars)) updateAvatars = validUpdate.avatars;
           if (validUpdate.banner_url) updateBanner = validUpdate.banner_url;
           if (validUpdate.username) updateUsername = validUpdate.username;
           if (validUpdate.birthday) updateBirthday = validUpdate.birthday;
@@ -517,6 +542,8 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           const pub = await supabaseService.lookupPublicProfile(targetCode);
           if (pub?.nickname && !updateNick) updateNick = pub.nickname;
           if (pub?.avatar_url && !updateAvatar) updateAvatar = pub.avatar_url;
+          else if (pub && pub.avatar_url === null && !updateAvatar) updateAvatarCleared = true;
+          if (Array.isArray(pub?.avatars) && !updateAvatars) updateAvatars = pub.avatars;
           if (pub?.banner_url && !updateBanner) updateBanner = pub.banner_url;
           if (pub?.username && !updateUsername) updateUsername = pub.username;
           if (pub?.birthday && !updateBirthday) updateBirthday = pub.birthday;
@@ -561,6 +588,11 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
         }
         if (updateAvatar && updateAvatar !== chat.avatarUrl) {
           chatUpdates.avatarUrl = updateAvatar;
+        } else if (updateAvatarCleared && !updateAvatar && chat.avatarUrl) {
+          (chatUpdates as any).avatarUrl = null;
+        }
+        if (updateAvatars && JSON.stringify(updateAvatars) !== JSON.stringify(chat.avatars || [])) {
+          chatUpdates.avatars = updateAvatars;
         }
         if (updateUsername && updateUsername !== chat.username) {
           chatUpdates.username = updateUsername;
@@ -949,30 +981,34 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           : formatLastSeen(chat.lastSeen, t);
 
   const openAvatarLightbox = (originEl?: HTMLElement | null) => {
-    if (!chat.avatarUrl) return;
+    const photos = peerAvatars;
+    if (photos.length === 0) return;
     const isNotes = chatId === 'notes';
     const avatarSenderId = isNotes ? myUserId : (chat.peerCode || (chat.id && /^\d{8}$/.test(chat.id) ? chat.id : undefined));
     const usersById = useChatStore.getState().usersById || {};
     const actualSender = (avatarSenderId ? (avatarSenderId === myUserId ? myNickname : usersById[avatarSenderId]?.nickname) : undefined) || chat.name;
-    const avatarThumb = optimizeAvatarUrl(chat.avatarUrl, 128) || chat.avatarUrl;
-    const avatarBlur = optimizeAvatarUrl(chat.avatarUrl, 64) || chat.avatarUrl;
-    const avatarItems = [{
-      id: `avatar_${chat.id || ''}_${chat.avatarUrl || ''}`,
-      url: chat.avatarUrl,
-      directUrl: chat.avatarUrl,
-      type: (isVideoAvatarUrl(chat.avatarUrl) ? 'video' : 'photo') as 'video' | 'photo',
-      width: 600,
-      height: 600,
-      name: isVideoAvatarUrl(chat.avatarUrl) ? `${chat.name || 'Avatar'}.mp4` : `${chat.name || 'Avatar'}.jpg`,
-      sender: actualSender,
-      senderId: avatarSenderId,
-      time: Date.now(),
-      preview: avatarThumb,
-      thumbnail: avatarThumb,
-      blurPreview: avatarBlur,
-      isAvatar: true,
-    }];
-    openViewerItems(avatarItems, 0, originEl);
+    const avatarItems = photos.map((url, idx) => {
+      const avatarThumb = optimizeAvatarUrl(url, 128) || url;
+      const avatarBlur = optimizeAvatarUrl(url, 64) || url;
+      return {
+        id: `avatar_${chat.id || ''}_${idx}_${url}`,
+        url,
+        directUrl: url,
+        type: (isVideoAvatarUrl(url) ? 'video' : 'photo') as 'video' | 'photo',
+        width: 600,
+        height: 600,
+        name: isVideoAvatarUrl(url) ? `${chat.name || 'Avatar'}.mp4` : `${chat.name || 'Avatar'}.jpg`,
+        sender: actualSender,
+        senderId: avatarSenderId,
+        time: Date.now(),
+        preview: avatarThumb,
+        thumbnail: avatarThumb,
+        blurPreview: avatarBlur,
+        isAvatar: true,
+      };
+    });
+    const safeStartIdx = Math.min(Math.max(0, currentPhotoIndex), avatarItems.length - 1);
+    openViewerItems(avatarItems, safeStartIdx, originEl);
   };
 
   const renderMainContent = () => (
@@ -1014,6 +1050,13 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
       >
         {chatId === 'notes' ? (
           <NotesAvatar className="w-full h-full" style={{ width: '100%', height: '100%', borderRadius: 0 }} />
+        ) : isAvatarExpanded && peerAvatars.length > 0 ? (
+          <ProfilePhotoGallery
+            photos={peerAvatars}
+            currentIndex={currentPhotoIndex}
+            onChangeIndex={setCurrentPhotoIndex}
+            alt={chat.name}
+          />
         ) : (
           <Avatar
             src={isDeletedPeer ? undefined : (chat.id === 'system_support' ? (chat.avatarUrl || SUPPORT_AVATAR_URL) : chat.avatarUrl)}

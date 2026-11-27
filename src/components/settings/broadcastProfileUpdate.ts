@@ -6,10 +6,11 @@ import { ablyService } from '../../services/ablyService';
 import { getPusher, getGroupPusher } from '../../utils/pusher';
 import i18n from '../../i18n';
 
-export type ProfileField = 'nickname' | 'avatarUrl' | 'bannerUrl' | 'bio' | 'username' | 'birthday' | 'profileMusic';
+export type ProfileField = 'nickname' | 'avatarUrl' | 'avatars' | 'bannerUrl' | 'bio' | 'username' | 'birthday' | 'profileMusic';
 
 export interface ProfileUpdates {
   avatarUrl?: string | null;
+  avatars?: string[];
   bannerUrl?: string | null;
   nickname?: string;
   bio?: string | null;
@@ -21,8 +22,15 @@ export interface ProfileUpdates {
 
 export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<boolean> => {
   const clearedSet = new Set<ProfileField>(updates.clearedFields || []);
+  if (updates.avatarUrl === null) {
+    clearedSet.add('avatarUrl');
+  }
   const currentNickname = useAuthStore.getState().nickname;
   const currentAvatar = useAuthStore.getState().avatarUrl;
+  const currentAvatarsRaw = useAuthStore.getState().avatars || [];
+  const currentAvatars = currentAvatarsRaw.length > 0
+    ? currentAvatarsRaw
+    : (currentAvatar ? [currentAvatar] : []);
   const currentBanner = useAuthStore.getState().bannerUrl;
   const currentUserId = useAuthStore.getState().userId;
   const currentBio = useAuthStore.getState().bio;
@@ -33,6 +41,11 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
   const myCode = useChatStore.getState().myCode;
   const finalNickname = updates.nickname !== undefined ? updates.nickname : currentNickname;
   const finalAvatar = updates.avatarUrl !== undefined ? updates.avatarUrl : (clearedSet.has('avatarUrl') ? null : currentAvatar);
+  const finalAvatars = updates.avatars !== undefined
+    ? Array.from(new Set(updates.avatars.filter((u) => typeof u === 'string' && u.trim().length > 0)))
+    : (updates.avatarUrl === null || clearedSet.has('avatarUrl'))
+      ? []
+      : (finalAvatar ? [finalAvatar, ...currentAvatars.filter((u) => u !== finalAvatar)] : currentAvatars);
   const finalBanner = updates.bannerUrl !== undefined ? updates.bannerUrl : (clearedSet.has('bannerUrl') ? null : currentBanner);
   const finalBio = updates.bio !== undefined ? updates.bio : (clearedSet.has('bio') ? null : currentBio);
   const finalUsername = updates.username !== undefined ? updates.username : (clearedSet.has('username') ? null : currentUsername);
@@ -59,6 +72,33 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
   const serverBirthday = resolveServerOptional(updates.birthday, 'birthday');
   const serverBanner = resolveServerOptional(updates.bannerUrl, 'bannerUrl');
   const serverMusic = updates.profileMusic !== undefined ? updates.profileMusic : (clearedSet.has('profileMusic') ? null : undefined);
+  const serverAvatars = (updates.avatars !== undefined || updates.avatarUrl !== undefined || clearedSet.has('avatarUrl'))
+    ? finalAvatars
+    : undefined;
+
+  const publicCode = myCode || currentUserId;
+  if (publicCode) {
+    try {
+      await supabaseService.publishPublicProfile(
+        publicCode,
+        finalNickname,
+        updates.avatarUrl !== undefined || clearedSet.has('avatarUrl') ? (finalAvatar ?? null) : (finalAvatar ?? null),
+        null,
+        serverBio,
+        serverUsername,
+        serverBirthday,
+        serverBanner,
+        serverMusic,
+        serverAvatars
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg === 'USERNAME_TAKEN') {
+        useToastStore.getState().showToast(i18n.t('profile.username_taken', 'Это имя пользователя уже занято'), 'text');
+        return false;
+      }
+    }
+  }
 
   const payload = {
     type: 'profile-update',
@@ -69,34 +109,22 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
     numericId: currentNumericId,
     senderId: currentUserId || myCode,
     avatarUrl: finalAvatar,
+    avatars: finalAvatars,
+    clearedFields: Array.from(clearedSet),
     bannerUrl: resolvePayloadField(updates.bannerUrl, 'bannerUrl', finalBanner),
     nickname: finalNickname,
     bio: resolvePayloadField(updates.bio, 'bio', finalBio),
     username: resolvePayloadField(updates.username, 'username', finalUsername),
     birthday: resolvePayloadField(updates.birthday, 'birthday', finalBirthday),
     profileMusic: updates.profileMusic !== undefined || clearedSet.has('profileMusic') ? finalMusic : (finalMusic || undefined),
+    updatedAt: Date.now(),
   };
-
-  let primaryTask: Promise<void> | null = null;
-  const publicCode = myCode || currentUserId;
-  if (publicCode) {
-    primaryTask = supabaseService.publishPublicProfile(
-      publicCode,
-      finalNickname,
-      finalAvatar,
-      null,
-      serverBio,
-      serverUsername,
-      serverBirthday,
-      serverBanner,
-      serverMusic
-    );
-  }
 
   if (currentUserId || myCode) {
     const userProfilePatch = {
       nickname: finalNickname,
       avatarUrl: finalAvatar,
+      avatars: finalAvatars,
       bio: finalBio,
       username: finalUsername,
       birthday: finalBirthday,
@@ -125,6 +153,7 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
 
       const recipientTargets = Array.from(new Set([
         chat.peerCode,
+        chat.originalPeerCode,
         chat.name && /^\d{8}$/.test(chat.name.trim()) ? chat.name.trim() : undefined,
       ].filter((t): t is string => Boolean(t && t !== myCode))));
 
@@ -147,6 +176,7 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
         oldNickname: currentNickname,
         nickname: finalNickname,
         avatarUrl: finalAvatar,
+        avatars: finalAvatars,
         bannerUrl: resolvePayloadField(updates.bannerUrl, 'bannerUrl', finalBanner),
         bio: resolvePayloadField(updates.bio, 'bio', finalBio),
         username: resolvePayloadField(updates.username, 'username', finalUsername),
@@ -189,16 +219,5 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
     }
   });
 
-  if (primaryTask) {
-    try {
-      await primaryTask;
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
-      if (msg === 'USERNAME_TAKEN') {
-        useToastStore.getState().showToast(i18n.t('profile.username_taken', 'Это имя пользователя уже занято'), 'text');
-        return false;
-      }
-    }
-  }
   return true;
 };

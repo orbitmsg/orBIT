@@ -1,5 +1,17 @@
 {
   "translation": {
+    "audio": {
+      "seek": "Перемотка",
+      "playback_order": "Порядок воспроизведения",
+      "shuffle": "Перемешать",
+      "reverse_order": "Обратный порядок",
+      "repeat_list": "Повтор списка",
+      "repeat_one": "Повтор трека",
+      "previous": "Предыдущий трек",
+      "next": "Следующий трек",
+      "play": "Воспроизвести",
+      "pause": "Пауза"
+    },
     "discord": {
       "findOrStartConversation": "Найти или начать беседу",
       "friends": "Друзья",
@@ -1479,7 +1491,13 @@
       "playlist_of": "Плейлист {{name}}",
       "my_playlist": "Мой плейлист",
       "add_to_profile": "Добавить в профиль",
+      "remove_from_profile": "Убрать из профиля",
+      "removed_from_playlist": "Трек удалён из профиля",
       "empty_playlist": "В плейлисте пока нет треков",
+      "are_you_sure": "Вы уверены?",
+      "delete_photo_confirm": "Удалить эту фотографию профиля?",
+      "set_main_photo": "Сделать основным фото",
+      "set_main_photo_short": "Сделать основной",
       "unknown_artist": "Неизвестен",
       "add_to_playlist": "Добавить в плейлист",
       "added_to_playlist": "Трек добавлен в плейлист профиля",

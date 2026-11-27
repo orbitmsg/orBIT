@@ -129,6 +129,7 @@ function parseProfileRow(row) {
   }
   let bannerUrl = row.banner_url || null;
   let profileMusic = row.profile_music || null;
+  let avatars = Array.isArray(row.avatars) ? row.avatars.filter((u) => typeof u === 'string' && u.trim().length > 0) : [];
   let bio = row.bio || null;
   if (bio && typeof bio === 'string') {
     const bannerMatch = bio.match(/<!--banner:(.*?)-->/);
@@ -145,16 +146,30 @@ function parseProfileRow(row) {
         } catch {}
       }
     }
+    const avatarsMatch = bio.match(/<!--avatars:(.*?)-->/);
+    if (avatarsMatch && avatars.length === 0) {
+      try {
+        const parsedAv = JSON.parse(decodeURIComponent(avatarsMatch[1]));
+        if (Array.isArray(parsedAv)) {
+          avatars = parsedAv.filter((u) => typeof u === 'string' && u.trim().length > 0);
+        }
+      } catch {}
+    }
     bio = bio
       .replace(/<!--banner:.*?-->/g, '')
       .replace(/<!--music:.*?-->/g, '')
+      .replace(/<!--avatars:.*?-->/g, '')
       .replace(/<!--presence:.*?-->/g, '')
       .trim() || null;
+  }
+  if (avatars.length === 0 && row.avatar_url && typeof row.avatar_url === 'string' && row.avatar_url.trim()) {
+    avatars = [row.avatar_url.trim()];
   }
   const username = normalizeUsernameInput(row.username);
   return {
     ...row,
     username: username === undefined ? null : username,
+    avatars,
     banner_url: bannerUrl,
     profile_music: profileMusic,
     bio,
@@ -190,6 +205,7 @@ function coalesceProfileRows(rows) {
     ...newest,
     nickname: pickFirst('nickname'),
     avatar_url: pickFirst('avatar_url'),
+    avatars: parsedRows.find((r) => Array.isArray(r.avatars) && r.avatars.length > 0)?.avatars || (pickFirst('avatar_url') ? [pickFirst('avatar_url')] : []),
     banner_url: pickFirst('banner_url'),
     username: pickFirst('username'),
     bio: pickFirst('bio'),
@@ -943,12 +959,31 @@ module.exports = async function handler(req, res) {
         incomingBio = incomingBio
           .replace(/<!--banner:.*?-->/g, '')
           .replace(/<!--music:.*?-->/g, '')
+          .replace(/<!--avatars:.*?-->/g, '')
           .replace(/<!--presence:.*?-->/g, '')
           .trim() || null;
       }
 
+      const prevAvatarsList = Array.isArray(existingMerged?.avatars) && existingMerged.avatars.length > 0
+        ? existingMerged.avatars
+        : (existingMerged?.avatar_url ? [existingMerged.avatar_url] : []);
+      const hasExplicitAvatars = Array.isArray(body.avatars);
+      let mergedAvatars = hasExplicitAvatars
+        ? Array.from(new Set(body.avatars.map((u) => String(u || '').trim()).filter(Boolean)))
+        : [...prevAvatarsList];
+
       const mergedNickname = body.nickname !== undefined ? (body.nickname || null) : (existingMerged?.nickname ?? null);
-      const mergedAvatarUrl = body.avatarUrl !== undefined ? (body.avatarUrl || null) : (existingMerged?.avatar_url ?? null);
+      let mergedAvatarUrl = body.avatarUrl !== undefined ? (body.avatarUrl || null) : (hasExplicitAvatars ? (mergedAvatars[0] || null) : (existingMerged?.avatar_url ?? null));
+      if (!hasExplicitAvatars) {
+        if (body.avatarUrl && typeof body.avatarUrl === 'string' && body.avatarUrl.trim()) {
+          const cleanNew = body.avatarUrl.trim();
+          mergedAvatars = [cleanNew, ...mergedAvatars.filter((u) => u !== cleanNew)];
+          mergedAvatarUrl = cleanNew;
+        } else if (body.avatarUrl === null) {
+          mergedAvatars = prevAvatarsList.filter((u) => u !== existingMerged?.avatar_url);
+          mergedAvatarUrl = mergedAvatars[0] || null;
+        }
+      }
       const mergedBio = incomingBio !== undefined ? incomingBio : (existingMerged?.bio ?? null);
       const mergedUsername = incomingUsername !== undefined ? incomingUsername : (existingMerged?.username ?? null);
       const mergedBirthday = body.birthday !== undefined ? (body.birthday || null) : (existingMerged?.birthday ?? null);
@@ -962,6 +997,10 @@ module.exports = async function handler(req, res) {
       if (mergedMusic) {
         const musicTag = `<!--music:${encodeURIComponent(JSON.stringify(mergedMusic))}-->`;
         effectiveBio = effectiveBio ? `${effectiveBio}\n${musicTag}` : musicTag;
+      }
+      if (mergedAvatars.length > 0) {
+        const avatarsTag = `<!--avatars:${encodeURIComponent(JSON.stringify(mergedAvatars))}-->`;
+        effectiveBio = effectiveBio ? `${effectiveBio}\n${avatarsTag}` : avatarsTag;
       }
 
       const nowIso = new Date().toISOString();
@@ -1025,8 +1064,11 @@ module.exports = async function handler(req, res) {
       }
 
       const obsoleteMediaUrls = [];
-      if (existingMerged?.avatar_url && existingMerged.avatar_url.includes('ik.imagekit.io') && existingMerged.avatar_url !== mergedAvatarUrl) {
-        obsoleteMediaUrls.push(existingMerged.avatar_url);
+      const keptAvatarsSet = new Set(mergedAvatars);
+      for (const oldAv of prevAvatarsList) {
+        if (oldAv && oldAv.includes('ik.imagekit.io') && !keptAvatarsSet.has(oldAv)) {
+          obsoleteMediaUrls.push(oldAv);
+        }
       }
       if (obsoleteMediaUrls.length > 0) {
         await Promise.allSettled(obsoleteMediaUrls.map((u) => destroyImageKitAsset({ url: u })));
@@ -1121,6 +1163,7 @@ module.exports = async function handler(req, res) {
           numeric_id: merged.numeric_id || merged.sender_code || merged.chat_id || null,
           nickname: merged.nickname || 'User',
           avatar_url: merged.avatar_url || null,
+          avatars: merged.avatars || [],
           banner_url: merged.banner_url || null,
           username: merged.username || null,
           bio: merged.bio || null,
@@ -1168,6 +1211,7 @@ module.exports = async function handler(req, res) {
           numeric_id: merged.numeric_id || userCode || null,
           nickname: merged.nickname || 'User',
           avatar_url: merged.avatar_url || null,
+          avatars: merged.avatars || [],
           banner_url: merged.banner_url || null,
           username: merged.username || null,
           bio: merged.bio || null,
@@ -1426,11 +1470,17 @@ module.exports = async function handler(req, res) {
       const musicCandidates = new Set();
       try {
         const existingProfiles = await db.query(
-          'SELECT avatar_url, profile_music FROM public.profile_updates WHERE LOWER(sender_code) = ANY($1) OR LOWER(chat_id) = ANY($1) OR LOWER(numeric_id) = ANY($1)',
+          'SELECT avatar_url, bio, profile_music FROM public.profile_updates WHERE LOWER(sender_code) = ANY($1) OR LOWER(chat_id) = ANY($1) OR LOWER(numeric_id) = ANY($1)',
           [lowerCodes]
         );
         for (const r of existingProfiles.rows) {
           if (r.avatar_url && r.avatar_url.includes('ik.imagekit.io')) mediaUrls.add(r.avatar_url);
+          const parsedRow = parseProfileRow(r);
+          if (parsedRow && Array.isArray(parsedRow.avatars)) {
+            for (const av of parsedRow.avatars) {
+              if (av && av.includes('ik.imagekit.io')) mediaUrls.add(av);
+            }
+          }
           if (r.profile_music && typeof r.profile_music === 'object') {
             if (r.profile_music.url && String(r.profile_music.url).includes('ik.imagekit.io')) {
               musicCandidates.add(String(r.profile_music.url));

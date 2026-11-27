@@ -122,6 +122,11 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
 
         const nextNick = validUpdate?.nickname || pub?.nickname || pubByUname?.nickname || undefined;
         const nextAvatar = validUpdate?.avatar_url || pub?.avatar_url || pubByUname?.avatar_url || undefined;
+        const nextAvatars = (validUpdate?.avatars && validUpdate.avatars.length > 0 ? validUpdate.avatars : undefined)
+          || (pub?.avatars && pub.avatars.length > 0 ? pub.avatars : undefined)
+          || (pubByUname?.avatars && pubByUname.avatars.length > 0 ? pubByUname.avatars : undefined)
+          || (nextAvatar ? [nextAvatar] : (validUpdate?.avatar_url === null || pub?.avatar_url === null ? [] : undefined));
+        const hasAvatarCleared = (validUpdate?.avatar_url === null || pub?.avatar_url === null) && !nextAvatar;
         const nextBanner = validUpdate?.banner_url || pub?.banner_url || pubByUname?.banner_url || undefined;
         const nextUsername = validUpdate?.username || pub?.username || pubByUname?.username || undefined;
         const nextBirthday = validUpdate?.birthday || pub?.birthday || pubByUname?.birthday || undefined;
@@ -161,8 +166,13 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
         if (nextNick && nextNick !== latestChat.name) {
           chatUpdates.name = nextNick;
         }
-        if (nextAvatar && nextAvatar !== latestChat.avatarUrl) {
+        if (hasAvatarCleared && latestChat.avatarUrl) {
+          (chatUpdates as any).avatarUrl = null;
+        } else if (nextAvatar && nextAvatar !== latestChat.avatarUrl) {
           chatUpdates.avatarUrl = nextAvatar;
+        }
+        if (nextAvatars && JSON.stringify(nextAvatars) !== JSON.stringify(latestChat.avatars || [])) {
+          chatUpdates.avatars = nextAvatars;
         }
         if (nextUsername && nextUsername !== latestChat.username) {
           chatUpdates.username = nextUsername;

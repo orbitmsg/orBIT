@@ -1,5 +1,17 @@
 {
   "translation": {
+    "audio": {
+      "seek": "Seek",
+      "playback_order": "Playback order",
+      "shuffle": "Shuffle",
+      "reverse_order": "Reverse order",
+      "repeat_list": "Repeat list",
+      "repeat_one": "Repeat track",
+      "previous": "Previous track",
+      "next": "Next track",
+      "play": "Play",
+      "pause": "Pause"
+    },
     "discord": {
       "findOrStartConversation": "Find or start a conversation",
       "friends": "Friends",
@@ -1487,7 +1499,13 @@
       "playlist_of": "{{name}}'s Playlist",
       "my_playlist": "My Playlist",
       "add_to_profile": "Add to profile",
+      "remove_from_profile": "Remove from profile",
+      "removed_from_playlist": "Track removed from profile",
       "empty_playlist": "No tracks in playlist yet",
+      "are_you_sure": "Are you sure?",
+      "delete_photo_confirm": "Delete this profile photo?",
+      "set_main_photo": "Set as main photo",
+      "set_main_photo_short": "Set main",
       "unknown_artist": "Unknown",
       "add_to_playlist": "Add to playlist",
       "added_to_playlist": "Track added to profile playlist",

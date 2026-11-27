@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Star, Trash2 } from 'lucide-react';
 import { Avatar } from '../../common/Avatar';
 import { DeveloperBadge } from '../../ui/DeveloperBadge';
 import { formatBirthday } from '../../../utils/birthday';
@@ -9,6 +9,8 @@ import { MD3, Block } from '../SettingsShared';
 import { useChatStore } from '../../../store/useChatStore';
 import { useAuthStore } from '../../../store/useAuthStore';
 import { ProfileMusicBar } from '../../profile/ProfileMusicBar';
+import { DeleteProfilePhotoModal } from '../../profile/DeleteProfilePhotoModal';
+import { getProfileAvatarsList, removeMyProfileAvatar, setPrimaryMyProfileAvatar } from '../../../utils/profileAvatars';
 import { pickAndAddTrackToMyProfile, removeTrackFromMyProfilePlaylist, setPrimaryTrackInMyProfilePlaylist } from '../../../utils/profileMusic';
 import { maskPersonName } from '../../../utils/screenshotMask';
 import { hasActiveSelection, triggerCopyMarkerFlash } from '../../../utils/clipboardToast';
@@ -67,7 +69,13 @@ export const MyAccountTab = ({
   const { t, i18n } = useTranslation();
   const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
   const profileMusic = useAuthStore((s) => s.profileMusic);
+  const avatars = useAuthStore((s) => s.avatars);
+  const myAvatars = useMemo(() => getProfileAvatarsList(avatarUrl, avatars), [avatarUrl, avatars]);
+  const [avatarIdx, setAvatarIdx] = useState(0);
+  const [deletePhotoModalOpen, setDeletePhotoModalOpen] = useState(false);
   const [isMusicUploading, setIsMusicUploading] = React.useState(false);
+  const safeAvatarIdx = myAvatars.length > 0 ? Math.min(avatarIdx, myAvatars.length - 1) : 0;
+  const displayedAvatarUrl = myAvatars[safeAvatarIdx] ?? avatarUrl;
   const maskedNick = maskPersonName(nickname, t('settings.masked_user', 'Пользователь'));
   return (
     <motion.div
@@ -102,7 +110,7 @@ export const MyAccountTab = ({
             }}
           >
             <Avatar
-              src={avatarUrl}
+              src={displayedAvatarUrl}
               alt={nickname || 'User'}
               className="w-24 h-24 rounded-full"
               style={{ width: '96px', height: '96px', borderRadius: '50%' }}
@@ -292,12 +300,13 @@ export const MyAccountTab = ({
                   <span style={{ whiteSpace: 'nowrap' }}>{t('avatar.choose_emoji', 'Выбрать эмодзи')}</span>
                 </button>
 
-                {avatarUrl && (
+                {(displayedAvatarUrl || avatarUrl) && (
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      handleDeleteAvatar();
+                      handleToggleAvatarMenu(e);
+                      setDeletePhotoModalOpen(true);
                     }}
                     style={{
                       width: '100%',
@@ -330,6 +339,60 @@ export const MyAccountTab = ({
             </>
           )}
         </div>
+
+        {myAvatars.length > 1 && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+            <button
+              type="button"
+              onClick={() => setAvatarIdx((i) => Math.max(0, i - 1))}
+              disabled={safeAvatarIdx === 0}
+              aria-label={t('common.previous', 'Назад')}
+              className="tg-btn-icon w-6 h-6 rounded-full flex items-center justify-center"
+              style={{ opacity: safeAvatarIdx === 0 ? 0.35 : 1, border: 'none', background: 'transparent', color: MD3.onSurface }}
+            >
+              <ChevronLeft size={15} />
+            </button>
+            <span style={{ fontSize: '12px', color: MD3.onSurfaceVar, fontVariantNumeric: 'tabular-nums' }}>
+              {safeAvatarIdx + 1} / {myAvatars.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => setAvatarIdx((i) => Math.min(myAvatars.length - 1, i + 1))}
+              disabled={safeAvatarIdx >= myAvatars.length - 1}
+              aria-label={t('common.next', 'Далее')}
+              className="tg-btn-icon w-6 h-6 rounded-full flex items-center justify-center"
+              style={{ opacity: safeAvatarIdx >= myAvatars.length - 1 ? 0.35 : 1, border: 'none', background: 'transparent', color: MD3.onSurface }}
+            >
+              <ChevronRight size={15} />
+            </button>
+            {safeAvatarIdx > 0 && displayedAvatarUrl && (
+              <button
+                type="button"
+                onClick={() => {
+                  void setPrimaryMyProfileAvatar(displayedAvatarUrl);
+                  setAvatarIdx(0);
+                }}
+                aria-label={t('profile.set_main_photo', 'Сделать основным фото')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  padding: '3px 8px',
+                  borderRadius: '9999px',
+                  border: 'none',
+                  backgroundColor: 'color-mix(in srgb, var(--accent-color) 16%, transparent)',
+                  color: 'var(--accent-text, var(--accent-color))',
+                  fontSize: '11.5px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <Star size={12} />
+                <span>{t('profile.set_main_photo_short', 'Сделать основной')}</span>
+              </button>
+            )}
+          </div>
+        )}
 
         <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}>
           <span className="select-text cursor-text" style={{ fontSize: '18px', fontWeight: 700, color: MD3.onSurface, userSelect: 'text', WebkitUserSelect: 'text' }}>
@@ -634,6 +697,18 @@ export const MyAccountTab = ({
       >
         {t('profile.username_hint', 'С помощью имени пользователя другие люди смогут связаться с вами, не зная вашего ID аккаунта.')}
       </div>
+      <DeleteProfilePhotoModal
+        isOpen={deletePhotoModalOpen}
+        onClose={() => setDeletePhotoModalOpen(false)}
+        onConfirm={() => {
+          if (displayedAvatarUrl) {
+            void removeMyProfileAvatar(displayedAvatarUrl);
+            setAvatarIdx(0);
+          } else {
+            handleDeleteAvatar();
+          }
+        }}
+      />
     </motion.div>
   );
 };

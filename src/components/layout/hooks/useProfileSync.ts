@@ -15,6 +15,7 @@ export const sanitizeProfileBio = (val: unknown): string | undefined => {
     .replace(/<!--presence:.*?-->/g, '')
     .replace(/<!--banner:.*?-->/g, '')
     .replace(/<!--music:.*?-->/g, '')
+    .replace(/<!--avatars:.*?-->/g, '')
     .trim();
   return cleaned.length > 0 ? cleaned : undefined;
 };
@@ -293,9 +294,15 @@ export const useProfileSync = ({
       const serverBannerUrl = pickServerField(pub?.banner_url, upd?.banner_url);
       const serverAvatarUrl = pickServerField(pub?.avatar_url, upd?.avatar_url);
 
-      if (typeof latestAuth.bio === 'string' && /<!--(?:presence|banner|music):.*?-->/.test(latestAuth.bio)) {
+      if (typeof latestAuth.bio === 'string' && /<!--(?:presence|banner|music|avatars):.*?-->/.test(latestAuth.bio)) {
         const cleanedLocalBio = sanitizeProfileBio(latestAuth.bio) ?? null;
         latestAuth.setBio(cleanedLocalBio);
+      }
+      const serverAvatars = Array.isArray(upd?.avatars) && upd.avatars.length > 0
+        ? upd.avatars
+        : (Array.isArray(pub?.avatars) && pub.avatars.length > 0 ? pub.avatars : (serverAvatarUrl ? [serverAvatarUrl] : []));
+      if ((!Array.isArray(latestAuth.avatars) || latestAuth.avatars.length === 0) && serverAvatars.length > 0) {
+        latestAuth.setAvatars(serverAvatars);
       }
 
       if (!isValidProfileString(latestAuth.nickname) && serverNickname) {
@@ -385,6 +392,7 @@ export const useProfileSync = ({
           ts: number;
           nickname?: string | null;
           avatar_url?: string | null;
+          avatars?: string[];
           banner_url?: string | null;
           username?: string | null;
           birthday?: string | null;
@@ -469,8 +477,29 @@ export const useProfileSync = ({
           }
         }
 
+        let hasAvatarsCandidate = false;
+        let bestAvatars: string[] = [];
+        let bestAvatarsTs = -1;
+        for (const src of sources) {
+          if (Array.isArray(src.avatars)) {
+            if (!hasAvatarsCandidate || src.ts > bestAvatarsTs || (src.ts === bestAvatarsTs && src.avatars.length > 0)) {
+              bestAvatars = src.avatars;
+              bestAvatarsTs = src.ts;
+              hasAvatarsCandidate = true;
+            }
+          }
+        }
+        const serverClearedAvatar = sources.some((s) => s.avatar_url === null) && !nextAvatar;
+
         if (nextNick && nextNick !== chat.name) updates.name = nextNick;
-        if (nextAvatar && nextAvatar !== chat.avatarUrl) updates.avatarUrl = nextAvatar;
+        if (serverClearedAvatar && chat.avatarUrl) {
+          (updates as any).avatarUrl = null;
+        } else if (nextAvatar && nextAvatar !== chat.avatarUrl) {
+          updates.avatarUrl = nextAvatar;
+        }
+        if (hasAvatarsCandidate && JSON.stringify(bestAvatars) !== JSON.stringify(chat.avatars || [])) {
+          updates.avatars = bestAvatars;
+        }
         if (nextBanner && nextBanner !== chat.bannerUrl) updates.bannerUrl = nextBanner;
         if (nextUsername && nextUsername !== chat.username) updates.username = nextUsername;
         if (nextBirthday && nextBirthday !== chat.birthday) updates.birthday = nextBirthday;

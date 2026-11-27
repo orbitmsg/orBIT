@@ -1,0 +1,395 @@
+.tg-playlist-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100020;
+  background-color: rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  box-sizing: border-box;
+}
+
+.tg-playlist-modal {
+  width: 100%;
+  max-width: 22.5rem;
+  max-height: min(41rem, calc(100vh - 2.5rem));
+  border-radius: 1.125rem;
+  background-color: var(--settings-bg, var(--bg-secondary, #212121));
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--text-main, #ffffff);
+}
+
+.tg-playlist-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 3.5rem;
+  padding: 0 0.75rem;
+  flex-shrink: 0;
+}
+
+.tg-playlist-header-title {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: 1.125rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tg-playlist-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-height: calc(min(41rem, calc(100vh - 2.5rem)) - 3.5rem);
+  padding: 0 1rem 1rem;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.tg-playlist-list-container {
+  --playlist-preferred-height: min(24rem, calc(var(--playlist-track-count, 1) * 3.75rem + 0.75rem));
+  flex: 1 1 var(--playlist-preferred-height);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tg-playlist-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  height: 100%;
+  min-height: 0;
+}
+
+.tg-playlist-island {
+  background-color: var(--surface-container-soft, rgba(255, 255, 255, 0.05));
+  border-radius: 1rem;
+}
+
+.tg-playlist-list-island {
+  overflow: hidden;
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.tg-playlist-list {
+  overflow-y: auto;
+  height: 100%;
+  padding: 0.75rem;
+  box-sizing: border-box;
+}
+
+.tg-playlist-track-row {
+  height: 3rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+  border-radius: 0.75rem;
+  padding: 0 0.375rem;
+  transition: color 150ms ease-out, background-color 150ms ease-out;
+  position: relative;
+}
+
+.tg-playlist-track-row:hover {
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.tg-playlist-track-row + .tg-playlist-track-row {
+  margin-top: 0.75rem;
+}
+
+.tg-playlist-active-row .tg-playlist-track-title {
+  color: var(--accent-text, var(--accent-color, #8774E1));
+}
+
+.tg-playlist-play-wrapper {
+  position: relative;
+  width: 2.625rem;
+  height: 2.625rem;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tg-playlist-toggle-play {
+  position: relative;
+  z-index: 2;
+  width: 2.625rem;
+  height: 2.625rem;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  background-color: var(--accent-color, #8774E1);
+  cursor: pointer;
+}
+
+.tg-playlist-playing-ring {
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-color, #8774E1);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.tg-playlist-playing-ring-anim {
+  animation: tg-ring-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes tg-ring-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.07);
+    opacity: 0.35;
+  }
+}
+
+.tg-playlist-track-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.tg-playlist-track-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  color: var(--text-main, #ffffff);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tg-playlist-track-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  color: var(--text-dim, #9e9ea6);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tg-playlist-controls-container {
+  flex-shrink: 0;
+}
+
+.tg-playlist-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+}
+
+.tg-playlist-now-playing {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.tg-playlist-now-playing-cover {
+  overflow: hidden;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.875rem;
+  height: 2.875rem;
+  border-radius: 0.625rem;
+  color: #ffffff;
+  background-color: var(--accent-color, #8774E1);
+}
+
+.tg-playlist-now-playing-info {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+}
+
+.tg-playlist-now-playing-title {
+  overflow: hidden;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.375rem;
+  color: var(--text-main, #ffffff);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tg-playlist-now-playing-subtitle {
+  overflow: hidden;
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  color: var(--text-dim, #9e9ea6);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tg-playlist-seek-wrapper {
+  position: relative;
+  height: 1rem;
+  display: flex;
+  align-items: center;
+}
+
+.tg-playlist-seek-range {
+  width: 100%;
+  height: 0.25rem;
+  border-radius: 9999px;
+  cursor: pointer;
+  accent-color: var(--accent-color, #8774E1);
+}
+
+.tg-playlist-times {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim, #9e9ea6);
+}
+
+.tg-playlist-buttons-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 20rem;
+  margin: 0 auto;
+  position: relative;
+}
+
+.tg-playlist-transport-btn {
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--text-main, #ffffff);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.tg-playlist-transport-btn:hover:not(:disabled) {
+  opacity: 0.72;
+}
+
+.tg-playlist-transport-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.tg-playlist-side-btn {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--text-main, #ffffff);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.tg-playlist-side-btn:hover {
+  opacity: 0.72;
+}
+
+.tg-playlist-side-btn-active {
+  color: var(--accent-text, var(--accent-color, #8774E1));
+}
+
+.tg-playlist-profile-btn {
+  height: 3rem;
+  margin-top: 1rem;
+  border-radius: 1.5rem;
+  border: none;
+  width: 100%;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  background-color: var(--accent-color, #8774E1);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.1s ease;
+}
+
+.tg-playlist-profile-btn:hover {
+  filter: brightness(1.08);
+}
+
+.tg-playlist-profile-btn:active {
+  transform: scale(0.99);
+}
+
+.tg-playlist-menu {
+  position: absolute;
+  bottom: 3rem;
+  min-width: 12.5rem;
+  border-radius: 0.875rem;
+  background-color: var(--settings-bg, var(--bg-secondary, #252525));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  padding: 0.375rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  z-index: 20;
+}
+
+.tg-playlist-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.625rem;
+  border: none;
+  background: transparent;
+  color: var(--text-main, #ffffff);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+}
+
+.tg-playlist-menu-item:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.tg-playlist-menu-item-active {
+  color: var(--accent-text, var(--accent-color, #8774E1));
+}

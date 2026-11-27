@@ -97,7 +97,10 @@ export const useChatStore = create<ChatState>()(
           if (!userId) return state;
           const current = state.usersById[userId] || { id: userId, nickname: '' };
           const nextNickname = (isValidProfileString(profile.nickname) ? profile.nickname : current.nickname) ?? '';
-          const nextAvatarUrl = pickNonEmptyProfileValue(profile.avatarUrl, current.avatarUrl);
+          const nextAvatarUrl = profile.avatarUrl === null
+            ? null
+            : pickNonEmptyProfileValue(profile.avatarUrl, current.avatarUrl);
+          const nextAvatars = Array.isArray(profile.avatars) ? profile.avatars : current.avatars;
           const nextBannerUrl = pickNonEmptyProfileValue(profile.bannerUrl, current.bannerUrl);
           const nextUsername = pickNonEmptyProfileValue(profile.username, current.username);
           const nextBio = pickNonEmptyProfileValue(profile.bio, current.bio);
@@ -106,6 +109,7 @@ export const useChatStore = create<ChatState>()(
           if (
             current.nickname === nextNickname &&
             current.avatarUrl === nextAvatarUrl &&
+            JSON.stringify(current.avatars || []) === JSON.stringify(nextAvatars || []) &&
             current.bannerUrl === nextBannerUrl &&
             current.username === nextUsername &&
             current.bio === nextBio &&
@@ -120,6 +124,7 @@ export const useChatStore = create<ChatState>()(
             id: userId,
             nickname: nextNickname,
             avatarUrl: nextAvatarUrl,
+            avatars: nextAvatars,
             bannerUrl: nextBannerUrl,
             username: nextUsername,
             bio: nextBio,
@@ -612,8 +617,8 @@ export const useChatStore = create<ChatState>()(
           } catch {}
 
           const cleanUpdates = { ...updates };
-          if (typeof cleanUpdates.description === 'string' && /<!--(?:presence|banner|music):.*?-->/.test(cleanUpdates.description)) {
-            cleanUpdates.description = cleanUpdates.description.replace(/<!--(?:presence|banner|music):.*?-->/g, '').trim() || undefined;
+          if (typeof cleanUpdates.description === 'string' && /<!--(?:presence|banner|music|avatars):.*?-->/.test(cleanUpdates.description)) {
+            cleanUpdates.description = cleanUpdates.description.replace(/<!--(?:presence|banner|music|avatars):.*?-->/g, '').trim() || undefined;
           }
           for (const key of Object.keys(cleanUpdates)) {
             if ((cleanUpdates as any)[key] === undefined) {
@@ -639,7 +644,9 @@ export const useChatStore = create<ChatState>()(
               if (field in cleanUpdates) {
                 const incoming = cleanUpdates[field];
                 const existing: unknown = target[field];
-                if (!isValidProfileString(incoming)) {
+                if (incoming === null) {
+                  (cleanUpdates as any)[field] = undefined;
+                } else if (!isValidProfileString(incoming)) {
                   if (isValidProfileString(existing)) {
                     delete cleanUpdates[field];
                   } else if (typeof existing === 'string' && (existing.trim() === 'undefined' || existing.trim() === 'null')) {
@@ -658,6 +665,14 @@ export const useChatStore = create<ChatState>()(
           for (const k of Object.keys(cleanUpdates)) {
             const incomingVal = (cleanUpdates as any)[k];
             const targetVal = (target as any)[k];
+            if (k === 'avatars' && Array.isArray(incomingVal)) {
+              const prevArr = Array.isArray(targetVal) ? targetVal : [];
+              if (incomingVal.length !== prevArr.length || incomingVal.some((u, idx) => prevArr[idx] !== u)) {
+                hasChanges = true;
+                break;
+              }
+              continue;
+            }
             if (k === 'members' && Array.isArray(incomingVal) && Array.isArray(targetVal)) {
               if (incomingVal.length !== targetVal.length) {
                 hasChanges = true;

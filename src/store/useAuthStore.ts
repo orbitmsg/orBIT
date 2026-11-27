@@ -13,6 +13,7 @@ interface AuthState {
   numericId: string;
   nickname: string;
   avatarUrl: string | null;
+  avatars: string[];
   bannerUrl: string | null;
   username: string | null;
   bio: string | null;
@@ -36,6 +37,7 @@ interface AuthState {
   setStep: (step: AuthStep) => void;
   setNickname: (name: string) => void;
   setAvatarUrl: (url: string | null) => void;
+  setAvatars: (avatars: string[]) => void;
   setBannerUrl: (url: string | null) => void;
   setUsername: (username: string | null) => void;
   setBio: (bio: string | null) => void;
@@ -177,6 +179,7 @@ export const useAuthStore = create<AuthState>()(
       numericId: '',
       nickname: '',
       avatarUrl: null,
+      avatars: [],
       bannerUrl: null,
       username: null,
       bio: null,
@@ -241,6 +244,14 @@ export const useAuthStore = create<AuthState>()(
           import('../services/accountManager').then((m) => m.useAccountStore.getState().syncCurrentAccountMeta()).catch(() => {});
         }
       },
+      setAvatars: (avatars) => {
+        const clean = Array.from(new Set((avatars || []).filter((u) => typeof u === 'string' && u.trim().length > 0)));
+        set({ avatars: clean });
+        const uid = get().userId;
+        if (uid) {
+          useChatStore.getState().setUserProfile(uid, { avatars: clean });
+        }
+      },
       setBannerUrl: (bannerUrl) => {
         set({ bannerUrl });
         const uid = get().userId;
@@ -263,7 +274,7 @@ export const useAuthStore = create<AuthState>()(
       },
       setBio: (bio) => {
         const cleanedBio = typeof bio === 'string'
-          ? (bio.replace(/<!--(?:presence|banner|music):.*?-->/g, '').trim() || null)
+          ? (bio.replace(/<!--(?:presence|banner|music|avatars):.*?-->/g, '').trim() || null)
           : bio;
         set({ bio: cleanedBio });
         const uid = get().userId;
@@ -356,6 +367,7 @@ export const useAuthStore = create<AuthState>()(
         numericId: get().numericId || getInitialNumericId(get().userId),
         nickname: get().nickname,
         avatarUrl: get().avatarUrl,
+        avatars: get().avatars,
         bannerUrl: get().bannerUrl,
         username: get().username,
         bio: get().bio,
@@ -392,6 +404,11 @@ export const useAuthStore = create<AuthState>()(
           ? data.nickname
           : (isSameUser ? prev.nickname : '') || '';
         const nextAvatarUrl = pickNonEmpty(data?.avatarUrl, prev.avatarUrl);
+        const nextAvatars = Array.isArray(data?.avatars)
+          ? data.avatars.filter((u: any) => typeof u === 'string' && u.trim().length > 0)
+          : (isSameUser && Array.isArray(prev.avatars) && prev.avatars.length > 0
+            ? prev.avatars
+            : (nextAvatarUrl ? [nextAvatarUrl] : []));
         const nextBannerUrl = pickNonEmpty(data?.bannerUrl, prev.bannerUrl);
         const nextUsername = pickNonEmpty(data?.username, prev.username);
         const nextBio = pickNonEmpty(data?.bio, prev.bio);
@@ -402,6 +419,7 @@ export const useAuthStore = create<AuthState>()(
           numericId: nextNumericId,
           nickname: nextNickname,
           avatarUrl: nextAvatarUrl,
+          avatars: nextAvatars,
           bannerUrl: nextBannerUrl,
           username: nextUsername,
           bio: nextBio,
@@ -453,10 +471,13 @@ export const useAuthStore = create<AuthState>()(
           return;
         }
         if (state) {
-          if (typeof state.bio === 'string' && /<!--(?:presence|banner|music):.*?-->/.test(state.bio)) {
-            const cleanedBio = state.bio.replace(/<!--(?:presence|banner|music):.*?-->/g, '').trim() || null;
+          if (typeof state.bio === 'string' && /<!--(?:presence|banner|music|avatars):.*?-->/.test(state.bio)) {
+            const cleanedBio = state.bio.replace(/<!--(?:presence|banner|music|avatars):.*?-->/g, '').trim() || null;
             state.bio = cleanedBio;
             state.setBio(cleanedBio);
+          }
+          if ((!Array.isArray(state.avatars) || state.avatars.length === 0) && typeof state.avatarUrl === 'string' && state.avatarUrl.trim()) {
+            state.avatars = [state.avatarUrl.trim()];
           }
           if (!state.numericId && state.userId) {
             const generated = getInitialNumericId(state.userId);
@@ -474,6 +495,7 @@ export const useAuthStore = create<AuthState>()(
         numericId: state.numericId || getInitialNumericId(state.userId),
         nickname: state.nickname,
         avatarUrl: state.avatarUrl,
+        avatars: state.avatars,
         bannerUrl: state.bannerUrl,
         username: state.username,
         bio: state.bio,

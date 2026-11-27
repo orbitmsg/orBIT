@@ -1090,13 +1090,44 @@ export const useMainLayoutSync = ({
                 nonDeliveredIds.push(record.id);
                 continue;
               }
+              supabaseService.invalidateProfileCache(
+                messageData.senderCode,
+                messageData.senderUserId,
+                messageData.userId,
+                messageData.numericId,
+                record.chat_id
+              );
+              const clearedFields = Array.isArray(messageData.clearedFields) ? messageData.clearedFields : [];
               const updates: Partial<Chat> = {};
-              if (isValidProfileString(messageData.avatarUrl)) updates.avatarUrl = messageData.avatarUrl.trim();
-              if (isValidProfileString(messageData.bannerUrl)) updates.bannerUrl = messageData.bannerUrl.trim();
+              if (messageData.avatarUrl === null || clearedFields.includes('avatarUrl')) {
+                (updates as any).avatarUrl = null;
+              } else if (isValidProfileString(messageData.avatarUrl)) {
+                updates.avatarUrl = messageData.avatarUrl.trim();
+              }
+              if (Array.isArray(messageData.avatars)) {
+                updates.avatars = messageData.avatars.filter((u: any) => isValidProfileString(u));
+              }
+              if (messageData.bannerUrl === null || clearedFields.includes('bannerUrl')) {
+                (updates as any).bannerUrl = null;
+              } else if (isValidProfileString(messageData.bannerUrl)) {
+                updates.bannerUrl = messageData.bannerUrl.trim();
+              }
               if (isValidProfileString(messageData.nickname)) updates.name = messageData.nickname.trim();
-              if (isValidProfileString(messageData.bio)) updates.description = messageData.bio.trim();
-              if (isValidProfileString(messageData.username)) updates.username = messageData.username.trim();
-              if (isValidProfileString(messageData.birthday)) updates.birthday = messageData.birthday.trim();
+              if (messageData.bio === null || clearedFields.includes('bio')) {
+                (updates as any).description = null;
+              } else if (isValidProfileString(messageData.bio)) {
+                updates.description = messageData.bio.trim();
+              }
+              if (messageData.username === null || clearedFields.includes('username')) {
+                (updates as any).username = null;
+              } else if (isValidProfileString(messageData.username)) {
+                updates.username = messageData.username.trim();
+              }
+              if (messageData.birthday === null || clearedFields.includes('birthday')) {
+                (updates as any).birthday = null;
+              } else if (isValidProfileString(messageData.birthday)) {
+                updates.birthday = messageData.birthday.trim();
+              }
               if (messageData.profileMusic !== undefined) updates.profileMusic = messageData.profileMusic || null;
               if (isValidProfileString(messageData.senderCode) && (!currentMyCode || messageData.senderCode !== currentMyCode)) {
                 updates.peerCode = messageData.senderCode.trim();

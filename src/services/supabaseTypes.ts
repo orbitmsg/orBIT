@@ -35,6 +35,7 @@ export interface ProfileUpdateRecord {
   sender_id?: string | null;
   nickname: string | null;
   avatar_url: string | null;
+  avatars?: string[];
   banner_url?: string | null;
   sender_code?: string | null;
   numeric_id?: string | null;
@@ -51,6 +52,7 @@ export interface UserDirectoryRecord {
   numeric_id?: string | null;
   nickname: string;
   avatar_url: string | null;
+  avatars?: string[];
   banner_url?: string | null;
   username?: string | null;
   bio?: string | null;

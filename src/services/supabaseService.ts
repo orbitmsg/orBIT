@@ -487,6 +487,7 @@ class SupabaseService {
       ...newest,
       nickname: pick('nickname'),
       avatar_url: pick('avatar_url'),
+      avatars: ownerRecords.find((r) => Array.isArray(r.avatars) && r.avatars.length > 0)?.avatars || (pick('avatar_url') ? [pick('avatar_url')!] : []),
       banner_url: pick('banner_url'),
       username: pick('username'),
       bio: pick('bio'),
@@ -496,6 +497,15 @@ class SupabaseService {
       numeric_id: pick('numeric_id'),
       hide_profile_id: ownerRecords.find((r) => r.hide_profile_id !== undefined && r.hide_profile_id !== null)?.hide_profile_id ?? null,
     };
+  }
+
+  invalidateProfileCache(...codes: Array<string | null | undefined>): void {
+    const unique = Array.from(new Set(codes.map((c) => c?.trim()).filter((c): c is string => Boolean(c))));
+    for (const c of unique) {
+      networkManager.invalidateCache(`profile_update:${c}:`);
+      networkManager.invalidateCache(`public_profile:${c}`);
+    }
+    networkManager.invalidateCache('profiles_batch:');
   }
 
   private async fetchProfileCandidates(chatId: string, excludeCode?: string): Promise<ProfileUpdateRecord[]> {
@@ -557,7 +567,8 @@ class SupabaseService {
     username?: string | null,
     birthday?: string | null,
     bannerUrl?: string | null,
-    profileMusic?: ProfileMusic | null
+    profileMusic?: ProfileMusic | null,
+    avatars?: string[]
   ): Promise<void> {
     if (!chatId || chatId === 'notes') return;
 
@@ -605,6 +616,7 @@ class SupabaseService {
     if (cleanUsername !== undefined) relayBody.username = cleanUsername;
     if (cleanBirthday !== undefined) relayBody.birthday = cleanBirthday;
     if (cleanMusic !== undefined) relayBody.profileMusic = cleanMusic;
+    if (avatars !== undefined) relayBody.avatars = avatars;
 
     let relaySuccessCount = 0;
     let lastRelayError: any = null;
@@ -643,6 +655,7 @@ class SupabaseService {
       networkManager.invalidateCache(`profile_update:${senderCode}:`);
       networkManager.invalidateCache(`public_profile:${senderCode}`);
     }
+    networkManager.invalidateCache('profiles_batch:');
     if (cleanUsername) {
       networkManager.invalidateCache(`profile_username:${cleanUsername}`);
     }
@@ -652,6 +665,9 @@ class SupabaseService {
     if (!row) return null;
     let bannerUrl = row.banner_url || null;
     let profileMusic: ProfileMusic | null = row.profile_music || null;
+    let avatars: string[] = Array.isArray(row.avatars)
+      ? row.avatars.filter((u: any) => typeof u === 'string' && u.trim().length > 0)
+      : [];
     let bio = row.bio || null;
     if (bio && typeof bio === 'string') {
       const bannerMatch = bio.match(/<!--banner:(.*?)-->/);
@@ -670,11 +686,27 @@ class SupabaseService {
         }
         bio = bio!.replace(/<!--music:.*?-->/g, '').trim() || null;
       }
+      const avatarsMatch = bio?.match(/<!--avatars:(.*?)-->/);
+      if (avatarsMatch) {
+        if (avatars.length === 0) {
+          try {
+            const parsed = JSON.parse(decodeURIComponent(avatarsMatch[1]));
+            if (Array.isArray(parsed)) {
+              avatars = parsed.filter((u: any) => typeof u === 'string' && u.trim().length > 0);
+            }
+          } catch {}
+        }
+        bio = bio!.replace(/<!--avatars:.*?-->/g, '').trim() || null;
+      }
+    }
+    if (avatars.length === 0 && row.avatar_url && typeof row.avatar_url === 'string' && row.avatar_url.trim()) {
+      avatars = [row.avatar_url.trim()];
     }
     const normalizedUsername = this.normalizeUsername(row.username);
     return {
       ...row,
       username: normalizedUsername === undefined ? null : normalizedUsername,
+      avatars,
       banner_url: bannerUrl,
       profile_music: profileMusic,
       bio,
@@ -747,10 +779,11 @@ class SupabaseService {
     username?: string | null,
     birthday?: string | null,
     bannerUrl?: string | null,
-    profileMusic?: ProfileMusic | null
+    profileMusic?: ProfileMusic | null,
+    avatars?: string[]
   ): Promise<void> {
     if (!userCode || !nickname) return;
-    await this.saveProfileUpdate(userCode, nickname, avatarUrl, userCode, bio, username, birthday, bannerUrl, profileMusic);
+    await this.saveProfileUpdate(userCode, nickname, avatarUrl, userCode, bio, username, birthday, bannerUrl, profileMusic, avatars);
   }
 
   async lookupPublicProfile(userCode: string): Promise<UserDirectoryRecord | null> {
@@ -768,6 +801,7 @@ class SupabaseService {
             numeric_id: update.numeric_id || (/^\d{8}$/.test(userCode) ? userCode : null),
             nickname: update.nickname || '',
             avatar_url: update.avatar_url,
+            avatars: update.avatars || (update.avatar_url ? [update.avatar_url] : []),
             banner_url: update.banner_url,
             username: update.username,
             bio: update.bio,

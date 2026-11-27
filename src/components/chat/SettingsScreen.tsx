@@ -60,6 +60,7 @@ import {
   BirthdayEditModal,
 } from '../settings/ProfileEditModals';
 import { broadcastProfileUpdate } from '../settings/broadcastProfileUpdate';
+import { addMyProfileAvatar, removeMyProfileAvatar } from '../../utils/profileAvatars';
 import { PrivacySettingsScreen } from '../settings/PrivacySettingsScreen';
 import { PasswordSettingsScreen } from '../settings/PasswordSettingsScreen';
 import { Search, MoreVertical, Pencil, QrCode, Trash2, X } from 'lucide-react';
@@ -154,7 +155,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const micVolume = useCallStore((state) => state.micVolume);
   const setPeerVolume = useCallStore((state) => state.setPeerVolume);
   const setMicVolume = useCallStore((state) => state.setMicVolume);
-  const { nickname, avatarUrl, username, bio, birthday, userId, setNickname, setAvatarUrl, setUsername, setBio, setBirthday } = useAuthStore(useShallow((s) => ({
+  const { nickname, avatarUrl, username, bio, birthday, userId, setNickname, setUsername, setBio, setBirthday } = useAuthStore(useShallow((s) => ({
     nickname: s.nickname,
     avatarUrl: s.avatarUrl,
     username: s.username,
@@ -162,7 +163,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     birthday: s.birthday,
     userId: s.userId,
     setNickname: s.setNickname,
-    setAvatarUrl: s.setAvatarUrl,
     setUsername: s.setUsername,
     setBio: s.setBio,
     setBirthday: s.setBirthday,
@@ -445,7 +445,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const handleAvatarSave = async (dataUrl: string) => {
     try {
       const prepared = await compressAvatarDataUrl(dataUrl);
-      setAvatarUrl(prepared.dataUrl);
       let finalUrl = prepared.dataUrl;
       const { base64, ext, mime } = prepared;
       try {
@@ -470,17 +469,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               const avatarBlob = new Blob([bytes], { type: mime });
               mediaManager.setDirectDecryptedMedia(finalUrl, '', avatarBlob, mime);
             } catch {}
-            setAvatarUrl(finalUrl);
           }
           await window.orbita.deleteTempFile(tempPath);
         }
       }
 
-      broadcastProfileUpdate({ avatarUrl: finalUrl });
+      const nextAvatars = addMyProfileAvatar(finalUrl);
+      broadcastProfileUpdate({ avatarUrl: finalUrl, avatars: nextAvatars });
     } catch (err) {
       console.error('Avatar save error:', err);
-      setAvatarUrl(dataUrl);
-      broadcastProfileUpdate({ avatarUrl: dataUrl });
+      const nextAvatars = addMyProfileAvatar(dataUrl);
+      broadcastProfileUpdate({ avatarUrl: dataUrl, avatars: nextAvatars });
     }
   };
 
@@ -593,8 +592,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   const handleDeleteAvatar = () => {
     setAvatarMenuOpen(false);
-    setAvatarUrl(null);
-    broadcastProfileUpdate({ avatarUrl: null });
+    void removeMyProfileAvatar(useAuthStore.getState().avatarUrl);
   };
 
   const [devToastOpen, setDevToastOpen] = useState(false);

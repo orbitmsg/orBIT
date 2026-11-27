@@ -523,6 +523,75 @@ export const useHandshakeListeners = ({
         return;
       }
 
+      if (data.type === 'profile-update') {
+        const currentMyCode = useChatStore.getState().myCode;
+        const myUserId = useAuthStore.getState().userId;
+        const isMine =
+          (myUserId && (data.userId === myUserId || data.senderUserId === myUserId || data.senderId === myUserId)) ||
+          (currentMyCode && (data.senderCode === currentMyCode || data.senderId === currentMyCode));
+        if (!isMine) {
+          supabaseService.invalidateProfileCache(
+            data.senderCode,
+            data.senderUserId,
+            data.userId,
+            data.numericId,
+            data.chatId
+          );
+          const allChats = useChatStore.getState().chats;
+          const matched = allChats.filter((c) =>
+            c.type === 'private' &&
+            c.id !== 'notes' &&
+            c.id !== 'system_support' &&
+            (
+              (data.chatId && c.id === data.chatId) ||
+              (data.senderCode && (c.peerCode === data.senderCode || c.originalPeerCode === data.senderCode || c.numericId === data.senderCode)) ||
+              (data.numericId && (c.numericId === data.numericId || c.peerCode === data.numericId)) ||
+              (data.senderUserId && c.id === data.senderUserId)
+            )
+          );
+          if (matched.length > 0) {
+            const clearedFields = Array.isArray(data.clearedFields) ? data.clearedFields : [];
+            const updates: Partial<Chat> = {};
+            if (data.avatarUrl === null || clearedFields.includes('avatarUrl')) {
+              (updates as any).avatarUrl = null;
+            } else if (isValidProfileString(data.avatarUrl)) {
+              updates.avatarUrl = data.avatarUrl.trim();
+            }
+            if (Array.isArray(data.avatars)) {
+              updates.avatars = data.avatars.filter((u: any) => isValidProfileString(u));
+            }
+            if (data.bannerUrl === null || clearedFields.includes('bannerUrl')) {
+              (updates as any).bannerUrl = null;
+            } else if (isValidProfileString(data.bannerUrl)) {
+              updates.bannerUrl = data.bannerUrl.trim();
+            }
+            if (isValidProfileString(data.nickname)) updates.name = data.nickname.trim();
+            if (data.bio === null || clearedFields.includes('bio')) {
+              (updates as any).description = null;
+            } else if (isValidProfileString(data.bio)) {
+              updates.description = data.bio.trim();
+            }
+            if (data.username === null || clearedFields.includes('username')) {
+              (updates as any).username = null;
+            } else if (isValidProfileString(data.username)) {
+              updates.username = data.username.trim();
+            }
+            if (data.birthday === null || clearedFields.includes('birthday')) {
+              (updates as any).birthday = null;
+            } else if (isValidProfileString(data.birthday)) {
+              updates.birthday = data.birthday.trim();
+            }
+            if (data.profileMusic !== undefined) updates.profileMusic = data.profileMusic || null;
+            if (Object.keys(updates).length > 0) {
+              for (const mChat of matched) {
+                updateChat(mChat.id, updates);
+              }
+            }
+          }
+        }
+        return;
+      }
+
       if (data.type === 'delete' || data.type === 'delete-message') {
         const targetId = data.targetMessageId || data.messageId;
         if (targetId) {

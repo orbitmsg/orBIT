@@ -289,13 +289,47 @@ export const usePrivateChatSubscriptions = ({
         if (isMine) {
           return;
         }
+        supabaseService.invalidateProfileCache(
+          data.senderCode,
+          data.senderUserId,
+          data.userId,
+          data.numericId,
+          targetChatId
+        );
+        const clearedFields = Array.isArray(data.clearedFields) ? data.clearedFields : [];
         const updates: Partial<Chat> = {};
-        if (isValidProfileString(data.avatarUrl)) updates.avatarUrl = data.avatarUrl.trim();
-        if (isValidProfileString(data.bannerUrl)) updates.bannerUrl = data.bannerUrl.trim();
+        if (data.avatarUrl === null || clearedFields.includes('avatarUrl')) {
+          (updates as any).avatarUrl = null;
+        } else if (isValidProfileString(data.avatarUrl)) {
+          updates.avatarUrl = data.avatarUrl.trim();
+        }
+        if (Array.isArray(data.avatars)) {
+          updates.avatars = data.avatars.filter((u: any) => isValidProfileString(u));
+        } else if (updates.avatarUrl && isValidProfileString(updates.avatarUrl)) {
+          const prevAvatars = chat.avatars || (chat.avatarUrl ? [chat.avatarUrl] : []);
+          updates.avatars = [updates.avatarUrl, ...prevAvatars.filter((u) => u !== updates.avatarUrl)];
+        }
+        if (data.bannerUrl === null || clearedFields.includes('bannerUrl')) {
+          (updates as any).bannerUrl = null;
+        } else if (isValidProfileString(data.bannerUrl)) {
+          updates.bannerUrl = data.bannerUrl.trim();
+        }
         if (isValidProfileString(data.nickname)) updates.name = data.nickname.trim();
-        if (isValidProfileString(data.bio)) updates.description = data.bio.trim();
-        if (isValidProfileString(data.username)) updates.username = data.username.trim();
-        if (isValidProfileString(data.birthday)) updates.birthday = data.birthday.trim();
+        if (data.bio === null || clearedFields.includes('bio')) {
+          (updates as any).description = null;
+        } else if (isValidProfileString(data.bio)) {
+          updates.description = data.bio.trim();
+        }
+        if (data.username === null || clearedFields.includes('username')) {
+          (updates as any).username = null;
+        } else if (isValidProfileString(data.username)) {
+          updates.username = data.username.trim();
+        }
+        if (data.birthday === null || clearedFields.includes('birthday')) {
+          (updates as any).birthday = null;
+        } else if (isValidProfileString(data.birthday)) {
+          updates.birthday = data.birthday.trim();
+        }
         if (data.profileMusic !== undefined) updates.profileMusic = data.profileMusic || null;
         if (isValidProfileString(data.senderCode) && (!myCode || data.senderCode !== myCode)) {
           updates.peerCode = data.senderCode.trim();

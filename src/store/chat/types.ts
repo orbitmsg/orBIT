@@ -227,6 +227,7 @@ export interface UserProfile {
   id: string;
   nickname: string;
   avatarUrl?: string | null;
+  avatars?: string[];
   bannerUrl?: string | null;
   username?: string | null;
   bio?: string | null;
@@ -332,6 +333,7 @@ export interface Chat {
   lastReadMessageId?: string;
   isChatInitiator?: boolean;
   avatarUrl?: string;
+  avatars?: string[];
   bannerUrl?: string | null;
   isArchived?: boolean;
   muted?: boolean;

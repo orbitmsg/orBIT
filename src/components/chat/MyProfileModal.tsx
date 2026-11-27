@@ -1,6 +1,6 @@
-import React, { useState, useCallback, useRef, useEffect, memo } from 'react';
+import React, { useState, useCallback, useRef, useEffect, memo, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Pencil } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pencil, Star, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -25,6 +25,9 @@ import { isStaticImageDataUrl, isStaticImageFile, MAX_AVATAR_BANNER_SIZE, isAnim
 import { pickAndAddTrackToMyProfile, removeTrackFromMyProfilePlaylist, setPrimaryTrackInMyProfilePlaylist } from '../../utils/profileMusic';
 import { broadcastProfileUpdate } from '../settings/broadcastProfileUpdate';
 import { ProfileMusicBar } from '../profile/ProfileMusicBar';
+import { ProfilePhotoGallery } from '../profile/ProfilePhotoGallery';
+import { DeleteProfilePhotoModal } from '../profile/DeleteProfilePhotoModal';
+import { addMyProfileAvatar, getProfileAvatarsList, removeMyProfileAvatar, setPrimaryMyProfileAvatar } from '../../utils/profileAvatars';
 import { maskPersonName } from '../../utils/screenshotMask';
 
 const sendProfileUpdate = broadcastProfileUpdate;
@@ -45,9 +48,10 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
   const { t, i18n } = useTranslation();
   const isServerConnected = useConnectionStore((s) => s.isServerConnected);
   const lastConnectedAt = useConnectionStore((s) => s.lastConnectedAt);
-  const { nickname, avatarUrl, username, bio, birthday, profileMusic, userId, setNickname, setAvatarUrl } = useAuthStore(useShallow((s) => ({
+  const { nickname, avatarUrl, avatars, username, bio, birthday, profileMusic, userId, setNickname } = useAuthStore(useShallow((s) => ({
     nickname: s.nickname,
     avatarUrl: s.avatarUrl,
+    avatars: s.avatars,
     bannerUrl: s.bannerUrl,
     username: s.username,
     bio: s.bio,
@@ -55,8 +59,24 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
     profileMusic: s.profileMusic,
     userId: s.userId,
     setNickname: s.setNickname,
-    setAvatarUrl: s.setAvatarUrl,
   })));
+  const myAvatars = useMemo(() => getProfileAvatarsList(avatarUrl, avatars), [avatarUrl, avatars]);
+  const [currentAvatarIndex, setCurrentAvatarIndex] = useState(0);
+  const [deletePhotoModalOpen, setDeletePhotoModalOpen] = useState(false);
+  const [isAvatarExpanded, setIsAvatarExpanded] = useState(false);
+
+  useEffect(() => {
+    if (currentAvatarIndex >= myAvatars.length) {
+      setCurrentAvatarIndex(Math.max(0, myAvatars.length - 1));
+    }
+  }, [currentAvatarIndex, myAvatars.length]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setIsAvatarExpanded(false);
+      setCurrentAvatarIndex(0);
+    }
+  }, [isOpen]);
   const [isMusicUploading, setIsMusicUploading] = useState(false);
   const myCode = useChatStore((s) => s.myCode);
   const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
@@ -259,7 +279,6 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
   const handleAvatarSave = async (dataUrl: string) => {
     try {
       const prepared = await compressAvatarDataUrl(dataUrl);
-      setAvatarUrl(prepared.dataUrl);
       let finalUrl = prepared.dataUrl;
       const { base64, ext, mime } = prepared;
       try {
@@ -284,17 +303,19 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
               const avatarBlob = new Blob([bytes], { type: mime });
               mediaManager.setDirectDecryptedMedia(finalUrl, '', avatarBlob, mime);
             } catch {}
-            setAvatarUrl(finalUrl);
           }
           await window.orbita.deleteTempFile(tempPath);
         }
       }
 
-      sendProfileUpdate({ avatarUrl: finalUrl });
+      const nextAvatars = addMyProfileAvatar(finalUrl);
+      setCurrentAvatarIndex(0);
+      await sendProfileUpdate({ avatarUrl: finalUrl, avatars: nextAvatars });
     } catch (err) {
       console.error('Avatar save error:', err);
-      setAvatarUrl(dataUrl);
-      sendProfileUpdate({ avatarUrl: dataUrl });
+      const nextAvatars = addMyProfileAvatar(dataUrl);
+      setCurrentAvatarIndex(0);
+      await sendProfileUpdate({ avatarUrl: dataUrl, avatars: nextAvatars });
     }
   };
 
@@ -630,81 +651,161 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                         <div
                           style={{
                             position: 'relative',
-                            width: 96,
-                            height: 96,
+                            width: isAvatarExpanded ? '100%' : 96,
+                            height: isAvatarExpanded ? 290 : 96,
                             marginBottom: 10,
-                            marginTop: 0,
+                            marginTop: isAvatarExpanded ? -14 : 0,
                             zIndex: 10,
                             flexShrink: 0,
+                            transition: 'width 0.24s cubic-bezier(0.22, 1, 0.36, 1), height 0.24s cubic-bezier(0.22, 1, 0.36, 1)',
                           }}
                         >
                           <div
                             style={{
-                              width: 96,
-                              height: 96,
-                              cursor: avatarUrl ? 'pointer' : 'default',
-                              borderRadius: '50%',
+                              width: '100%',
+                              height: '100%',
+                              cursor: myAvatars.length > 0 ? 'pointer' : 'default',
+                              borderRadius: isAvatarExpanded ? '0px' : '50%',
                               backgroundColor: 'var(--settings-bg, var(--bg-secondary))',
                               boxShadow: 'none',
+                              overflow: 'hidden',
                               flexShrink: 0,
                             }}
                             onClick={(e) => {
-                              if (avatarUrl) {
-                                const myUid = useAuthStore.getState().userId || undefined;
-                                const myNick = useAuthStore.getState().nickname || nickname;
-                                const avatarThumb = optimizeAvatarUrl(avatarUrl, 128) || avatarUrl;
-                                const avatarBlur = optimizeAvatarUrl(avatarUrl, 64) || avatarUrl;
-                                if (
-                                  useChatStore.getState().openMediaInSeparateWindow &&
-                                  tryOpenInSeparateMediaWindow({
-                                    items: [{
-                                      id: `my_avatar_${avatarUrl || ''}`,
-                                      url: avatarUrl,
-                                      directUrl: avatarUrl,
-                                      type: isVideoAvatarUrl(avatarUrl) ? 'video' : 'photo',
-                                      width: 600,
-                                      height: 600,
-                                      name: isVideoAvatarUrl(avatarUrl) ? `${myNick || 'Avatar'}.mp4` : `${myNick || 'Avatar'}.png`,
-                                      sender: myNick || 'Я',
-                                      senderId: myUid,
-                                      isOwn: true,
-                                      time: Date.now(),
-                                      preview: avatarThumb,
-                                      thumbnail: avatarThumb,
-                                      blurPreview: avatarBlur,
-                                      isAvatar: true,
-                                    }],
-                                    initialIndex: 0,
-                                    usersById: useChatStore.getState().usersById,
-                                    myUserId: myUid,
-                                    myNickname: myNick || undefined,
-                                  })
-                                ) {
-                                  return;
-                                }
-                                setAvatarOriginRect(captureOriginRect(e.currentTarget));
-                                setIsAvatarViewerOpen(true);
+                              if (myAvatars.length === 0) return;
+                              if (!isAvatarExpanded) {
+                                setIsAvatarExpanded(true);
+                                return;
                               }
+                              const myUid = useAuthStore.getState().userId || undefined;
+                              const myNick = useAuthStore.getState().nickname || nickname;
+                              const viewerItems = myAvatars.map((u, idx) => {
+                                const thumb = optimizeAvatarUrl(u, 128) || u;
+                                const blur = optimizeAvatarUrl(u, 64) || u;
+                                return {
+                                  id: `my_avatar_${idx}_${u}`,
+                                  url: u,
+                                  directUrl: u,
+                                  type: (isVideoAvatarUrl(u) ? 'video' : 'photo') as 'video' | 'photo',
+                                  width: 600,
+                                  height: 600,
+                                  name: isVideoAvatarUrl(u) ? `${myNick || 'Avatar'}.mp4` : `${myNick || 'Avatar'}.png`,
+                                  sender: myNick || 'Я',
+                                  senderId: myUid,
+                                  isOwn: true,
+                                  time: Date.now(),
+                                  preview: thumb,
+                                  thumbnail: thumb,
+                                  blurPreview: blur,
+                                  isAvatar: true,
+                                };
+                              });
+                              const safeIdx = Math.min(currentAvatarIndex, viewerItems.length - 1);
+                              if (
+                                useChatStore.getState().openMediaInSeparateWindow &&
+                                tryOpenInSeparateMediaWindow({
+                                  items: viewerItems,
+                                  initialIndex: safeIdx,
+                                  usersById: useChatStore.getState().usersById,
+                                  myUserId: myUid,
+                                  myNickname: myNick || undefined,
+                                })
+                              ) {
+                                return;
+                              }
+                              setAvatarOriginRect(captureOriginRect(e.currentTarget));
+                              setIsAvatarViewerOpen(true);
                             }}
                           >
+                            {isAvatarExpanded && myAvatars.length > 0 ? (
+                              <ProfilePhotoGallery
+                                photos={myAvatars}
+                                currentIndex={currentAvatarIndex}
+                                onChangeIndex={setCurrentAvatarIndex}
+                                alt={nickname || 'User'}
+                              />
+                            ) : (
+                              <div
+                                style={{
+                                  width: 96,
+                                  height: 96,
+                                  borderRadius: '50%',
+                                  overflow: 'hidden',
+                                  flexShrink: 0,
+                                  backgroundColor: 'var(--settings-bg, var(--bg-secondary))',
+                                }}
+                              >
+                                <Avatar
+                                  src={myAvatars[currentAvatarIndex] ?? avatarUrl}
+                                  alt={nickname || 'User'}
+                                  className="w-24 h-24 rounded-full"
+                                  style={{ width: '96px', height: '96px', backgroundColor: 'var(--settings-bg, var(--bg-secondary))' }}
+                                />
+                              </div>
+                            )}
+                          </div>
+                          {isAvatarExpanded && (
                             <div
                               style={{
-                                width: 96,
-                                height: 96,
-                                borderRadius: '50%',
-                                overflow: 'hidden',
-                                flexShrink: 0,
-                                backgroundColor: 'var(--settings-bg, var(--bg-secondary))',
+                                position: 'absolute',
+                                bottom: '10px',
+                                left: '12px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                zIndex: 5,
                               }}
+                              onClick={(e) => e.stopPropagation()}
                             >
-                              <Avatar
-                                src={avatarUrl}
-                                alt={nickname || 'User'}
-                                className="w-24 h-24 rounded-full"
-                                style={{ width: '96px', height: '96px', backgroundColor: 'var(--settings-bg, var(--bg-secondary))' }}
-                              />
+                              {currentAvatarIndex > 0 && myAvatars[currentAvatarIndex] && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    void setPrimaryMyProfileAvatar(myAvatars[currentAvatarIndex]);
+                                    setCurrentAvatarIndex(0);
+                                  }}
+                                  aria-label={t('profile.set_main_photo', 'Сделать основным фото')}
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '5px',
+                                    padding: '5px 10px',
+                                    borderRadius: '9999px',
+                                    border: 'none',
+                                    backgroundColor: 'rgba(0, 0, 0, 0.58)',
+                                    color: '#ffffff',
+                                    fontSize: '12px',
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  <Star size={13} />
+                                  <span>{t('profile.set_main_photo_short', 'Сделать основной')}</span>
+                                </button>
+                              )}
+                              {myAvatars[currentAvatarIndex] && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeletePhotoModalOpen(true)}
+                                  aria-label={t('profile.delete_photo', 'Удалить фото')}
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    width: '28px',
+                                    height: '28px',
+                                    borderRadius: '9999px',
+                                    border: 'none',
+                                    backgroundColor: 'rgba(0, 0, 0, 0.58)',
+                                    color: '#ff6b6b',
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              )}
                             </div>
-                          </div>
+                          )}
                           <button
                             ref={cameraBtnRef}
                             onClick={handleToggleAvatarMenu}
@@ -882,10 +983,98 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
                                   </div>
                                   <span style={{ whiteSpace: 'nowrap' }}>{t('avatar.choose_emoji', 'Выбрать эмодзи')}</span>
                                 </button>
+
+                                {myAvatars.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setAvatarMenuOpen(false);
+                                      setDeletePhotoModalOpen(true);
+                                    }}
+                                    className="tg-btn-menu-item"
+                                    style={{
+                                      width: '100%',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      gap: '8px',
+                                      padding: '7px 11px',
+                                      borderRadius: '12px',
+                                      background: 'transparent',
+                                      border: 'none',
+                                      color: '#ef4444',
+                                      fontSize: '12.5px',
+                                      fontWeight: 500,
+                                      cursor: 'pointer',
+                                      textAlign: 'left',
+                                      whiteSpace: 'nowrap',
+                                      boxSizing: 'border-box',
+                                    }}
+                                  >
+                                    <div style={{ width: '24px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                      <Trash2 size={16} />
+                                    </div>
+                                    <span style={{ whiteSpace: 'nowrap' }}>{t('profile.delete_photo', 'Удалить фото')}</span>
+                                  </button>
+                                )}
                               </div>
                             </>
                           )}
                         </div>
+
+                        {!isAvatarExpanded && myAvatars.length > 1 && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                            <button
+                              type="button"
+                              onClick={() => setCurrentAvatarIndex((i) => Math.max(0, i - 1))}
+                              disabled={currentAvatarIndex === 0}
+                              aria-label={t('common.previous', 'Назад')}
+                              className="tg-btn-icon w-6 h-6 rounded-full flex items-center justify-center"
+                              style={{ opacity: currentAvatarIndex === 0 ? 0.35 : 1, border: 'none', background: 'transparent', color: 'var(--text-main)' }}
+                            >
+                              <ChevronLeft size={15} />
+                            </button>
+                            <span style={{ fontSize: '12px', color: 'var(--text-dim)', fontVariantNumeric: 'tabular-nums' }}>
+                              {currentAvatarIndex + 1} / {myAvatars.length}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setCurrentAvatarIndex((i) => Math.min(myAvatars.length - 1, i + 1))}
+                              disabled={currentAvatarIndex >= myAvatars.length - 1}
+                              aria-label={t('common.next', 'Далее')}
+                              className="tg-btn-icon w-6 h-6 rounded-full flex items-center justify-center"
+                              style={{ opacity: currentAvatarIndex >= myAvatars.length - 1 ? 0.35 : 1, border: 'none', background: 'transparent', color: 'var(--text-main)' }}
+                            >
+                              <ChevronRight size={15} />
+                            </button>
+                            {currentAvatarIndex > 0 && myAvatars[currentAvatarIndex] && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void setPrimaryMyProfileAvatar(myAvatars[currentAvatarIndex]);
+                                  setCurrentAvatarIndex(0);
+                                }}
+                                aria-label={t('profile.set_main_photo', 'Сделать основным фото')}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                  padding: '3px 8px',
+                                  borderRadius: '9999px',
+                                  border: 'none',
+                                  backgroundColor: 'color-mix(in srgb, var(--accent-color) 16%, transparent)',
+                                  color: 'var(--accent-text, var(--accent-color))',
+                                  fontSize: '11.5px',
+                                  fontWeight: 600,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <Star size={12} />
+                                <span>{t('profile.set_main_photo_short', 'Сделать основной')}</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
 
                         <div
                           style={{
@@ -1165,28 +1354,39 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
               onSave={handleAvatarSave}
             />
 
-            {isAvatarViewerOpen && avatarUrl && (
+            <DeleteProfilePhotoModal
+              isOpen={deletePhotoModalOpen}
+              onClose={() => setDeletePhotoModalOpen(false)}
+              onConfirm={() => {
+                const targetUrl = myAvatars[currentAvatarIndex] || myAvatars[0] || avatarUrl;
+                void removeMyProfileAvatar(targetUrl);
+                setCurrentAvatarIndex(0);
+                setIsAvatarExpanded(false);
+              }}
+            />
+
+            {isAvatarViewerOpen && myAvatars.length > 0 && (
               <TelegramMediaViewer
-                key={avatarUrl || 'my_avatar'}
+                key={myAvatars.join('|')}
                 isOpen={isAvatarViewerOpen}
-                items={[{
-                  id: `my_avatar_${avatarUrl || ''}`,
-                  url: avatarUrl,
-                  type: isVideoAvatarUrl(avatarUrl) ? 'video' : 'photo',
+                items={myAvatars.map((u, idx) => ({
+                  id: `my_avatar_${idx}_${u}`,
+                  url: u,
+                  type: isVideoAvatarUrl(u) ? 'video' : 'photo',
                   width: 600,
                   height: 600,
-                  name: isVideoAvatarUrl(avatarUrl) ? `${nickname || 'Avatar'}.mp4` : `${nickname || 'Avatar'}.png`,
+                  name: isVideoAvatarUrl(u) ? `${nickname || 'Avatar'}.mp4` : `${nickname || 'Avatar'}.png`,
                   sender: nickname || 'Я',
                   senderId: useAuthStore.getState().userId,
                   isOwn: true,
                   time: Date.now(),
-                  preview: optimizeAvatarUrl(avatarUrl, 128) || avatarUrl,
-                  thumbnail: optimizeAvatarUrl(avatarUrl, 128) || avatarUrl,
-                  blurPreview: optimizeAvatarUrl(avatarUrl, 64) || avatarUrl,
+                  preview: optimizeAvatarUrl(u, 128) || u,
+                  thumbnail: optimizeAvatarUrl(u, 128) || u,
+                  blurPreview: optimizeAvatarUrl(u, 64) || u,
                   isAvatar: true,
-                }]}
-                initialIndex={0}
-                showCarouselAlways={false}
+                }))}
+                initialIndex={Math.min(currentAvatarIndex, myAvatars.length - 1)}
+                showCarouselAlways={myAvatars.length > 1}
                 originRect={avatarOriginRect}
                 onClose={() => {
                   setIsAvatarViewerOpen(false);

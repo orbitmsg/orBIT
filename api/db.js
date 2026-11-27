@@ -12,6 +12,17 @@ function getConnectionString() {
   ).trim();
 }
 
+function normalizeConnectionString(dsn, isLocal) {
+  if (isLocal) return dsn;
+  try {
+    const parsed = new URL(dsn);
+    parsed.searchParams.delete('sslmode');
+    return parsed.toString();
+  } catch {
+    return dsn.replace(/([?&])sslmode=[^&]*&?/gi, '$1').replace(/[?&]$/, '');
+  }
+}
+
 function getPool() {
   const dsn = getConnectionString();
   if (!dsn) return null;
@@ -21,7 +32,7 @@ function getPool() {
   const isLocal = dsn.includes('localhost') || dsn.includes('127.0.0.1');
   sharedDsn = dsn;
   sharedPool = new Pool({
-    connectionString: dsn,
+    connectionString: normalizeConnectionString(dsn, isLocal),
     max: 5,
     idleTimeoutMillis: 15000,
     connectionTimeoutMillis: 8000,

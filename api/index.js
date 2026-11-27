@@ -917,7 +917,6 @@ module.exports = async function handler(req, res) {
 
       const mergedNickname = body.nickname !== undefined ? (body.nickname || null) : (existingMerged?.nickname ?? null);
       const mergedAvatarUrl = body.avatarUrl !== undefined ? (body.avatarUrl || null) : (existingMerged?.avatar_url ?? null);
-      const mergedBannerUrl = incomingBanner !== undefined ? incomingBanner : (existingMerged?.banner_url ?? null);
       const mergedBio = incomingBio !== undefined ? incomingBio : (existingMerged?.bio ?? null);
       const mergedUsername = incomingUsername !== undefined ? incomingUsername : (existingMerged?.username ?? null);
       const mergedBirthday = body.birthday !== undefined ? (body.birthday || null) : (existingMerged?.birthday ?? null);
@@ -928,9 +927,6 @@ module.exports = async function handler(req, res) {
       const mergedNumericId = incomingNumericId !== undefined ? incomingNumericId : (existingMerged?.numeric_id ?? null);
 
       let effectiveBio = mergedBio || null;
-      if (mergedBannerUrl) {
-        effectiveBio = effectiveBio ? `${effectiveBio}\n<!--banner:${mergedBannerUrl}-->` : `<!--banner:${mergedBannerUrl}-->`;
-      }
       if (mergedMusic) {
         const musicTag = `<!--music:${encodeURIComponent(JSON.stringify(mergedMusic))}-->`;
         effectiveBio = effectiveBio ? `${effectiveBio}\n${musicTag}` : musicTag;
@@ -943,16 +939,15 @@ module.exports = async function handler(req, res) {
         const targetId = existingProfileRows[0].id;
         const upd = await db.query(
           `UPDATE public.profile_updates
-           SET chat_id = $1, nickname = $2, avatar_url = $3, banner_url = $4,
-               hide_profile_id = $5, sender_code = $6, numeric_id = $7,
-               bio = $8, username = $9, birthday = $10, profile_music = $11, updated_at = $12
-           WHERE id = $13
+           SET chat_id = $1, nickname = $2, avatar_url = $3,
+               hide_profile_id = $4, sender_code = $5, numeric_id = $6,
+               bio = $7, username = $8, birthday = $9, profile_music = $10, updated_at = $11
+           WHERE id = $12
            RETURNING *`,
           [
             canonicalChatId,
             mergedNickname,
             mergedAvatarUrl,
-            mergedBannerUrl,
             mergedHideProfileId,
             mergedSenderCode,
             mergedNumericId,
@@ -975,16 +970,15 @@ module.exports = async function handler(req, res) {
       } else {
         const ins = await db.query(
           `INSERT INTO public.profile_updates (
-             chat_id, nickname, avatar_url, banner_url, hide_profile_id,
+             chat_id, nickname, avatar_url, hide_profile_id,
              sender_code, numeric_id, bio, username, birthday, profile_music, updated_at
            )
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
            RETURNING *`,
           [
             canonicalChatId,
             mergedNickname,
             mergedAvatarUrl,
-            mergedBannerUrl,
             mergedHideProfileId,
             mergedSenderCode,
             mergedNumericId,
@@ -1001,9 +995,6 @@ module.exports = async function handler(req, res) {
       const obsoleteMediaUrls = [];
       if (existingMerged?.avatar_url && existingMerged.avatar_url.includes('ik.imagekit.io') && existingMerged.avatar_url !== mergedAvatarUrl) {
         obsoleteMediaUrls.push(existingMerged.avatar_url);
-      }
-      if (existingMerged?.banner_url && existingMerged.banner_url.includes('ik.imagekit.io') && existingMerged.banner_url !== mergedBannerUrl) {
-        obsoleteMediaUrls.push(existingMerged.banner_url);
       }
       if (obsoleteMediaUrls.length > 0) {
         await Promise.allSettled(obsoleteMediaUrls.map((u) => destroyImageKitAsset({ url: u })));
@@ -1390,12 +1381,11 @@ module.exports = async function handler(req, res) {
 
       try {
         const existingProfiles = await db.query(
-          'SELECT avatar_url, banner_url FROM public.profile_updates WHERE LOWER(sender_code) = ANY($1) OR LOWER(chat_id) = ANY($1)',
+          'SELECT avatar_url FROM public.profile_updates WHERE LOWER(sender_code) = ANY($1) OR LOWER(chat_id) = ANY($1)',
           [lowerCodes]
         );
         for (const r of existingProfiles.rows) {
           if (r.avatar_url && r.avatar_url.includes('ik.imagekit.io')) mediaUrls.add(r.avatar_url);
-          if (r.banner_url && r.banner_url.includes('ik.imagekit.io')) mediaUrls.add(r.banner_url);
         }
       } catch {}
 

@@ -29,7 +29,6 @@ CREATE TABLE IF NOT EXISTS public.profile_updates (
   numeric_id TEXT,
   nickname TEXT,
   avatar_url TEXT,
-  banner_url TEXT,
   bio TEXT,
   username TEXT,
   birthday TEXT,

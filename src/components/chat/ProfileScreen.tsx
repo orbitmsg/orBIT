@@ -1172,17 +1172,16 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
               {statusText}
             </span>
           )}
-          {!isDeletedPeer && chat.type === 'private' && chat.profileMusic && (
-            <div style={{ width: '100%', marginTop: '10px' }}>
-              <ProfileMusicBar
-                music={chat.profileMusic}
-                chatId={chat.id}
-                ownerName={chat.name}
-                variant="screen"
-              />
-            </div>
-          )}
         </div>
+      )}
+
+      {!isDeletedPeer && chat.type === 'private' && chat.profileMusic && (
+        <ProfileMusicBar
+          music={chat.profileMusic}
+          chatId={chat.id}
+          ownerName={chat.name}
+          variant="screen"
+        />
       )}
 
       <ProfileInfoCard

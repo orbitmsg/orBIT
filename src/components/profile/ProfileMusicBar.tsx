@@ -1,11 +1,30 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronDown, ChevronUp, Music, Pause, Play, Plus, Star, Trash2, ListMusic } from 'lucide-react';
+import {
+  ChevronRight,
+  ListMusic,
+  ListPlus,
+  Music,
+  Pause,
+  Play,
+  Plus,
+  Repeat,
+  Repeat1,
+  Shuffle,
+  SkipBack,
+  SkipForward,
+  Star,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAudioStore, type Track } from '../../store/useAudioStore';
+import { useToastStore } from '../../store/useToastStore';
 import type { ProfileMusic, ProfileMusicTrack } from '../../store/chat/types';
 import { hasActiveSelection } from '../../utils/clipboardToast';
 import {
+  addTrackToMyProfilePlaylist,
   extractCoverThemeColor,
   normalizeProfilePlaylist,
   type CoverThemePalette,
@@ -24,7 +43,7 @@ interface ProfileMusicBarProps {
 }
 
 const formatDuration = (sec?: number): string => {
-  if (!sec || !Number.isFinite(sec) || sec <= 0) return '';
+  if (!sec || !Number.isFinite(sec) || sec <= 0) return '0:00';
   const total = Math.floor(sec);
   const mins = Math.floor(total / 60);
   const secs = total % 60;
@@ -95,6 +114,7 @@ const OrbitaWatermarkPattern: React.FC<{ color: string; opacity?: number }> = ({
 export const ProfileMusicBar: React.FC<ProfileMusicBarProps> = ({
   music,
   chatId,
+  ownerName,
   canEdit = false,
   isUploading = false,
   onPickMusic,
@@ -105,19 +125,41 @@ export const ProfileMusicBar: React.FC<ProfileMusicBarProps> = ({
   const { t } = useTranslation();
   const currentTrack = useAudioStore((s) => s.currentTrack);
   const isPlaying = useAudioStore((s) => s.isPlaying);
+  const currentTime = useAudioStore((s) => s.currentTime);
+  const storeDuration = useAudioStore((s) => s.duration);
+  const repeat = useAudioStore((s) => s.repeat);
+  const shuffle = useAudioStore((s) => s.shuffle);
   const play = useAudioStore((s) => s.play);
   const pause = useAudioStore((s) => s.pause);
+  const seek = useAudioStore((s) => s.seek);
+  const setSeeking = useAudioStore((s) => s.setSeeking);
   const setQueue = useAudioStore((s) => s.setQueue);
+  const next = useAudioStore((s) => s.next);
+  const previous = useAudioStore((s) => s.previous);
+  const toggleRepeat = useAudioStore((s) => s.toggleRepeat);
+  const toggleShuffle = useAudioStore((s) => s.toggleShuffle);
 
   const tracks = useMemo(() => normalizeProfilePlaylist(music), [music]);
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [playlistOpen, setPlaylistOpen] = useState(false);
+  const [playlistModalOpen, setPlaylistModalOpen] = useState(false);
+  const [isAddingToProfile, setIsAddingToProfile] = useState(false);
 
   useEffect(() => {
     if (selectedIndex >= tracks.length) {
       setSelectedIndex(0);
     }
   }, [tracks.length, selectedIndex]);
+
+  useEffect(() => {
+    if (!playlistModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPlaylistModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [playlistModalOpen]);
 
   const activeTrackIdx = useMemo(() => {
     if (tracks.length === 0) return -1;
@@ -165,9 +207,45 @@ export const ProfileMusicBar: React.FC<ProfileMusicBarProps> = ({
     play(target);
   };
 
+  const handleModalPrevNext = (direction: 'prev' | 'next') => {
+    if (storeTracks.length === 0) return;
+    const isPlayingThisPlaylist = Boolean(
+      currentTrack && storeTracks.some((st) => st.id === currentTrack.id || st.url === currentTrack.url)
+    );
+    if (!isPlayingThisPlaylist) {
+      const targetIdx = direction === 'next'
+        ? (activeTrackIdx + 1) % storeTracks.length
+        : (activeTrackIdx - 1 + storeTracks.length) % storeTracks.length;
+      setQueue(storeTracks);
+      setSelectedIndex(targetIdx);
+      play(storeTracks[targetIdx]);
+      return;
+    }
+    setQueue(storeTracks);
+    if (direction === 'next') next();
+    else previous();
+  };
+
+  const handleAddTrackToOwnProfile = async (tr: ProfileMusicTrack) => {
+    if (!tr?.url || isAddingToProfile) return;
+    setIsAddingToProfile(true);
+    try {
+      await addTrackToMyProfilePlaylist({
+        ...tr,
+        id: undefined,
+      });
+      useToastStore.getState().showToast(
+        t('profile.added_to_playlist', 'Трек добавлен в плейлист профиля'),
+        'text'
+      );
+    } finally {
+      setIsAddingToProfile(false);
+    }
+  };
+
   const wrapperStyle: React.CSSProperties = {
     width: variant === 'panel' ? '100%' : 'calc(100% - 20px)',
-    margin: variant === 'panel' ? '0' : '8px 10px 0',
+    margin: variant === 'panel' ? '0' : '0 10px 10px 10px',
     boxSizing: 'border-box',
   };
 
@@ -227,6 +305,13 @@ export const ProfileMusicBar: React.FC<ProfileMusicBarProps> = ({
 
   const activeStoreTrack = storeTracks[activeTrackIdx];
   const isCurrentPlaying = Boolean(activeStoreTrack && currentTrack?.id === activeStoreTrack.id && isPlaying);
+  const isThisTrackLoaded = Boolean(
+    activeStoreTrack && (currentTrack?.id === activeStoreTrack.id || currentTrack?.url === activeStoreTrack.url)
+  );
+  const modalTime = isThisTrackLoaded ? currentTime : 0;
+  const modalDuration = (isThisTrackLoaded && storeDuration > 0 ? storeDuration : activeTrack.duration) || 0;
+  const progressPercent = modalDuration > 0 ? Math.min(100, Math.max(0, (modalTime / modalDuration) * 100)) : 0;
+
   const hasCover = Boolean(activeTrack.cover);
   const cardBg = hasCover
     ? (coverTheme?.bg || 'rgb(58, 48, 56)')
@@ -243,16 +328,472 @@ export const ProfileMusicBar: React.FC<ProfileMusicBarProps> = ({
   const controlColor = hasCover ? '#ffffff' : 'var(--accent-text, var(--accent-color, #8774E1))';
   const artistText = activeTrack.artist?.trim() || t('profile.unknown_artist', 'Неизвестен');
 
+  const modalTitle = canEdit
+    ? t('profile.my_playlist', 'Мой плейлист')
+    : ownerName
+      ? t('profile.playlist_of', { name: ownerName, defaultValue: `Плейлист ${ownerName}` })
+      : t('profile.playlist', 'Плейлист');
+
+  const playlistModal = typeof document !== 'undefined' ? createPortal(
+    <AnimatePresence>
+      {playlistModalOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          onClick={() => setPlaylistModalOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 100020,
+            backgroundColor: 'rgba(0, 0, 0, 0.56)',
+            backdropFilter: 'blur(4px)',
+            WebkitBackdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            boxSizing: 'border-box',
+          }}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 8 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={modalTitle}
+            style={{
+              width: '100%',
+              maxWidth: '400px',
+              maxHeight: 'min(640px, calc(100vh - 40px))',
+              borderRadius: '20px',
+              backgroundColor: 'var(--settings-bg, var(--bg-secondary, #212121))',
+              boxShadow: '0 24px 64px rgba(0, 0, 0, 0.55)',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              color: 'var(--text-main, #ffffff)',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                padding: '12px 14px',
+                flexShrink: 0,
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setPlaylistModalOpen(false)}
+                aria-label={t('common.close', 'Закрыть')}
+                className="tg-btn-icon w-8 h-8 flex items-center justify-center rounded-full"
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--text-dim, #aaaaaa)',
+                  cursor: 'pointer',
+                }}
+              >
+                <X size={20} />
+              </button>
+              <div className="flex-1 min-w-0 text-center font-semibold text-[16px] truncate">
+                {modalTitle}
+              </div>
+              <div style={{ width: '32px', display: 'flex', justifyContent: 'flex-end' }}>
+                {canEdit && onPickMusic && (
+                  <button
+                    type="button"
+                    onClick={onPickMusic}
+                    disabled={isUploading}
+                    aria-label={t('profile.add_track', 'Добавить трек')}
+                    className="tg-btn-icon w-8 h-8 flex items-center justify-center rounded-full"
+                    style={{
+                      background: 'color-mix(in srgb, var(--accent-color, #8774E1) 14%, transparent)',
+                      border: 'none',
+                      color: 'var(--accent-text, var(--accent-color, #8774E1))',
+                      cursor: isUploading ? 'wait' : 'pointer',
+                    }}
+                  >
+                    <Plus size={18} />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div
+              className="chat-list-scrollbar"
+              style={{
+                flex: '1 1 auto',
+                minHeight: 0,
+                overflowY: 'auto',
+                padding: '4px 10px 8px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '2px',
+              }}
+            >
+              {tracks.length === 0 ? (
+                <div
+                  className="py-10 text-center text-[13.5px]"
+                  style={{ color: 'var(--text-dim, #949ba4)' }}
+                >
+                  {t('profile.empty_playlist', 'В плейлисте пока нет треков')}
+                </div>
+              ) : (
+                tracks.map((tr, idx) => {
+                  const stTrack = storeTracks[idx];
+                  const isRowPlaying = Boolean(currentTrack?.id === stTrack.id && isPlaying);
+                  const isRowActive = idx === activeTrackIdx;
+                  const dur = tr.duration && tr.duration > 0 ? formatDuration(tr.duration) : '';
+                  const subArtist = tr.artist?.trim() || t('profile.unknown_artist', 'Неизвестен');
+                  const subMeta = dur ? `${dur} • ${subArtist}` : subArtist;
+                  return (
+                    <div
+                      key={stTrack.id}
+                      onClick={(e) => playTrackAtIndex(idx, e)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          playTrackAtIndex(idx);
+                        }
+                      }}
+                      aria-label={`${tr.title} — ${subArtist}`}
+                      className="flex items-center gap-3 px-2.5 py-2 rounded-[14px] transition-colors cursor-pointer"
+                      style={{
+                        backgroundColor: isRowActive
+                          ? 'color-mix(in srgb, var(--accent-color, #8774E1) 14%, transparent)'
+                          : 'transparent',
+                      }}
+                    >
+                      <div
+                        className="relative shrink-0 overflow-hidden flex items-center justify-center rounded-full"
+                        style={{
+                          width: '42px',
+                          height: '42px',
+                          backgroundColor: isRowActive
+                            ? 'var(--accent-color, #8774E1)'
+                            : 'color-mix(in srgb, var(--accent-color, #8774E1) 20%, transparent)',
+                        }}
+                      >
+                        {tr.cover && (
+                          <img
+                            src={tr.cover}
+                            alt=""
+                            className="w-full h-full object-cover"
+                            draggable={false}
+                          />
+                        )}
+                        <div
+                          className="absolute inset-0 flex items-center justify-center"
+                          style={{
+                            backgroundColor: tr.cover
+                              ? (isRowPlaying || isRowActive ? 'rgba(0, 0, 0, 0.45)' : 'rgba(0, 0, 0, 0.28)')
+                              : 'transparent',
+                            color: '#ffffff',
+                          }}
+                        >
+                          {isRowPlaying ? (
+                            <Pause size={17} fill="currentColor" />
+                          ) : (
+                            <Play size={17} fill="currentColor" style={{ marginLeft: '2px' }} />
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col min-w-0 flex-1">
+                        <span
+                          className="truncate text-[14px] font-semibold leading-tight"
+                          style={{
+                            color: isRowActive
+                              ? 'var(--accent-text, var(--accent-color, #8774E1))'
+                              : 'var(--text-main, #ffffff)',
+                          }}
+                        >
+                          {tr.title}
+                        </span>
+                        <span
+                          className="truncate text-[12.5px] leading-tight mt-0.5"
+                          style={{ color: 'var(--text-dim, #9e9ea6)' }}
+                        >
+                          {subMeta}
+                        </span>
+                      </div>
+
+                      {canEdit && (
+                        <div
+                          className="flex items-center gap-0.5 shrink-0"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {idx > 0 && onSetPrimaryTrack && (
+                            <button
+                              type="button"
+                              onClick={() => onSetPrimaryTrack(idx)}
+                              aria-label={t('profile.pin_track', 'Закрепить первым')}
+                              className="tg-btn-icon w-7 h-7 flex items-center justify-center rounded-full text-[var(--text-dim)] hover:text-[var(--accent-color)]"
+                              style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer' }}
+                            >
+                              <Star size={14} />
+                            </button>
+                          )}
+                          {onRemoveMusic && (
+                            <button
+                              type="button"
+                              onClick={() => onRemoveMusic(idx)}
+                              aria-label={t('profile.remove_music', 'Удалить музыку')}
+                              className="tg-btn-icon w-7 h-7 flex items-center justify-center rounded-full text-[var(--text-dim)] hover:text-[#ef4444]"
+                              style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer' }}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div
+              style={{
+                padding: '10px 12px 12px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+                flexShrink: 0,
+              }}
+            >
+              <div
+                style={{
+                  borderRadius: '16px',
+                  backgroundColor: 'var(--surface-container-soft, rgba(255, 255, 255, 0.05))',
+                  padding: '12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                }}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className="shrink-0 overflow-hidden flex items-center justify-center"
+                    style={{
+                      width: '44px',
+                      height: '44px',
+                      borderRadius: '12px',
+                      backgroundColor: 'var(--accent-color, #8774E1)',
+                      color: '#ffffff',
+                    }}
+                  >
+                    {activeTrack.cover ? (
+                      <img src={activeTrack.cover} alt="" className="w-full h-full object-cover" draggable={false} />
+                    ) : (
+                      <Music size={20} />
+                    )}
+                  </div>
+                  <div className="flex flex-col min-w-0 flex-1">
+                    <span className="truncate text-[14px] font-semibold text-[var(--text-main)]">
+                      {activeTrack.title}
+                    </span>
+                    <span className="truncate text-[12px]" style={{ color: 'var(--text-dim, #9e9ea6)' }}>
+                      {artistText}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <input
+                    type="range"
+                    min={0}
+                    max={modalDuration || 1}
+                    step={0.1}
+                    value={Math.min(modalTime, modalDuration || 1)}
+                    aria-label={t('audio.seek', 'Перемотка')}
+                    onPointerDown={() => {
+                      if (!isThisTrackLoaded) {
+                        setQueue(storeTracks);
+                        play(activeStoreTrack);
+                      }
+                      setSeeking(true);
+                    }}
+                    onPointerUp={() => setSeeking(false)}
+                    onMouseUp={() => setSeeking(false)}
+                    onTouchEnd={() => setSeeking(false)}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      if (!isThisTrackLoaded) {
+                        setQueue(storeTracks);
+                        play(activeStoreTrack);
+                      }
+                      seek(val);
+                    }}
+                    style={{
+                      width: '100%',
+                      height: '4px',
+                      borderRadius: '9999px',
+                      accentColor: 'var(--accent-color, #8774E1)',
+                      cursor: 'pointer',
+                      background: `linear-gradient(to right, var(--accent-color, #8774E1) ${progressPercent}%, rgba(255,255,255,0.16) ${progressPercent}%)`,
+                    }}
+                  />
+                  <div
+                    className="flex items-center justify-between text-[11px] tabular-nums"
+                    style={{ color: 'var(--text-dim, #9e9ea6)' }}
+                  >
+                    <span>{formatDuration(modalTime)}</span>
+                    <span>{formatDuration(modalDuration)}</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between px-2">
+                  <button
+                    type="button"
+                    onClick={toggleShuffle}
+                    aria-label={t('audio.shuffle', 'Перемешать')}
+                    className="tg-btn-icon w-8 h-8 flex items-center justify-center rounded-full"
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: shuffle ? 'var(--accent-text, var(--accent-color, #8774E1))' : 'var(--text-dim, #9e9ea6)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Shuffle size={17} />
+                  </button>
+
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => handleModalPrevNext('prev')}
+                      aria-label={t('audio.previous', 'Предыдущий трек')}
+                      className="tg-btn-icon w-9 h-9 flex items-center justify-center rounded-full"
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: 'var(--text-main, #ffffff)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <SkipBack size={20} fill="currentColor" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => playTrackAtIndex(activeTrackIdx, e)}
+                      aria-label={isCurrentPlaying ? t('audio.pause', 'Пауза') : t('audio.play', 'Воспроизвести')}
+                      className="w-10 h-10 flex items-center justify-center rounded-full transition-transform active:scale-95"
+                      style={{
+                        backgroundColor: 'color-mix(in srgb, var(--accent-color, #8774E1) 18%, transparent)',
+                        border: 'none',
+                        color: 'var(--accent-text, var(--accent-color, #8774E1))',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {isCurrentPlaying ? (
+                        <Pause size={20} fill="currentColor" />
+                      ) : (
+                        <Play size={20} fill="currentColor" style={{ marginLeft: '2px' }} />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleModalPrevNext('next')}
+                      aria-label={t('audio.next', 'Следующий трек')}
+                      className="tg-btn-icon w-9 h-9 flex items-center justify-center rounded-full"
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: 'var(--text-main, #ffffff)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <SkipForward size={20} fill="currentColor" />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={toggleRepeat}
+                    aria-label={t('audio.repeat', 'Повтор')}
+                    className="tg-btn-icon w-8 h-8 flex items-center justify-center rounded-full"
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: repeat !== 'none' ? 'var(--accent-text, var(--accent-color, #8774E1))' : 'var(--text-dim, #9e9ea6)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {repeat === 'one' ? <Repeat1 size={17} /> : <Repeat size={17} />}
+                  </button>
+                </div>
+              </div>
+
+              {canEdit && onPickMusic ? (
+                <button
+                  type="button"
+                  onClick={onPickMusic}
+                  disabled={isUploading}
+                  aria-label={t('profile.add_track', 'Добавить трек')}
+                  className="w-full py-2.5 px-4 rounded-[14px] flex items-center justify-center gap-2 font-semibold text-[14px] transition-transform active:scale-[0.99]"
+                  style={{
+                    border: 'none',
+                    backgroundColor: 'var(--accent-color, #8774E1)',
+                    color: '#ffffff',
+                    cursor: isUploading ? 'wait' : 'pointer',
+                  }}
+                >
+                  <Plus size={18} />
+                  <span>
+                    {isUploading
+                      ? t('profile.music_uploading', 'Загрузка трека...')
+                      : t('profile.add_track', 'Добавить трек')}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleAddTrackToOwnProfile(activeTrack)}
+                  disabled={isAddingToProfile}
+                  aria-label={t('profile.add_to_profile', 'Добавить в профиль')}
+                  className="w-full py-2.5 px-4 rounded-[14px] flex items-center justify-center gap-2 font-semibold text-[14px] transition-transform active:scale-[0.99]"
+                  style={{
+                    border: 'none',
+                    backgroundColor: 'var(--accent-color, #8774E1)',
+                    color: '#ffffff',
+                    cursor: isAddingToProfile ? 'wait' : 'pointer',
+                  }}
+                >
+                  <ListPlus size={18} />
+                  <span>{t('profile.add_to_profile', 'Добавить в профиль')}</span>
+                </button>
+              )}
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body
+  ) : null;
+
   return (
     <div style={wrapperStyle}>
       <div
-        onClick={(e) => playTrackAtIndex(activeTrackIdx, e)}
+        onClick={() => {
+          if (hasActiveSelection()) return;
+          setPlaylistModalOpen(true);
+        }}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            playTrackAtIndex(activeTrackIdx);
+            setPlaylistModalOpen(true);
           }
         }}
         aria-label={`${activeTrack.title} — ${artistText}`}
@@ -273,6 +814,17 @@ export const ProfileMusicBar: React.FC<ProfileMusicBarProps> = ({
         <OrbitaWatermarkPattern color={patternColor} opacity={patternOpacity} />
 
         <div
+          onClick={(e) => playTrackAtIndex(activeTrackIdx, e)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.stopPropagation();
+              e.preventDefault();
+              playTrackAtIndex(activeTrackIdx);
+            }
+          }}
+          aria-label={isCurrentPlaying ? t('audio.pause', 'Пауза') : t('audio.play', 'Воспроизвести')}
           className="relative z-[1] shrink-0 overflow-hidden flex items-center justify-center"
           style={{
             width: '48px',
@@ -362,181 +914,35 @@ export const ProfileMusicBar: React.FC<ProfileMusicBarProps> = ({
               <Plus size={15} />
             </button>
           )}
-          {(tracks.length > 1 || canEdit) && (
-            <button
-              type="button"
-              onClick={() => setPlaylistOpen((v) => !v)}
-              aria-label={t('profile.playlist', 'Плейлист')}
-              className="flex items-center gap-1 px-2 transition-transform active:scale-95"
-              style={{
-                height: '28px',
-                borderRadius: '9999px',
-                border: 'none',
-                backgroundColor: pillBg,
-                color: controlColor,
-                fontSize: '12px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              <ListMusic size={14} />
-              {tracks.length > 1 && <span>{tracks.length}</span>}
-              {playlistOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setPlaylistModalOpen(true)}
+            aria-label={t('profile.playlist', 'Плейлист')}
+            className="flex items-center gap-1 px-2 transition-transform active:scale-95"
+            style={{
+              height: '28px',
+              borderRadius: '9999px',
+              border: 'none',
+              backgroundColor: pillBg,
+              color: controlColor,
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            {tracks.length > 1 ? (
+              <>
+                <ListMusic size={14} />
+                <span>{tracks.length}</span>
+              </>
+            ) : (
+              <ChevronRight size={15} />
+            )}
+          </button>
         </div>
       </div>
 
-      <AnimatePresence initial={false}>
-        {playlistOpen && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.18 }}
-            style={{ overflow: 'hidden', marginTop: '6px' }}
-          >
-            <div
-              className="flex flex-col"
-              style={{
-                borderRadius: '14px',
-                backgroundColor: 'var(--md-surface, var(--surface-container-soft, rgba(128, 128, 128, 0.1)))',
-                padding: '6px',
-                gap: '4px',
-                maxHeight: '240px',
-                overflowY: 'auto',
-              }}
-            >
-              {tracks.map((tr, idx) => {
-                const stTrack = storeTracks[idx];
-                const isRowPlaying = Boolean(currentTrack?.id === stTrack.id && isPlaying);
-                const isRowActive = idx === activeTrackIdx;
-                const dur = formatDuration(tr.duration);
-                return (
-                  <div
-                    key={stTrack.id}
-                    onClick={(e) => playTrackAtIndex(idx, e)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        playTrackAtIndex(idx);
-                      }
-                    }}
-                    aria-label={`${tr.title} — ${tr.artist || t('profile.unknown_artist', 'Неизвестен')}`}
-                    className="flex items-center gap-2.5 px-2 py-1.5 rounded-[10px] transition-colors cursor-pointer"
-                    style={{
-                      backgroundColor: isRowActive
-                        ? 'color-mix(in srgb, var(--accent-color, #8774E1) 14%, transparent)'
-                        : 'transparent',
-                    }}
-                  >
-                    <div
-                      className="relative shrink-0 overflow-hidden flex items-center justify-center"
-                      style={{
-                        width: '36px',
-                        height: '36px',
-                        borderRadius: '8px',
-                        backgroundColor: 'color-mix(in srgb, var(--accent-color, #8774E1) 16%, transparent)',
-                      }}
-                    >
-                      {tr.cover ? (
-                        <img src={tr.cover} alt="" className="w-full h-full object-cover" draggable={false} />
-                      ) : (
-                        <Music size={15} style={{ color: 'var(--accent-text, var(--accent-color))' }} />
-                      )}
-                      <div
-                        className="absolute inset-0 flex items-center justify-center"
-                        style={{
-                          backgroundColor: isRowPlaying ? 'rgba(0, 0, 0, 0.48)' : 'rgba(0, 0, 0, 0.25)',
-                          color: '#ffffff',
-                        }}
-                      >
-                        {isRowPlaying ? (
-                          <Pause size={13} fill="currentColor" />
-                        ) : (
-                          <Play size={13} fill="currentColor" style={{ marginLeft: '1.5px' }} />
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col min-w-0 flex-1">
-                      <span
-                        className="truncate text-[13px] font-semibold"
-                        style={{ color: isRowActive ? 'var(--accent-text, var(--accent-color))' : 'var(--text-main)' }}
-                      >
-                        {tr.title}
-                      </span>
-                      <span className="truncate text-[11.5px]" style={{ color: 'var(--text-dim)' }}>
-                        {tr.artist?.trim() || t('profile.unknown_artist', 'Неизвестен')}
-                      </span>
-                    </div>
-
-                    {dur && (
-                      <span className="text-[11px] tabular-nums shrink-0" style={{ color: 'var(--text-dim)' }}>
-                        {dur}
-                      </span>
-                    )}
-
-                    {canEdit && (
-                      <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                        {idx > 0 && onSetPrimaryTrack && (
-                          <button
-                            type="button"
-                            onClick={() => onSetPrimaryTrack(idx)}
-                            aria-label={t('profile.pin_track', 'Сделать основным треком')}
-                            className="tg-btn-icon w-7 h-7 text-[var(--text-dim)] hover:text-[var(--accent-color)]"
-                            style={{ background: 'transparent', border: 'none', padding: 0 }}
-                          >
-                            <Star size={14} />
-                          </button>
-                        )}
-                        {onRemoveMusic && (
-                          <button
-                            type="button"
-                            onClick={() => onRemoveMusic(idx)}
-                            aria-label={t('profile.remove_music', 'Удалить музыку')}
-                            className="tg-btn-icon w-7 h-7 text-[var(--text-dim)] hover:text-[#ef4444]"
-                            style={{ background: 'transparent', border: 'none', padding: 0 }}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-
-              {canEdit && onPickMusic && (
-                <button
-                  type="button"
-                  onClick={onPickMusic}
-                  disabled={isUploading}
-                  aria-label={t('profile.add_track', 'Добавить трек')}
-                  className="flex items-center justify-center gap-1.5 py-2 rounded-[10px] transition-colors cursor-pointer"
-                  style={{
-                    border: 'none',
-                    backgroundColor: 'color-mix(in srgb, var(--accent-color, #8774E1) 12%, transparent)',
-                    color: 'var(--accent-text, var(--accent-color))',
-                    fontSize: '12.5px',
-                    fontWeight: 600,
-                    marginTop: '2px',
-                  }}
-                >
-                  <Plus size={14} />
-                  <span>
-                    {isUploading
-                      ? t('profile.music_uploading', 'Загрузка трека...')
-                      : t('profile.add_track', 'Добавить трек')}
-                  </span>
-                </button>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {playlistModal}
     </div>
   );
 };

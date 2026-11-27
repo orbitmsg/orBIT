@@ -75,6 +75,15 @@ export const signConfigPayload = (
   return hexEncode(signatureBytes).toLowerCase();
 };
 
+export const signDeleteAccountPayload = (
+  authSeed: Uint8Array,
+  userId: string,
+  timestamp: number
+): string => {
+  const messageBytes = new TextEncoder().encode(`DELETE_ACCOUNT:${userId}:${timestamp}`);
+  return hexEncode(ed25519.sign(messageBytes, authSeed)).toLowerCase();
+};
+
 export const verifyConfigPayloadSignature = (
   userIdHex: string,
   version: number | bigint,

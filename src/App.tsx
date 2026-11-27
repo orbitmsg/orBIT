@@ -25,7 +25,7 @@ import { initAutoBackupListener } from './services/accountBackupService';
 import { accountSyncService } from './services/accountSyncService';
 import { useAccountStore } from './services/accountManager';
 import { appVisibility } from './utils/appVisibility';
-import { initializeIdentityKeys } from './lib/identityKeys';
+import { initializeIdentityKeys, replenishOneTimePreKeysIfNeeded } from './lib/identityKeys';
 import { optimizeAvatarUrl } from './components/common/Avatar';
 import { supabaseService } from './services/supabaseService';
 import { prewarmTgsAnimations } from './components/chat/TgsPlayer';
@@ -370,7 +370,9 @@ function App() {
       
       const activeId = useAuthStore.getState().userId;
       if (activeId) {
-        initializeIdentityKeys(activeId).catch(console.error);
+        initializeIdentityKeys(activeId)
+          .then(() => replenishOneTimePreKeysIfNeeded(activeId))
+          .catch(console.error);
       }
     }
   }, [isHydrated, isAccountInitialized, step, isAppLocked]);
@@ -853,7 +855,7 @@ function App() {
         ablyService.setOffline(id);
       });
       if (primaryId) {
-        supabaseService.stopPresenceHeartbeat(primaryId);
+        supabaseService.stopPresenceHeartbeat(primaryId, true);
       }
       ablyService.disconnect();
     };
@@ -867,7 +869,7 @@ function App() {
         ablyService.setOffline(id);
       });
       if (primaryId) {
-        supabaseService.stopPresenceHeartbeat(primaryId);
+        supabaseService.stopPresenceHeartbeat(primaryId, true);
       }
       ablyService.disconnect();
     };

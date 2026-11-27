@@ -699,8 +699,43 @@ class SupabaseService {
 
   async getLatestProfileUpdatesForChats(chatIds: string[]): Promise<ProfileUpdateRecord[]> {
     if (chatIds.length === 0) return [];
-    const updates = await Promise.all(chatIds.map((id) => this.getLatestProfileUpdate(id)));
-    return updates.filter((u): u is ProfileUpdateRecord => u !== null);
+    const map = await this.fetchProfilesBatch(chatIds);
+    return Array.from(map.values());
+  }
+
+  async fetchProfilesBatch(codes: string[]): Promise<Map<string, ProfileUpdateRecord>> {
+    const result = new Map<string, ProfileUpdateRecord>();
+    const cleanCodes = Array.from(
+      new Set((codes || []).map((c) => c?.trim()).filter((c): c is string => Boolean(c && c !== 'notes')))
+    ).sort();
+    if (cleanCodes.length === 0) return result;
+
+    const batchKey = `profiles_batch:${cleanCodes.join(',')}`;
+    return networkManager.deduplicateRequest(batchKey, async () => {
+      for (const relay of relayRouter.getNodes()) {
+        try {
+          const res = await fetch(`${relay.url}/relay/profiles-batch`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ codes: cleanCodes }),
+          });
+          if (!res.ok) continue;
+          const data = (await res.json()) as { profiles?: Record<string, any> };
+          const mapObj = data?.profiles;
+          if (mapObj && typeof mapObj === 'object') {
+            for (const [code, raw] of Object.entries(mapObj)) {
+              const normalized = this.parseProfileRow(raw);
+              if (normalized) {
+                result.set(code, normalized);
+                networkManager.setCache(`profile_update:${code}:`, normalized, 60000);
+              }
+            }
+            return result;
+          }
+        } catch {}
+      }
+      return result;
+    });
   }
 
   async publishPublicProfile(
@@ -1054,6 +1089,61 @@ class SupabaseService {
     return null;
   }
 
+  async getOneTimePreKeyCount(userCode: string): Promise<number | null> {
+    if (!userCode) return null;
+    for (const relay of this.getOrderedRelays(userCode)) {
+      try {
+        const res = await fetch(`${relay.url}/relay/keys/count?userCode=${encodeURIComponent(userCode)}`);
+        if (res.ok) {
+          const data = (await res.json()) as { count?: number };
+          if (typeof data.count === 'number') return data.count;
+        }
+      } catch {}
+    }
+    return null;
+  }
+
+  async replenishOneTimePreKeys(
+    userCode: string,
+    oneTimePreKeys: Array<{ keyId: number; publicKey: string }>
+  ): Promise<boolean> {
+    if (!userCode || !oneTimePreKeys.length) return false;
+    for (const relay of this.getOrderedRelays(userCode)) {
+      try {
+        const res = await fetch(`${relay.url}/relay/keys/replenish`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userCode, oneTimePreKeys }),
+        });
+        if (res.ok) return true;
+      } catch {}
+    }
+    return false;
+  }
+
+  async deleteAccountOnServer(params: {
+    userId?: string;
+    myCode?: string;
+    numericId?: string;
+    signature?: string;
+    timestamp?: number;
+    avatarUrl?: string | null;
+    bannerUrl?: string | null;
+  }): Promise<boolean> {
+    const key = params.myCode || params.numericId || params.userId || '';
+    for (const relay of this.getOrderedRelays(key)) {
+      try {
+        const res = await fetch(`${relay.url}/relay/delete-account`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(params),
+        });
+        if (res.ok) return true;
+      } catch {}
+    }
+    return false;
+  }
+
   async setUserPresence(userCode: string, isOnline: boolean): Promise<void> {
     if (!userCode || !userCode.trim()) return;
     const cleanCode = sanitizePostgrestFilterValue(userCode);
@@ -1107,11 +1197,39 @@ class SupabaseService {
     this.presenceHeartbeatTimers.set(clean, timer);
   }
 
-  stopPresenceHeartbeat(userCode?: string): void {
+  sendPresenceBeacon(userCode: string, isOnline: boolean): void {
+    const cleanCode = sanitizePostgrestFilterValue(userCode || '');
+    if (!cleanCode) return;
+    const payloadStr = JSON.stringify({ userCode: cleanCode, isOnline });
+    const relays = this.getOrderedRelays(cleanCode);
+    const primary = relays[0];
+    if (!primary) return;
+    const url = `${primary.url}/relay/presence`;
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        const blob = new Blob([payloadStr], { type: 'application/json' });
+        if (navigator.sendBeacon(url, blob)) return;
+      }
+    } catch {}
+    try {
+      fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payloadStr,
+        keepalive: true,
+      }).catch(() => {});
+    } catch {}
+  }
+
+  stopPresenceHeartbeat(userCode?: string, useBeacon = false): void {
     const hadTimer = this.clearPresenceTimer(userCode);
-    if (userCode && hadTimer) {
+    if (userCode && (hadTimer || useBeacon)) {
       this.lastPresenceWriteAt.delete(userCode.trim());
-      this.setUserPresence(userCode, false);
+      if (useBeacon) {
+        this.sendPresenceBeacon(userCode, false);
+      } else {
+        this.setUserPresence(userCode, false);
+      }
     }
   }
 

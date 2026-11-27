@@ -338,49 +338,33 @@ export const useProfileSync = ({
     const now = Date.now();
     const PROFILE_TTL = 900000;
 
-    for (const chat of privateChats) {
+    const staleChats = privateChats.filter((chat) => {
       const lastCheck = lastProfileCheckTimeRef.current.get(chat.id) || 0;
-      if (now - lastCheck < PROFILE_TTL) {
-        continue;
-      }
+      return now - lastCheck >= PROFILE_TTL;
+    });
+    if (staleChats.length === 0) return;
+
+    const batchKeys = new Set<string>();
+    const peerLookupByChat = new Map<string, string[]>();
+    for (const chat of staleChats) {
       lastProfileCheckTimeRef.current.set(chat.id, now);
+      const keysForChat = Array.from(new Set([
+        chat.peerCode && chat.peerCode !== currentMyCode ? chat.peerCode.trim() : '',
+        chat.originalPeerCode && chat.originalPeerCode !== currentMyCode ? chat.originalPeerCode.trim() : '',
+        chat.numericId && chat.numericId !== currentMyCode ? chat.numericId.trim() : '',
+        chat.name && /^\d{8}$/.test(chat.name.trim()) && chat.name !== currentMyCode ? chat.name.trim() : '',
+        chat.id,
+      ].filter(Boolean)));
+      peerLookupByChat.set(chat.id, keysForChat);
+      for (const k of keysForChat) batchKeys.add(k);
+    }
+
+    const batchMap = await supabaseService.fetchProfilesBatch(Array.from(batchKeys)).catch(() => new Map());
+
+    for (const chat of staleChats) {
       try {
-        const updatePromise = supabaseService.getLatestProfileUpdate(chat.id, currentMyCode || undefined);
-        const initialPeerCode = (chat.peerCode && chat.peerCode !== currentMyCode)
-          ? chat.peerCode
-          : (chat.originalPeerCode && chat.originalPeerCode !== currentMyCode)
-            ? chat.originalPeerCode
-            : (chat.numericId && chat.numericId !== currentMyCode)
-              ? chat.numericId
-              : (chat.name && /^\d{8}$/.test(chat.name.trim()) && chat.name !== currentMyCode)
-                ? chat.name.trim()
-                : undefined;
-
-        const update = await updatePromise;
         const myUserId = useAuthStore.getState().userId;
-        const isMyOwnUpdate = Boolean(update && (
-          (currentMyCode && update.sender_code === currentMyCode) ||
-          (myUserId && (update.user_id === myUserId || update.sender_id === myUserId))
-        ));
-        const validUpdate = update && !isMyOwnUpdate ? update : null;
-
-        const targetPeerCode = initialPeerCode || (
-          validUpdate?.sender_code && validUpdate.sender_code !== currentMyCode
-            ? validUpdate.sender_code
-            : undefined
-        );
-
-        const pub = targetPeerCode ? await supabaseService.lookupPublicProfile(targetPeerCode) : null;
-
-        const usernameForLookup =
-          (isValidProfileString(pub?.username) ? pub.username.trim() : null) ||
-          (isValidProfileString(validUpdate?.username) ? validUpdate.username.trim() : null) ||
-          (isValidProfileString(chat.username) ? chat.username.trim() : null);
-
-        const pubByUname = usernameForLookup
-          ? await supabaseService.lookupProfileByUsername(usernameForLookup)
-          : null;
-
+        const keysForChat = peerLookupByChat.get(chat.id) || [];
         const sources: Array<{
           ts: number;
           nickname?: string | null;
@@ -394,18 +378,23 @@ export const useProfileSync = ({
           profile_music?: any;
         }> = [];
 
-        if (pub) {
-          sources.push({ ...pub, ts: parseProfileTimestamp(pub.updated_at) });
-        }
-        if (validUpdate) {
+        for (const k of keysForChat) {
+          const rec = batchMap.get(k);
+          if (!rec) continue;
+          const isMyOwn = Boolean(
+            (currentMyCode && rec.sender_code === currentMyCode) ||
+            (myUserId && (rec.user_id === myUserId || rec.sender_id === myUserId))
+          );
+          if (isMyOwn) continue;
           sources.push({
-            ...validUpdate,
-            user_code: validUpdate.sender_code || null,
-            ts: parseProfileTimestamp(validUpdate.updated_at),
+            ...rec,
+            user_code: rec.sender_code || null,
+            ts: parseProfileTimestamp(rec.updated_at),
           });
         }
-        if (pubByUname) {
-          sources.push({ ...pubByUname, ts: parseProfileTimestamp(pubByUname.updated_at) });
+
+        if (sources.length === 0) {
+          continue;
         }
 
         const pickBestString = (getter: (s: typeof sources[number]) => unknown): string | undefined => {

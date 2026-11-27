@@ -6,6 +6,53 @@ import { encode as hexEncode } from '@stablelib/hex';
 import { nanoid } from 'nanoid';
 
 const inFlightIdentityInit = new Map<string, Promise<void>>();
+const checkedReplenishSession = new Set<string>();
+
+function createOneTimePreKeyBatch(count: number, startKeyId: number) {
+  const fullKeys = [];
+  const publicKeys = [];
+  for (let i = 0; i < count; i++) {
+    const otpkRaw = x25519GenKeyPair();
+    const keyId = startKeyId + i;
+    const publicKey = hexEncode(otpkRaw.publicKey);
+    fullKeys.push({
+      id: nanoid(),
+      keyId,
+      publicKey,
+      privateKey: hexEncode(otpkRaw.secretKey),
+    });
+    publicKeys.push({ keyId, publicKey });
+  }
+  return { fullKeys, publicKeys };
+}
+
+export async function replenishOneTimePreKeysIfNeeded(userCode: string, force = false): Promise<void> {
+  if (!userCode) return;
+  if (!force && checkedReplenishSession.has(userCode)) return;
+  checkedReplenishSession.add(userCode);
+
+  const store = useAuthStore.getState();
+  if (!store.identityKeyPair || !store.signedPreKeyPair || !store.identitySigningKeyPair) return;
+
+  try {
+    const count = await supabaseService.getOneTimePreKeyCount(userCode);
+    if (count === null || count > 1) return;
+
+    const existing = Array.isArray(store.oneTimePreKeys) ? store.oneTimePreKeys : [];
+    const maxKeyId = existing.reduce((max, k) => Math.max(max, Number(k.keyId) || 0), 0);
+    const { fullKeys, publicKeys } = createOneTimePreKeyBatch(5, maxKeyId + 1);
+
+    const ok = await supabaseService.replenishOneTimePreKeys(userCode, publicKeys);
+    if (ok) {
+      useAuthStore.getState().setIdentityKeys({
+        identityKeyPair: store.identityKeyPair,
+        signedPreKeyPair: store.signedPreKeyPair,
+        identitySigningKeyPair: store.identitySigningKeyPair,
+        oneTimePreKeys: [...existing.slice(-30), ...fullKeys],
+      });
+    }
+  } catch {}
+}
 
 export async function initializeIdentityKeys(userCode: string) {
   const store = useAuthStore.getState();
@@ -45,23 +92,7 @@ export async function initializeIdentityKeys(userCode: string) {
         identityKeyPair.publicKey + signedPreKeyPair.publicKey
       );
 
-      const oneTimePreKeys = [];
-      const oneTimePreKeysForUpload = [];
-
-      for (let i = 0; i < 5; i++) {
-        const otpkRaw = x25519GenKeyPair();
-        const otpk = {
-          id: nanoid(),
-          keyId: i + 1,
-          publicKey: hexEncode(otpkRaw.publicKey),
-          privateKey: hexEncode(otpkRaw.secretKey),
-        };
-        oneTimePreKeys.push(otpk);
-        oneTimePreKeysForUpload.push({
-          keyId: otpk.keyId,
-          publicKey: otpk.publicKey,
-        });
-      }
+      const { fullKeys: oneTimePreKeys, publicKeys: oneTimePreKeysForUpload } = createOneTimePreKeyBatch(5, 1);
 
       latestStore.setIdentityKeys({
         identityKeyPair,
@@ -78,6 +109,7 @@ export async function initializeIdentityKeys(userCode: string) {
         oneTimePreKeysForUpload,
         identitySigningKeyPair.publicKey
       );
+      checkedReplenishSession.add(userCode);
     } catch (err) {
       console.error('[IdentityKeys] Failed to initialize keys:', err);
     } finally {

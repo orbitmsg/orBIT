@@ -300,6 +300,54 @@ function signImageKitUpload() {
   };
 }
 
+async function destroyImageKitAsset({ fileId, url }) {
+  if (!ENV.IMAGEKIT_PRIVATE_KEY) return false;
+  const authHeader = `Basic ${Buffer.from(`${ENV.IMAGEKIT_PRIVATE_KEY}:`).toString('base64')}`;
+  try {
+    let targetId = fileId ? String(fileId).trim() : '';
+    if (!targetId && url && String(url).includes('ik.imagekit.io')) {
+      const parsed = new URL(String(url));
+      const fileName = decodeURIComponent(parsed.pathname.split('/').pop() || '').replace(/"/g, '').trim();
+      if (fileName) {
+        const searchRes = await fetch(
+          `https://api.imagekit.io/v1/files?searchQuery=${encodeURIComponent(`name="${fileName}"`)}&limit=10`,
+          { headers: { Authorization: authHeader } }
+        );
+        if (searchRes.ok) {
+          const files = await searchRes.json();
+          if (Array.isArray(files) && files.length > 0) {
+            const exact = files.find((f) => f && (f.url === url || f.name === fileName)) || files[0];
+            if (exact?.fileId) targetId = exact.fileId;
+          }
+        }
+      }
+    }
+    if (!targetId) return false;
+    const delRes = await fetch(`https://api.imagekit.io/v1/files/${encodeURIComponent(targetId)}`, {
+      method: 'DELETE',
+      headers: { Authorization: authHeader },
+    });
+    return delRes.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function resolveKeyOwnerCodes(userCode) {
+  const clean = String(userCode || '').trim();
+  if (!clean) return [];
+  const codes = new Set([clean]);
+  try {
+    const acc = await db.queryOne(
+      'SELECT auth_user_id, public_id FROM public.user_accounts WHERE public_id = $1 OR auth_user_id = $1 LIMIT 1',
+      [clean]
+    );
+    if (acc?.auth_user_id) codes.add(acc.auth_user_id);
+    if (acc?.public_id) codes.add(acc.public_id);
+  } catch {}
+  return Array.from(codes);
+}
+
 async function triggerPusherEventOnServer(server, channel, event, data) {
   try {
     const bodyStr = JSON.stringify({
@@ -670,19 +718,12 @@ module.exports = async function handler(req, res) {
       pathname === '/cloudinary-destroy'
     ) {
       const fileId = String(body.fileId || query.fileId || '').trim();
-      if (!fileId || !ENV.IMAGEKIT_PRIVATE_KEY) {
+      const url = String(body.url || query.url || '').trim();
+      if (!fileId && !url) {
         return sendJson(res, { success: true });
       }
-      try {
-        const auth = Buffer.from(`${ENV.IMAGEKIT_PRIVATE_KEY}:`).toString('base64');
-        const delRes = await fetch(`https://api.imagekit.io/v1/files/${encodeURIComponent(fileId)}`, {
-          method: 'DELETE',
-          headers: { Authorization: `Basic ${auth}` },
-        });
-        return sendJson(res, { success: delRes.ok });
-      } catch {
-        return sendJson(res, { success: false });
-      }
+      const success = await destroyImageKitAsset({ fileId, url });
+      return sendJson(res, { success });
     }
 
     if (pathname === '/relay/message' && req.method === 'POST') {
@@ -957,7 +998,46 @@ module.exports = async function handler(req, res) {
         savedRows = ins.rows;
       }
 
+      const obsoleteMediaUrls = [];
+      if (existingMerged?.avatar_url && existingMerged.avatar_url.includes('ik.imagekit.io') && existingMerged.avatar_url !== mergedAvatarUrl) {
+        obsoleteMediaUrls.push(existingMerged.avatar_url);
+      }
+      if (existingMerged?.banner_url && existingMerged.banner_url.includes('ik.imagekit.io') && existingMerged.banner_url !== mergedBannerUrl) {
+        obsoleteMediaUrls.push(existingMerged.banner_url);
+      }
+      if (obsoleteMediaUrls.length > 0) {
+        await Promise.allSettled(obsoleteMediaUrls.map((u) => destroyImageKitAsset({ url: u })));
+      }
+
       return sendJson(res, { status: 'ok', data: savedRows });
+    }
+
+    if (pathname === '/relay/profiles-batch' && req.method === 'POST') {
+      const rawCodes = Array.isArray(body.codes) ? body.codes : [];
+      const cleanCodes = Array.from(new Set(rawCodes.map((c) => String(c || '').trim()).filter(Boolean))).slice(0, 100);
+      if (cleanCodes.length === 0) return sendJson(res, { profiles: {} });
+
+      const lowerCodes = cleanCodes.map((c) => c.toLowerCase());
+      const { rows } = await db.query(
+        `SELECT * FROM public.profile_updates
+         WHERE LOWER(sender_code) = ANY($1) OR LOWER(chat_id) = ANY($1)
+         ORDER BY updated_at DESC`,
+        [lowerCodes]
+      );
+
+      const profiles = {};
+      for (const code of cleanCodes) {
+        const lc = code.toLowerCase();
+        const matching = rows.filter(
+          (r) =>
+            (r.sender_code && String(r.sender_code).toLowerCase() === lc) ||
+            (r.chat_id && String(r.chat_id).toLowerCase() === lc)
+        );
+        if (matching.length > 0) {
+          profiles[code] = coalesceProfileRows(matching);
+        }
+      }
+      return sendJson(res, { profiles });
     }
 
     if (pathname === '/relay/check-username' && req.method === 'GET') {
@@ -1219,13 +1299,49 @@ module.exports = async function handler(req, res) {
       return sendJson(res, { status: 'ok' });
     }
 
+    if (pathname === '/relay/keys/count' && req.method === 'GET') {
+      const userCode = String(query.userCode || '').trim();
+      if (!userCode) return sendError(res, 'Missing userCode', 400);
+      const ownerCodes = await resolveKeyOwnerCodes(userCode);
+      const countRow = await db.queryOne(
+        'SELECT COUNT(*)::INT AS cnt FROM public.one_time_pre_keys WHERE user_code = ANY($1)',
+        [ownerCodes]
+      );
+      return sendJson(res, { count: countRow?.cnt ?? 0 });
+    }
+
+    if (pathname === '/relay/keys/replenish' && req.method === 'POST') {
+      const { userCode, oneTimePreKeys } = body;
+      if (!userCode || !Array.isArray(oneTimePreKeys) || oneTimePreKeys.length === 0) {
+        return sendError(res, 'Missing key parameters', 400);
+      }
+      const validKeys = oneTimePreKeys.filter((k) => k && k.keyId !== undefined && k.publicKey).slice(0, 10);
+      if (validKeys.length > 0) {
+        const keyIds = validKeys.map((k) => Number(k.keyId));
+        const pubKeys = validKeys.map((k) => String(k.publicKey));
+        await db.query(
+          `INSERT INTO public.one_time_pre_keys (user_code, key_id, public_key)
+           SELECT $1, x.key_id, x.public_key
+           FROM UNNEST($2::int[], $3::text[]) AS x(key_id, public_key)`,
+          [userCode, keyIds, pubKeys]
+        );
+      }
+      const ownerCodes = await resolveKeyOwnerCodes(userCode);
+      const countRow = await db.queryOne(
+        'SELECT COUNT(*)::INT AS cnt FROM public.one_time_pre_keys WHERE user_code = ANY($1)',
+        [ownerCodes]
+      );
+      return sendJson(res, { status: 'ok', count: countRow?.cnt ?? 0 });
+    }
+
     if (pathname === '/relay/keys/bundle' && req.method === 'GET') {
       const userCode = String(query.userCode || '').trim();
       if (!userCode) return sendError(res, 'Missing userCode', 400);
 
+      const ownerCodes = await resolveKeyOwnerCodes(userCode);
       const mainKeys = await db.queryOne(
-        'SELECT identity_key, signed_pre_key, pre_key_signature, identity_signing_key FROM public.user_public_keys WHERE user_code = $1 LIMIT 1',
-        [userCode]
+        'SELECT user_code, identity_key, signed_pre_key, pre_key_signature, identity_signing_key FROM public.user_public_keys WHERE user_code = ANY($1) ORDER BY updated_at DESC LIMIT 1',
+        [ownerCodes]
       );
       if (!mainKeys) return sendJson(res, { bundle: null });
 
@@ -1237,13 +1353,66 @@ module.exports = async function handler(req, res) {
       };
 
       try {
-        const otpkRes = await db.queryOne('SELECT public.consume_one_time_pre_key($1) AS otpk', [userCode]);
+        const otpkRes = await db.queryOne('SELECT public.consume_one_time_pre_key($1) AS otpk', [mainKeys.user_code]);
         if (otpkRes?.otpk) {
           bundle.oneTimePreKey = otpkRes.otpk;
         }
       } catch {}
 
       return sendJson(res, { bundle });
+    }
+
+    if (pathname === '/relay/delete-account' && req.method === 'POST') {
+      const userId = String(body.userId || '').trim();
+      const myCode = String(body.myCode || '').trim();
+      const numericId = String(body.numericId || '').trim();
+      const signature = String(body.signature || '').trim();
+      const timestamp = Number(body.timestamp || 0);
+
+      const codes = Array.from(new Set([userId, myCode, numericId].filter(Boolean)));
+      if (codes.length === 0) {
+        return sendError(res, 'Missing account identifiers', 400);
+      }
+
+      if (/^[0-9a-f]{64}$/i.test(userId)) {
+        if (!signature || !Number.isFinite(timestamp) || Math.abs(Date.now() - timestamp) > 300000) {
+          return sendError(res, 'Missing or expired signature', 403);
+        }
+        if (!verifyEd25519Signature(userId, `DELETE_ACCOUNT:${userId}:${timestamp}`, signature)) {
+          return sendError(res, 'Invalid signature', 403);
+        }
+      }
+
+      const lowerCodes = codes.map((c) => c.toLowerCase());
+      const mediaUrls = new Set();
+      if (body.avatarUrl && String(body.avatarUrl).includes('ik.imagekit.io')) mediaUrls.add(String(body.avatarUrl));
+      if (body.bannerUrl && String(body.bannerUrl).includes('ik.imagekit.io')) mediaUrls.add(String(body.bannerUrl));
+
+      try {
+        const existingProfiles = await db.query(
+          'SELECT avatar_url, banner_url FROM public.profile_updates WHERE LOWER(sender_code) = ANY($1) OR LOWER(chat_id) = ANY($1)',
+          [lowerCodes]
+        );
+        for (const r of existingProfiles.rows) {
+          if (r.avatar_url && r.avatar_url.includes('ik.imagekit.io')) mediaUrls.add(r.avatar_url);
+          if (r.banner_url && r.banner_url.includes('ik.imagekit.io')) mediaUrls.add(r.banner_url);
+        }
+      } catch {}
+
+      await db.withTx(async (client) => {
+        await client.query('DELETE FROM public.one_time_pre_keys WHERE user_code = ANY($1)', [codes]);
+        await client.query('DELETE FROM public.user_public_keys WHERE user_code = ANY($1)', [codes]);
+        await client.query('DELETE FROM public.user_configs WHERE user_id = ANY($1)', [codes]);
+        await client.query('DELETE FROM public.handshakes WHERE recipient_code = ANY($1) OR sender_code = ANY($1)', [codes]);
+        await client.query('DELETE FROM public.profile_updates WHERE LOWER(sender_code) = ANY($1) OR LOWER(chat_id) = ANY($1)', [lowerCodes]);
+        await client.query('DELETE FROM public.user_accounts WHERE auth_user_id = ANY($1) OR public_id = ANY($1)', [codes]);
+      });
+
+      if (mediaUrls.size > 0) {
+        await Promise.allSettled(Array.from(mediaUrls).map((u) => destroyImageKitAsset({ url: u })));
+      }
+
+      return sendJson(res, { status: 'ok' });
     }
 
     if (pathname === '/relay/delete-message' && req.method === 'POST') {

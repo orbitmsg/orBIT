@@ -4,7 +4,7 @@ import { useChatStore } from '../store/useChatStore';
 import { ablyService } from './ablyService';
 import { isUserPublicId } from '../lib/codes';
 import { supabaseService } from './supabaseService';
-import { generateMasterSeedHex, deriveAccountKeys } from '../lib/zkAccountCrypto';
+import { generateMasterSeedHex, deriveAccountKeys, isValidMasterSeedHex, signDeleteAccountPayload } from '../lib/zkAccountCrypto';
 import { sqliteStorage } from './sqliteStorage';
 
 export interface AccountMeta {
@@ -694,6 +694,30 @@ export const useAccountStore = create<AccountStoreState>((set, get) => ({
     const { activeAccountId, accounts } = get();
     const auth = useAuthStore.getState();
     const chat = useChatStore.getState();
+
+    try {
+      const uid = auth.userId || '';
+      const myCode = chat.myCode || '';
+      const numericId = auth.numericId || '';
+      if (uid || myCode || numericId) {
+        let signature: string | undefined;
+        let timestamp: number | undefined;
+        if (uid && /^[0-9a-f]{64}$/i.test(uid) && auth.masterSeed && isValidMasterSeedHex(auth.masterSeed)) {
+          timestamp = Date.now();
+          const derived = deriveAccountKeys(auth.masterSeed);
+          signature = signDeleteAccountPayload(derived.authSeed, uid, timestamp);
+        }
+        await supabaseService.deleteAccountOnServer({
+          userId: uid || undefined,
+          myCode: myCode || undefined,
+          numericId: numericId || undefined,
+          signature,
+          timestamp,
+          avatarUrl: auth.avatarUrl || null,
+          bannerUrl: auth.bannerUrl || null,
+        }).catch(() => {});
+      }
+    } catch {}
 
     const account1 = accounts.find((a) => a.id === 'account_1');
     const account2 = accounts.find((a) => a.id === 'account_2');

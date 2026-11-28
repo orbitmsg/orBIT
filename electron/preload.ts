@@ -81,6 +81,11 @@ contextBridge.exposeInMainWorld('orbita', {
     crop?: { xRatio?: number; yRatio?: number; wRatio?: number; hRatio?: number; rotation?: number; flipX?: boolean };
   }) => ipcRenderer.invoke('orbita:convertAnimatedAvatar', params),
 
+  watermarkVideoNote: (params: {
+    videoData: Uint8Array;
+    overlayPng: Uint8Array;
+  }) => ipcRenderer.invoke('orbita:watermarkVideoNote', params),
+
   convertVideoToCircle: (params: {
     filePath?: string;
     dataBase64?: string;

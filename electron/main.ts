@@ -2821,6 +2821,48 @@ ipcMain.handle('orbita:convertAnimatedAvatar', async (_event, params: {
   }
 });
 
+ipcMain.handle('orbita:watermarkVideoNote', async (_event, params: {
+  videoData: Uint8Array;
+  overlayPng: Uint8Array;
+}) => {
+  const tempDir = app.getPath('temp');
+  const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const tempIn = path.join(tempDir, `orbita_vn_in_${stamp}.mp4`);
+  const tempOverlay = path.join(tempDir, `orbita_vn_ov_${stamp}.png`);
+  const tempOut = path.join(tempDir, `orbita_vn_out_${stamp}.mp4`);
+
+  try {
+    fs.writeFileSync(tempIn, Buffer.from(params.videoData));
+    fs.writeFileSync(tempOverlay, Buffer.from(params.overlayPng));
+
+    const conv = await runProcessCapture('ffmpeg', [
+      '-y',
+      '-i', tempIn,
+      '-i', tempOverlay,
+      '-filter_complex', '[0:v]scale=480:480:force_original_aspect_ratio=increase,crop=480:480[v];[v][1:v]overlay=0:0:format=auto',
+      '-c:v', 'libx264',
+      '-preset', 'ultrafast',
+      '-crf', '21',
+      '-pix_fmt', 'yuv420p',
+      '-c:a', 'copy',
+      '-movflags', '+faststart',
+      tempOut,
+    ], 60000);
+
+    if (conv.code !== 0 || !fs.existsSync(tempOut) || fs.statSync(tempOut).size === 0) {
+      return { success: false, error: conv.stderr?.toString('utf8') || 'ffmpeg watermark failed' };
+    }
+
+    return { success: true, buffer: new Uint8Array(fs.readFileSync(tempOut)) };
+  } catch (err: any) {
+    return { success: false, error: err?.message || String(err) };
+  } finally {
+    try { if (fs.existsSync(tempIn)) fs.unlinkSync(tempIn); } catch {}
+    try { if (fs.existsSync(tempOverlay)) fs.unlinkSync(tempOverlay); } catch {}
+    try { if (fs.existsSync(tempOut)) fs.unlinkSync(tempOut); } catch {}
+  }
+});
+
 ipcMain.handle('orbita:convertVideoToCircle', async (_event, params: {
   filePath?: string;
   dataBase64?: string;

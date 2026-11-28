@@ -1,9 +1,8 @@
-function drawGrayOrbitLogo(
+function drawGrayOrbitIcon(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  size: number,
-  timeSec: number
+  size: number
 ): void {
   const scale = size / 800;
   ctx.save();
@@ -11,43 +10,109 @@ function drawGrayOrbitLogo(
   ctx.scale(scale, scale);
   ctx.translate(-100, -100);
 
-  const grayMain = 'rgba(165, 165, 172, 0.9)';
-  const grayStroke = 'rgba(130, 130, 138, 0.7)';
-
-  ctx.save();
-  ctx.fillStyle = grayMain;
-  ctx.strokeStyle = grayStroke;
-  ctx.lineWidth = 5;
+  const grayColor = '#9ca3af';
+  ctx.fillStyle = grayColor;
 
   const p1 = new Path2D('M 678.5 239.0 A 340 340 0 1 0 816.0 376.5 L 780.7 411.8 A 290 290 0 1 1 643.2 274.3 Z');
   ctx.fill(p1);
-  ctx.stroke(p1);
 
   const p2 = new Path2D('M 603.7 313.8 A 240 240 0 1 0 741.2 451.3 L 705.2 487.3 A 190 190 0 1 1 567.7 349.8 Z');
   ctx.fill(p2);
-  ctx.stroke(p2);
 
-  const pulse1 = 0.65 + 0.35 * Math.sin(timeSec * 4.5);
-  const pulse2 = 0.65 + 0.35 * Math.sin(timeSec * 4.5 + 1.1);
-  const pulse3 = 0.65 + 0.35 * Math.sin(timeSec * 4.5 + 2.2);
-
-  ctx.fillStyle = `rgba(190, 190, 196, ${pulse1.toFixed(2)})`;
   ctx.fillRect(605, 355, 85, 85);
-
-  ctx.fillStyle = `rgba(190, 190, 196, ${pulse2.toFixed(2)})`;
   ctx.fillRect(690, 270, 85, 85);
-
-  ctx.fillStyle = `rgba(190, 190, 196, ${pulse3.toFixed(2)})`;
   ctx.fillRect(775, 185, 85, 85);
 
   ctx.restore();
+}
+
+function drawCurvedOrbitText(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  size: number
+): void {
+  const text = 'ORBIT';
+  const fontSize = Math.max(12, Math.round(size * 0.036));
+  const charStepAngle = 0.088;
+  const centerAngle = Math.PI * 0.25;
+  const startAngle = centerAngle + ((text.length - 1) * charStepAngle) / 2;
+
+  ctx.save();
+  ctx.font = `700 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+  ctx.fillStyle = '#e5e7eb';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  for (let i = 0; i < text.length; i++) {
+    const angle = startAngle - i * charStepAngle;
+    const x = cx + Math.cos(angle) * radius;
+    const y = cy + Math.sin(angle) * radius;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle - Math.PI / 2);
+    ctx.fillText(text[i], 0, 0);
+    ctx.restore();
+  }
+
   ctx.restore();
+}
+
+function paintWatermarkOverlay(ctx: CanvasRenderingContext2D, size: number): void {
+  const cx = size / 2;
+  const cy = size / 2;
+  const circleRadius = size * 0.49;
+
+  ctx.save();
+  ctx.fillStyle = '#000000';
+  ctx.beginPath();
+  ctx.rect(0, 0, size, size);
+  ctx.arc(cx, cy, circleRadius, 0, Math.PI * 2, true);
+  ctx.fill();
+  ctx.restore();
+
+  const logoSize = Math.round(size * 0.105);
+  const pad = Math.round(size * 0.035);
+  drawGrayOrbitIcon(ctx, pad, size - pad - logoSize, logoSize);
+
+  drawCurvedOrbitText(ctx, cx, cy, circleRadius + size * 0.042, size);
+}
+
+export async function createVideoNoteOverlayPng(size = 480): Promise<Uint8Array> {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D unavailable');
+
+  paintWatermarkOverlay(ctx, size);
+
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png');
+  });
+  return new Uint8Array(await blob.arrayBuffer());
 }
 
 export async function renderVideoNoteWithWatermark(
   inputBuffer: ArrayBuffer,
   mimeHint = 'video/mp4'
 ): Promise<{ buffer: ArrayBuffer; ext: string }> {
+  if (typeof window !== 'undefined' && (window as any).orbita?.watermarkVideoNote) {
+    try {
+      const overlayPng = await createVideoNoteOverlayPng(480);
+      const res = await (window as any).orbita.watermarkVideoNote({
+        videoData: new Uint8Array(inputBuffer),
+        overlayPng,
+      });
+      if (res?.success && res.buffer) {
+        const u8 = res.buffer instanceof Uint8Array ? res.buffer : new Uint8Array(res.buffer);
+        return { buffer: u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength), ext: 'mp4' };
+      }
+    } catch {}
+  }
+
   const inputBlob = new Blob([inputBuffer], { type: mimeHint });
   const srcUrl = URL.createObjectURL(inputBlob);
 
@@ -114,41 +179,14 @@ export async function renderVideoNoteWithWatermark(
       recorder.onerror = () => reject(new Error('Recorder failed'));
     });
 
-    const logoSize = Math.round(size * 0.13);
-    const pad = Math.round(size * 0.045);
-    const textFontSize = Math.max(11, Math.round(size * 0.038));
     let rafId = 0;
-
     const drawFrame = () => {
       ctx.clearRect(0, 0, size, size);
-
-      ctx.save();
-      ctx.fillStyle = '#0e0e11';
-      ctx.fillRect(0, 0, size, size);
-
-      ctx.beginPath();
-      ctx.arc(size / 2, size / 2, size / 2 - 2, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-
       const scale = Math.max(size / rawW, size / rawH);
       const dw = rawW * scale;
       const dh = rawH * scale;
       ctx.drawImage(video, (size - dw) / 2, (size - dh) / 2, dw, dh);
-      ctx.restore();
-
-      const t = video.currentTime || 0;
-      const logoX = size - pad - logoSize;
-      const logoY = size - pad - logoSize - textFontSize - 2;
-      drawGrayOrbitLogo(ctx, logoX, logoY, logoSize, t);
-
-      ctx.save();
-      ctx.font = `600 ${textFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      ctx.fillStyle = 'rgba(170, 170, 178, 0.9)';
-      ctx.fillText('orBIT', logoX + logoSize / 2, logoY + logoSize + 2);
-      ctx.restore();
+      paintWatermarkOverlay(ctx, size);
 
       if (!video.paused && !video.ended) {
         rafId = requestAnimationFrame(drawFrame);

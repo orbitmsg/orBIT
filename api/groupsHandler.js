@@ -120,19 +120,17 @@ async function resolveAllAliases(db, rawCode) {
   if (!clean) return { canonical: '', aliases: [] };
   const set = new Set([clean]);
   let canonical = clean;
-  try {
-    const acc = await db.queryOne(
-      'SELECT auth_user_id, public_id FROM public.user_accounts WHERE public_id = $1 OR auth_user_id = $1 LIMIT 1',
-      [clean]
-    );
-    if (acc?.public_id) {
-      set.add(acc.public_id);
-      canonical = acc.public_id;
-    }
-    if (acc?.auth_user_id) {
-      set.add(acc.auth_user_id);
-    }
-  } catch {}
+  const acc = await db.queryOne(
+    'SELECT auth_user_id, public_id FROM public.user_accounts WHERE public_id = $1 OR auth_user_id = $1 LIMIT 1',
+    [clean]
+  );
+  if (acc?.public_id) {
+    set.add(acc.public_id);
+    canonical = acc.public_id;
+  }
+  if (acc?.auth_user_id) {
+    set.add(acc.auth_user_id);
+  }
   return { canonical, aliases: Array.from(set) };
 }
 
@@ -668,11 +666,19 @@ async function handleGroupsRoute({ req, res, pathname, query, body, db, triggerP
 
   if (subPath === '/delete' && req.method === 'POST') {
     const rawUser = String(body.userCode || '').trim();
-    const { member, canonical } = await getMembership(db, groupId, rawUser);
-    if (!member || member.role !== 'owner') {
+    const { member, canonical, aliases } = await getMembership(db, groupId, rawUser);
+    const existing = await db.queryOne('SELECT creator_code, avatar_url FROM public.groups WHERE id = $1', [groupId]);
+    if (!existing) {
+      return sendJson(res, { status: 'ok', deleted: true });
+    }
+    const isOwnerOrCreator = Boolean(
+      member?.role === 'owner' ||
+      aliases.includes(existing.creator_code) ||
+      canonical === existing.creator_code
+    );
+    if (!isOwnerOrCreator) {
       return sendError(res, 'Only group owner can delete group', 403);
     }
-    const existing = await db.queryOne('SELECT avatar_url FROM public.groups WHERE id = $1', [groupId]);
     const memberCodes = await getGroupMemberCodes(groupId);
     const mediaUrls = new Set(Array.isArray(body.mediaUrls) ? body.mediaUrls.filter(Boolean) : []);
     if (existing?.avatar_url) mediaUrls.add(existing.avatar_url);

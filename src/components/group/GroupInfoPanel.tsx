@@ -47,7 +47,6 @@ export const GroupInfoPanel: React.FC<GroupInfoPanelProps> = ({ chat, onStartCal
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(chat.name);
   const [editDesc, setEditDesc] = useState(chat.description || '');
-  const [isSaving, setIsSaving] = useState(false);
   const [showAddPicker, setShowAddPicker] = useState(false);
   const [isUpdatingRole, setIsUpdatingRole] = useState<string | null>(null);
   const [isConfirmDelete, setIsConfirmDelete] = useState(false);
@@ -62,21 +61,17 @@ export const GroupInfoPanel: React.FC<GroupInfoPanelProps> = ({ chat, onStartCal
     });
   }, [chats, members]);
 
-  const handleSaveEdit = async () => {
-    if (!editTitle.trim() || isSaving) return;
-    setIsSaving(true);
-    try {
-      await groupService.updateGroupInfo(chat.id, {
-        title: editTitle.trim(),
-        description: editDesc.trim(),
-      });
-      setIsEditing(false);
-      useToastStore.getState().showToast(t('common.saved', 'Сохранено'), 'text');
-    } catch (err: any) {
+  const handleSaveEdit = () => {
+    const cleanTitle = editTitle.trim();
+    if (!cleanTitle) return;
+    setIsEditing(false);
+    useToastStore.getState().showToast(t('common.saved', 'Сохранено'), 'text');
+    void groupService.updateGroupInfo(chat.id, {
+      title: cleanTitle,
+      description: editDesc.trim(),
+    }).catch((err: any) => {
       useToastStore.getState().showToast(err?.message || t('common.error', 'Ошибка'), 'text');
-    } finally {
-      setIsSaving(false);
-    }
+    });
   };
 
   const handleChangeAvatar = async () => {
@@ -113,18 +108,16 @@ export const GroupInfoPanel: React.FC<GroupInfoPanelProps> = ({ chat, onStartCal
     }
   };
 
-  const handleLeave = async () => {
-    await groupService.leaveGroup(chat.id);
+  const handleLeave = () => {
+    void groupService.leaveGroup(chat.id);
     onCloseProfile?.();
   };
 
-  const handleDeleteGroup = async () => {
-    try {
-      await groupService.deleteGroup(chat.id);
-      onCloseProfile?.();
-    } catch (err: any) {
+  const handleDeleteGroup = () => {
+    onCloseProfile?.();
+    void groupService.deleteGroup(chat.id).catch((err: any) => {
       useToastStore.getState().showToast(err?.message || t('common.error', 'Ошибка'), 'text');
-    }
+    });
   };
 
   const handleToggleRole = async (m: GroupMember) => {
@@ -276,7 +269,7 @@ export const GroupInfoPanel: React.FC<GroupInfoPanelProps> = ({ chat, onStartCal
             </button>
             <button
               type="button"
-              disabled={!editTitle.trim() || isSaving}
+              disabled={!editTitle.trim()}
               onClick={handleSaveEdit}
               aria-label={t('common.save', 'Сохранить')}
               className="px-4 py-1.5 rounded-full border-none text-[12.5px] font-semibold cursor-pointer"

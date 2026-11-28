@@ -5434,6 +5434,19 @@ function registerWindowsAppIdentity(): void {
 }
 
 app.whenReady().then(async () => {
+  try {
+    session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+      if (details.url.startsWith('http://127.0.0.1:') || details.url.startsWith('file://')) {
+        const headers = { ...(details.responseHeaders || {}) };
+        headers['Content-Security-Policy'] = [
+          "default-src 'self' 'unsafe-inline' data: blob: https: wss: ws: orbita-media:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https: orbita-media:; media-src 'self' data: blob: https: orbita-media:; font-src 'self' data: https:; connect-src 'self' https: wss: ws: http://127.0.0.1:* data: blob: orbita-media:;"
+        ];
+        callback({ responseHeaders: headers });
+        return;
+      }
+      callback({ responseHeaders: details.responseHeaders });
+    });
+  } catch {}
   loadWindowSettings();
   activeAppliedAppIcon = currentAppIconName || 'orbita1';
   registerWindowsAppIdentity();

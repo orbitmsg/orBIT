@@ -2,16 +2,17 @@ function drawGrayOrbitIcon(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  size: number
+  size: number,
+  phase = 0
 ): void {
   const scale = size / 800;
   ctx.save();
-  ctx.translate(x, y);
+  ctx.translate(x + size / 2, y + size / 2);
+  ctx.rotate(phase * Math.PI * 2);
   ctx.scale(scale, scale);
-  ctx.translate(-100, -100);
+  ctx.translate(-500, -500);
 
-  const grayColor = '#9ca3af';
-  ctx.fillStyle = grayColor;
+  ctx.fillStyle = '#9ca3af';
 
   const p1 = new Path2D('M 678.5 239.0 A 340 340 0 1 0 816.0 376.5 L 780.7 411.8 A 290 290 0 1 1 643.2 274.3 Z');
   ctx.fill(p1);
@@ -19,8 +20,18 @@ function drawGrayOrbitIcon(
   const p2 = new Path2D('M 603.7 313.8 A 240 240 0 1 0 741.2 451.3 L 705.2 487.3 A 190 190 0 1 1 567.7 349.8 Z');
   ctx.fill(p2);
 
+  const angle = phase * Math.PI * 2;
+  const a1 = 0.55 + 0.45 * Math.sin(angle);
+  const a2 = 0.55 + 0.45 * Math.sin(angle + 1.2);
+  const a3 = 0.55 + 0.45 * Math.sin(angle + 2.4);
+
+  ctx.fillStyle = `rgba(175, 175, 182, ${a1.toFixed(2)})`;
   ctx.fillRect(605, 355, 85, 85);
+
+  ctx.fillStyle = `rgba(175, 175, 182, ${a2.toFixed(2)})`;
   ctx.fillRect(690, 270, 85, 85);
+
+  ctx.fillStyle = `rgba(175, 175, 182, ${a3.toFixed(2)})`;
   ctx.fillRect(775, 185, 85, 85);
 
   ctx.restore();
@@ -33,9 +44,9 @@ function drawCurvedOrbitText(
   radius: number,
   size: number
 ): void {
-  const text = 'ORBIT';
+  const text = 'orBIT';
   const fontSize = Math.max(12, Math.round(size * 0.036));
-  const charStepAngle = 0.088;
+  const charStepAngle = 0.058;
   const centerAngle = Math.PI * 0.25;
   const startAngle = centerAngle + ((text.length - 1) * charStepAngle) / 2;
 
@@ -60,7 +71,12 @@ function drawCurvedOrbitText(
   ctx.restore();
 }
 
-function paintWatermarkOverlay(ctx: CanvasRenderingContext2D, size: number): void {
+function paintWatermarkOverlay(
+  ctx: CanvasRenderingContext2D,
+  size: number,
+  includeLogo = false,
+  phase = 0
+): void {
   const cx = size / 2;
   const cy = size / 2;
   const circleRadius = size * 0.49;
@@ -73,9 +89,11 @@ function paintWatermarkOverlay(ctx: CanvasRenderingContext2D, size: number): voi
   ctx.fill();
   ctx.restore();
 
-  const logoSize = Math.round(size * 0.105);
-  const pad = Math.round(size * 0.035);
-  drawGrayOrbitIcon(ctx, pad, size - pad - logoSize, logoSize);
+  if (includeLogo) {
+    const logoSize = Math.round(size * 0.11);
+    const pad = Math.round(size * 0.035);
+    drawGrayOrbitIcon(ctx, pad, size - pad - logoSize, logoSize, phase);
+  }
 
   drawCurvedOrbitText(ctx, cx, cy, circleRadius + size * 0.042, size);
 }
@@ -87,12 +105,31 @@ export async function createVideoNoteOverlayPng(size = 480): Promise<Uint8Array>
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D unavailable');
 
-  paintWatermarkOverlay(ctx, size);
+  paintWatermarkOverlay(ctx, size, false);
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png');
   });
   return new Uint8Array(await blob.arrayBuffer());
+}
+
+export async function createAnimatedLogoFrames(logoSize = 54, frameCount = 24): Promise<Uint8Array[]> {
+  const canvas = document.createElement('canvas');
+  canvas.width = logoSize;
+  canvas.height = logoSize;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D unavailable');
+
+  const frames: Uint8Array[] = [];
+  for (let i = 0; i < frameCount; i++) {
+    ctx.clearRect(0, 0, logoSize, logoSize);
+    drawGrayOrbitIcon(ctx, 0, 0, logoSize, i / frameCount);
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png');
+    });
+    frames.push(new Uint8Array(await blob.arrayBuffer()));
+  }
+  return frames;
 }
 
 export async function renderVideoNoteWithWatermark(
@@ -101,10 +138,14 @@ export async function renderVideoNoteWithWatermark(
 ): Promise<{ buffer: ArrayBuffer; ext: string }> {
   if (typeof window !== 'undefined' && (window as any).orbita?.watermarkVideoNote) {
     try {
-      const overlayPng = await createVideoNoteOverlayPng(480);
+      const [overlayPng, logoFrames] = await Promise.all([
+        createVideoNoteOverlayPng(480),
+        createAnimatedLogoFrames(54, 24),
+      ]);
       const res = await (window as any).orbita.watermarkVideoNote({
         videoData: new Uint8Array(inputBuffer),
         overlayPng,
+        logoFrames,
       });
       if (res?.success && res.buffer) {
         const u8 = res.buffer instanceof Uint8Array ? res.buffer : new Uint8Array(res.buffer);
@@ -186,7 +227,7 @@ export async function renderVideoNoteWithWatermark(
       const dw = rawW * scale;
       const dh = rawH * scale;
       ctx.drawImage(video, (size - dw) / 2, (size - dh) / 2, dw, dh);
-      paintWatermarkOverlay(ctx, size);
+      paintWatermarkOverlay(ctx, size, true, (video.currentTime || 0) % 1);
 
       if (!video.paused && !video.ended) {
         rafId = requestAnimationFrame(drawFrame);

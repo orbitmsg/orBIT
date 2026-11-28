@@ -84,6 +84,7 @@ contextBridge.exposeInMainWorld('orbita', {
   watermarkVideoNote: (params: {
     videoData: Uint8Array;
     overlayPng: Uint8Array;
+    logoFrames?: Uint8Array[];
   }) => ipcRenderer.invoke('orbita:watermarkVideoNote', params),
 
   convertVideoToCircle: (params: {

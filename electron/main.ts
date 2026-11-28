@@ -2824,22 +2824,43 @@ ipcMain.handle('orbita:convertAnimatedAvatar', async (_event, params: {
 ipcMain.handle('orbita:watermarkVideoNote', async (_event, params: {
   videoData: Uint8Array;
   overlayPng: Uint8Array;
+  logoFrames?: Uint8Array[];
 }) => {
   const tempDir = app.getPath('temp');
   const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const tempIn = path.join(tempDir, `orbita_vn_in_${stamp}.mp4`);
   const tempOverlay = path.join(tempDir, `orbita_vn_ov_${stamp}.png`);
   const tempOut = path.join(tempDir, `orbita_vn_out_${stamp}.mp4`);
+  const tempLogoDir = path.join(tempDir, `orbita_vn_logo_${stamp}`);
 
   try {
     fs.writeFileSync(tempIn, Buffer.from(params.videoData));
     fs.writeFileSync(tempOverlay, Buffer.from(params.overlayPng));
 
-    const conv = await runProcessCapture('ffmpeg', [
-      '-y',
-      '-i', tempIn,
-      '-i', tempOverlay,
-      '-filter_complex', '[0:v]scale=480:480:force_original_aspect_ratio=increase,crop=480:480[v];[v][1:v]overlay=0:0:format=auto',
+    const hasLogoFrames = Array.isArray(params.logoFrames) && params.logoFrames.length > 0;
+    const args: string[] = ['-y', '-i', tempIn, '-i', tempOverlay];
+
+    if (hasLogoFrames) {
+      fs.mkdirSync(tempLogoDir, { recursive: true });
+      params.logoFrames!.forEach((frame, idx) => {
+        const name = `f_${String(idx).padStart(3, '0')}.png`;
+        fs.writeFileSync(path.join(tempLogoDir, name), Buffer.from(frame));
+      });
+      args.push(
+        '-framerate', '24',
+        '-stream_loop', '-1',
+        '-i', path.join(tempLogoDir, 'f_%03d.png'),
+        '-filter_complex',
+        '[0:v]scale=480:480:force_original_aspect_ratio=increase,crop=480:480[v];[v][1:v]overlay=0:0:format=auto[m];[m][2:v]overlay=17:409:shortest=1:format=auto',
+      );
+    } else {
+      args.push(
+        '-filter_complex',
+        '[0:v]scale=480:480:force_original_aspect_ratio=increase,crop=480:480[v];[v][1:v]overlay=0:0:format=auto',
+      );
+    }
+
+    args.push(
       '-c:v', 'libx264',
       '-preset', 'ultrafast',
       '-crf', '21',
@@ -2847,7 +2868,9 @@ ipcMain.handle('orbita:watermarkVideoNote', async (_event, params: {
       '-c:a', 'copy',
       '-movflags', '+faststart',
       tempOut,
-    ], 60000);
+    );
+
+    const conv = await runProcessCapture('ffmpeg', args, 60000);
 
     if (conv.code !== 0 || !fs.existsSync(tempOut) || fs.statSync(tempOut).size === 0) {
       return { success: false, error: conv.stderr?.toString('utf8') || 'ffmpeg watermark failed' };
@@ -2860,6 +2883,7 @@ ipcMain.handle('orbita:watermarkVideoNote', async (_event, params: {
     try { if (fs.existsSync(tempIn)) fs.unlinkSync(tempIn); } catch {}
     try { if (fs.existsSync(tempOverlay)) fs.unlinkSync(tempOverlay); } catch {}
     try { if (fs.existsSync(tempOut)) fs.unlinkSync(tempOut); } catch {}
+    try { if (fs.existsSync(tempLogoDir)) fs.rmSync(tempLogoDir, { recursive: true, force: true }); } catch {}
   }
 });
 

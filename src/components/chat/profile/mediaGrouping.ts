@@ -17,8 +17,6 @@ export const computeMediaGroups = (
   messages: Message[] | undefined,
   i18nLang: string
 ): Record<MediaType, MediaGroup> => {
-  if (!chat || !messages) return {} as Record<MediaType, MediaGroup>;
-
   const groups: Record<MediaType, MediaGroup> = {
     photos: { messages: [], gridItems: [], count: 0 },
     videos: { messages: [], gridItems: [], count: 0 },
@@ -28,6 +26,8 @@ export const computeMediaGroups = (
     links: { messages: [], gridItems: [], count: 0 },
     gif: { messages: [], gridItems: [], count: 0 },
   };
+
+  if (!chat || !messages || messages.length === 0) return groups;
 
   const myUserId = useAuthStore.getState().userId;
   const myNickname = useAuthStore.getState().nickname;

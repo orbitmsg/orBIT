@@ -145,13 +145,15 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     setPrevChatId(effectiveChatKey);
     setRenderedCount(getOptimalMessageBatchSize());
     prevMessagesLenRef.current = messages.length;
-  } else {
+  }
+
+  useLayoutEffect(() => {
     const deletedDelta = prevMessagesLenRef.current - messages.length;
     if (deletedDelta > 0 && deletedDelta <= 12 && messages.length > renderedCount && renderedCount > 15) {
-      setRenderedCount(Math.max(15, renderedCount - deletedDelta));
+      setRenderedCount((prev) => Math.max(15, prev - deletedDelta));
     }
     prevMessagesLenRef.current = messages.length;
-  }
+  }, [messages.length, renderedCount, effectiveChatKey]);
 
   useEffect(() => {
     decryptedUrlCache.clear();
@@ -1046,6 +1048,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
   }, []);
 
   const renderMessage = useCallback((index: number, msg: Message, isSelected: boolean, isSelectionMode: boolean) => {
+    if (!msg) return null;
     const prevMsg = index > 0 ? messagesRef.current[index - 1] : null;
     const nextMsg = index < messagesRef.current.length - 1 ? messagesRef.current[index + 1] : null;
 

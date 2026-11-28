@@ -428,11 +428,11 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
   }, [chat, messages, i18n.language]);
 
   const combinedMediaItems = useMemo(() => {
-    return [...(mediaGroups.photos.gridItems || []), ...(mediaGroups.videos.gridItems || [])].sort((a, b) => b.time - a.time);
+    return [...(mediaGroups?.photos?.gridItems || []), ...(mediaGroups?.videos?.gridItems || [])].sort((a, b) => b.time - a.time);
   }, [mediaGroups]);
 
   const gifGridItems = useMemo(() => {
-    return [...(mediaGroups.gif.gridItems || [])].sort((a, b) => b.time - a.time);
+    return [...(mediaGroups?.gif?.gridItems || [])].sort((a, b) => b.time - a.time);
   }, [mediaGroups]);
 
   const mediaTabs = useMemo(() => {
@@ -440,19 +440,19 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     if (combinedMediaItems.length > 0) {
       tabs.push({ id: 'media', label: t('profile.media', 'Медиа'), count: combinedMediaItems.length });
     }
-    if (mediaGroups.files.count > 0) {
+    if ((mediaGroups?.files?.count || 0) > 0) {
       tabs.push({ id: 'files', label: t('profile.files', 'Файлы'), count: mediaGroups.files.count });
     }
-    if (mediaGroups.links.count > 0) {
+    if ((mediaGroups?.links?.count || 0) > 0) {
       tabs.push({ id: 'links', label: t('profile.links', 'Ссылки'), count: mediaGroups.links.count });
     }
-    if (mediaGroups.audio.count > 0) {
+    if ((mediaGroups?.audio?.count || 0) > 0) {
       tabs.push({ id: 'audio', label: t('profile.music', 'Музыка'), count: mediaGroups.audio.count });
     }
-    if (mediaGroups.gif.count > 0) {
+    if ((mediaGroups?.gif?.count || 0) > 0) {
       tabs.push({ id: 'gif', label: t('profile.gif', 'GIF'), count: mediaGroups.gif.count });
     }
-    if (mediaGroups.voice.count > 0) {
+    if ((mediaGroups?.voice?.count || 0) > 0) {
       tabs.push({ id: 'voice', label: t('profile.voice_short', 'Голосовые'), count: mediaGroups.voice.count });
     }
     return tabs;

@@ -291,7 +291,11 @@ export const useChatMessageActions = ({
           [activeChatId]: updatedMessages,
         },
       }));
-      updateChat(activeChatId, { lastMsg: updatedMessages.length > 0 ? updatedMessages[updatedMessages.length - 1].text : t('common.history_cleared') });
+      updateChat(activeChatId, {
+        lastMsg: updatedMessages.length > 0
+          ? (updatedMessages[updatedMessages.length - 1]?.text || updatedMessages[updatedMessages.length - 1]?.mediaName || '')
+          : t('common.history_cleared'),
+      });
     }
 
     const payload = {
@@ -575,9 +579,26 @@ export const useChatMessageActions = ({
         }
         selection.exitSelectionMode();
       } else if (confirmModal.selectedIndices && confirmModal.selectedIndices.length > 0) {
-        const sortedDesc = [...confirmModal.selectedIndices].sort((a, b) => b - a);
-        for (const idx of sortedDesc) {
-          triggerDeleteMessage(idx);
+        const indexSet = new Set(confirmModal.selectedIndices);
+        const batchIds = confirmModal.selectedIndices
+          .map((idx) => messages[idx]?.id)
+          .filter((id): id is string => Boolean(id));
+        if (batchIds.length > 0 && activeChatId) {
+          useChatStore.getState().deleteMessages(activeChatId, Array.from(new Set(batchIds)));
+        }
+        const remainingWithoutIds = messages.filter((m, idx) => !indexSet.has(idx) && (!m?.id || !batchIds.includes(m.id)));
+        if (activeChatId && batchIds.length < indexSet.size) {
+          useChatStore.setState((state) => ({
+            messagesByChatId: {
+              ...state.messagesByChatId,
+              [activeChatId]: remainingWithoutIds,
+            },
+          }));
+          updateChat(activeChatId, {
+            lastMsg: remainingWithoutIds.length > 0
+              ? (remainingWithoutIds[remainingWithoutIds.length - 1]?.text || remainingWithoutIds[remainingWithoutIds.length - 1]?.mediaName || '')
+              : t('common.history_cleared'),
+          });
         }
         selection.exitSelectionMode();
       } else if (confirmModal.messageId !== undefined) {

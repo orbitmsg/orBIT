@@ -38,14 +38,14 @@ export const MessageRowWrapper = memo(
     prev.index === next.index &&
     prev.prevMsgId === next.prevMsgId &&
     prev.nextMsgId === next.nextMsgId &&
-    prev.msg.id === next.msg.id &&
-    prev.msg.status === next.msg.status &&
-    prev.msg.text === next.msg.text &&
-    prev.msg.reactions === next.msg.reactions &&
-    prev.msg.time === next.msg.time &&
-    prev.msg.mediaUrl === next.msg.mediaUrl &&
-    prev.msg.mediaType === next.msg.mediaType &&
-    prev.msg.uploading === next.msg.uploading &&
+    prev.msg?.id === next.msg?.id &&
+    prev.msg?.status === next.msg?.status &&
+    prev.msg?.text === next.msg?.text &&
+    prev.msg?.reactions === next.msg?.reactions &&
+    prev.msg?.time === next.msg?.time &&
+    prev.msg?.mediaUrl === next.msg?.mediaUrl &&
+    prev.msg?.mediaType === next.msg?.mediaType &&
+    prev.msg?.uploading === next.msg?.uploading &&
     prev.isSelected === next.isSelected &&
     prev.isSelectionMode === next.isSelectionMode
 );
@@ -81,6 +81,7 @@ export const MessageList = memo(
 
     for (let idx = 0; idx < messages.length; idx++) {
       const msg = messages[idx];
+      if (!msg) continue;
       const globalIdx = startIndex + idx;
       const prevMsg = globalIdx > 0 ? fullList[globalIdx - 1] : null;
       const nextMsg = globalIdx < fullList.length - 1 ? fullList[globalIdx + 1] : null;
@@ -88,8 +89,9 @@ export const MessageList = memo(
       const nextMsgId = nextMsg ? (nextMsg.id || `msg_${nextMsg.time}`) : null;
       const isSelected = isSelectionMode && Boolean(msg.id && selectedIds.has(msg.id));
 
+      const prevVisibleMsg = idx > 0 ? messages[idx - 1] : null;
       const currentGroup = dayGroups[dayGroups.length - 1];
-      const sameAsGroup = currentGroup && idx > 0 && isSameDay(messages[idx - 1].time, msg.time);
+      const sameAsGroup = Boolean(currentGroup && prevVisibleMsg && isSameDay(prevVisibleMsg.time, msg.time));
 
       if (sameAsGroup) {
         currentGroup.items.push({ globalIdx, msg, prevMsgId, nextMsgId, isSelected });

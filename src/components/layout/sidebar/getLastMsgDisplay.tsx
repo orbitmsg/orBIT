@@ -145,7 +145,10 @@ export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, _
       return t('common.no_messages');
     }
 
-    const rawFallback = chat.lastMsg.trim();
+    const rawFallback = typeof chat.lastMsg === 'string' ? chat.lastMsg.trim() : '';
+    if (!rawFallback) {
+      return t('common.no_messages');
+    }
     const renderFallback = (content: React.ReactNode, isAccent = false) => {
       return isAccent ? (
         <span className="truncate block w-full" style={accentStyle}>{content}</span>
@@ -384,7 +387,7 @@ export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, _
     }
   }
 
-  if (lastMsg?.text) {
+  if (typeof lastMsg?.text === 'string' && lastMsg.text.length > 0) {
     const text = lastMsg.text.replace(/\[emoji:[a-zA-Z0-9_]+\]/g, '').trim();
     if (text.startsWith('http://') || text.startsWith('https://')) {
       return renderWithPrefix(text);

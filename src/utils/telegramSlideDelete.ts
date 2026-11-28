@@ -95,6 +95,7 @@ export function runTelegramBatchDelete(
     if (rafId) cancelAnimationFrame(rafId);
 
     for (const t of targets) {
+      if (!t.el.isConnected) continue;
       t.el.style.height = '0px';
       t.el.style.minHeight = '0px';
       t.el.style.paddingTop = '0px';
@@ -104,7 +105,7 @@ export function runTelegramBatchDelete(
       t.el.style.opacity = '0';
     }
 
-    if (scrollContainer) {
+    if (scrollContainer && scrollContainer.isConnected) {
       if (wasAtBottom) {
         scrollContainer.scrollTop = Math.max(0, scrollContainer.scrollHeight - scrollContainer.clientHeight);
       } else {
@@ -117,10 +118,10 @@ export function runTelegramBatchDelete(
 
     onComplete?.();
 
-    if (scrollContainer) {
+    if (scrollContainer && scrollContainer.isConnected) {
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          if (scrollContainer) {
+          if (scrollContainer && scrollContainer.isConnected) {
             if (wasAtBottom) {
               scrollContainer.scrollTop = Math.max(0, scrollContainer.scrollHeight - scrollContainer.clientHeight);
             }

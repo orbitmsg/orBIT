@@ -934,7 +934,7 @@ export const useChatStore = create<ChatState>()(
               c.id === chatId || (chatId.includes(':') && c.id === chatId.split(':')[0])
                 ? {
                     ...c,
-                    lastMsg: updated.length > 0 ? updated[updated.length - 1].text : 'История очищена',
+                    lastMsg: updated.length > 0 ? (updated[updated.length - 1]?.text || updated[updated.length - 1]?.mediaName || '') : 'История очищена',
                   }
                 : c
             ),
@@ -990,7 +990,7 @@ export const useChatStore = create<ChatState>()(
               c.id === chatId || (chatId.includes(':') && c.id === chatId.split(':')[0])
                 ? {
                     ...c,
-                    lastMsg: updated.length > 0 ? updated[updated.length - 1].text : 'История очищена',
+                    lastMsg: updated.length > 0 ? (updated[updated.length - 1]?.text || updated[updated.length - 1]?.mediaName || '') : 'История очищена',
                   }
                 : c
             ),

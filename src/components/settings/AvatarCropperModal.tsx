@@ -12,8 +12,9 @@ interface AvatarCropperModalProps {
 }
 
 const PADDING_X = 20;
-const PADDING_TOP = 20;
-const CONTROLS_HEIGHT = 146;
+const PADDING_TOP = 48;
+const CONTROLS_HEIGHT_PHOTO = 120;
+const CONTROLS_HEIGHT_VIDEO = 200;
 const BRACKET = 20;
 const BRACKET_THICKNESS = 4;
 
@@ -55,17 +56,18 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  const availW = Math.max(200, vpSize.w - PADDING_X * 2);
-  const availH = Math.max(200, vpSize.h - PADDING_TOP - CONTROLS_HEIGHT);
-  const circleSize = Math.min(availW, availH);
-  const circleR = circleSize / 2;
-
   const isVideoInput = Boolean(
     imageSrc &&
       (imageSrc.startsWith('data:video/') ||
         /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(imageSrc))
   );
   const isAnimInput = Boolean(imageSrc && (isVideoInput || isAnimatedMedia(imageSrc)));
+
+  const controlsH = isVideoInput ? CONTROLS_HEIGHT_VIDEO : CONTROLS_HEIGHT_PHOTO;
+  const availW = Math.max(200, vpSize.w - PADDING_X * 2);
+  const availH = Math.max(200, vpSize.h - PADDING_TOP - controlsH);
+  const circleSize = Math.min(availW, availH);
+  const circleR = circleSize / 2;
 
   const isRotated90 = rotation % 180 !== 0;
   const natW = imgNatural.width;

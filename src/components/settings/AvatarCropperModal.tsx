@@ -11,7 +11,9 @@ interface AvatarCropperModalProps {
   onSave: (dataUrl: string) => void;
 }
 
-const CIRCLE_SIZE = 420;
+const PADDING_X = 20;
+const PADDING_TOP = 20;
+const CONTROLS_HEIGHT = 146;
 const BRACKET = 22;
 const BRACKET_THICKNESS = 3.5;
 
@@ -53,7 +55,9 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  const circleSize = Math.min(CIRCLE_SIZE, vpSize.h * 0.72, vpSize.w * 0.88);
+  const availW = Math.max(200, vpSize.w - PADDING_X * 2);
+  const availH = Math.max(200, vpSize.h - PADDING_TOP - CONTROLS_HEIGHT);
+  const circleSize = Math.min(availW, availH);
   const circleR = circleSize / 2;
 
   const isVideoInput = Boolean(
@@ -341,7 +345,7 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
   const imgDisplayH = (rr ? natW : natH) * sc;
 
   const cx = vpSize.w / 2;
-  const cy = vpSize.h / 2;
+  const cy = PADDING_TOP + availH / 2;
 
   const svgW = vpSize.w;
   const svgH = vpSize.h;
@@ -387,7 +391,7 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
             width: `${imgDisplayW}px`,
             height: `${imgDisplayH}px`,
             left: `calc(50% - ${imgDisplayW / 2}px + ${position.x}px)`,
-            top: `calc(50% - ${imgDisplayH / 2}px + ${position.y}px)`,
+            top: `${cy - imgDisplayH / 2 + position.y}px`,
             transform: `rotate(${rotation}deg) scaleX(${isFlipped ? -1 : 1})`,
             transformOrigin: 'center center',
             transition: isDragging ? 'none' : 'transform 0.05s ease-out',

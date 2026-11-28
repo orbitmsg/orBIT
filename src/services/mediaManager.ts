@@ -448,7 +448,7 @@ class MediaManager {
     for (const rawUrl of list) {
       if (!rawUrl || typeof rawUrl !== 'string') continue;
       const cleanUrl = normalizeMediaUrl(rawUrl);
-      if (!cleanUrl || !cleanUrl.includes('cloudinary.com')) continue;
+      if (!cleanUrl || !cleanUrl.includes('ik.imagekit.io')) continue;
       const isSaved = await this.isMediaSavedLocally(cleanUrl);
       if (!isSaved) {
         this.pendingPurgeUrls.add(cleanUrl);
@@ -460,22 +460,16 @@ class MediaManager {
 
   public async executeServerDelete(cleanUrl: string): Promise<void> {
     try {
-      const match = cleanUrl.match(/\/v\d+\/([^\.\?]+)/) || cleanUrl.match(/\/([^\/\?]+)\.[a-zA-Z0-9]+$/);
-      const publicId = match ? match[1] : null;
-      if (publicId) {
-        if (typeof window !== 'undefined' && window.orbita?.destroyCloudinaryMedia) {
-          window.orbita.destroyCloudinaryMedia(publicId).catch(() => {});
-        } else {
-          const workerUrl = getVercelBaseUrl();
-          const rTypes = ['image', 'video', 'raw'];
-          for (const rt of rTypes) {
-            fetch(`${workerUrl}/cloudinary/destroy`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ public_id: publicId, resourceType: rt }),
-            }).catch(() => {});
-          }
-        }
+      if (!cleanUrl || !cleanUrl.includes('ik.imagekit.io')) return;
+      if (typeof window !== 'undefined' && window.orbita?.destroyMedia) {
+        window.orbita.destroyMedia(cleanUrl).catch(() => {});
+      } else {
+        const workerUrl = getVercelBaseUrl();
+        fetch(`${workerUrl}/media/destroy`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: cleanUrl }),
+        }).catch(() => {});
       }
     } catch {}
   }

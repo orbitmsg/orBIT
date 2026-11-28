@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { useChatStore, type Chat } from '../../../store/useChatStore';
 import { useAuthStore } from '../../../store/useAuthStore';
-import { supabaseService } from '../../../services/supabaseService';
+import { aivenRelayService } from '../../../services/aivenRelayService';
 
 export const isValidProfileString = (val: unknown): val is string =>
   typeof val === 'string' && val.trim().length > 0 && val.trim() !== 'undefined' && val.trim() !== 'null';
@@ -102,7 +102,7 @@ export const useProfileSync = ({
       }
 
       try {
-        const handshakes = await supabaseService.getHandshakeRecordsForChat(chat.id);
+        const handshakes = await aivenRelayService.getHandshakeRecordsForChat(chat.id);
         for (const hs of handshakes) {
           if (hs.sender_code && myCode && hs.sender_code !== myCode && hs.sender_code !== 'undefined' && hs.sender_code !== 'null') {
             if (!recoveredName && hs.sender_nickname && !/^\d{8}$/.test(hs.sender_nickname.trim()) && hs.sender_nickname !== 'undefined' && hs.sender_nickname !== 'null') {
@@ -149,7 +149,7 @@ export const useProfileSync = ({
       const targetCode = (recoveredPeerCode || (!myCode || chat.peerCode !== myCode ? chat.peerCode : undefined))?.trim();
       if (targetCode && targetCode !== 'undefined' && targetCode !== 'null' && (!myCode || targetCode !== myCode)) {
         try {
-          const profile = await supabaseService.lookupPublicProfile(targetCode);
+          const profile = await aivenRelayService.lookupPublicProfile(targetCode);
           if (profile) {
             if ((profile as any).is_deleted || profile.nickname === '__ORBITA_DELETED__') {
               updateChat(chat.id, {
@@ -253,13 +253,13 @@ export const useProfileSync = ({
     if (lookupKeys.length === 0) return;
 
     try {
-      let pub: Awaited<ReturnType<typeof supabaseService.lookupPublicProfile>> = null;
-      let upd: Awaited<ReturnType<typeof supabaseService.getLatestProfileUpdate>> = null;
+      let pub: Awaited<ReturnType<typeof aivenRelayService.lookupPublicProfile>> = null;
+      let upd: Awaited<ReturnType<typeof aivenRelayService.getLatestProfileUpdate>> = null;
 
       for (const key of lookupKeys) {
         const [pubRes, updRes] = await Promise.allSettled([
-          supabaseService.lookupPublicProfile(key),
-          supabaseService.getLatestProfileUpdate(key),
+          aivenRelayService.lookupPublicProfile(key),
+          aivenRelayService.getLatestProfileUpdate(key),
         ]);
         if (pubRes.status === 'rejected' && updRes.status === 'rejected') {
           throw pubRes.reason || updRes.reason;
@@ -378,7 +378,7 @@ export const useProfileSync = ({
       for (const k of keysForChat) batchKeys.add(k);
     }
 
-    const batchMap = await supabaseService.fetchProfilesBatch(Array.from(batchKeys)).catch(() => new Map());
+    const batchMap = await aivenRelayService.fetchProfilesBatch(Array.from(batchKeys)).catch(() => new Map());
 
     for (const chat of staleChats) {
       try {

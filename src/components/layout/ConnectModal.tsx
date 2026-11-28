@@ -13,7 +13,7 @@ import { useChatStore } from '../../store/useChatStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { extractCodeFromInput, parseOrbitaLink } from '../../utils/inviteLink';
 import { useToastStore } from '../../store/useToastStore';
-import { supabaseService, type UserDirectoryRecord } from '../../services/supabaseService';
+import { aivenRelayService, type UserDirectoryRecord } from '../../services/aivenRelayService';
 import { Avatar } from '../common/Avatar';
 
 export type CreateModalType = 'friend';
@@ -48,7 +48,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
     }
     let cancelled = false;
     const timer = setTimeout(() => {
-      supabaseService.searchPublicProfiles(clean, 5).then((results) => {
+      aivenRelayService.searchPublicProfiles(clean, 5).then((results) => {
         if (!cancelled) {
           const myUid = useAuthStore.getState().userId;
           const myC = useChatStore.getState().myCode;
@@ -198,7 +198,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
       }
 
       try {
-        const found = await supabaseService.lookupProfileByUsername(rawClean);
+        const found = await aivenRelayService.lookupProfileByUsername(rawClean);
         if (found && found.user_code) {
           onConnectRequest(found.user_code, (ok, msg) => {
             setIsLoading(false);
@@ -211,7 +211,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
           return;
         }
 
-        const searchMatches = await supabaseService.searchPublicProfiles(rawClean, 1);
+        const searchMatches = await aivenRelayService.searchPublicProfiles(rawClean, 1);
         if (searchMatches && searchMatches.length > 0 && searchMatches[0].user_code) {
           onConnectRequest(searchMatches[0].user_code, (ok, msg) => {
             setIsLoading(false);

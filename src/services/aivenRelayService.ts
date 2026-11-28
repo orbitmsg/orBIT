@@ -2,7 +2,6 @@ import { relayRouter } from './relayRouter';
 import { getVercelBaseUrl } from './gatewayManager';
 import { SUPPORT_AVATAR_URL } from './supportService';
 import { networkManager } from './networkManager';
-import { sanitizePostgrestFilterValue } from '../utils/postgrestUtils';
 
 import type { ProfileMusic } from '../store/chat/types';
 
@@ -14,16 +13,16 @@ export type {
   UserPublicKeysRecord,
   OneTimePreKeyRecord,
   PreKeyBundle,
-} from './supabaseTypes';
+} from './relayTypes';
 import type {
   OfflineMessageRecord,
   OfflineHandshakeRecord,
   ProfileUpdateRecord,
   UserDirectoryRecord,
   PreKeyBundle,
-} from './supabaseTypes';
+} from './relayTypes';
 
-class SupabaseService {
+class AivenRelayService {
   private failedRelays: Map<string, number> = new Map();
   private presenceHeartbeatTimers: Map<string, ReturnType<typeof setInterval>> = new Map();
   private lastPresenceWriteAt: Map<string, number> = new Map();
@@ -1180,7 +1179,7 @@ class SupabaseService {
 
   async setUserPresence(userCode: string, isOnline: boolean): Promise<void> {
     if (!userCode || !userCode.trim()) return;
-    const cleanCode = sanitizePostgrestFilterValue(userCode);
+    const cleanCode = userCode.trim();
     if (!cleanCode) return;
     const now = Date.now();
     const lastWrite = this.lastPresenceWriteAt.get(cleanCode) || 0;
@@ -1232,7 +1231,7 @@ class SupabaseService {
   }
 
   sendPresenceBeacon(userCode: string, isOnline: boolean): void {
-    const cleanCode = sanitizePostgrestFilterValue(userCode || '');
+    const cleanCode = (userCode || '').trim();
     if (!cleanCode) return;
     const payloadStr = JSON.stringify({ userCode: cleanCode, isOnline });
     const relays = this.getOrderedRelays(cleanCode);
@@ -1402,4 +1401,4 @@ class SupabaseService {
   }
 }
 
-export const supabaseService = new SupabaseService();
+export const aivenRelayService = new AivenRelayService();

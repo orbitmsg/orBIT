@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ForwardedFrom, useChatStore } from '../store/useChatStore';
 import { useAuthStore } from '../store/useAuthStore';
-import { supabaseService } from '../services/supabaseService';
+import { aivenRelayService } from '../services/aivenRelayService';
 
 interface CachedProfile {
   nickname?: string;
@@ -25,7 +25,7 @@ export function fetchAuthorProfile(senderId: string) {
   const now = Date.now();
   if (cached && now - cached.timestamp < 60000) return;
 
-  supabaseService.lookupPublicProfile(senderId).then((record) => {
+  aivenRelayService.lookupPublicProfile(senderId).then((record) => {
     if (record) {
       profileCache.set(senderId, {
         nickname: record.nickname || undefined,

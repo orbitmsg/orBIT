@@ -257,7 +257,7 @@ export async function pickAndAddTrackToMyProfile(): Promise<{ ok: boolean; reaso
     const myCode = useChatStore.getState().myCode;
     const userId = useAuthStore.getState().userId;
     const publicId = buildMediaPublicId('music', myCode || userId);
-    const uploadRes = await window.orbita.uploadToCloudinary(filePath, publicId);
+    const uploadRes = await window.orbita.uploadMedia(filePath, publicId);
     if (!uploadRes?.success || !uploadRes.secure_url) {
       return { ok: false, reason: 'error' };
     }

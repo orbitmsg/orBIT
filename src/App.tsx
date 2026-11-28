@@ -27,7 +27,7 @@ import { useAccountStore } from './services/accountManager';
 import { appVisibility } from './utils/appVisibility';
 import { initializeIdentityKeys, replenishOneTimePreKeysIfNeeded } from './lib/identityKeys';
 import { optimizeAvatarUrl } from './components/common/Avatar';
-import { supabaseService } from './services/supabaseService';
+import { aivenRelayService } from './services/aivenRelayService';
 import { prewarmTgsAnimations } from './components/chat/TgsPlayer';
 import { preloadStaticEmojiImages, resolveStaticEmojiSource } from './components/chat/AnimatedEmoji';
 import { initSpriteEngine, prewarmSpriteAndWebp, SPRITE_CELL_PX } from './services/tgsSpriteCache';
@@ -848,14 +848,14 @@ function App() {
       }).catch((error) => {
         console.error('[App] Failed to connect to Ably:', error);
       });
-      supabaseService.startPresenceHeartbeat(primaryId);
+      aivenRelayService.startPresenceHeartbeat(primaryId);
     }
     return () => {
       allIds.forEach((id) => {
         ablyService.setOffline(id);
       });
       if (primaryId) {
-        supabaseService.stopPresenceHeartbeat(primaryId, true);
+        aivenRelayService.stopPresenceHeartbeat(primaryId, true);
       }
       ablyService.disconnect();
     };
@@ -869,7 +869,7 @@ function App() {
         ablyService.setOffline(id);
       });
       if (primaryId) {
-        supabaseService.stopPresenceHeartbeat(primaryId, true);
+        aivenRelayService.stopPresenceHeartbeat(primaryId, true);
       }
       ablyService.disconnect();
     };

@@ -147,12 +147,12 @@ export async function uploadAvatarDataUrl(
 ): Promise<{ url: string | null; dataUrl: string; base64: string; ext: string; mime: string }> {
   const prepared = await compressAvatarDataUrl(dataUrl);
   let uploadedUrl: string | null = null;
-  if (typeof window !== 'undefined' && window.orbita?.writeTempFile && window.orbita?.uploadToCloudinary) {
+  if (typeof window !== 'undefined' && window.orbita?.writeTempFile && window.orbita?.uploadMedia) {
     try {
       const tempPath = await window.orbita.writeTempFile(prepared.base64, prepared.ext);
       if (tempPath) {
         const publicId = buildMediaPublicId('avatar', ownerCode);
-        const result = await window.orbita.uploadToCloudinary(tempPath, publicId);
+        const result = await window.orbita.uploadMedia(tempPath, publicId);
         if (result.success && result.secure_url) {
           uploadedUrl = result.secure_url;
         }

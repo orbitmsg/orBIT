@@ -19,7 +19,7 @@ import { DoubleRatchet } from '../../lib/double-ratchet';
 import { useTranslation } from 'react-i18next';
 import { useCallStore } from '../../store/useCallStore';
 import { ResizableSidebar } from './ResizableSidebar';
-import { supabaseService, type UserDirectoryRecord } from '../../services/supabaseService';
+import { aivenRelayService, type UserDirectoryRecord } from '../../services/aivenRelayService';
 import { useToastStore } from '../../store/useToastStore';
 import { sqliteStorage } from '../../services/sqliteStorage';
 import { GlobalAudioPlayer } from '../audio/GlobalAudioPlayer';
@@ -320,7 +320,7 @@ export const MainLayout = () => {
         const authUid = useAuthStore.getState().userId;
         const nick = useAuthStore.getState().nickname;
         if (!authUid) return;
-        supabaseService.allocateUserId(authUid, authUid, nick || null).then((publicId) => {
+        aivenRelayService.allocateUserId(authUid, authUid, nick || null).then((publicId) => {
           if (publicId && isUserPublicId(publicId)) {
             setMyCode(publicId);
             useAuthStore.getState().setNumericId(publicId);
@@ -357,7 +357,7 @@ export const MainLayout = () => {
 
   useEffect(() => {
     if (step === 'main' && nickname && myCode && isAuthHydrated && _hasHydrated) {
-      supabaseService.publishPublicProfile(myCode, nickname, avatarUrl || null, null, bio, username, birthday, bannerUrl).catch(() => {});
+      aivenRelayService.publishPublicProfile(myCode, nickname, avatarUrl || null, null, bio, username, birthday, bannerUrl).catch(() => {});
     }
   }, [step, nickname, myCode, avatarUrl, bio, username, birthday, bannerUrl, isAuthHydrated, _hasHydrated]);
 
@@ -574,7 +574,7 @@ export const MainLayout = () => {
         try { ablyService.sendMessage(rId, clearPayload).catch(() => {}); } catch {}
       }
 
-      supabaseService.clearChatHistory(chatId, recipients.length > 0 ? recipients : undefined, myCode).catch(() => {});
+      aivenRelayService.clearChatHistory(chatId, recipients.length > 0 ? recipients : undefined, myCode).catch(() => {});
     }
     useChatStore.setState((state) => ({
       messagesByChatId: {
@@ -659,7 +659,7 @@ export const MainLayout = () => {
           }
         }
 
-        supabaseService.deleteChatData(
+        aivenRelayService.deleteChatData(
           chatId,
           recipients.length > 0 ? recipients : undefined,
           myCode,
@@ -809,7 +809,7 @@ export const MainLayout = () => {
 
     let cancelled = false;
     const timer = setTimeout(() => {
-      supabaseService.searchPublicProfiles(cleanQ, 10).then((users) => {
+      aivenRelayService.searchPublicProfiles(cleanQ, 10).then((users) => {
         if (!cancelled) {
           setGlobalFoundUsers(users || []);
         }
@@ -1130,7 +1130,7 @@ export const MainLayout = () => {
           setActiveProfileChatId(existingChat.id);
           return;
         }
-        supabaseService.lookupProfileByUsername(targetUsername).then((user) => {
+        aivenRelayService.lookupProfileByUsername(targetUsername).then((user) => {
           if (!user) {
             useToastStore.getState().showToast(t('chatWindow.userNotFound'), 'text');
             return;

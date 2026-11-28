@@ -631,7 +631,7 @@ export interface ChatState {
   editMessage: (chatId: string, messageId: string, newText: string, encryptedText?: string, index?: number) => void;
   toggleReaction: (chatId: string, messageIndexOrId: number | string, emoji: string, user: string) => void;
   setReaction: (chatId: string, messageIndexOrId: number | string, emoji: string, user: string, action?: 'add' | 'remove' | 'toggle', userAliases?: string[]) => 'add' | 'remove' | 'limit_reached';
-  syncReactionsFromSupabase: (chatId: string) => Promise<void>;
+  syncReactionsFromServer: (chatId: string) => Promise<void>;
   getMessages: (chatId: string) => Message[];
   preloadRecentMessagesFromStorage: () => Promise<void>;
   setPasscode: (code: string | null) => void;

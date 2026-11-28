@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, memo, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { supabaseService } from '../../services/supabaseService';
+import { aivenRelayService } from '../../services/aivenRelayService';
 import { ArrowLeft } from 'lucide-react';
 import { DeveloperBadge, DeveloperToast } from '../ui/DeveloperBadge';
 import { VerifiedBadge } from '../common/VerifiedBadge';
@@ -192,16 +192,16 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
       }
     };
     if (peer) {
-      supabaseService.lookupPublicProfile(peer).then((p) => {
+      aivenRelayService.lookupPublicProfile(peer).then((p) => {
         if (!cancelled && p?.banner_url) updateFriendBanner(p.banner_url);
       }).catch(() => {});
     }
     if (chat.username) {
-      supabaseService.lookupProfileByUsername(chat.username).then((p) => {
+      aivenRelayService.lookupProfileByUsername(chat.username).then((p) => {
         if (!cancelled && p?.banner_url) updateFriendBanner(p.banner_url);
       }).catch(() => {});
     }
-    supabaseService.getLatestProfileUpdate(chatId, myCode || undefined).then((u) => {
+    aivenRelayService.getLatestProfileUpdate(chatId, myCode || undefined).then((u) => {
       if (cancelled || !u) return;
       const isMyOwnUpdate = Boolean(
         (myCode && u.sender_code === myCode) ||
@@ -272,7 +272,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           }
         };
 
-        const update = await supabaseService.getLatestProfileUpdate(chat.id, myCode || undefined);
+        const update = await aivenRelayService.getLatestProfileUpdate(chat.id, myCode || undefined);
         const myUserId = useAuthStore.getState().userId;
         const isMyOwnUpdate = Boolean(
           update &&
@@ -282,7 +282,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
         let validUpdate = update && !isMyOwnUpdate ? update : null;
         if (isMyOwnUpdate && update?.sender_code) {
           try {
-            const peerUpdate = await supabaseService.getLatestProfileUpdate(chat.id, update.sender_code);
+            const peerUpdate = await aivenRelayService.getLatestProfileUpdate(chat.id, update.sender_code);
             if (!isMounted) return;
             const peerUpdateIsOwn = Boolean(
               peerUpdate &&
@@ -308,7 +308,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
         }
 
         if (targetCode) {
-          const pub = await supabaseService.lookupPublicProfile(targetCode);
+          const pub = await aivenRelayService.lookupPublicProfile(targetCode);
           if (pub?.nickname && !updateNick) updateNick = pub.nickname;
           if (pub?.avatar_url && !updateAvatar) updateAvatar = pub.avatar_url;
           else if (pub && pub.avatar_url === null && !updateAvatar) updateAvatarCleared = true;
@@ -322,7 +322,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
         }
 
         if (chat.username) {
-          const pubByUname = await supabaseService.lookupProfileByUsername(chat.username);
+          const pubByUname = await aivenRelayService.lookupProfileByUsername(chat.username);
           if (pubByUname?.nickname && !updateNick) updateNick = pubByUname.nickname;
           if (pubByUname?.avatar_url && !updateAvatar) updateAvatar = pubByUname.avatar_url;
           if (pubByUname?.banner_url && !updateBanner) updateBanner = pubByUname.banner_url;

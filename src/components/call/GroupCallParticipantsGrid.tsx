@@ -142,12 +142,14 @@ interface GroupCallParticipantsGridProps {
   chat: Chat | null | undefined;
   groupTitle: string;
   durationStr: string;
+  knownAvatars?: Record<string, string>;
 }
 
 export const GroupCallParticipantsGrid: React.FC<GroupCallParticipantsGridProps> = ({
   chat,
   groupTitle,
   durationStr,
+  knownAvatars,
 }) => {
   const myAvatar = useAuthStore((s) => s.avatarUrl);
   const [participants, setParticipants] = useState<ParticipantInfo[]>(() => liveKitService.allParticipants);
@@ -185,6 +187,7 @@ export const GroupCallParticipantsGrid: React.FC<GroupCallParticipantsGridProps>
     if (p.isLocal) return myAvatar || null;
     const parts = p.identity.split('_');
     const candidateCode = parts.length >= 2 ? parts[1] : p.identity;
+    if (knownAvatars?.[candidateCode]) return knownAvatars[candidateCode];
     const member = (chat?.members || []).find(
       (m) => m.userCode === candidateCode || (m.nickname && m.nickname === p.name)
     );

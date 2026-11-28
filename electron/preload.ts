@@ -36,14 +36,14 @@ contextBridge.exposeInMainWorld('orbita', {
   batchLoadTgs: (filePaths: string[]) =>
     ipcRenderer.invoke('orbita:batchLoadTgs', filePaths),
 
-  uploadToCloudinary: (filePath: string, publicId: string) =>
+  uploadMedia: (filePath: string, publicId: string) =>
     ipcRenderer.invoke('orbita:upload', { filePath, publicId }),
 
   cancelUpload: (publicId?: string) =>
     ipcRenderer.invoke('orbita:cancel-upload', publicId),
 
-  destroyCloudinaryMedia: (publicId: string, resourceType?: string) =>
-    ipcRenderer.invoke('orbita:destroyCloudinaryMedia', publicId, resourceType),
+  destroyMedia: (urlOrFileId: string) =>
+    ipcRenderer.invoke('orbita:destroyMedia', urlOrFileId),
 
   readFileAsDataURL: (filePath: string) =>
     ipcRenderer.invoke('orbita:readFileAsDataURL', filePath),

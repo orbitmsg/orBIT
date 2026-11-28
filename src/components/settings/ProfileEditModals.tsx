@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { parseBirthday, serializeBirthday, getDaysInMonth, MONTH_FULL_RU, MONTH_FULL_EN } from '../../utils/birthday';
 import { useChatStore } from '../../store/useChatStore';
-import { supabaseService } from '../../services/supabaseService';
+import { aivenRelayService } from '../../services/aivenRelayService';
 import { VerticalDrumPicker } from './VerticalDrumPicker';
 
 interface NameEditModalProps {
@@ -227,7 +227,7 @@ export const UsernameEditModal = ({ open, onClose, currentUsername, onSave }: Us
 
     const timer = setTimeout(async () => {
       try {
-        const available = await supabaseService.isUsernameAvailable(raw, myCode);
+        const available = await aivenRelayService.isUsernameAvailable(raw, myCode);
         if (available) {
           setStatus('available');
           setError(null);
@@ -276,7 +276,7 @@ export const UsernameEditModal = ({ open, onClose, currentUsername, onSave }: Us
     if (raw !== cur) {
       setStatus('checking');
       try {
-        const available = await supabaseService.isUsernameAvailable(raw, myCode);
+        const available = await aivenRelayService.isUsernameAvailable(raw, myCode);
         if (!available) {
           setStatus('taken');
           setError(t('profile.username_taken', 'Это имя пользователя уже занято'));

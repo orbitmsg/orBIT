@@ -3,7 +3,7 @@ import { useChatStore, type Message } from '../../../store/useChatStore';
 import { useAuthStore, getInitialNumericId } from '../../../store/useAuthStore';
 import { useToastStore } from '../../../store/useToastStore';
 import { ablyService } from '../../../services/ablyService';
-import { supabaseService } from '../../../services/supabaseService';
+import { aivenRelayService } from '../../../services/aivenRelayService';
 import { supportService } from '../../../services/supportService';
 import { getPusher } from '../../../utils/pusher';
 import { generateChatId, getDirectChatId, generateKeyPair } from '../../../lib/crypto';
@@ -85,7 +85,7 @@ export const useChatChannelsAndCalls = ({
       return;
     }
 
-    supabaseService.lookupProfileByUsername(targetUsername).then((user) => {
+    aivenRelayService.lookupProfileByUsername(targetUsername).then((user) => {
       if (!user) {
         useToastStore.getState().showToast(t('chatWindow.userNotFound'), 'text');
         return;
@@ -350,7 +350,7 @@ export const useChatChannelsAndCalls = ({
         activeChat?.name && /^\d{8}$/.test(activeChat.name.trim()) ? activeChat.name.trim() : undefined,
       ].filter((x): x is string => Boolean(x && x !== myCode && x !== myUid))));
       for (const rId of recipientTargets) {
-        supabaseService.deleteMessage(activeChatId, msgId, rId, myCode).catch(() => {});
+        aivenRelayService.deleteMessage(activeChatId, msgId, rId, myCode).catch(() => {});
       }
     }
   }, [activeChat?.peerCode, activeChat?.name, activeChatId, myCode, myNickname]);

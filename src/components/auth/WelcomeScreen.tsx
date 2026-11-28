@@ -7,7 +7,7 @@ import { useChatStore } from '../../store/useChatStore';
 import { isUserPublicId } from '../../lib/codes';
 import { isValidMasterSeedHex } from '../../lib/zkAccountCrypto';
 import { accountSyncService } from '../../services/accountSyncService';
-import { supabaseService } from '../../services/supabaseService';
+import { aivenRelayService } from '../../services/aivenRelayService';
 import { restoreAccountBackup } from '../../services/accountBackupService';
 import { useAccountStore } from '../../services/accountManager';
 import packageJson from '../../../package.json';
@@ -90,7 +90,7 @@ export const WelcomeScreen: React.FC = () => {
       const existingCode = useChatStore.getState().myCode;
       let publicId = isUserPublicId(existingCode) ? existingCode : null;
       if (!publicId) {
-        publicId = await supabaseService.allocateUserId(authUid, authUid, trimmed);
+        publicId = await aivenRelayService.allocateUserId(authUid, authUid, trimmed);
       }
       if (!publicId) {
         throw new Error('ID_ALLOCATION_FAILED');

@@ -1,6 +1,6 @@
 import { generateKeyPair as x25519GenKeyPair } from '@stablelib/x25519';
 import { generateSigningKeyPair, signData } from './signature';
-import { supabaseService } from '../services/supabaseService';
+import { aivenRelayService } from '../services/aivenRelayService';
 import { useAuthStore } from '../store/useAuthStore';
 import { encode as hexEncode } from '@stablelib/hex';
 import { nanoid } from 'nanoid';
@@ -35,14 +35,14 @@ export async function replenishOneTimePreKeysIfNeeded(userCode: string, force = 
   if (!store.identityKeyPair || !store.signedPreKeyPair || !store.identitySigningKeyPair) return;
 
   try {
-    const count = await supabaseService.getOneTimePreKeyCount(userCode);
+    const count = await aivenRelayService.getOneTimePreKeyCount(userCode);
     if (count === null || count > 1) return;
 
     const existing = Array.isArray(store.oneTimePreKeys) ? store.oneTimePreKeys : [];
     const maxKeyId = existing.reduce((max, k) => Math.max(max, Number(k.keyId) || 0), 0);
     const { fullKeys, publicKeys } = createOneTimePreKeyBatch(5, maxKeyId + 1);
 
-    const ok = await supabaseService.replenishOneTimePreKeys(userCode, publicKeys);
+    const ok = await aivenRelayService.replenishOneTimePreKeys(userCode, publicKeys);
     if (ok) {
       useAuthStore.getState().setIdentityKeys({
         identityKeyPair: store.identityKeyPair,
@@ -101,7 +101,7 @@ export async function initializeIdentityKeys(userCode: string) {
         oneTimePreKeys,
       });
 
-      await supabaseService.uploadPublicKeys(
+      await aivenRelayService.uploadPublicKeys(
         userCode,
         identityKeyPair.publicKey,
         signedPreKeyPair.publicKey,

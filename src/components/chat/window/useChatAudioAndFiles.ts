@@ -226,7 +226,7 @@ export const useChatAudioAndFiles = ({
             useUploadProgressStore.getState().setProgress(optimisticMessageId, uploadedBytes, totalBytes);
           }
         });
-        const result = await window.orbita?.uploadToCloudinary(tempPath, publicId);
+        const result = await window.orbita?.uploadMedia(tempPath, publicId);
         unsub?.();
         window.orbita?.deleteTempFile?.(tempPath);
 
@@ -364,7 +364,7 @@ export const useChatAudioAndFiles = ({
           useUploadProgressStore.getState().setProgress(optimisticMessageId, uploadedBytes, totalBytes);
         }
       });
-      const result = await window.orbita?.uploadToCloudinary?.(uploadPath, publicId);
+      const result = await window.orbita?.uploadMedia?.(uploadPath, publicId);
       unsub?.();
       if (shouldDeleteTemp) {
         window.orbita?.deleteTempFile?.(uploadPath).catch?.(() => {});
@@ -947,12 +947,12 @@ export const useChatAudioAndFiles = ({
           }
         });
 
-        let result = await window.orbita?.uploadToCloudinary(tempPath, publicId);
+        let result = await window.orbita?.uploadMedia(tempPath, publicId);
         if (!result || !result.success || !result.secure_url) {
           for (let rAttempt = 0; rAttempt < 2; rAttempt++) {
             if (uploadMsgId && cancelledUploadMessageIds.has(uploadMsgId)) break;
             await new Promise((r) => setTimeout(r, 500 * (rAttempt + 1)));
-            result = await window.orbita?.uploadToCloudinary(tempPath, publicId);
+            result = await window.orbita?.uploadMedia(tempPath, publicId);
             if (result && result.success && result.secure_url) break;
           }
         }
@@ -965,7 +965,7 @@ export const useChatAudioAndFiles = ({
         }
 
         if (!result || !result.success || !result.secure_url) {
-          console.error('[ChatWindow:Upload] Cloudinary upload failed:', result);
+          console.error('[ChatWindow:Upload] Media upload failed:', result);
           return null;
         }
 

@@ -4,7 +4,7 @@ import { useChatStore, type Chat, type Message, type IncomingFriendRequest } fro
 import { useAuthStore, getInitialNumericId } from '../../../store/useAuthStore';
 import { getPusher } from '../../../utils/pusher';
 import { ablyService } from '../../../services/ablyService';
-import { supabaseService } from '../../../services/supabaseService';
+import { aivenRelayService } from '../../../services/aivenRelayService';
 import { generateKeyPair, derivePublicKey, deriveSharedSecret, deriveRootKey } from '../../../lib/crypto';
 import { DoubleRatchet } from '../../../lib/double-ratchet';
 import { revalidateDevelopersOnConnection } from '../../ui/DeveloperBadge';
@@ -250,7 +250,7 @@ export const useHandshakeListeners = ({
         if (senderChannel.subscribed) sendConfirm();
         else senderChannel.bind('pusher:subscription_succeeded', sendConfirm);
 
-        supabaseService.sendOfflineHandshake(
+        aivenRelayService.sendOfflineHandshake(
           finalChatId,
           `CONFIRM:${data.senderCode}`,
           nickname || '',
@@ -260,7 +260,7 @@ export const useHandshakeListeners = ({
         ).catch((err) => console.warn('[Handshake] Failed to save offline confirmation by code:', err));
 
         if (data.senderNickname && data.senderNickname !== data.senderCode) {
-          supabaseService.sendOfflineHandshake(
+          aivenRelayService.sendOfflineHandshake(
             chatId,
             `CONFIRM:${data.senderNickname}`,
             nickname || '',
@@ -415,7 +415,7 @@ export const useHandshakeListeners = ({
           (myUserId && (data.userId === myUserId || data.senderUserId === myUserId || data.senderId === myUserId)) ||
           (currentMyCode && (data.senderCode === currentMyCode || data.senderId === currentMyCode));
         if (!isMine) {
-          supabaseService.invalidateProfileCache(
+          aivenRelayService.invalidateProfileCache(
             data.senderCode,
             data.senderUserId,
             data.userId,
@@ -627,7 +627,7 @@ export const useHandshakeListeners = ({
         if (data.senderCode || data.senderId) {
           const senderCode = data.senderCode || data.senderId;
           senderNumericId = getInitialNumericId(senderCode);
-          supabaseService.lookupPublicProfile(senderCode).then((pub) => {
+          aivenRelayService.lookupPublicProfile(senderCode).then((pub) => {
             if (pub) {
               const updates: Partial<Chat> = {};
               if (pub.nickname) updates.name = pub.nickname;
@@ -783,7 +783,7 @@ export const useHandshakeListeners = ({
       lastPresenceSyncAt = now;
       try {
         const excludeList = [currentMyCode, currentUserId].filter(Boolean) as string[];
-        const presenceMap = await supabaseService.fetchPeersPresence(peerCodesToQuery, excludeList);
+        const presenceMap = await aivenRelayService.fetchPeersPresence(peerCodesToQuery, excludeList);
         for (const chat of privateChats) {
           const peerId = chat.peerCode?.trim();
           const origPeerId = chat.originalPeerCode?.trim();
@@ -886,7 +886,7 @@ export const useHandshakeListeners = ({
     else senderChannel.bind('pusher:subscription_succeeded', sendConfirm);
 
     
-    supabaseService.sendOfflineHandshake(
+    aivenRelayService.sendOfflineHandshake(
       req.chatId,
       `CONFIRM:${req.senderCode}`,
       nickname || '',
@@ -896,7 +896,7 @@ export const useHandshakeListeners = ({
     ).catch((err) => console.warn('[Handshake] Failed to save offline confirmation by code:', err));
 
     if (req.senderNickname && req.senderNickname !== req.senderCode) {
-      supabaseService.sendOfflineHandshake(
+      aivenRelayService.sendOfflineHandshake(
         req.chatId,
         `CONFIRM:${req.senderNickname}`,
         nickname || '',
@@ -907,7 +907,7 @@ export const useHandshakeListeners = ({
     }
 
     try {
-      await supabaseService.markHandshakeConsumed(req.id);
+      await aivenRelayService.markHandshakeConsumed(req.id);
     } catch {}
 
     removeIncomingFriendRequest(req.id);
@@ -917,7 +917,7 @@ export const useHandshakeListeners = ({
 
   const handleRejectFriendRequest = useCallback(async (req: IncomingFriendRequest) => {
     try {
-      await supabaseService.markHandshakeConsumed(req.id);
+      await aivenRelayService.markHandshakeConsumed(req.id);
     } catch {}
     removeIncomingFriendRequest(req.id);
   }, [removeIncomingFriendRequest]);

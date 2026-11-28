@@ -3,7 +3,7 @@ import { useChatStore, type Message, type MediaItem, type LinkPreviewData, type 
 import { useAuthStore } from '../../../store/useAuthStore';
 import { getPusher } from '../../../utils/pusher';
 import { ablyService } from '../../../services/ablyService';
-import { supabaseService } from '../../../services/supabaseService';
+import { aivenRelayService } from '../../../services/aivenRelayService';
 import { supportService } from '../../../services/supportService';
 import { networkManager } from '../../../services/networkManager';
 import { p2pDataService } from '../../../services/p2pDataService';
@@ -494,7 +494,7 @@ export const useChatMessageSend = ({
           let x3dhData: any = undefined;
 
           if (friendCode) {
-            const bundle = await supabaseService.fetchPreKeyBundle(friendCode);
+            const bundle = await aivenRelayService.fetchPreKeyBundle(friendCode);
             const myAuth = useAuthStore.getState();
             if (bundle && myAuth.identityKeyPair) {
               const { x3dhInitiator } = await import('../../../lib/x3dh');
@@ -582,7 +582,7 @@ export const useChatMessageSend = ({
                 else chan.bind('pusher:subscription_succeeded', doSend);
               } catch {}
               ablyService.sendHandshakeRequest(target, reqPayload).catch(() => {});
-              supabaseService.sendOfflineHandshake(
+              aivenRelayService.sendOfflineHandshake(
                 targetChatId,
                 target,
                 myNickname,
@@ -618,7 +618,7 @@ export const useChatMessageSend = ({
 
             Promise.allSettled(
               targetsForOffline.map((recipientId) =>
-                supabaseService.sendOfflineMessage(
+                aivenRelayService.sendOfflineMessage(
                   targetChatId,
                   myCode || myUserId || myNickname,
                   recipientId,
@@ -801,7 +801,7 @@ export const useChatMessageSend = ({
         if (freshChat?.type === 'private' || targetChat?.type === 'private') {
           Promise.allSettled(
             targetsForOffline.map((recipientId) =>
-              supabaseService.sendOfflineMessage(
+              aivenRelayService.sendOfflineMessage(
                 targetChatId,
                 myCode || myUserId || myNickname,
                 recipientId,
@@ -853,7 +853,7 @@ export const useChatMessageSend = ({
           forwardUrls.push({ refId: forwardRefId, url: null, key: null });
         }
         for (const entry of forwardUrls) {
-          supabaseService.grantForwardedMessageAccess({
+          aivenRelayService.grantForwardedMessageAccess({
             refId: entry.refId,
             sourceChatId: isAnon ? 'anonymous' : sourceChat,
             sourceMessageId: sourceMsgId,
@@ -1019,7 +1019,7 @@ export const useChatMessageSend = ({
     const isLocalMedia = Boolean(targetMsg.mediaUrl && !targetMsg.mediaUrl.startsWith('http://') && !targetMsg.mediaUrl.startsWith('https://'));
     const localPath = (targetMsg as any).localFilePath || (isLocalMedia ? targetMsg.mediaUrl : null);
 
-    if (isLocalMedia && localPath && typeof window !== 'undefined' && window.orbita?.uploadToCloudinary) {
+    if (isLocalMedia && localPath && typeof window !== 'undefined' && window.orbita?.uploadMedia) {
       try {
         let fileBytes: ArrayBuffer | null = null;
         if (window.orbita?.rustReadFileFast) {
@@ -1036,7 +1036,7 @@ export const useChatMessageSend = ({
           const tempPath = await window.orbita?.writeTempFile(new Uint8Array(encryptedAb), undefined);
           if (tempPath) {
             const publicId = `orbita_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
-            const result = await window.orbita?.uploadToCloudinary(tempPath, publicId);
+            const result = await window.orbita?.uploadMedia(tempPath, publicId);
             window.orbita?.deleteTempFile?.(tempPath);
             if (result && result.success && result.secure_url) {
               finalMediaUrl = result.secure_url;

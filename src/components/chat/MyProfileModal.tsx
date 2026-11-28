@@ -17,7 +17,7 @@ import { type MediaOriginRect, captureOriginRect, tryOpenInSeparateMediaWindow }
 import { QrCodeView } from './QrCodeView';
 import { handleScrollbarThumbMouseDown, handleScrollbarTrackMouseDown } from '../../utils/scrollbarDrag';
 import { mediaManager } from '../../services/mediaManager';
-import { supabaseService } from '../../services/supabaseService';
+import { aivenRelayService } from '../../services/aivenRelayService';
 import { formatBirthday } from '../../utils/birthday';
 import { formatLastSeen } from '../../utils/messageUtils';
 import { useConnectionStore } from '../../store/useConnectionStore';
@@ -103,8 +103,8 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
     (async () => {
       try {
         const [pubRes, updRes] = await Promise.allSettled([
-          supabaseService.lookupPublicProfile(targetCode),
-          supabaseService.getLatestProfileUpdate(targetCode),
+          aivenRelayService.lookupPublicProfile(targetCode),
+          aivenRelayService.getLatestProfileUpdate(targetCode),
         ]);
         if (cancelled) return;
 
@@ -289,11 +289,11 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = memo(({ isOpen, onC
         mediaManager.setDirectDecryptedMedia(prepared.dataUrl, '', avatarBlob, mime);
       } catch {}
 
-      if (typeof window !== 'undefined' && window.orbita?.writeTempFile && window.orbita?.uploadToCloudinary) {
+      if (typeof window !== 'undefined' && window.orbita?.writeTempFile && window.orbita?.uploadMedia) {
         const tempPath = await window.orbita.writeTempFile(base64, ext);
         if (tempPath) {
           const publicId = buildMediaPublicId('avatar', myCode || userId);
-          const result = await window.orbita.uploadToCloudinary(tempPath, publicId);
+          const result = await window.orbita.uploadMedia(tempPath, publicId);
           if (result.success && result.secure_url) {
             finalUrl = result.secure_url;
             try {

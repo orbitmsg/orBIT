@@ -1424,9 +1424,9 @@ function registerDownloadsIpcHandlers() {
 }
 
 const activeUploadRequests = new Map<string, http.ClientRequest>();
-const cloudinaryHttpsAgent = new https.Agent({ keepAlive: true, keepAliveMsecs: 15000, maxSockets: 8 });
+const mediaHttpsAgent = new https.Agent({ keepAlive: true, keepAliveMsecs: 15000, maxSockets: 8 });
 
-function uploadToCloudinaryWithProgress(
+function uploadFileWithProgress(
   filePath: string,
   uploadUrl: string,
   fields: Record<string, string>,
@@ -1493,7 +1493,7 @@ function uploadToCloudinaryWithProgress(
       hostname: parsedUrl.hostname,
       port: parsedUrl.port || (isHttps ? 443 : 80),
       path: parsedUrl.pathname + parsedUrl.search,
-      agent: isHttps ? cloudinaryHttpsAgent : undefined,
+      agent: isHttps ? mediaHttpsAgent : undefined,
       method: 'POST',
             headers: {
         'Content-Type': `multipart/form-data; boundary=${boundary}`,
@@ -1605,7 +1605,7 @@ function resolveImageKitTarget(publicId: string, filePath?: string): { folder: s
   return { folder: '/vault', fileName: finalVaultName };
 }
 
-async function cloudinaryUploadWithProgress(event: Electron.IpcMainInvokeEvent, filePath: string, publicId: string) {
+async function imageKitUploadWithProgress(event: Electron.IpcMainInvokeEvent, filePath: string, publicId: string) {
   let fields: Record<string, string>;
   let uploadUrl: string;
 
@@ -1618,37 +1618,30 @@ async function cloudinaryUploadWithProgress(event: Electron.IpcMainInvokeEvent, 
 
     if (!resp.ok) throw new Error(`Gateway signing failed: ${resp.statusText}`);
     const signed = await resp.json();
-
-    if (signed.provider === 'imagekit') {
-      const target = resolveImageKitTarget(publicId, filePath);
-      fields = {
-        fileName: target.fileName,
-        folder: target.folder,
-        useUniqueFileName: 'false',
-        token: String(signed.token),
-        expire: String(signed.expire),
-        signature: String(signed.signature),
-        publicKey: String(signed.publicKey),
-      };
-      uploadUrl = signed.uploadUrl || 'https://upload.imagekit.io/api/v1/files/upload';
-    } else {
-      fields = {
-        public_id: publicId,
-        timestamp: String(signed.timestamp),
-        api_key: String(signed.apiKey),
-        signature: String(signed.signature),
-      };
-      uploadUrl = signed.uploadUrl;
+    if (signed.provider !== 'imagekit') {
+      throw new Error('ImageKit provider required');
     }
+
+    const target = resolveImageKitTarget(publicId, filePath);
+    fields = {
+      fileName: target.fileName,
+      folder: target.folder,
+      useUniqueFileName: 'false',
+      token: String(signed.token),
+      expire: String(signed.expire),
+      signature: String(signed.signature),
+      publicKey: String(signed.publicKey),
+    };
+    uploadUrl = signed.uploadUrl || 'https://upload.imagekit.io/api/v1/files/upload';
   } catch (e: any) {
-    console.error('[Media] Failed to get upload signature from worker:', e);
+    console.error('[Media] Failed to get upload signature from gateway:', e);
     return { success: false, error: `Failed to sign upload: ${e?.message || e}` };
   }
 
   let lastErr: any = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const { statusCode, body } = await uploadToCloudinaryWithProgress(
+      const { statusCode, body } = await uploadFileWithProgress(
         filePath,
         uploadUrl,
         fields,
@@ -2270,16 +2263,17 @@ ipcMain.handle('orbita:deleteTempFile', async (_event, filePath: string) => {
 });
 
 ipcMain.handle('orbita:upload', async (event, { filePath, publicId }: { filePath: string; publicId: string }) => {
-  return await cloudinaryUploadWithProgress(event, filePath, publicId);
+  return await imageKitUploadWithProgress(event, filePath, publicId);
 });
 
-ipcMain.handle('orbita:destroyCloudinaryMedia', async (_event, publicId: string, resourceType: string = 'image') => {
-  if (!publicId) return { success: false };
+ipcMain.handle('orbita:destroyMedia', async (_event, urlOrFileId: string) => {
+  if (!urlOrFileId) return { success: false };
   try {
-    fetch(`${VERCEL_URL}/cloudinary/destroy`, {
+    const payload = urlOrFileId.startsWith('http') ? { url: urlOrFileId } : { fileId: urlOrFileId };
+    fetch(`${VERCEL_URL}/media/destroy`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ public_id: publicId, resourceType }),
+      body: JSON.stringify(payload),
     }).catch(() => {});
     return { success: true };
   } catch (e) {
@@ -3972,8 +3966,13 @@ function buildCallUrlQuery(payload?: any): string {
     if (payload.activeCall?.direction) params.set('direction', payload.activeCall.direction);
     if (payload.activeCall?.callType) params.set('type', payload.activeCall.callType);
     if (payload.activeCall?.chatId) params.set('chatId', payload.activeCall.chatId);
-    const chatType = payload.activeCall?.chatType || 'private';
+    const chatType = payload.activeCall?.chatType || (payload.incomingCall?.isGroup ? 'group' : 'private');
     if (chatType) params.set('chatType', chatType);
+    if (payload.incomingCall?.isGroup) {
+      params.set('isGroup', '1');
+      if (payload.incomingCall.groupTitle) params.set('groupTitle', payload.incomingCall.groupTitle);
+      if (payload.incomingCall.from) params.set('callerName', payload.incomingCall.from);
+    }
     if (payload.activeCall?.roomName) params.set('roomName', payload.activeCall.roomName);
     const secret = payload.activeCall?.verificationSecret;
     if (secret) params.set('secret', secret);

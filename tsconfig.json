@@ -22,6 +22,6 @@
     "src/**/*.ts",
     "src/**/*.tsx"
   ],
-  "exclude": ["electron", "node_modules", "dist", "dist-electron", "workers", "supabase"],
+  "exclude": ["electron", "node_modules", "dist", "dist-electron", "workers", "database"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

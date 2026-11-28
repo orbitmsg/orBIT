@@ -4,7 +4,7 @@ import { useChatStore } from '../store/useChatStore';
 import { registerAccountChatMirror } from '../store/chat/storage';
 import { ablyService } from './ablyService';
 import { isUserPublicId } from '../lib/codes';
-import { supabaseService } from './supabaseService';
+import { aivenRelayService } from './aivenRelayService';
 import { generateMasterSeedHex, deriveAccountKeys, isValidMasterSeedHex, signDeleteAccountPayload } from '../lib/zkAccountCrypto';
 import { sqliteStorage } from './sqliteStorage';
 
@@ -619,7 +619,7 @@ export const useAccountStore = create<AccountStoreState>((set, get) => ({
     const newUserId = derived.userId;
     const nick = data?.nickname || 'User';
     const providedCode = data?.myCode && isUserPublicId(data.myCode) ? data.myCode : null;
-    const newCode = providedCode || (await supabaseService.allocateUserId(newUserId, newUserId, nick));
+    const newCode = providedCode || (await aivenRelayService.allocateUserId(newUserId, newUserId, nick));
     if (!newCode) {
       throw new Error('ID_ALLOCATION_FAILED');
     }
@@ -739,7 +739,7 @@ export const useAccountStore = create<AccountStoreState>((set, get) => ({
           const derived = deriveAccountKeys(auth.masterSeed);
           signature = signDeleteAccountPayload(derived.authSeed, uid, timestamp);
         }
-        await supabaseService.deleteAccountOnServer({
+        await aivenRelayService.deleteAccountOnServer({
           userId: uid || undefined,
           myCode: myCode || undefined,
           numericId: numericId || undefined,

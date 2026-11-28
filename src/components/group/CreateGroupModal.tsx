@@ -71,14 +71,14 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ isOpen, onCl
 
   const handlePickAvatar = async () => {
     if (isUploadingAvatar) return;
-    if (window.orbita?.pickFile && window.orbita?.uploadToCloudinary) {
+    if (window.orbita?.pickFile && window.orbita?.uploadMedia) {
       try {
         const picked = await window.orbita.pickFile(['png', 'jpg', 'jpeg', 'webp']);
         const filePath = Array.isArray(picked) ? picked[0] : picked;
         if (!filePath) return;
         setIsUploadingAvatar(true);
         const publicId = buildMediaPublicId('avatar', `grp_${Date.now()}`);
-        const res = await window.orbita.uploadToCloudinary(filePath, publicId);
+        const res = await window.orbita.uploadMedia(filePath, publicId);
         if (res?.success && res.secure_url) {
           setAvatarUrl(res.secure_url);
         } else {
@@ -98,14 +98,14 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ isOpen, onCl
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
-    if (!window.orbita?.writeTempFile || !window.orbita?.uploadToCloudinary) return;
+    if (!window.orbita?.writeTempFile || !window.orbita?.uploadMedia) return;
     try {
       setIsUploadingAvatar(true);
       const ab = await file.arrayBuffer();
       const tempPath = await window.orbita.writeTempFile(new Uint8Array(ab), file.name);
       if (!tempPath) return;
       const publicId = buildMediaPublicId('avatar', `grp_${Date.now()}`);
-      const res = await window.orbita.uploadToCloudinary(tempPath, publicId);
+      const res = await window.orbita.uploadMedia(tempPath, publicId);
       window.orbita.deleteTempFile?.(tempPath);
       if (res?.success && res.secure_url) {
         setAvatarUrl(res.secure_url);

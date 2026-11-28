@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { useChatStore, type Message, isMessageOutgoing, MAX_MESSAGES_PER_CHAT } from '../../../store/useChatStore';
 import { useAuthStore } from '../../../store/useAuthStore';
 import { ablyService } from '../../../services/ablyService';
-import { supabaseService } from '../../../services/supabaseService';
+import { aivenRelayService } from '../../../services/aivenRelayService';
 import { p2pDataService } from '../../../services/p2pDataService';
 import { groupService } from '../../../services/groupService';
 
@@ -34,7 +34,7 @@ export const useChatRealtime = ({
 
     if (activeChatId !== 'notes') {
       reactionsTimer = setTimeout(() => {
-        useChatStore.getState().syncReactionsFromSupabase(activeChatId);
+        useChatStore.getState().syncReactionsFromServer(activeChatId);
       }, 600);
     }
     if (activeChat?.type === 'private') {
@@ -212,7 +212,7 @@ export const useChatRealtime = ({
           },
         }));
         if (readIds.length > 0) {
-          supabaseService.purgeServerMessages(activeChatId, readIds);
+          aivenRelayService.purgeServerMessages(activeChatId, readIds);
         }
         if (readMediaUrls.length > 0) {
 
@@ -287,7 +287,7 @@ export const useChatRealtime = ({
           },
         }));
         if (readIds.length > 0) {
-          supabaseService.purgeServerMessages(activeChatId, readIds);
+          aivenRelayService.purgeServerMessages(activeChatId, readIds);
         }
         if (readMediaUrls.length > 0) {
 

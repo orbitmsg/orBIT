@@ -3,7 +3,7 @@ import { motion, AnimatePresence, type Variants } from 'framer-motion';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useChatStore } from '../../store/useChatStore';
 import { Avatar } from '../common/Avatar';
-import { supabaseService } from '../../services/supabaseService';
+import { aivenRelayService } from '../../services/aivenRelayService';
 import { AnimatedEmoji } from './AnimatedEmoji';
 
 const POPULAR_REACTIONS: Record<string, number> = {
@@ -172,7 +172,7 @@ export const ReactionBadge: React.FC<ReactionBadgeProps> = React.memo(({
 
       candidateCodes.forEach((code) => {
         if (code && code.length >= 6) {
-          supabaseService
+          aivenRelayService
             .lookupPublicProfile(code)
             .then((p) => {
               if (p) {

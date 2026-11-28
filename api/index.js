@@ -505,6 +505,7 @@ module.exports = async function handler(req, res) {
 
   const body = await getParsedBody(req);
 
+  return await db.runWithRequestDb(async () => {
   try {
     if (pathname === '/' || pathname === '/health') {
       const dbHost = db.getConnectionString() ? (() => {
@@ -758,9 +759,7 @@ module.exports = async function handler(req, res) {
 
     if (
       pathname === '/media/sign' ||
-      pathname === '/imagekit/sign' ||
-      pathname === '/cloudinary/sign' ||
-      pathname === '/cloudinary-sign'
+      pathname === '/imagekit/sign'
     ) {
       if (!ENV.IMAGEKIT_PUBLIC_KEY || !ENV.IMAGEKIT_PRIVATE_KEY || !ENV.IMAGEKIT_URL_ENDPOINT) {
         return sendError(res, 'ImageKit not configured', 500);
@@ -774,9 +773,7 @@ module.exports = async function handler(req, res) {
 
     if (
       pathname === '/media/destroy' ||
-      pathname === '/imagekit/destroy' ||
-      pathname === '/cloudinary/destroy' ||
-      pathname === '/cloudinary-destroy'
+      pathname === '/imagekit/destroy'
     ) {
       const fileId = String(body.fileId || query.fileId || '').trim();
       const url = String(body.url || query.url || '').trim();
@@ -1846,4 +1843,5 @@ module.exports = async function handler(req, res) {
   } catch (err) {
     return sendError(res, err?.message || 'Internal Server Error', err?.statusCode || 500);
   }
+  });
 };

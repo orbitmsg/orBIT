@@ -73,7 +73,11 @@ export const CallWindowView = () => {
         const chatId = searchParams.get('chatId') || '';
         const stateParam = (searchParams.get('state') as any) || 'preparing';
         const avatarParam = searchParams.get('avatar') || null;
-        const chatType = 'private' as const;
+        const rawChatType = searchParams.get('chatType');
+        const isGroupParam = searchParams.get('isGroup') === '1' || rawChatType === 'group';
+        const chatType = (isGroupParam ? 'group' : 'private') as 'group' | 'private';
+        const groupTitleParam = searchParams.get('groupTitle') || undefined;
+        const callerNameParam = searchParams.get('callerName') || undefined;
         const roomName = searchParams.get('roomName') || '';
         const verificationSecret = searchParams.get('secret') || undefined;
         const verificationSalt = searchParams.get('salt') || undefined;
@@ -81,7 +85,7 @@ export const CallWindowView = () => {
         const verificationEmojis = emojisParam ? emojisParam.split(',') : undefined;
 
         return {
-          activeCall: {
+          activeCall: direction === 'incoming' ? null : {
             chatId,
             roomName,
             direction,
@@ -97,13 +101,16 @@ export const CallWindowView = () => {
             verificationEmojis,
           },
           incomingCall: direction === 'incoming' ? {
-            from: nameParam,
+            from: callerNameParam || nameParam,
             chatId,
             callType,
-            roomName: '',
+            roomName,
             timestamp: Date.now(),
-            otherName: nameParam,
+            otherName: groupTitleParam || nameParam,
             otherAvatar: avatarParam,
+            isGroup: isGroupParam,
+            groupTitle: groupTitleParam,
+            groupAvatar: avatarParam,
           } : null,
           callState: stateParam,
           isMicEnabled: true,
@@ -491,8 +498,13 @@ export const CallWindowView = () => {
   }, [expandedShare, isRemoteVideoActive, isRemoteScreenShareActive, isScreenSharing]);
 
   const isIncoming = !!incomingCall || (activeCall?.direction === 'incoming' && callState === 'ringing');
-  const otherName = activeCall?.otherName || incomingCall?.otherName || incomingCall?.from || activeCall?.chatId || '';
-  const otherAvatar = activeCall?.otherAvatar || incomingCall?.otherAvatar || null;
+  const isIncomingGroupRing = isIncoming && Boolean(incomingCall?.isGroup);
+  const otherName = isIncomingGroupRing
+    ? (incomingCall?.groupTitle || incomingCall?.otherName || incomingCall?.from || '')
+    : (activeCall?.otherName || incomingCall?.otherName || incomingCall?.from || activeCall?.chatId || '');
+  const otherAvatar = isIncomingGroupRing
+    ? (incomingCall?.groupAvatar || incomingCall?.otherAvatar || null)
+    : (activeCall?.otherAvatar || incomingCall?.otherAvatar || null);
 
   useEffect(() => {
     if (!isConnected) return;
@@ -743,6 +755,9 @@ export const CallWindowView = () => {
 
         let token = activeCall.token;
         let url = activeCall.url;
+        if (activeCall.chatType === 'group' && (!token || !url)) {
+          return;
+        }
         if (!token || !url) {
           const uniqueTag = Math.random().toString(36).slice(2, 8);
           const endpoint = '/token';
@@ -967,7 +982,7 @@ export const CallWindowView = () => {
       if (micEnabledRef.current) {
         liveKitService.enableMicrophone().catch(() => {});
       }
-      if (liveKitService.remoteParticipants.length > 0) {
+      if (liveKitService.remoteParticipants.length > 0 || activeCall?.chatType === 'group') {
         sendAction('activateConnected');
       }
     };
@@ -1202,9 +1217,10 @@ export const CallWindowView = () => {
       )}
 
       <div className="flex flex-col items-center justify-center flex-1 py-2 z-10 w-full relative min-h-0 overflow-hidden">
-            {callData?.activeCall?.chatType === 'group' ? (
+            {!isIncoming && callData?.activeCall?.chatType === 'group' ? (
               <GroupCallParticipantsGrid
                 chat={null}
+                knownAvatars={callData?.knownAvatars}
                 groupTitle={otherName}
                 durationStr={formatDuration(localDuration > 0 ? localDuration : duration)}
               />
@@ -1337,7 +1353,9 @@ export const CallWindowView = () => {
 
             {isIncoming ? (
               <p className="mt-1 text-sm font-medium text-center" style={{ color: 'var(--text-dim, #8a96a3)' }}>
-                {t('call.calling_you')}
+                {isIncomingGroupRing && incomingCall?.from
+                  ? t('group.callingMember', { name: incomingCall.from, defaultValue: `Зовёт ${incomingCall.from}` })
+                  : t('call.calling_you')}
               </p>
             ) : isPreparing ? (
               <p className="mt-1 text-sm text-center max-w-sm px-4" style={{ color: 'var(--text-dim, #8a96a3)' }}>

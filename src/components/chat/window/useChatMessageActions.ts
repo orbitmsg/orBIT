@@ -2,7 +2,7 @@ import React, { useCallback } from 'react';
 import { useChatStore, type Message } from '../../../store/useChatStore';
 import { useToastStore } from '../../../store/useToastStore';
 import { ablyService } from '../../../services/ablyService';
-import { supabaseService } from '../../../services/supabaseService';
+import { aivenRelayService } from '../../../services/aivenRelayService';
 import { mediaManager } from '../../../services/mediaManager';
 import { getPusher, CLIENT_SESSION_ID } from '../../../utils/pusher';
 import { DoubleRatchet } from '../../../lib/double-ratchet';
@@ -211,7 +211,7 @@ export const useChatMessageActions = ({
         if (channel.subscribed) send(); else channel.bind('pusher:subscription_succeeded', send);
 
         for (const rId of recipientTargets) {
-          supabaseService.sendOfflineMessage(
+          aivenRelayService.sendOfflineMessage(
             activeChatId,
             myCode || myUserId || myNickname,
             rId,
@@ -239,7 +239,7 @@ export const useChatMessageActions = ({
         };
         ablyService.sendMessage(activeChatId, editPayload).catch(() => {});
         for (const rId of recipientTargets) {
-          supabaseService.sendOfflineMessage(
+          aivenRelayService.sendOfflineMessage(
             activeChatId,
             myCode || myUserId || myNickname,
             rId,
@@ -329,7 +329,7 @@ export const useChatMessageActions = ({
         activeChat?.name && /^\d{8}$/.test(activeChat.name.trim()) ? activeChat.name.trim() : undefined,
       ].filter((rec): rec is string => Boolean(rec && rec !== myCode && rec !== myUserId))));
       for (const rId of recipientTargets) {
-        supabaseService.deleteMessage(activeChatId, targetMsgId, rId, myCode).catch(() => {});
+        aivenRelayService.deleteMessage(activeChatId, targetMsgId, rId, myCode).catch(() => {});
       }
     }
 
@@ -532,7 +532,7 @@ export const useChatMessageActions = ({
             if (useChatStore.getState().chats.find((c) => c.id === activeChatId)?.type === 'group') {
               groupService.deleteGroupMessages(activeChatId, ids).catch(() => {});
             } else {
-            supabaseService.purgeServerMessages(activeChatId, ids).catch(() => {});
+            aivenRelayService.purgeServerMessages(activeChatId, ids).catch(() => {});
             const recipientTargets = Array.from(new Set([
               activeChat?.peerCode,
               activeChat?.originalPeerCode,
@@ -541,7 +541,7 @@ export const useChatMessageActions = ({
               activeChat?.name && /^\d{8}$/.test(activeChat.name.trim()) ? activeChat.name.trim() : undefined,
             ].filter((rec): rec is string => Boolean(rec && rec !== myCode && rec !== myUserId))));
             for (const rId of recipientTargets) {
-              supabaseService.sendOfflineDeleteMessagesBatch(activeChatId, ids, rId, myCode || myUserId).catch(() => {});
+              aivenRelayService.sendOfflineDeleteMessagesBatch(activeChatId, ids, rId, myCode || myUserId).catch(() => {});
             }
 
             const CHUNK = 50;
@@ -680,9 +680,9 @@ export const useChatMessageActions = ({
       ].filter((rec): rec is string => Boolean(rec && rec !== myCode && rec !== myUserId))));
 
       for (const rId of recipientTargets) {
-        supabaseService.saveReaction(activeChatId, rId, msgId, emoji, reactionUserId, finalAction, myNickname).catch(() => {});
+        aivenRelayService.saveReaction(activeChatId, rId, msgId, emoji, reactionUserId, finalAction, myNickname).catch(() => {});
       }
-      supabaseService.saveReaction(activeChatId, undefined, msgId, emoji, reactionUserId, finalAction, myNickname).catch(() => {});
+      aivenRelayService.saveReaction(activeChatId, undefined, msgId, emoji, reactionUserId, finalAction, myNickname).catch(() => {});
 
       ablyService.sendMessage(activeChatId, {
         ...payload,
@@ -842,7 +842,7 @@ export const useChatMessageActions = ({
           const tempPath = await window.orbita?.writeTempFile(encryptedBase64);
           if (!tempPath) return;
           const publicId = `orbita_${Date.now()}`;
-          const result = await window.orbita?.uploadToCloudinary(tempPath, publicId);
+          const result = await window.orbita?.uploadMedia(tempPath, publicId);
           window.orbita?.deleteTempFile(tempPath);
           if (result && result.success && result.secure_url) {
             triggerDeleteMessage(msg.id || index);

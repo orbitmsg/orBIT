@@ -81,13 +81,13 @@ export const GroupInfoPanel: React.FC<GroupInfoPanelProps> = ({ chat, onStartCal
 
   const handleChangeAvatar = async () => {
     if (!canManage) return;
-    if (window.orbita?.pickFile && window.orbita?.uploadToCloudinary) {
+    if (window.orbita?.pickFile && window.orbita?.uploadMedia) {
       try {
         const picked = await window.orbita.pickFile(['png', 'jpg', 'jpeg', 'webp']);
         const filePath = Array.isArray(picked) ? picked[0] : picked;
         if (!filePath) return;
         const publicId = buildMediaPublicId('avatar', `grp_${Date.now()}`);
-        const res = await window.orbita.uploadToCloudinary(filePath, publicId);
+        const res = await window.orbita.uploadMedia(filePath, publicId);
         if (res?.success && res.secure_url) {
           await groupService.updateGroupInfo(chat.id, { avatarUrl: res.secure_url });
         }
@@ -168,11 +168,11 @@ export const GroupInfoPanel: React.FC<GroupInfoPanelProps> = ({ chat, onStartCal
         onChange={async (e) => {
           const f = e.target.files?.[0];
           e.target.value = '';
-          if (!f || !window.orbita?.writeTempFile || !window.orbita?.uploadToCloudinary) return;
+          if (!f || !window.orbita?.writeTempFile || !window.orbita?.uploadMedia) return;
           const ab = await f.arrayBuffer();
           const tmp = await window.orbita.writeTempFile(new Uint8Array(ab), f.name);
           if (!tmp) return;
-          const res = await window.orbita.uploadToCloudinary(tmp, buildMediaPublicId('avatar', `grp_${Date.now()}`));
+          const res = await window.orbita.uploadMedia(tmp, buildMediaPublicId('avatar', `grp_${Date.now()}`));
           window.orbita.deleteTempFile?.(tmp);
           if (res?.success && res.secure_url) {
             await groupService.updateGroupInfo(chat.id, { avatarUrl: res.secure_url });

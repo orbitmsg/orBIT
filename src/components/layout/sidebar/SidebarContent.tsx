@@ -24,7 +24,7 @@ import { useChatStore, type Chat, type IncomingFriendRequest } from '../../../st
 import { useAuthStore } from '../../../store/useAuthStore';
 import { useConnectionStore } from '../../../store/useConnectionStore';
 import { useCallStore } from '../../../store/useCallStore';
-import type { UserDirectoryRecord } from '../../../services/supabaseService';
+import type { UserDirectoryRecord } from '../../../services/aivenRelayService';
 
 export interface SidebarContentProps {
   isMobileView: boolean;

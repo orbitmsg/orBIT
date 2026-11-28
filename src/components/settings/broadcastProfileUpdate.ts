@@ -1,7 +1,7 @@
 import { useChatStore, type ProfileMusic } from '../../store/useChatStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useToastStore } from '../../store/useToastStore';
-import { supabaseService } from '../../services/supabaseService';
+import { aivenRelayService } from '../../services/aivenRelayService';
 import { ablyService } from '../../services/ablyService';
 import { getPusher } from '../../utils/pusher';
 import i18n from '../../i18n';
@@ -79,7 +79,7 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
   const publicCode = myCode || currentUserId;
   if (publicCode) {
     try {
-      await supabaseService.publishPublicProfile(
+      await aivenRelayService.publishPublicProfile(
         publicCode,
         finalNickname,
         updates.avatarUrl !== undefined || clearedSet.has('avatarUrl') ? (finalAvatar ?? null) : (finalAvatar ?? null),
@@ -158,7 +158,7 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
       ].filter((t): t is string => Boolean(t && t !== myCode))));
 
       for (const target of recipientTargets) {
-        supabaseService.saveNonMessage(
+        aivenRelayService.saveNonMessage(
           chat.id,
           myCode || 'user',
           target,

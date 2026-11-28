@@ -6,6 +6,12 @@ let schemaReadyPromise = null;
 async function ensureGroupSchema(db) {
   if (!schemaReadyPromise) {
     schemaReadyPromise = (async () => {
+      const check = await db.queryOne(
+        "SELECT to_regclass('public.groups') AS g, to_regclass('public.group_calls') AS gc"
+      );
+      if (check?.g && check?.gc) {
+        return;
+      }
       await db.query(`
         CREATE TABLE IF NOT EXISTS public.groups (
           id TEXT PRIMARY KEY,

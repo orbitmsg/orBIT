@@ -1,7 +1,7 @@
 import { useChatStore } from '../store/useChatStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { DoubleRatchet } from '../lib/double-ratchet';
-import { supabaseService } from './supabaseService';
+import { aivenRelayService } from './aivenRelayService';
 import { getPusher } from '../utils/pusher';
 import { ablyService } from './ablyService';
 
@@ -40,7 +40,7 @@ export async function sendEncryptedReadReceipt(chatId: string, messageIds: strin
       chat.name && /^\d{8}$/.test(chat.name.trim()) ? chat.name.trim() : undefined,
     ].filter((t): t is string => Boolean(t && t !== myCode && t !== myUserId))));
     for (const recipientId of recipientTargets) {
-      await supabaseService.sendOfflineMessage(
+      await aivenRelayService.sendOfflineMessage(
         chatId,
         myCode || myUserId || myNickname,
         recipientId,
@@ -125,7 +125,7 @@ export async function sendMediaListenedReceipt(chatId: string, messageId: string
         }
 
         for (const recipientId of recipientTargets) {
-          await supabaseService.sendOfflineMessage(
+          await aivenRelayService.sendOfflineMessage(
             chatId,
             myCode || myUserId || myNickname,
             recipientId,
@@ -215,7 +215,7 @@ class ReceiptQueue {
       ablyService.markMessagesRead(chatId, messageIds);
 
       sendEncryptedReadReceipt(chatId, messageIds, now).catch(() => {});
-      supabaseService.purgeServerMessages(chatId, messageIds);
+      aivenRelayService.purgeServerMessages(chatId, messageIds);
 
       try {
         const pusher = getPusher();

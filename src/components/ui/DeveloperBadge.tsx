@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { supabaseService } from '../../services/supabaseService';
+import { aivenRelayService } from '../../services/aivenRelayService';
 import { useToastStore } from '../../store/useToastStore';
 import { sqliteStorage } from '../../services/sqliteStorage';
 import { OrbitIcon } from '../common/OrbitBrand';
@@ -38,7 +38,7 @@ export const loadDeveloperCodes = async (force = false): Promise<boolean> => {
   }
 
   try {
-    const codes = await supabaseService.getDeveloperCodes();
+    const codes = await aivenRelayService.getDeveloperCodes();
     if (codes && Array.isArray(codes)) {
       developerCodes = new Set(codes.map((c) => c.trim()));
       lastFetchTime = now;
@@ -63,7 +63,7 @@ export const revalidateDevelopersOnConnection = async (userId?: string): Promise
 if (typeof window !== 'undefined') {
   loadDeveloperCodes(true);
 
-  supabaseService.subscribeToDevelopers((newCodes) => {
+  aivenRelayService.subscribeToDevelopers((newCodes) => {
     if (newCodes && newCodes.length > 0) {
       developerCodes = new Set(newCodes.map((c) => c.trim()));
       lastFetchTime = Date.now();

@@ -14,7 +14,6 @@
     "wrangler": "^4.112.0"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.112.3",
     "livekit-server-sdk": "^2.5.0"
   }
 }

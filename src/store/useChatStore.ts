@@ -5,7 +5,7 @@ import { ThemeId, applyThemeToRoot, resolveThemeMode } from '../theme';
 import { DEFAULT_THEME_TINT_ID, getThemeTintById } from '../themes';
 import { generateChatId as genChatId, ensureValidUuid } from '../lib/crypto';
 import { mediaManager } from '../services/mediaManager';
-import { supabaseService } from '../services/supabaseService';
+import { aivenRelayService } from '../services/aivenRelayService';
 import { sqliteStorage } from '../services/sqliteStorage';
 import { getAuthStoreState } from './authStoreRef';
 
@@ -1112,7 +1112,7 @@ export const useChatStore = create<ChatState>()(
         if (status === 'read') {
           const targetChat = state.chats.find((c) => c.id === chatId);
           if (targetChat?.type !== 'group') {
-            supabaseService.purgeServerMessages(chatId, [messageId]);
+            aivenRelayService.purgeServerMessages(chatId, [messageId]);
           }
         }
       },
@@ -1465,9 +1465,9 @@ export const useChatStore = create<ChatState>()(
 
         return resultingAction;
       },
-      syncReactionsFromSupabase: async (chatId) => {
+      syncReactionsFromServer: async (chatId) => {
         try {
-          const rawReactions = await supabaseService.getReactionsForChat(chatId);
+          const rawReactions = await aivenRelayService.getReactionsForChat(chatId);
           if (!rawReactions || rawReactions.length === 0) return;
 
           const idReactionsMap = new Map<string, Record<string, string[]>>();
@@ -1539,10 +1539,10 @@ export const useChatStore = create<ChatState>()(
 
           const chat = state.chats.find((c) => c.id === chatId);
           if (chat && chat.type === 'private' && chatId !== 'notes') {
-            await supabaseService.deleteReactionsForChat(chatId);
+            await aivenRelayService.deleteReactionsForChat(chatId);
           }
         } catch (err) {
-          console.error('Failed to sync reactions from Supabase:', err);
+          console.error('Failed to sync reactions from server:', err);
         }
       },
       getMessages: (chatId) => {
@@ -1888,10 +1888,10 @@ export const useChatStore = create<ChatState>()(
         if (myId) {
           if (enabled) {
             (window as any).ablyService?.setOffline(myId);
-            supabaseService.stopPresenceHeartbeat(myId);
+            aivenRelayService.stopPresenceHeartbeat(myId);
           } else {
             (window as any).ablyService?.setOnline(myId);
-            supabaseService.startPresenceHeartbeat(myId);
+            aivenRelayService.startPresenceHeartbeat(myId);
           }
         }
         import('../services/p2pDataService')

@@ -4,7 +4,7 @@ import { useChatStore, type Chat } from '../../../store/useChatStore';
 import { useAuthStore, getInitialNumericId } from '../../../store/useAuthStore';
 import { getPusher } from '../../../utils/pusher';
 import { ablyService } from '../../../services/ablyService';
-import { supabaseService, type UserDirectoryRecord } from '../../../services/supabaseService';
+import { aivenRelayService, type UserDirectoryRecord } from '../../../services/aivenRelayService';
 import {
   generateKeyPair,
   deriveSharedSecret,
@@ -234,7 +234,7 @@ export const useConnectRequestHandler = ({
 
       (async () => {
         for (const targetKey of allTargets) {
-          supabaseService.sendOfflineHandshake(
+          aivenRelayService.sendOfflineHandshake(
             chatId,
             targetKey,
             nickname || '',
@@ -247,15 +247,15 @@ export const useConnectRequestHandler = ({
         let friendProfile = (initialProfile?.public_key ? initialProfile : null) as UserDirectoryRecord | null;
         if (!friendProfile) {
           const [byCodeRes, byUserRes] = await Promise.allSettled([
-            supabaseService.lookupPublicProfile(friendCode),
-            supabaseService.lookupProfileByUsername(friendCode),
+            aivenRelayService.lookupPublicProfile(friendCode),
+            aivenRelayService.lookupProfileByUsername(friendCode),
           ]);
           friendProfile =
             (byCodeRes.status === 'fulfilled' ? byCodeRes.value : null) ||
             (byUserRes.status === 'fulfilled' ? byUserRes.value : null);
 
           if (!friendProfile) {
-            const sMatches = await supabaseService.searchPublicProfiles(friendCode, 1).catch(() => null);
+            const sMatches = await aivenRelayService.searchPublicProfiles(friendCode, 1).catch(() => null);
             if (sMatches && sMatches.length > 0) friendProfile = sMatches[0];
           }
         }
@@ -301,7 +301,7 @@ export const useConnectRequestHandler = ({
           if (!settled) {
             for (const targetKey of targetsToSend) {
               if (!allTargets.has(targetKey)) {
-                supabaseService.sendOfflineHandshake(
+                aivenRelayService.sendOfflineHandshake(
                   chatId,
                   targetKey,
                   nickname || '',
@@ -343,7 +343,7 @@ export const useConnectRequestHandler = ({
       if (parsed) {
         if (parsed.kind === 'slug') {
           try {
-            const user = await supabaseService.lookupProfileByUsername(parsed.identifier);
+            const user = await aivenRelayService.lookupProfileByUsername(parsed.identifier);
             if (user?.user_code) {
               handleConnectRequest(user.user_code, () => {});
               return;

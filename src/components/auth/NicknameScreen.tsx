@@ -6,7 +6,7 @@ import { useChatStore } from '../../store/useChatStore';
 import { isUserPublicId } from '../../lib/codes';
 import { useTranslation } from 'react-i18next';
 import { accountSyncService } from '../../services/accountSyncService';
-import { supabaseService } from '../../services/supabaseService';
+import { aivenRelayService } from '../../services/aivenRelayService';
 import { useToastStore } from '../../store/useToastStore';
 
 export const NicknameScreen = () => {
@@ -42,7 +42,7 @@ export const NicknameScreen = () => {
       const currentCode = useChatStore.getState().myCode;
       let publicId = isUserPublicId(currentCode) ? currentCode : null;
       if (!publicId) {
-        publicId = await supabaseService.allocateUserId(authUid, authUid, cleanNick);
+        publicId = await aivenRelayService.allocateUserId(authUid, authUid, cleanNick);
       }
       if (!publicId) {
         useToastStore.getState().showToast(t('welcome.err_server', 'Ошибка сервера'));

@@ -383,8 +383,11 @@ class GroupService {
     if (!myCode || !groupId) return;
     const chat = useChatStore.getState().chats.find((c) => c.id === groupId);
     const epoch = chat?.keyEpoch || 1;
-    const distCacheKey = `${epoch}_${(chat?.members || []).length}`;
-    if (!opts?.forceRotate && this.distributedEpochs.get(groupId) === distCacheKey) {
+    const expectedMemberCodes = Array.from(
+      new Set([myCode, ...(chat?.members || []).map((m) => m.userCode).filter(Boolean)])
+    ).sort();
+    const expectedCacheKey = `${epoch}:${expectedMemberCodes.join(',')}`;
+    if (!opts?.forceRotate && this.distributedEpochs.get(groupId) === expectedCacheKey) {
       return;
     }
 
@@ -395,7 +398,10 @@ class GroupService {
     );
 
     const keysRes = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/keys?userCode=${encodeURIComponent(myCode)}`);
-    if (!keysRes.ok) return;
+    if (!keysRes.ok) {
+      if (opts?.forceRotate) throw new Error('Failed to fetch member keys');
+      return;
+    }
     const keysData = await keysRes.json();
     const keysMap: Record<string, { identityKey?: string }> = keysData?.keys || {};
     const myIdentityPub = useAuthStore.getState().identityKeyPair?.publicKey;
@@ -406,27 +412,34 @@ class GroupService {
       epoch: number;
       envelope: string;
     }> = [];
+    const sealedRecipients: string[] = [];
 
     for (const [memberCode, keyInfo] of Object.entries(keysMap)) {
       const pub = keyInfo?.identityKey;
       if (!pub) continue;
-      const sealed = await signalSenderKeyManager.sealDistributionForRecipient(dist, pub);
-      envelopes.push({
-        recipientCode: memberCode,
-        keyId: dist.keyId,
-        epoch,
-        envelope: sealed,
-      });
+      try {
+        const sealed = await signalSenderKeyManager.sealDistributionForRecipient(dist, pub);
+        envelopes.push({
+          recipientCode: memberCode,
+          keyId: dist.keyId,
+          epoch,
+          envelope: sealed,
+        });
+        sealedRecipients.push(memberCode);
+      } catch {}
     }
 
     if (myIdentityPub && !keysMap[myCode]) {
-      const sealedSelf = await signalSenderKeyManager.sealDistributionForRecipient(dist, myIdentityPub);
-      envelopes.push({
-        recipientCode: myCode,
-        keyId: dist.keyId,
-        epoch,
-        envelope: sealedSelf,
-      });
+      try {
+        const sealedSelf = await signalSenderKeyManager.sealDistributionForRecipient(dist, myIdentityPub);
+        envelopes.push({
+          recipientCode: myCode,
+          keyId: dist.keyId,
+          epoch,
+          envelope: sealedSelf,
+        });
+        sealedRecipients.push(myCode);
+      } catch {}
     }
 
     if (envelopes.length === 0) return;
@@ -437,7 +450,10 @@ class GroupService {
       body: JSON.stringify({ senderCode: myCode, envelopes }),
     });
     if (postRes.ok) {
-      this.distributedEpochs.set(groupId, distCacheKey);
+      const allCovered = expectedMemberCodes.every((code) => sealedRecipients.includes(code));
+      if (allCovered) {
+        this.distributedEpochs.set(groupId, expectedCacheKey);
+      }
     }
   }
 

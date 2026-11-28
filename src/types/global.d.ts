@@ -47,7 +47,7 @@ declare global {
 
     orbita: {
       pickFile: (extensions: string[]) => Promise<string | string[] | null>;
-      uploadToCloudinary: (filePath: string, publicId: string) => Promise<{
+      uploadMedia: (filePath: string, publicId: string) => Promise<{
         success: boolean;
         secure_url: string;
         error?: string;
@@ -154,7 +154,7 @@ declare global {
       mediaOpenFolder?: () => Promise<boolean>;
       optimizeMemory?: () => Promise<{ success: boolean; trimmed: boolean; memory?: { workingSetBytes: number; pagefileBytes: number } }>;
       getMemoryInfo?: () => Promise<{ workingSetBytes: number; peakWorkingSetBytes: number; pagefileBytes: number }>;
-      destroyCloudinaryMedia?: (publicId: string, resourceType?: string) => Promise<{ success: boolean }>;
+      destroyMedia?: (urlOrFileId: string) => Promise<{ success: boolean }>;
       setProxy?: (config: {
         host: string;
         port: number;

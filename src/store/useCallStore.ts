@@ -293,7 +293,7 @@ export const useCallStore = create<CallStore>((set, get) => {
       const connectedAt = syncedConnectedAt
         || (stateAfterCrypto.activeCall.startTime > 0 ? stateAfterCrypto.activeCall.startTime : Date.now());
 
-      if (stateAfterCrypto.activeCall.direction === 'outgoing' && !syncedConnectedAt) {
+      if (stateAfterCrypto.activeCall.direction === 'outgoing' && stateAfterCrypto.activeCall.chatType !== 'group' && !syncedConnectedAt) {
         sendCallSignalReliable(stateAfterCrypto.activeCall.chatId, {
           type: 'call-connected',
           connectedAt,
@@ -632,6 +632,20 @@ export const useCallStore = create<CallStore>((set, get) => {
         const isVideo = callType === 'video';
         set({
           myNickname,
+          activeCall: {
+            chatId,
+            roomName: customRoomName || `group-call-${chatId}`,
+            direction: 'outgoing',
+            callType,
+            chatType: 'group',
+            startTime: Date.now(),
+            participants: [],
+            isMuted: false,
+            isVideoEnabled: isVideo,
+            isScreenSharing: false,
+            connectionQuality: 'unknown',
+            endedStatus: null,
+          },
           callState: 'connecting',
           statusMessage: i18n.t('call.connecting'),
           isMicEnabled: true,
@@ -921,9 +935,11 @@ export const useCallStore = create<CallStore>((set, get) => {
       clearSignalRetryTimers();
       callSoundService.stop();
       if (!state.incomingCall) return;
-      const { chatId, roomName } = state.incomingCall;
+      const { chatId, roomName, isGroup } = state.incomingCall;
       if (roomName) get().addProcessedRoomName(roomName);
-      sendCallSignalReliable(chatId, { type: 'call-reject', sender: state.myNickname || useAuthStore.getState().nickname || undefined, text: '', roomName });
+      if (!isGroup) {
+        sendCallSignalReliable(chatId, { type: 'call-reject', sender: state.myNickname || useAuthStore.getState().nickname || undefined, text: '', roomName });
+      }
       console.log(`${LOG_PREFIX} Incoming call rejected${silent ? ' (auto)' : ''}`);
       set({ incomingCall: null, activeCall: null, callState: 'idle', duration: 0, statusMessage: '', isEnding: false });
       try { (window as any).orbita?.closeCallWindow?.(); } catch {}
@@ -1256,6 +1272,13 @@ const syncCallState = (state: CallStore) => {
       if (c.peerCode) knownAvatars[c.peerCode] = c.avatarUrl;
       if (c.id) knownAvatars[c.id] = c.avatarUrl;
     }
+    if (c.type === 'group' && Array.isArray(c.members)) {
+      for (const m of c.members) {
+        if (m.userCode && m.avatarUrl) {
+          knownAvatars[m.userCode] = m.avatarUrl;
+        }
+      }
+    }
   }
   for (const u of Object.values(useChatStore.getState().usersById || {})) {
     if ((u as any)?.avatarUrl) {
@@ -1274,7 +1297,11 @@ const syncCallState = (state: CallStore) => {
     } : null,
     myAvatar,
     knownAvatars,
-    incomingCall: state.incomingCall ? { ...state.incomingCall, otherName: chat?.name || state.incomingCall.from, otherAvatar: chat?.avatarUrl || null } : null,
+    incomingCall: state.incomingCall ? {
+      ...state.incomingCall,
+      otherName: (state.incomingCall.isGroup ? (state.incomingCall.groupTitle || chat?.name) : chat?.name) || state.incomingCall.from,
+      otherAvatar: (state.incomingCall.isGroup ? (state.incomingCall.groupAvatar || chat?.avatarUrl) : chat?.avatarUrl) || null,
+    } : null,
     callState: state.callState, isMicEnabled: state.isMicEnabled, isVideoEnabled: state.isVideoEnabled, isScreenSharing: state.isScreenSharing, duration: state.duration, statusMessage: state.statusMessage, myNickname: state.myNickname,
     peerVolume: state.peerVolume, micVolume: state.micVolume,
     noiseSuppressionMode: useChatStore.getState().noiseSuppressionMode || (useChatStore.getState().noiseSuppression ? 'standard' : 'none'),

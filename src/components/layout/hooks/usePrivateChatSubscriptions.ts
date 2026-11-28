@@ -6,7 +6,7 @@ import { useCallStore } from '../../../store/useCallStore';
 import { callSoundService } from '../../../services/callSoundService';
 import { getPusher, CLIENT_SESSION_ID } from '../../../utils/pusher';
 import { ablyService } from '../../../services/ablyService';
-import { supabaseService } from '../../../services/supabaseService';
+import { aivenRelayService } from '../../../services/aivenRelayService';
 import { DoubleRatchet } from '../../../lib/double-ratchet';
 
 import { messageQueue } from '../../../lib/message-queue';
@@ -86,6 +86,11 @@ export const usePrivateChatSubscriptions = ({
         chat = useChatStore.getState().restoreDeletedChat(chatId) || undefined;
       }
       const targetChatId = chat?.id || chatId;
+      if (typeof data?.type === 'string' && data.type.startsWith('group-')) {
+        groupService.handleRealtimeEvent(data).catch(() => {});
+        return;
+      }
+
       const myUserId = useAuthStore.getState().userId;
       const currentNickname = useAuthStore.getState().nickname || nickname;
       const isSelf = Boolean(
@@ -97,11 +102,6 @@ export const usePrivateChatSubscriptions = ({
       );
 
       if (isSelf) return;
-
-      if (typeof data?.type === 'string' && data.type.startsWith('group-')) {
-        groupService.handleRealtimeEvent(data).catch(() => {});
-        return;
-      }
 
       if (data.type === 'p2p-signal') {
         p2pDataService.handleSignal(chatId, data);
@@ -168,7 +168,7 @@ export const usePrivateChatSubscriptions = ({
           }
         }));
         if (readIds.length > 0) {
-          supabaseService.purgeServerMessages(targetChatId, readIds);
+          aivenRelayService.purgeServerMessages(targetChatId, readIds);
         }
         if (typeof window !== 'undefined' && (window as any).orbita?.storageAddMessage) {
           for (const rm of readMsgObjects) {
@@ -289,7 +289,7 @@ export const usePrivateChatSubscriptions = ({
         if (isMine) {
           return;
         }
-        supabaseService.invalidateProfileCache(
+        aivenRelayService.invalidateProfileCache(
           data.senderCode,
           data.senderUserId,
           data.userId,
@@ -393,7 +393,7 @@ export const usePrivateChatSubscriptions = ({
             useChatStore.getState().markVoiceListened(actualChatId, messageData.messageId);
             try {
               if (data.messageId) {
-                supabaseService.markMessageDelivered(data.messageId).catch(() => {});
+                aivenRelayService.markMessageDelivered(data.messageId).catch(() => {});
               }
             } catch {}
             return;
@@ -421,7 +421,7 @@ export const usePrivateChatSubscriptions = ({
 
             try {
               if (data.messageId) {
-                supabaseService.markMessageDelivered(data.messageId).catch(() => {});
+                aivenRelayService.markMessageDelivered(data.messageId).catch(() => {});
               }
             } catch {}
             return;
@@ -484,13 +484,13 @@ export const usePrivateChatSubscriptions = ({
 
           try {
             if (data.messageId) {
-              supabaseService.markMessageDelivered(data.messageId).catch((err: any) => {
-                console.error('[MainLayout] Failed to mark message as delivered in Supabase:', err);
+              aivenRelayService.markMessageDelivered(data.messageId).catch((err: any) => {
+                console.error('[MainLayout] Failed to mark message as delivered on server:', err);
               });
-              console.log('[MainLayout] Message marked as delivered in Supabase:', data.messageId);
+              console.log('[MainLayout] Message marked as delivered on server:', data.messageId);
             }
           } catch (err: any) {
-            console.error('[MainLayout] Failed to mark message as delivered in Supabase:', err);
+            console.error('[MainLayout] Failed to mark message as delivered on server:', err);
           }
 
           if (!isSelf && chat) {

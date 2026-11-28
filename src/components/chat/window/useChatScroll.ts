@@ -3,7 +3,7 @@ import { useChatStore, type Message, isMessageOutgoing } from '../../../store/us
 import { useUploadProgressStore } from '../../../store/useUploadProgressStore';
 import { getPusher } from '../../../utils/pusher';
 import { ablyService } from '../../../services/ablyService';
-import { supabaseService } from '../../../services/supabaseService';
+import { aivenRelayService } from '../../../services/aivenRelayService';
 
 import { sendEncryptedReadReceipt } from '../../../services/receiptService';
 import { groupService } from '../../../services/groupService';
@@ -406,7 +406,7 @@ export const useChatScroll = ({
         }));
 
         if (readIds.length > 0) {
-          supabaseService.purgeServerMessages(activeChatId, readIds);
+          aivenRelayService.purgeServerMessages(activeChatId, readIds);
           const readMediaUrls: string[] = [];
           for (const m of updatedMessages) {
             if (m.id && readIds.includes(m.id)) {
@@ -490,7 +490,7 @@ export const useChatScroll = ({
           }));
 
           if (readIds.length > 0) {
-            supabaseService.purgeServerMessages(activeChatId, readIds);
+            aivenRelayService.purgeServerMessages(activeChatId, readIds);
             const readMediaUrls: string[] = [];
             for (const m of updatedMessages) {
               if (m.id && readIds.includes(m.id)) {

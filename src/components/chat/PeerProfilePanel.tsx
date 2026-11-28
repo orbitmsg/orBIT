@@ -4,7 +4,7 @@ import { Cake } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useChatStore, type Chat } from '../../store/useChatStore';
 import { useToastStore } from '../../store/useToastStore';
-import { supabaseService } from '../../services/supabaseService';
+import { aivenRelayService } from '../../services/aivenRelayService';
 import { SUPPORT_AVATAR_URL } from '../../services/supportService';
 import { formatLastSeen } from '../../utils/messageUtils';
 import { formatBirthday } from '../../utils/birthday';
@@ -78,9 +78,9 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
     (async () => {
       try {
         const [updateRes, pubRes, unameRes] = await Promise.allSettled([
-          supabaseService.getLatestProfileUpdate(chat.id, myCode || undefined),
-          targetCode ? supabaseService.lookupPublicProfile(targetCode) : Promise.resolve(null),
-          chat.username ? supabaseService.lookupProfileByUsername(chat.username) : Promise.resolve(null),
+          aivenRelayService.getLatestProfileUpdate(chat.id, myCode || undefined),
+          targetCode ? aivenRelayService.lookupPublicProfile(targetCode) : Promise.resolve(null),
+          chat.username ? aivenRelayService.lookupProfileByUsername(chat.username) : Promise.resolve(null),
         ]);
 
         if (cancelled) return;
@@ -94,7 +94,7 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
         let validUpdate = rawUpdate && !isMyOwnUpdate ? rawUpdate : null;
         if (isMyOwnUpdate && rawUpdate?.sender_code) {
           try {
-            const peerUpdate = await supabaseService.getLatestProfileUpdate(chat.id, rawUpdate.sender_code);
+            const peerUpdate = await aivenRelayService.getLatestProfileUpdate(chat.id, rawUpdate.sender_code);
             if (cancelled) return;
             const peerUpdateIsOwn = Boolean(
               peerUpdate &&
@@ -115,7 +115,7 @@ export const PeerProfilePanel: React.FC<PeerProfilePanelProps> = ({ chat, onOpen
           (pubByUname?.user_code && pubByUname.user_code !== myCode ? pubByUname.user_code : undefined);
         if (!pub && fallbackCode && fallbackCode !== targetCode) {
           try {
-            pub = await supabaseService.lookupPublicProfile(fallbackCode);
+            pub = await aivenRelayService.lookupPublicProfile(fallbackCode);
           } catch {}
           if (cancelled) return;
         }

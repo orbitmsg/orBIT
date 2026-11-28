@@ -455,11 +455,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         mediaManager.setDirectDecryptedMedia(prepared.dataUrl, '', avatarBlob, mime);
       } catch {}
 
-      if (typeof window !== 'undefined' && window.orbita?.writeTempFile && window.orbita?.uploadToCloudinary) {
+      if (typeof window !== 'undefined' && window.orbita?.writeTempFile && window.orbita?.uploadMedia) {
         const tempPath = await window.orbita.writeTempFile(base64, ext);
         if (tempPath) {
           const publicId = buildMediaPublicId('avatar', myCode || userId);
-          const result = await window.orbita.uploadToCloudinary(tempPath, publicId);
+          const result = await window.orbita.uploadMedia(tempPath, publicId);
           if (result.success && result.secure_url) {
             finalUrl = result.secure_url;
             try {

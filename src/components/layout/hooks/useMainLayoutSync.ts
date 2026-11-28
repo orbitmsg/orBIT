@@ -5,7 +5,7 @@ import { useAuthStore, getInitialNumericId } from '../../../store/useAuthStore';
 import { useConnectionStore } from '../../../store/useConnectionStore';
 import { getPusher } from '../../../utils/pusher';
 import { ablyService } from '../../../services/ablyService';
-import { supabaseService, type OfflineMessageRecord } from '../../../services/supabaseService';
+import { aivenRelayService, type OfflineMessageRecord } from '../../../services/aivenRelayService';
 import { gatewayManager } from '../../../services/gatewayManager';
 import { generateKeyPair, deriveSharedSecret, deriveRootKey, derivePublicKey, getDirectChatId } from '../../../lib/crypto';
 import { networkManager, type OutboxItem } from '../../../services/networkManager';
@@ -71,7 +71,7 @@ export const useMainLayoutSync = ({
     const processedIds = new Set<string>();
 
     try {
-      const records = await supabaseService.getPendingHandshakesBatch(keysToCheck).catch(() => []);
+      const records = await aivenRelayService.getPendingHandshakesBatch(keysToCheck).catch(() => []);
 
       for (const hs of records) {
         if (processedIds.has(hs.id)) continue;
@@ -87,7 +87,7 @@ export const useMainLayoutSync = ({
           ))
         );
         if (useChatStore.getState().deletedChatIds?.includes(hs.chat_id)) {
-          await supabaseService.markHandshakeConsumed(hs.id);
+          await aivenRelayService.markHandshakeConsumed(hs.id);
           continue;
         }
 
@@ -108,7 +108,7 @@ export const useMainLayoutSync = ({
             subscribeToChat(existingHsChat.id, sharedSecret);
             subscribeToDeliveryUpdates(existingHsChat.id);
             if (peerCodeForOffline) {
-              supabaseService.sendOfflineHandshake(
+              aivenRelayService.sendOfflineHandshake(
                 existingHsChat.id,
                 `CONFIRM:${peerCodeForOffline}`,
                 nickname || '',
@@ -118,7 +118,7 @@ export const useMainLayoutSync = ({
               ).catch(() => {});
             }
           }
-          await supabaseService.markHandshakeConsumed(hs.id);
+          await aivenRelayService.markHandshakeConsumed(hs.id);
           continue;
         }
 
@@ -146,7 +146,7 @@ export const useMainLayoutSync = ({
         subscribeToDeliveryUpdates(hs.chat_id);
 
         if (peerCodeForOffline) {
-          supabaseService.sendOfflineHandshake(
+          aivenRelayService.sendOfflineHandshake(
             hs.chat_id,
             `CONFIRM:${peerCodeForOffline}`,
             nickname || '',
@@ -157,7 +157,7 @@ export const useMainLayoutSync = ({
         }
 
         if (hs.sender_nickname && hs.sender_nickname !== peerCodeForOffline) {
-          supabaseService.sendOfflineHandshake(
+          aivenRelayService.sendOfflineHandshake(
             hs.chat_id,
             `CONFIRM:${hs.sender_nickname}`,
             nickname || '',
@@ -167,7 +167,7 @@ export const useMainLayoutSync = ({
           ).catch((err) => console.warn('[Handshake] Failed to save offline confirmation by nick:', err));
         }
 
-        await supabaseService.markHandshakeConsumed(hs.id);
+        await aivenRelayService.markHandshakeConsumed(hs.id);
 
         if (hs.sender_code) {
           revalidateDevelopersOnConnection(hs.sender_code);
@@ -175,7 +175,7 @@ export const useMainLayoutSync = ({
       }
 
       const confirmKeys = keysToCheck.map(k => `CONFIRM:${k}`);
-      const confirmations = await supabaseService.getPendingHandshakesBatch(confirmKeys).catch(() => []);
+      const confirmations = await aivenRelayService.getPendingHandshakesBatch(confirmKeys).catch(() => []);
 
       for (const conf of confirmations) {
         const currentChats = useChatStore.getState().chats;
@@ -189,7 +189,7 @@ export const useMainLayoutSync = ({
 
         if (!existing) {
           if (useChatStore.getState().deletedChatIds?.includes(conf.chat_id)) {
-            await supabaseService.markHandshakeConsumed(conf.id).catch(() => {});
+            await aivenRelayService.markHandshakeConsumed(conf.id).catch(() => {});
           }
           continue;
         }
@@ -224,9 +224,9 @@ export const useMainLayoutSync = ({
             subscribeToDeliveryUpdates(conf.chat_id);
           }
 
-          await supabaseService.markHandshakeConsumed(conf.id);
+          await aivenRelayService.markHandshakeConsumed(conf.id);
         } else if (existing.ratchetState) {
-          await supabaseService.markHandshakeConsumed(conf.id);
+          await aivenRelayService.markHandshakeConsumed(conf.id);
         }
         }
       } catch (err) {
@@ -312,7 +312,7 @@ export const useMainLayoutSync = ({
           if (!chat && senderIdClean) {
             let pub = profileCache.get(senderIdClean);
             if (pub === undefined) {
-              pub = await supabaseService.lookupPublicProfile(senderIdClean).catch(() => null);
+              pub = await aivenRelayService.lookupPublicProfile(senderIdClean).catch(() => null);
               profileCache.set(senderIdClean, pub || null);
             }
             if (pub) {
@@ -374,7 +374,7 @@ export const useMainLayoutSync = ({
             try {
               let pub = profileCache.get(record.sender_id);
               if (pub === undefined) {
-                pub = await supabaseService.lookupPublicProfile(record.sender_id);
+                pub = await aivenRelayService.lookupPublicProfile(record.sender_id);
                 profileCache.set(record.sender_id, pub || null);
               }
               if (pub) {
@@ -728,18 +728,18 @@ export const useMainLayoutSync = ({
             byChat.set(item.chatId, list);
           }
           for (const [cId, ids] of byChat.entries()) {
-            supabaseService.purgeServerMessages(cId, ids);
+            aivenRelayService.purgeServerMessages(cId, ids);
           }
         }
 
         if (deliveredIds.length > 0) {
           Promise.allSettled(
-            deliveredIds.map((id) => supabaseService.markMessageDelivered(id))
+            deliveredIds.map((id) => aivenRelayService.markMessageDelivered(id))
           ).catch(() => {});
         }
       };
 
-      const rawRecords = await supabaseService.getPendingMessagesBatch(keysToCheck).catch(() => []);
+      const rawRecords = await aivenRelayService.getPendingMessagesBatch(keysToCheck).catch(() => []);
       const recordsMap = new Map<string, OfflineMessageRecord>();
       for (const record of rawRecords) {
         if (!recordsMap.has(record.id)) {
@@ -776,7 +776,7 @@ export const useMainLayoutSync = ({
       }
 
       try {
-        const nonRecords = await supabaseService.getPendingNonMessagesBatch(keysToCheck).catch(() => []);
+        const nonRecords = await aivenRelayService.getPendingNonMessagesBatch(keysToCheck).catch(() => []);
         const nonDeliveredIds: string[] = [];
         const nonBatchMessages: Array<{ chatId: string; message: any }> = [];
 
@@ -1003,7 +1003,7 @@ export const useMainLayoutSync = ({
                 nonDeliveredIds.push(record.id);
                 continue;
               }
-              supabaseService.invalidateProfileCache(
+              aivenRelayService.invalidateProfileCache(
                 messageData.senderCode,
                 messageData.senderUserId,
                 messageData.userId,
@@ -1139,7 +1139,7 @@ export const useMainLayoutSync = ({
 
           if (nonDeliveredIds.length > 0) {
             Promise.allSettled(
-              nonDeliveredIds.map((id) => supabaseService.markNonMessageDelivered(id))
+              nonDeliveredIds.map((id) => aivenRelayService.markNonMessageDelivered(id))
             ).catch(() => {});
           }
       } catch (err) {
@@ -1407,7 +1407,7 @@ export const useMainLayoutSync = ({
       if (!chat.ratchetState) {
         const results = await Promise.allSettled(
           recipientTargets.map((rId) =>
-            supabaseService.sendOfflineMessage(
+            aivenRelayService.sendOfflineMessage(
               item.chatId,
               myUserId || mySenderCode || item.sender,
               rId,
@@ -1450,7 +1450,7 @@ export const useMainLayoutSync = ({
 
       const offlineResults = await Promise.allSettled(
         recipientTargets.map((rId) =>
-          supabaseService.sendOfflineMessage(
+          aivenRelayService.sendOfflineMessage(
             item.chatId,
             myUserId || mySenderCode || item.sender,
             rId,

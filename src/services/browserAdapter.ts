@@ -46,7 +46,7 @@ class BrowserOrbitaAdapter {
 
     (window as any).orbita = {
       pickFile: this.pickFile.bind(this),
-      uploadToCloudinary: this.uploadToCloudinary.bind(this),
+      uploadMedia: this.uploadMedia.bind(this),
       readFileAsDataURL: this.readFileAsDataURL.bind(this),
       writeTempFile: this.writeTempFile.bind(this),
       deleteTempFile: this.deleteTempFile.bind(this),
@@ -384,7 +384,7 @@ class BrowserOrbitaAdapter {
     });
   }
 
-  public async uploadToCloudinary(
+  public async uploadMedia(
     filePath: string,
     publicId: string
   ): Promise<{ success: boolean; secure_url: string; error?: string; bytes?: number }> {
@@ -414,32 +414,25 @@ class BrowserOrbitaAdapter {
       }
 
       const signed = await signResp.json();
-      const isImageKit = signed.provider === 'imagekit';
-      const uploadUrl = isImageKit
-        ? (signed.uploadUrl || 'https://upload.imagekit.io/api/v1/files/upload')
-        : (signed.uploadUrl || `https://api.cloudinary.com/v1_1/${signed.cloudName}/auto/upload`);
+      if (signed.provider !== 'imagekit') {
+        throw new Error('ImageKit provider required');
+      }
+      const uploadUrl = signed.uploadUrl || 'https://upload.imagekit.io/api/v1/files/upload';
 
       const formData = new FormData();
       formData.append('file', fileBlob, publicId);
-      if (isImageKit) {
-        const cleanId = String(publicId || '').replace(/^\/+/, '').trim() || `media_${Date.now()}`;
-        const parts = cleanId.split('/').filter(Boolean);
-        const rawName = parts.length > 1 ? parts.pop()! : cleanId.replace(/^avatar_/, 'av_').replace(/^profile_music_/, 'track_').replace(/^orbita_/, 'media_');
-        const folder = parts.length > 0 ? `/${parts.join('/')}` : (cleanId.startsWith('avatar_') ? '/avatars' : cleanId.startsWith('profile_music_') ? '/music' : '/vault');
-        const fileName = /\.[a-z0-9]{2,6}$/i.test(rawName) ? rawName : `${rawName}.bin`;
-        formData.append('fileName', fileName);
-        formData.append('folder', folder);
-        formData.append('useUniqueFileName', 'false');
-        formData.append('token', String(signed.token));
-        formData.append('expire', String(signed.expire));
-        formData.append('signature', String(signed.signature));
-        formData.append('publicKey', String(signed.publicKey));
-      } else {
-        formData.append('public_id', publicId);
-        formData.append('timestamp', String(signed.timestamp));
-        formData.append('api_key', signed.apiKey);
-        formData.append('signature', signed.signature);
-      }
+      const cleanId = String(publicId || '').replace(/^\/+/, '').trim() || `media_${Date.now()}`;
+      const parts = cleanId.split('/').filter(Boolean);
+      const rawName = parts.length > 1 ? parts.pop()! : cleanId.replace(/^avatar_/, 'av_').replace(/^profile_music_/, 'track_').replace(/^orbita_/, 'media_');
+      const folder = parts.length > 0 ? `/${parts.join('/')}` : (cleanId.startsWith('avatar_') ? '/avatars' : cleanId.startsWith('profile_music_') ? '/music' : '/vault');
+      const fileName = /\.[a-z0-9]{2,6}$/i.test(rawName) ? rawName : `${rawName}.bin`;
+      formData.append('fileName', fileName);
+      formData.append('folder', folder);
+      formData.append('useUniqueFileName', 'false');
+      formData.append('token', String(signed.token));
+      formData.append('expire', String(signed.expire));
+      formData.append('signature', String(signed.signature));
+      formData.append('publicKey', String(signed.publicKey));
 
 
       const result = await new Promise<{ success: boolean; secure_url: string; bytes?: number; error?: string }>((resolve) => {
@@ -475,7 +468,7 @@ class BrowserOrbitaAdapter {
 
       return result;
     } catch (err: any) {
-      console.error('[BrowserAdapter] Cloudinary upload error:', err);
+      console.error('[BrowserAdapter] Media upload error:', err);
       return { success: false, secure_url: '', error: err?.message || String(err) };
     }
   }

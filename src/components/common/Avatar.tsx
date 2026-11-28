@@ -57,7 +57,7 @@ export function optimizeAvatarUrl(url: string | null | undefined, size = 128): s
   }
   if (trimmed.includes('ik.imagekit.io') && !trimmed.includes('tr=')) {
     const sep = trimmed.includes('?') ? '&' : '?';
-    return `${trimmed}${sep}tr=w-${size},h-${size},fo-auto,f-auto,q-auto`;
+    return `${trimmed}${sep}tr=w-${size},h-${size},fo-auto,f-auto,q-80`;
   }
   return trimmed;
 }
@@ -73,7 +73,7 @@ export function optimizeBannerUrl(url: string | null | undefined, width = 800): 
   }
   if (trimmed.includes('ik.imagekit.io') && !trimmed.includes('tr=')) {
     const sep = trimmed.includes('?') ? '&' : '?';
-    return `${trimmed}${sep}tr=w-${width},c-at_max,f-auto,q-auto`;
+    return `${trimmed}${sep}tr=w-${width},c-at_max,f-auto,q-80`;
   }
   return trimmed;
 }

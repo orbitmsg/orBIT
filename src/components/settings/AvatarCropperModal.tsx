@@ -14,8 +14,8 @@ interface AvatarCropperModalProps {
 const PADDING_X = 20;
 const PADDING_TOP = 20;
 const CONTROLS_HEIGHT = 146;
-const BRACKET = 22;
-const BRACKET_THICKNESS = 3.5;
+const BRACKET = 20;
+const BRACKET_THICKNESS = 4;
 
 const formatVideoTime = (sec: number): string => {
   if (!Number.isFinite(sec) || sec < 0) return '00:00.0';
@@ -554,12 +554,14 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
         <div
           style={{
             backgroundColor: 'rgba(24, 20, 34, 0.95)',
-            borderRadius: '10px',
+            borderRadius: '12px',
             border: '1px solid rgba(255,255,255,0.1)',
-            padding: '8px 20px',
+            height: '48px',
+            minWidth: '422px',
+            padding: '0 2px',
             display: 'flex',
             alignItems: 'center',
-            gap: '20px',
+            justifyContent: 'space-between',
             boxShadow: '0 10px 30px rgba(0,0,0,0.6)',
             pointerEvents: 'all',
           }}
@@ -573,9 +575,10 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
               border: 'none',
               color: '#fff',
               fontSize: '14px',
-              fontWeight: 500,
+              fontWeight: 600,
               cursor: 'pointer',
-              padding: '4px 8px',
+              height: '48px',
+              padding: '0 22px',
             }}
           >
             {t('avatar.cancel', 'Отмена')}
@@ -593,10 +596,11 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: '4px',
+              width: '48px',
+              height: '48px',
             }}
           >
-            <Crop size={18} />
+            <Crop size={20} />
           </button>
 
           <button
@@ -611,10 +615,11 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: '4px',
+              width: '48px',
+              height: '48px',
             }}
           >
-            <RotateCw size={18} />
+            <RotateCw size={20} />
           </button>
 
           <button
@@ -629,10 +634,11 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: '4px',
+              width: '48px',
+              height: '48px',
             }}
           >
-            <FlipHorizontal size={18} />
+            <FlipHorizontal size={20} />
           </button>
 
           <button
@@ -647,7 +653,8 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
               fontSize: '14px',
               fontWeight: 600,
               cursor: isProcessing ? 'wait' : 'pointer',
-              padding: '4px 8px',
+              height: '48px',
+              padding: '0 22px',
               opacity: isProcessing ? 0.65 : 1,
             }}
           >

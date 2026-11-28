@@ -2851,19 +2851,19 @@ ipcMain.handle('orbita:watermarkVideoNote', async (_event, params: {
         '-stream_loop', '-1',
         '-i', path.join(tempLogoDir, 'f_%03d.png'),
         '-filter_complex',
-        '[0:v]scale=480:480:force_original_aspect_ratio=increase,crop=480:480[v];[v][1:v]overlay=0:0:format=auto[m];[m][2:v]overlay=17:409:shortest=1:format=auto',
+        '[0:v]scale=960:960:flags=lanczos:force_original_aspect_ratio=increase,crop=960:960[v];[v][1:v]overlay=0:0:format=auto[m];[m][2:v]overlay=34:818:shortest=1:format=auto',
       );
     } else {
       args.push(
         '-filter_complex',
-        '[0:v]scale=480:480:force_original_aspect_ratio=increase,crop=480:480[v];[v][1:v]overlay=0:0:format=auto',
+        '[0:v]scale=960:960:flags=lanczos:force_original_aspect_ratio=increase,crop=960:960[v];[v][1:v]overlay=0:0:format=auto',
       );
     }
 
     args.push(
       '-c:v', 'libx264',
-      '-preset', 'ultrafast',
-      '-crf', '21',
+      '-preset', 'veryfast',
+      '-crf', '16',
       '-pix_fmt', 'yuv420p',
       '-c:a', 'copy',
       '-movflags', '+faststart',

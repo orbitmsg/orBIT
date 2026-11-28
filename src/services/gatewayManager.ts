@@ -174,10 +174,20 @@ class GatewayManager {
 
   public async fetch(path: string, options?: RequestInit): Promise<Response> {
     const isGet = !options?.method || options.method.toUpperCase() === 'GET';
+    const cleanPath = this.resolvePathForGateway(path);
     const executeFetch = async () => {
+      if (cleanPath.startsWith('/groups')) {
+        const vercelUrl = `${getVercelFallbackUrl().replace(/\/+$/, '')}${cleanPath}`;
+        const res = await networkManager.safeFetch(vercelUrl, options, 10000, 1);
+        if (res.ok || (res.status >= 400 && res.status < 500)) {
+          import('../store/useConnectionStore').then(({ useConnectionStore }) => {
+            useConnectionStore.getState().markServerReachable();
+          }).catch(() => {});
+        }
+        return res;
+      }
       const primary = this.getActiveGateway();
-      const primaryPath = this.resolvePathForGateway(path);
-      const url = `${primary.url.replace(/\/+$/, '')}${primaryPath}`;
+      const url = `${primary.url.replace(/\/+$/, '')}${cleanPath}`;
       try {
         const res = await networkManager.safeFetch(url, options, 8000, 1);
         if (res.ok || (res.status >= 400 && res.status < 500)) {
@@ -190,7 +200,7 @@ class GatewayManager {
       } catch (err) {
         const fallback = this.gateways.find((g) => g.id !== primary.id) || DEFAULT_GATEWAYS[1];
         if (fallback) {
-          const fallbackUrl = `${fallback.url.replace(/\/+$/, '')}${primaryPath}`;
+          const fallbackUrl = `${fallback.url.replace(/\/+$/, '')}${cleanPath}`;
           return networkManager.safeFetch(fallbackUrl, options, 8000, 1);
         }
         throw err;

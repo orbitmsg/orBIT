@@ -1,3 +1,43 @@
+function cubicBezier(t: number, p1x: number, p1y: number, p2x: number, p2y: number): number {
+  const cx = 3 * p1x;
+  const bx = 3 * (p2x - p1x) - cx;
+  const ax = 1 - cx - bx;
+  const cy = 3 * p1y;
+  const by = 3 * (p2y - p1y) - cy;
+  const ay = 1 - cy - by;
+  let u = t;
+  for (let i = 0; i < 6; i++) {
+    const x = ((ax * u + bx) * u + cx) * u - t;
+    const dx = (3 * ax * u + 2 * bx) * u + cx;
+    if (Math.abs(dx) < 1e-5) break;
+    u -= x / dx;
+  }
+  u = Math.max(0, Math.min(1, u));
+  return ((ay * u + by) * u + cy) * u;
+}
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+  ctx.fill();
+}
+
 function drawGrayOrbitIcon(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -5,12 +45,11 @@ function drawGrayOrbitIcon(
   size: number,
   phase = 0
 ): void {
-  const scale = size / 800;
+  const scale = size / 740;
   ctx.save();
-  ctx.translate(x + size / 2, y + size / 2);
-  ctx.rotate(phase * Math.PI * 2);
+  ctx.translate(x, y);
   ctx.scale(scale, scale);
-  ctx.translate(-500, -500);
+  ctx.translate(-140, -150);
 
   ctx.fillStyle = '#ffffff';
 
@@ -20,19 +59,28 @@ function drawGrayOrbitIcon(
   const p2 = new Path2D('M 603.7 313.8 A 240 240 0 1 0 741.2 451.3 L 705.2 487.3 A 190 190 0 1 1 567.7 349.8 Z');
   ctx.fill(p2);
 
-  const angle = phase * Math.PI * 2;
-  const a1 = 0.55 + 0.45 * Math.sin(angle);
-  const a2 = 0.55 + 0.45 * Math.sin(angle + 1.2);
-  const a3 = 0.55 + 0.45 * Math.sin(angle + 2.4);
+  let prog = 0;
+  if (phase > 0.15 && phase < 0.8) {
+    prog = cubicBezier((phase - 0.15) / 0.65, 0.25, 0.1, 0.25, 1);
+  } else if (phase >= 0.8) {
+    prog = 1;
+  }
 
-  ctx.fillStyle = `rgba(255, 255, 255, ${a1.toFixed(2)})`;
-  ctx.fillRect(605, 355, 85, 85);
+  const dx = 85 * prog;
+  const dy = -85 * prog;
 
-  ctx.fillStyle = `rgba(255, 255, 255, ${a2.toFixed(2)})`;
-  ctx.fillRect(690, 270, 85, 85);
+  const blocks = [
+    { x: 520, y: 440, alpha: prog },
+    { x: 605, y: 355, alpha: 1 },
+    { x: 690, y: 270, alpha: 1 },
+    { x: 775, y: 185, alpha: 1 - prog },
+  ];
 
-  ctx.fillStyle = `rgba(255, 255, 255, ${a3.toFixed(2)})`;
-  ctx.fillRect(775, 185, 85, 85);
+  for (const b of blocks) {
+    if (b.alpha <= 0.01) continue;
+    ctx.fillStyle = `rgba(255, 255, 255, ${b.alpha.toFixed(3)})`;
+    drawRoundedRect(ctx, b.x + dx, b.y + dy, 85, 85, 5);
+  }
 
   ctx.restore();
 }

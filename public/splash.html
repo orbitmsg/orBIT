@@ -86,40 +86,22 @@
       transition: opacity 0.14s ease, color 0.18s ease;
       -webkit-app-region: no-drag;
     }
-    @keyframes orbitaTypingDotPulse {
-      0%, 60%, 100% {
-        transform: translateY(0);
-        opacity: 0.45;
-      }
-      30% {
-        transform: translateY(-3px);
-        opacity: 1;
-      }
-    }
-    .orbita-typing-dots {
+    .tt-typing-icon {
       display: inline-flex;
       align-items: center;
-      gap: 3px;
-      vertical-align: middle;
-      margin-right: 6px;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      margin-right: 4px;
+      margin-top: -1px;
+      flex-shrink: 0;
     }
-    .orbita-typing-dot {
-      width: 4px;
-      height: 4px;
-      border-radius: 50%;
-      background-color: currentColor;
-      display: inline-block;
-      will-change: transform, opacity;
-      animation: orbitaTypingDotPulse 1.1s infinite ease-in-out both;
-    }
-    .orbita-typing-dot:nth-child(1) {
-      animation-delay: -0.32s;
-    }
-    .orbita-typing-dot:nth-child(2) {
-      animation-delay: -0.16s;
-    }
-    .orbita-typing-dot:nth-child(3) {
-      animation-delay: 0s;
+    .tt-typing-icon svg path,
+    .tt-typing-icon svg circle,
+    .tt-typing-icon svg rect,
+    .tt-typing-icon svg ellipse {
+      fill: currentColor !important;
+      stroke: currentColor !important;
     }
 
     @keyframes blockStep {
@@ -212,16 +194,32 @@
     </div>
 
     <div id="status" class="status-text">
-      <span class="orbita-typing-dots" aria-hidden="true">
-        <span class="orbita-typing-dot"></span>
-        <span class="orbita-typing-dot"></span>
-        <span class="orbita-typing-dot"></span>
-      </span>
+      <span id="typing-tgs" class="tt-typing-icon" aria-hidden="true"></span>
       <span id="status-label">Initializing data</span>
     </div>
   </div>
 
+  <script src="assets/lottie_light.min.js"></script>
   <script>
+    (function() {
+      var host = document.getElementById('typing-tgs');
+      if (!host || typeof lottie === 'undefined') return;
+      fetch('./assets/tgs/Typing.tgs')
+        .then(function(res) { return res.body.pipeThrough(new DecompressionStream('gzip')); })
+        .then(function(stream) { return new Response(stream).text(); })
+        .then(function(text) {
+          var data = JSON.parse(text);
+          lottie.loadAnimation({
+            container: host,
+            renderer: 'svg',
+            loop: true,
+            autoplay: true,
+            animationData: data,
+            rendererSettings: { preserveAspectRatio: 'xMidYMid meet' }
+          });
+        })
+        .catch(function() {});
+    })();
     var enLabels = {
       'Проверка обновлений': 'Checking for updates',
       'Загрузка компонентов': 'Loading components',

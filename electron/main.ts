@@ -2821,10 +2821,12 @@ ipcMain.handle('orbita:convertAnimatedAvatar', async (_event, params: {
   }
 });
 
-ipcMain.handle('orbita:watermarkVideoNote', async (_event, params: {
+ipcMain.handle('orbita:watermarkVideoNote', async (event, params: {
   videoData: Uint8Array;
   overlayPng: Uint8Array;
   logoFrames?: Uint8Array[];
+  defaultName?: string;
+  filters?: Electron.FileFilter[];
 }) => {
   const tempDir = app.getPath('temp');
   const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -2851,26 +2853,48 @@ ipcMain.handle('orbita:watermarkVideoNote', async (_event, params: {
         '-stream_loop', '-1',
         '-i', path.join(tempLogoDir, 'f_%03d.png'),
         '-filter_complex',
-        '[0:v]scale=960:960:flags=lanczos:force_original_aspect_ratio=increase,crop=960:960[v];[v][1:v]overlay=0:0:format=auto[m];[m][2:v]overlay=34:818:shortest=1:format=auto',
+        '[0:v]scale=720:720:flags=fast_bilinear:force_original_aspect_ratio=increase,crop=720:720[v];[v][1:v]overlay=0:0:format=auto[m];[m][2:v]overlay=25:615:shortest=1:format=auto',
       );
     } else {
       args.push(
         '-filter_complex',
-        '[0:v]scale=960:960:flags=lanczos:force_original_aspect_ratio=increase,crop=960:960[v];[v][1:v]overlay=0:0:format=auto',
+        '[0:v]scale=720:720:flags=fast_bilinear:force_original_aspect_ratio=increase,crop=720:720[v];[v][1:v]overlay=0:0:format=auto',
       );
     }
 
     args.push(
       '-c:v', 'libx264',
-      '-preset', 'veryfast',
-      '-crf', '16',
+      '-preset', 'ultrafast',
+      '-crf', '17',
+      '-threads', '0',
       '-pix_fmt', 'yuv420p',
       '-c:a', 'copy',
       '-movflags', '+faststart',
       tempOut,
     );
 
-    const conv = await runProcessCapture('ffmpeg', args, 60000);
+    const ffmpegPromise = runProcessCapture('ffmpeg', args, 60000);
+
+    if (params.defaultName) {
+      const targetWindow = BrowserWindow.fromWebContents(event.sender) || mainWindow;
+      const defaultPath = path.join(app.getPath('downloads'), params.defaultName);
+      const dialogPromise = targetWindow
+        ? dialog.showSaveDialog(targetWindow, { defaultPath, filters: params.filters })
+        : dialog.showSaveDialog({ defaultPath, filters: params.filters });
+
+      const [res, conv] = await Promise.all([dialogPromise, ffmpegPromise]);
+      if (res.canceled || !res.filePath) {
+        return { success: true, canceled: true };
+      }
+      if (conv.code !== 0 || !fs.existsSync(tempOut) || fs.statSync(tempOut).size === 0) {
+        fs.copyFileSync(tempIn, res.filePath);
+        return { success: true, saved: true };
+      }
+      fs.copyFileSync(tempOut, res.filePath);
+      return { success: true, saved: true };
+    }
+
+    const conv = await ffmpegPromise;
 
     if (conv.code !== 0 || !fs.existsSync(tempOut) || fs.statSync(tempOut).size === 0) {
       return { success: false, error: conv.stderr?.toString('utf8') || 'ffmpeg watermark failed' };

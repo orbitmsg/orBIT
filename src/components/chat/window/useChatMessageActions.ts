@@ -1027,12 +1027,31 @@ export const useChatMessageActions = ({
         let finalBuffer = arrayBuffer;
         let finalName = defaultName;
         if (media.type === 'video_note') {
-          try {
-            const { renderVideoNoteWithWatermark } = await import('../../../utils/videoNoteWatermark');
-            const wm = await renderVideoNoteWithWatermark(arrayBuffer, media.mime || 'video/mp4');
-            finalBuffer = wm.buffer;
-            finalName = finalName.replace(/\.[^.]+$/, '') + `.${wm.ext}`;
-          } catch {}
+          if (window.orbita && (window.orbita as any).watermarkVideoNote) {
+            try {
+              const { createVideoNoteOverlayPng, createAnimatedLogoFrames } = await import('../../../utils/videoNoteWatermark');
+              const [overlayPng, logoFrames] = await Promise.all([
+                createVideoNoteOverlayPng(720),
+                createAnimatedLogoFrames(80, 24),
+              ]);
+              const mp4Name = finalName.replace(/\.[^.]+$/, '') + '.mp4';
+              const wmRes = await (window.orbita as any).watermarkVideoNote({
+                videoData: new Uint8Array(arrayBuffer),
+                overlayPng,
+                logoFrames,
+                defaultName: mp4Name,
+                filters,
+              });
+              if (wmRes?.saved || wmRes?.canceled) return;
+            } catch {}
+          } else {
+            try {
+              const { renderVideoNoteWithWatermark } = await import('../../../utils/videoNoteWatermark');
+              const wm = await renderVideoNoteWithWatermark(arrayBuffer, media.mime || 'video/mp4');
+              finalBuffer = wm.buffer;
+              finalName = finalName.replace(/\.[^.]+$/, '') + `.${wm.ext}`;
+            } catch {}
+          }
         }
         const uint8 = new Uint8Array(finalBuffer);
         if (window.orbita && window.orbita.saveFileAs) {

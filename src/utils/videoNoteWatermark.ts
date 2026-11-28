@@ -146,7 +146,7 @@ function paintWatermarkOverlay(
   drawCurvedOrbitText(ctx, cx, cy, circleRadius + size * 0.042, size);
 }
 
-export async function createVideoNoteOverlayPng(size = 960): Promise<Uint8Array> {
+export async function createVideoNoteOverlayPng(size = 720): Promise<Uint8Array> {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -163,7 +163,7 @@ export async function createVideoNoteOverlayPng(size = 960): Promise<Uint8Array>
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-export async function createAnimatedLogoFrames(logoSize = 108, frameCount = 24): Promise<Uint8Array[]> {
+export async function createAnimatedLogoFrames(logoSize = 80, frameCount = 24): Promise<Uint8Array[]> {
   const canvas = document.createElement('canvas');
   canvas.width = logoSize;
   canvas.height = logoSize;
@@ -191,8 +191,8 @@ export async function renderVideoNoteWithWatermark(
   if (typeof window !== 'undefined' && (window as any).orbita?.watermarkVideoNote) {
     try {
       const [overlayPng, logoFrames] = await Promise.all([
-        createVideoNoteOverlayPng(960),
-        createAnimatedLogoFrames(108, 24),
+        createVideoNoteOverlayPng(720),
+        createAnimatedLogoFrames(80, 24),
       ]);
       const res = await (window as any).orbita.watermarkVideoNote({
         videoData: new Uint8Array(inputBuffer),

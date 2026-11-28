@@ -91,12 +91,57 @@ export const useMainLayoutSync = ({
           continue;
         }
 
+        let senderPubKey = hs.sender_public_key;
+        let x3dhData: any = null;
+        if (typeof hs.sender_public_key === 'string' && hs.sender_public_key.startsWith('{')) {
+          try {
+            const parsed = JSON.parse(hs.sender_public_key);
+            if (parsed && parsed.k) {
+              senderPubKey = parsed.k;
+              x3dhData = parsed.x3dh || null;
+            }
+          } catch {}
+        }
+
+        const deriveOfflineRatchet = async () => {
+          if (x3dhData?.isX3DH) {
+            const myAuth = useAuthStore.getState();
+            if (myAuth.identityKeyPair && myAuth.signedPreKeyPair) {
+              try {
+                const { x3dhResponder } = await import('../../../lib/x3dh');
+                const usedOneTimePreKey = x3dhData.usedOneTimePreKey
+                  ? myAuth.oneTimePreKeys?.find((k) => k.publicKey === x3dhData.usedOneTimePreKey)
+                  : undefined;
+                const sharedSecret = await x3dhResponder(
+                  myAuth.identityKeyPair,
+                  myAuth.signedPreKeyPair,
+                  x3dhData.identityKey,
+                  senderPubKey,
+                  usedOneTimePreKey
+                );
+                const rootKey = deriveRootKey(sharedSecret);
+                const ratchet = DoubleRatchet.initSymmetric(
+                  rootKey,
+                  myAuth.signedPreKeyPair.privateKey,
+                  myAuth.signedPreKeyPair.publicKey,
+                  senderPubKey
+                );
+                return { sharedSecret, ratchet, isX3DH: true, myPublicKey: myAuth.signedPreKeyPair.publicKey };
+              } catch (err) {
+                console.error('[X3DH] Offline responder failed, falling back to legacy:', err);
+              }
+            }
+          }
+          const myKeys = generateKeyPair();
+          const sharedSecret = deriveSharedSecret(myKeys.privateKey, senderPubKey);
+          const rootKey = deriveRootKey(sharedSecret);
+          const ratchet = DoubleRatchet.initSymmetric(rootKey, myKeys.privateKey, myKeys.publicKey, senderPubKey);
+          return { sharedSecret, ratchet, isX3DH: false, myPublicKey: myKeys.publicKey };
+        };
+
         if (existingHsChat) {
           if (!existingHsChat.sharedSecret || !existingHsChat.ratchetState) {
-            const myKeys = generateKeyPair();
-            const sharedSecret = deriveSharedSecret(myKeys.privateKey, hs.sender_public_key);
-            const rootKey = deriveRootKey(sharedSecret);
-            const ratchet = DoubleRatchet.initSymmetric(rootKey, myKeys.privateKey, myKeys.publicKey, hs.sender_public_key);
+            const { sharedSecret, ratchet, isX3DH, myPublicKey } = await deriveOfflineRatchet();
             const peerCodeForOffline = hs.sender_code || hs.recipient_code || existingHsChat.peerCode;
             updateChat(existingHsChat.id, {
               sharedSecret,
@@ -107,12 +152,12 @@ export const useMainLayoutSync = ({
             });
             subscribeToChat(existingHsChat.id, sharedSecret);
             subscribeToDeliveryUpdates(existingHsChat.id);
-            if (peerCodeForOffline) {
+            if (!isX3DH && peerCodeForOffline) {
               aivenRelayService.sendOfflineHandshake(
                 existingHsChat.id,
                 `CONFIRM:${peerCodeForOffline}`,
                 nickname || '',
-                myKeys.publicKey,
+                myPublicKey,
                 useAuthStore.getState().avatarUrl || null,
                 myCode || ''
               ).catch(() => {});
@@ -122,11 +167,7 @@ export const useMainLayoutSync = ({
           continue;
         }
 
-        const myKeys = generateKeyPair();
-        const sharedSecret = deriveSharedSecret(myKeys.privateKey, hs.sender_public_key);
-        const rootKey = deriveRootKey(sharedSecret);
-
-        const ratchet = DoubleRatchet.initSymmetric(rootKey, myKeys.privateKey, myKeys.publicKey, hs.sender_public_key);
+        const { sharedSecret, ratchet, isX3DH, myPublicKey } = await deriveOfflineRatchet();
         const peerCodeForOffline = hs.sender_code || hs.recipient_code;
 
         addChat({
@@ -145,23 +186,23 @@ export const useMainLayoutSync = ({
         subscribeToChat(hs.chat_id, sharedSecret);
         subscribeToDeliveryUpdates(hs.chat_id);
 
-        if (peerCodeForOffline) {
+        if (!isX3DH && peerCodeForOffline) {
           aivenRelayService.sendOfflineHandshake(
             hs.chat_id,
             `CONFIRM:${peerCodeForOffline}`,
             nickname || '',
-            myKeys.publicKey,
+            myPublicKey,
             useAuthStore.getState().avatarUrl || null,
             myCode || ''
           ).catch((err) => console.warn('[Handshake] Failed to save offline confirmation by code:', err));
         }
 
-        if (hs.sender_nickname && hs.sender_nickname !== peerCodeForOffline) {
+        if (!isX3DH && hs.sender_nickname && hs.sender_nickname !== peerCodeForOffline) {
           aivenRelayService.sendOfflineHandshake(
             hs.chat_id,
             `CONFIRM:${hs.sender_nickname}`,
             nickname || '',
-            myKeys.publicKey,
+            myPublicKey,
             useAuthStore.getState().avatarUrl || null,
             myCode || ''
           ).catch((err) => console.warn('[Handshake] Failed to save offline confirmation by nick:', err));
@@ -1242,8 +1283,9 @@ export const useMainLayoutSync = ({
           return healthy;
         });
 
+        await loadPendingHandshakesRef.current().catch(() => {});
+
         await Promise.allSettled([
-          loadPendingHandshakesRef.current(),
           loadPendingMessagesRef.current(),
           groupService.fetchMyGroups().then(async (groups) => {
             await Promise.allSettled(

@@ -1,0 +1,68 @@
+.tt-typing-status {
+  display: inline-flex;
+  gap: 0.125rem;
+  align-items: center;
+  color: var(--accent-text, var(--accent-color));
+}
+
+.tt-typing-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: -2px;
+  flex-shrink: 0;
+}
+
+.tt-eyes-icon {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  margin-inline: -0.0625rem;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.tt-use-text-color svg path,
+.tt-use-text-color svg circle,
+.tt-use-text-color svg rect,
+.tt-use-text-color svg ellipse {
+  fill: currentColor !important;
+  stroke: currentColor !important;
+}
+
+.tt-typing-content {
+  display: inline;
+}
+
+.DotAnimation {
+  display: inline-flex;
+  align-items: center;
+}
+
+.DotAnimation .ellipsis {
+  overflow: hidden;
+  display: flex;
+  width: 1rem;
+}
+
+.DotAnimation .ellipsis::after {
+  content: "...";
+  animation: tt-dot-animation 1s steps(4, start) infinite;
+}
+
+html[lang="ar"] .DotAnimation .ellipsis::after,
+html[lang="fa"] .DotAnimation .ellipsis::after {
+  animation-name: tt-dot-animation-rtl;
+}
+
+@keyframes tt-dot-animation {
+  from {
+    transform: translateX(-1rem);
+  }
+}
+
+@keyframes tt-dot-animation-rtl {
+  from {
+    transform: translateX(1rem);
+  }
+}

@@ -589,11 +589,14 @@ export const useChatMessageSend = ({
                 else chan.bind('pusher:subscription_succeeded', doSend);
               } catch {}
               ablyService.sendHandshakeRequest(target, reqPayload).catch(() => {});
+              const offlinePubKey = x3dhData
+                ? JSON.stringify({ k: myKeys.publicKey, x3dh: x3dhData })
+                : myKeys.publicKey;
               aivenRelayService.sendOfflineHandshake(
                 targetChatId,
                 target,
                 myNickname,
-                myKeys.publicKey,
+                offlinePubKey,
                 myAvatarUrl || null,
                 myCode
               ).catch(() => {});

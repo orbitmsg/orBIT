@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { RotateCw, Crop, FlipHorizontal } from 'lucide-react';
+import { RotateCw, FlipHorizontal } from 'lucide-react';
 import { isAnimatedMedia } from '../../utils/staticImageValidation';
 
 interface AvatarCropperModalProps {
@@ -255,13 +255,6 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
 
   const handleFlip = () => {
     setIsFlipped((prev) => !prev);
-  };
-
-  const handleReset = () => {
-    setScale(1);
-    setPosition({ x: 0, y: 0 });
-    setRotation(0);
-    setIsFlipped(false);
   };
 
   const seekCoverByClientX = (clientX: number) => {
@@ -553,16 +546,15 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
 
         <div
           style={{
-            backgroundColor: 'rgba(24, 20, 34, 0.95)',
-            borderRadius: '12px',
-            border: '1px solid rgba(255,255,255,0.1)',
+            backgroundColor: 'rgba(18, 18, 22, 0.92)',
+            borderRadius: '24px',
+            border: '1px solid rgba(255,255,255,0.08)',
             height: '48px',
-            minWidth: '422px',
-            padding: '0 2px',
+            padding: '0 4px',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
-            boxShadow: '0 10px 30px rgba(0,0,0,0.6)',
+            gap: '4px',
+            boxShadow: '0 8px 28px rgba(0,0,0,0.65)',
             pointerEvents: 'all',
           }}
         >
@@ -578,29 +570,10 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
               fontWeight: 600,
               cursor: 'pointer',
               height: '48px',
-              padding: '0 22px',
+              padding: '0 20px',
             }}
           >
             {t('avatar.cancel', 'Отмена')}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleReset}
-            aria-label={t('avatar.reset_scale', 'Сбросить масштаб')}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'rgba(255,255,255,0.8)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '48px',
-              height: '48px',
-            }}
-          >
-            <Crop size={20} />
           </button>
 
           <button
@@ -610,12 +583,12 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
             style={{
               background: 'none',
               border: 'none',
-              color: 'rgba(255,255,255,0.8)',
+              color: 'rgba(255,255,255,0.85)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              width: '48px',
+              width: '44px',
               height: '48px',
             }}
           >
@@ -629,12 +602,12 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
             style={{
               background: 'none',
               border: 'none',
-              color: 'rgba(255,255,255,0.8)',
+              color: 'rgba(255,255,255,0.85)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              width: '48px',
+              width: '44px',
               height: '48px',
             }}
           >
@@ -649,12 +622,12 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
             style={{
               background: 'none',
               border: 'none',
-              color: 'var(--accent-color, #7084eb)',
+              color: '#8774e1',
               fontSize: '14px',
               fontWeight: 600,
               cursor: isProcessing ? 'wait' : 'pointer',
               height: '48px',
-              padding: '0 22px',
+              padding: '0 20px',
               opacity: isProcessing ? 0.65 : 1,
             }}
           >

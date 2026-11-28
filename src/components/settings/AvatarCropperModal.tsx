@@ -11,7 +11,9 @@ interface AvatarCropperModalProps {
   onSave: (dataUrl: string) => void;
 }
 
-const CROP_BOX_SIZE = 360;
+const CIRCLE_SIZE = 420;
+const BRACKET = 22;
+const BRACKET_THICKNESS = 3.5;
 
 const formatVideoTime = (sec: number): string => {
   if (!Number.isFinite(sec) || sec < 0) return '00:00.0';
@@ -38,11 +40,21 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
   const [coverTime, setCoverTime] = useState(0);
   const [videoFrames, setVideoFrames] = useState<string[]>([]);
   const [estimatedKb, setEstimatedKb] = useState<number | null>(null);
+  const [vpSize, setVpSize] = useState({ w: window.innerWidth, h: window.innerHeight });
 
   const dragStartRef = useRef({ x: 0, y: 0, posX: 0, posY: 0 });
   const imgRef = useRef<HTMLImageElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onResize = () => setVpSize({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const circleSize = Math.min(CIRCLE_SIZE, vpSize.h * 0.72, vpSize.w * 0.88);
+  const circleR = circleSize / 2;
 
   const isVideoInput = Boolean(
     imageSrc &&
@@ -52,25 +64,50 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
   const isAnimInput = Boolean(imageSrc && (isVideoInput || isAnimatedMedia(imageSrc)));
 
   const isRotated90 = rotation % 180 !== 0;
-  const effectiveNatW = isRotated90 ? imgNatural.height : imgNatural.width;
-  const effectiveNatH = isRotated90 ? imgNatural.width : imgNatural.height;
-  const coverScale = Math.max(CROP_BOX_SIZE / effectiveNatW, CROP_BOX_SIZE / effectiveNatH);
-  const baseWidth = imgNatural.width * coverScale;
-  const baseHeight = imgNatural.height * coverScale;
+  const natW = imgNatural.width;
+  const natH = imgNatural.height;
+
+  const coverScale = useCallback(
+    (s: number, rot: number) => {
+      const rr = rot % 180 !== 0;
+      const effNatW = rr ? natH : natW;
+      const effNatH = rr ? natW : natH;
+      const baseS = Math.max(circleSize / effNatW, circleSize / effNatH);
+      return baseS * s;
+    },
+    [natW, natH, circleSize]
+  );
+
+  const displayW = useCallback(
+    (s: number, rot: number) => {
+      const rr = rot % 180 !== 0;
+      const sc = coverScale(s, rot);
+      return (rr ? natH : natW) * sc;
+    },
+    [natW, natH, coverScale]
+  );
+
+  const displayH = useCallback(
+    (s: number, rot: number) => {
+      const rr = rot % 180 !== 0;
+      const sc = coverScale(s, rot);
+      return (rr ? natW : natH) * sc;
+    },
+    [natW, natH, coverScale]
+  );
 
   const clampPos = useCallback(
     (x: number, y: number, s: number, rot: number) => {
-      const isRot = rot % 180 !== 0;
-      const effW = (isRot ? baseHeight : baseWidth) * s;
-      const effH = (isRot ? baseWidth : baseHeight) * s;
-      const maxX = Math.max(0, (effW - CROP_BOX_SIZE) / 2);
-      const maxY = Math.max(0, (effH - CROP_BOX_SIZE) / 2);
+      const dw = displayW(s, rot);
+      const dh = displayH(s, rot);
+      const maxX = Math.max(0, (dw - circleSize) / 2);
+      const maxY = Math.max(0, (dh - circleSize) / 2);
       return {
         x: Math.max(-maxX, Math.min(maxX, x)),
         y: Math.max(-maxY, Math.min(maxY, y)),
       };
     },
-    [baseWidth, baseHeight]
+    [displayW, displayH, circleSize]
   );
 
   useEffect(() => {
@@ -200,8 +237,8 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
   }, [isDragging, handleMouseMove, handleMouseUp]);
 
   const handleWheel = (e: React.WheelEvent) => {
-    const delta = e.deltaY > 0 ? -0.1 : 0.1;
-    const nextScale = Math.max(1, Math.min(3.5, scale + delta));
+    const delta = e.deltaY > 0 ? -0.08 : 0.08;
+    const nextScale = Math.max(1, Math.min(5, scale + delta));
     setScale(nextScale);
     setPosition((prev) => clampPos(prev.x, prev.y, nextScale, rotation));
   };
@@ -241,12 +278,14 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
         try {
           setIsProcessing(true);
           const clamped = clampPos(position.x, position.y, scale, rotation);
-          const effDisplayW = (isRotated90 ? baseHeight : baseWidth) * scale;
-          const effDisplayH = (isRotated90 ? baseWidth : baseHeight) * scale;
-          const wRatio = Math.min(1, CROP_BOX_SIZE / Math.max(1, effDisplayW));
-          const hRatio = Math.min(1, CROP_BOX_SIZE / Math.max(1, effDisplayH));
-          const xRatio = Math.max(0, Math.min(1 - wRatio, (effDisplayW / 2 - clamped.x - CROP_BOX_SIZE / 2) / Math.max(1, effDisplayW)));
-          const yRatio = Math.max(0, Math.min(1 - hRatio, (effDisplayH / 2 - clamped.y - CROP_BOX_SIZE / 2) / Math.max(1, effDisplayH)));
+          const sc = coverScale(scale, rotation);
+          const rr = rotation % 180 !== 0;
+          const dw = (rr ? natH : natW) * sc;
+          const dh = (rr ? natW : natH) * sc;
+          const wRatio = Math.min(1, circleSize / Math.max(1, dw));
+          const hRatio = Math.min(1, circleSize / Math.max(1, dh));
+          const xRatio = Math.max(0, Math.min(1 - wRatio, (dw / 2 - clamped.x - circleSize / 2) / Math.max(1, dw)));
+          const yRatio = Math.max(0, Math.min(1 - hRatio, (dh / 2 - clamped.y - circleSize / 2) / Math.max(1, dh)));
           const convRes = await (window as any).orbita.convertAnimatedAvatar({
             dataUrl: imageSrc,
             crop: { xRatio, yRatio, wRatio, hRatio, rotation, flipX: isFlipped },
@@ -275,14 +314,19 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const ratio = outputSize / CROP_BOX_SIZE;
+    const sc = coverScale(scale, rotation);
+    const rr = rotation % 180 !== 0;
+    const dw = (rr ? natH : natW) * sc;
+    const dh = (rr ? natW : natH) * sc;
     const clamped = clampPos(position.x, position.y, scale, rotation);
+
+    const ratio = outputSize / circleSize;
     ctx.translate(outputSize / 2 + clamped.x * ratio, outputSize / 2 + clamped.y * ratio);
     ctx.rotate((rotation * Math.PI) / 180);
     ctx.scale(isFlipped ? -1 : 1, 1);
 
-    const drawW = baseWidth * scale * ratio;
-    const drawH = baseHeight * scale * ratio;
+    const drawW = dw * ratio;
+    const drawH = dh * ratio;
     ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
 
     onSave(canvas.toDataURL('image/png', 0.95));
@@ -291,48 +335,60 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
 
   if (!isOpen || !imageSrc) return null;
 
+  const sc = coverScale(scale, rotation);
+  const rr = isRotated90;
+  const imgDisplayW = (rr ? natH : natW) * sc;
+  const imgDisplayH = (rr ? natW : natH) * sc;
+
+  const cx = vpSize.w / 2;
+  const cy = vpSize.h / 2;
+
+  const svgW = vpSize.w;
+  const svgH = vpSize.h;
+
+  const bx = cx - circleR;
+  const by = cy - circleR;
+
   return createPortal(
     <div
       onWheel={handleWheel}
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();
       }}
+      tabIndex={-1}
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(18, 18, 22, 0.84)',
-        backdropFilter: 'blur(18px)',
-        WebkitBackdropFilter: 'blur(18px)',
+        backgroundColor: '#000',
         zIndex: 999999,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
         userSelect: 'none',
+        outline: 'none',
       }}
     >
       <div
         onMouseDown={handleMouseDown}
         style={{
-          position: 'relative',
-          width: `${CROP_BOX_SIZE}px`,
-          height: `${CROP_BOX_SIZE}px`,
+          position: 'absolute',
+          inset: 0,
+          cursor: isDragging ? 'grabbing' : 'grab',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          cursor: isDragging ? 'grabbing' : 'grab',
-          overflow: 'visible',
+          overflow: 'hidden',
         }}
       >
         <div
           style={{
             position: 'absolute',
-            width: `${baseWidth}px`,
-            height: `${baseHeight}px`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            transform: `translate(${position.x}px, ${position.y}px) rotate(${rotation}deg) scaleX(${isFlipped ? -1 : 1}) scale(${scale})`,
+            width: `${imgDisplayW}px`,
+            height: `${imgDisplayH}px`,
+            left: `calc(50% - ${imgDisplayW / 2}px + ${position.x}px)`,
+            top: `calc(50% - ${imgDisplayH / 2}px + ${position.y}px)`,
+            transform: `rotate(${rotation}deg) scaleX(${isFlipped ? -1 : 1})`,
             transformOrigin: 'center center',
             transition: isDragging ? 'none' : 'transform 0.05s ease-out',
             pointerEvents: 'none',
@@ -364,204 +420,236 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
         <svg
           style={{
             position: 'absolute',
-            top: '-2000px',
-            left: '-2000px',
-            width: 'calc(100% + 4000px)',
-            height: 'calc(100% + 4000px)',
+            inset: 0,
+            width: '100%',
+            height: '100%',
             pointerEvents: 'none',
             zIndex: 10,
           }}
-          viewBox="-2000 -2000 4360 4360"
+          viewBox={`0 0 ${svgW} ${svgH}`}
+          preserveAspectRatio="none"
         >
           <defs>
-            <mask id="avatar-crop-mask-cpp">
-              <rect x="-2000" y="-2000" width="4360" height="4360" fill="#ffffff" />
-              <circle cx="180" cy="180" r="180" fill="#000000" />
+            <mask id="avatar-fs-mask">
+              <rect x="0" y="0" width={svgW} height={svgH} fill="#fff" />
+              <circle cx={cx} cy={cy} r={circleR} fill="#000" />
             </mask>
           </defs>
           <rect
-            x="-2000"
-            y="-2000"
-            width="4360"
-            height="4360"
-            fill="rgba(0, 0, 0, 0.62)"
-            mask="url(#avatar-crop-mask-cpp)"
+            x="0"
+            y="0"
+            width={svgW}
+            height={svgH}
+            fill="rgba(0,0,0,0.65)"
+            mask="url(#avatar-fs-mask)"
           />
           <circle
-            cx="180"
-            cy="180"
-            r="180"
+            cx={cx}
+            cy={cy}
+            r={circleR}
             fill="none"
-            stroke="rgba(255, 255, 255, 0.85)"
+            stroke="rgba(255,255,255,0.8)"
             strokeWidth="1.5"
-            shapeRendering="geometricPrecision"
           />
         </svg>
 
-        <div style={{ position: 'absolute', top: '-2px', left: '-2px', width: '24px', height: '24px', borderTop: '3.5px solid #ffffff', borderLeft: '3.5px solid #ffffff', pointerEvents: 'none', zIndex: 11 }} />
-        <div style={{ position: 'absolute', top: '-2px', right: '-2px', width: '24px', height: '24px', borderTop: '3.5px solid #ffffff', borderRight: '3.5px solid #ffffff', pointerEvents: 'none', zIndex: 11 }} />
-        <div style={{ position: 'absolute', bottom: '-2px', left: '-2px', width: '24px', height: '24px', borderBottom: '3.5px solid #ffffff', borderLeft: '3.5px solid #ffffff', pointerEvents: 'none', zIndex: 11 }} />
-        <div style={{ position: 'absolute', bottom: '-2px', right: '-2px', width: '24px', height: '24px', borderBottom: '3.5px solid #ffffff', borderRight: '3.5px solid #ffffff', pointerEvents: 'none', zIndex: 11 }} />
+        {[
+          { top: by - 2, left: bx - 2, borderTop: `${BRACKET_THICKNESS}px solid #fff`, borderLeft: `${BRACKET_THICKNESS}px solid #fff` },
+          { top: by - 2, left: bx + circleSize - BRACKET + 2, borderTop: `${BRACKET_THICKNESS}px solid #fff`, borderRight: `${BRACKET_THICKNESS}px solid #fff` },
+          { top: by + circleSize - BRACKET + 2, left: bx - 2, borderBottom: `${BRACKET_THICKNESS}px solid #fff`, borderLeft: `${BRACKET_THICKNESS}px solid #fff` },
+          { top: by + circleSize - BRACKET + 2, left: bx + circleSize - BRACKET + 2, borderBottom: `${BRACKET_THICKNESS}px solid #fff`, borderRight: `${BRACKET_THICKNESS}px solid #fff` },
+        ].map((s, i) => (
+          <div
+            key={i}
+            style={{
+              position: 'absolute',
+              top: s.top,
+              left: s.left,
+              width: `${BRACKET}px`,
+              height: `${BRACKET}px`,
+              borderTop: s.borderTop,
+              borderLeft: s.borderLeft,
+              borderRight: s.borderRight,
+              borderBottom: s.borderBottom,
+              pointerEvents: 'none',
+              zIndex: 11,
+            }}
+          />
+        ))}
       </div>
-
-      {isVideoInput && videoDuration > 0 && (
-        <div
-          style={{
-            marginTop: '14px',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '6px',
-            zIndex: 12,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '36px', fontSize: '12px', color: 'rgba(255,255,255,0.85)', fontVariantNumeric: 'tabular-nums' }}>
-            <span>{formatVideoTime(videoDuration)}</span>
-            {estimatedKb !== null && <span>~{estimatedKb} KB</span>}
-          </div>
-          {videoFrames.length > 0 && (
-            <div
-              ref={stripRef}
-              onMouseDown={(e) => seekCoverByClientX(e.clientX)}
-              onMouseMove={(e) => {
-                if (e.buttons === 1) seekCoverByClientX(e.clientX);
-              }}
-              style={{
-                position: 'relative',
-                display: 'flex',
-                width: '280px',
-                height: '38px',
-                borderRadius: '6px',
-                overflow: 'hidden',
-                border: '1.5px solid rgba(255,255,255,0.75)',
-                cursor: 'ew-resize',
-              }}
-            >
-              {videoFrames.map((src, idx) => (
-                <img key={idx} src={src} alt="" draggable={false} style={{ flex: 1, height: '100%', objectFit: 'cover' }} />
-              ))}
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  bottom: 0,
-                  left: `${(coverTime / Math.max(0.01, videoDuration)) * 100}%`,
-                  width: '2px',
-                  backgroundColor: '#ffffff',
-                  boxShadow: '0 0 6px rgba(0,0,0,0.8)',
-                }}
-              />
-            </div>
-          )}
-          <span style={{ fontSize: '12.5px', fontWeight: 500, color: 'rgba(255,255,255,0.85)' }}>
-            {t('cropper.choose_thumbnail_frame', 'Выберите кадр для миниатюры')}
-          </span>
-        </div>
-      )}
 
       <div
         style={{
-          marginTop: isVideoInput ? '14px' : '28px',
-          backgroundColor: 'rgba(24, 20, 34, 0.95)',
-          borderRadius: '10px',
-          border: '1px solid rgba(255, 255, 255, 0.1)',
-          padding: '8px 20px',
+          position: 'absolute',
+          bottom: 0,
+          left: 0,
+          right: 0,
           display: 'flex',
+          flexDirection: 'column',
           alignItems: 'center',
-          gap: '20px',
-          boxShadow: '0 10px 30px rgba(0, 0, 0, 0.6)',
-          zIndex: 12,
+          paddingBottom: '28px',
+          gap: '10px',
+          zIndex: 20,
+          pointerEvents: 'none',
         }}
       >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t('avatar.cancel', 'Отмена')}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: '#fff',
-            fontSize: '14px',
-            fontWeight: 500,
-            cursor: 'pointer',
-            padding: '4px 8px',
-          }}
-        >
-          {t('avatar.cancel', 'Отмена')}
-        </button>
+        {isVideoInput && videoDuration > 0 && (
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '6px',
+              pointerEvents: 'all',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '36px', fontSize: '12px', color: 'rgba(255,255,255,0.85)', fontVariantNumeric: 'tabular-nums' }}>
+              <span>{formatVideoTime(coverTime)}</span>
+              {estimatedKb !== null && <span>~{estimatedKb} KB</span>}
+            </div>
+            {videoFrames.length > 0 && (
+              <div
+                ref={stripRef}
+                onMouseDown={(e) => seekCoverByClientX(e.clientX)}
+                onMouseMove={(e) => {
+                  if (e.buttons === 1) seekCoverByClientX(e.clientX);
+                }}
+                style={{
+                  position: 'relative',
+                  display: 'flex',
+                  width: '280px',
+                  height: '38px',
+                  borderRadius: '6px',
+                  overflow: 'hidden',
+                  border: '1.5px solid rgba(255,255,255,0.75)',
+                  cursor: 'ew-resize',
+                }}
+              >
+                {videoFrames.map((src, idx) => (
+                  <img key={idx} src={src} alt="" draggable={false} style={{ flex: 1, height: '100%', objectFit: 'cover' }} />
+                ))}
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    bottom: 0,
+                    left: `${(coverTime / Math.max(0.01, videoDuration)) * 100}%`,
+                    width: '2px',
+                    backgroundColor: '#ffffff',
+                    boxShadow: '0 0 6px rgba(0,0,0,0.8)',
+                  }}
+                />
+              </div>
+            )}
+            <span style={{ fontSize: '12.5px', fontWeight: 500, color: 'rgba(255,255,255,0.85)' }}>
+              {t('cropper.choose_thumbnail_frame', 'Выберите кадр для миниатюры')}
+            </span>
+          </div>
+        )}
 
-        <button
-          type="button"
-          onClick={handleReset}
-          aria-label={t('avatar.reset_scale', 'Сбросить масштаб')}
+        <div
           style={{
-            background: 'none',
-            border: 'none',
-            color: 'rgba(255, 255, 255, 0.8)',
-            cursor: 'pointer',
+            backgroundColor: 'rgba(24, 20, 34, 0.95)',
+            borderRadius: '10px',
+            border: '1px solid rgba(255,255,255,0.1)',
+            padding: '8px 20px',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            padding: '4px',
+            gap: '20px',
+            boxShadow: '0 10px 30px rgba(0,0,0,0.6)',
+            pointerEvents: 'all',
           }}
         >
-          <Crop size={18} />
-        </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('avatar.cancel', 'Отмена')}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#fff',
+              fontSize: '14px',
+              fontWeight: 500,
+              cursor: 'pointer',
+              padding: '4px 8px',
+            }}
+          >
+            {t('avatar.cancel', 'Отмена')}
+          </button>
 
-        <button
-          type="button"
-          onClick={handleRotate}
-          aria-label={t('avatar.rotate_90', 'Повернуть на 90°')}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: 'rgba(255, 255, 255, 0.8)',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '4px',
-          }}
-        >
-          <RotateCw size={18} />
-        </button>
+          <button
+            type="button"
+            onClick={handleReset}
+            aria-label={t('avatar.reset_scale', 'Сбросить масштаб')}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'rgba(255,255,255,0.8)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '4px',
+            }}
+          >
+            <Crop size={18} />
+          </button>
 
-        <button
-          type="button"
-          onClick={handleFlip}
-          aria-label={t('avatar.flip_horizontal', 'Отразить')}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: 'rgba(255, 255, 255, 0.8)',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '4px',
-          }}
-        >
-          <FlipHorizontal size={18} />
-        </button>
+          <button
+            type="button"
+            onClick={handleRotate}
+            aria-label={t('avatar.rotate_90', 'Повернуть на 90°')}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'rgba(255,255,255,0.8)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '4px',
+            }}
+          >
+            <RotateCw size={18} />
+          </button>
 
-        <button
-          type="button"
-          onClick={handleSaveCrop}
-          disabled={isProcessing}
-          aria-label={t('avatar.set_photo', 'Добавить')}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: 'var(--accent-color, #7084eb)',
-            fontSize: '14px',
-            fontWeight: 600,
-            cursor: isProcessing ? 'wait' : 'pointer',
-            padding: '4px 8px',
-            opacity: isProcessing ? 0.65 : 1,
-          }}
-        >
-          {isProcessing ? t('avatar.processing', 'Обработка...') : t('avatar.set_photo', 'Добавить')}
-        </button>
+          <button
+            type="button"
+            onClick={handleFlip}
+            aria-label={t('avatar.flip_horizontal', 'Отразить')}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'rgba(255,255,255,0.8)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '4px',
+            }}
+          >
+            <FlipHorizontal size={18} />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSaveCrop}
+            disabled={isProcessing}
+            aria-label={t('avatar.set_photo', 'Добавить')}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'var(--accent-color, #7084eb)',
+              fontSize: '14px',
+              fontWeight: 600,
+              cursor: isProcessing ? 'wait' : 'pointer',
+              padding: '4px 8px',
+              opacity: isProcessing ? 0.65 : 1,
+            }}
+          >
+            {isProcessing ? t('avatar.processing', 'Обработка...') : t('avatar.set_photo', 'Добавить')}
+          </button>
+        </div>
       </div>
     </div>,
     document.body

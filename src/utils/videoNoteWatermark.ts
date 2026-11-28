@@ -129,14 +129,6 @@ function paintWatermarkOverlay(
   const cy = size / 2;
   const circleRadius = size * 0.49;
 
-  ctx.save();
-  ctx.fillStyle = '#000000';
-  ctx.beginPath();
-  ctx.rect(0, 0, size, size);
-  ctx.arc(cx, cy, circleRadius, 0, Math.PI * 2, true);
-  ctx.fill();
-  ctx.restore();
-
   if (includeLogo) {
     const logoSize = Math.round(size * 0.11);
     const pad = Math.round(size * 0.035);
@@ -278,7 +270,22 @@ export async function renderVideoNoteWithWatermark(
       const scale = Math.max(size / rawW, size / rawH);
       const dw = rawW * scale;
       const dh = rawH * scale;
-      ctx.drawImage(video, (size - dw) / 2, (size - dh) / 2, dw, dh);
+      const dx = (size - dw) / 2;
+      const dy = (size - dh) / 2;
+
+      ctx.save();
+      ctx.filter = 'blur(22px) brightness(0.42)';
+      ctx.drawImage(video, dx, dy, dw, dh);
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size * 0.49, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(video, dx, dy, dw, dh);
+      ctx.restore();
+
       paintWatermarkOverlay(ctx, size, true, (video.currentTime || 0) % 1);
 
       if (!video.paused && !video.ended) {

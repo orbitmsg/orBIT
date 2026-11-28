@@ -2842,6 +2842,12 @@ ipcMain.handle('orbita:watermarkVideoNote', async (event, params: {
     const hasLogoFrames = Array.isArray(params.logoFrames) && params.logoFrames.length > 0;
     const args: string[] = ['-y', '-i', tempIn, '-i', tempOverlay];
 
+    const baseFilter =
+      '[0:v]scale=720:720:flags=fast_bilinear:force_original_aspect_ratio=increase,crop=720:720,split=2[fg][bgsrc];' +
+      '[bgsrc]boxblur=24:4,eq=brightness=-0.38:saturation=0.85[bg];' +
+      '[fg]format=yuva420p,geq=lum=\'p(X,Y)\':cb=\'p(X,Y)\':cr=\'p(X,Y)\':a=\'if(lte(hypot(X-360,Y-360),352),255,0)\'[circle];' +
+      '[bg][circle]overlay=0:0[comp]';
+
     if (hasLogoFrames) {
       fs.mkdirSync(tempLogoDir, { recursive: true });
       params.logoFrames!.forEach((frame, idx) => {
@@ -2853,12 +2859,12 @@ ipcMain.handle('orbita:watermarkVideoNote', async (event, params: {
         '-stream_loop', '-1',
         '-i', path.join(tempLogoDir, 'f_%03d.png'),
         '-filter_complex',
-        '[0:v]scale=720:720:flags=fast_bilinear:force_original_aspect_ratio=increase,crop=720:720[v];[v][1:v]overlay=0:0:format=auto[m];[m][2:v]overlay=25:615:shortest=1:format=auto',
+        `${baseFilter};[comp][1:v]overlay=0:0:format=auto[m];[m][2:v]overlay=25:615:shortest=1:format=auto`,
       );
     } else {
       args.push(
         '-filter_complex',
-        '[0:v]scale=720:720:flags=fast_bilinear:force_original_aspect_ratio=increase,crop=720:720[v];[v][1:v]overlay=0:0:format=auto',
+        `${baseFilter};[comp][1:v]overlay=0:0:format=auto`,
       );
     }
 

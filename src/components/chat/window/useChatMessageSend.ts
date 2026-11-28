@@ -1,17 +1,13 @@
 import React, { useCallback } from 'react';
 import { useChatStore, type Message, type MediaItem, type LinkPreviewData, type AudioMetadata } from '../../../store/useChatStore';
 import { useAuthStore } from '../../../store/useAuthStore';
-import { getPusher, getGroupPusher } from '../../../utils/pusher';
+import { getPusher } from '../../../utils/pusher';
 import { ablyService } from '../../../services/ablyService';
 import { supabaseService } from '../../../services/supabaseService';
-import { channelService } from '../../../services/channelService';
-import { groupService } from '../../../services/groupService';
-import { lobbyService } from '../../../services/lobbyService';
 import { supportService } from '../../../services/supportService';
 import { networkManager } from '../../../services/networkManager';
 import { p2pDataService } from '../../../services/p2pDataService';
-import { deriveGroupKey, isValidGroupCode } from '../../../lib/groupCrypto';
-import { encryptMessage, generateKeyPair, ensureValidUuid } from '../../../lib/crypto';
+import { generateKeyPair, ensureValidUuid } from '../../../lib/crypto';
 import { DoubleRatchet } from '../../../lib/double-ratchet';
 import { truncateText, formatTime, generateEphemeralKey, encryptFile } from './chatWindowHelpers';
 import { buildReplyQuoteText } from '../../../utils/messageUtils';
@@ -25,7 +21,6 @@ export interface UseChatMessageSendProps {
   myNickname: string;
   myUserId?: string;
   myAvatarUrl?: string | null;
-  isChannelOwner: boolean;
   updateChat: (chatId: string, partial: any) => void;
   addMessage: (chatId: string, message: Message) => void;
   replyingTo: any;
@@ -83,7 +78,6 @@ export const useChatMessageSend = ({
   myNickname,
   myUserId,
   myAvatarUrl,
-  isChannelOwner,
   updateChat,
   addMessage,
   replyingTo,
@@ -300,193 +294,6 @@ export const useChatMessageSend = ({
 
     const chat = useChatStore.getState().chats.find((c) => c.id === targetChatId || c.id === baseTargetId) || targetChat;
 
-    if (chat?.type === 'channel') {
-      const canPostInChannel = isChannelOwner || Boolean(chat.isOwner) || chat.role === 'owner' || Boolean(myNickname && chat.creatorNickname && chat.creatorNickname.toLowerCase() === myNickname.toLowerCase());
-      if (!canPostInChannel) return;
-
-      const sentText = text;
-      const sentMedia = mediaPayload;
-      const sentPreview = linkPreviewPayload;
-
-      setInputText('');
-      setReplyingTo(null);
-      requestAnimationFrame(() => scrollToBottom(false));
-
-      const optimisticId = existingMessageId || `post_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-      if (existingMessageId) {
-        useChatStore.setState((state) => {
-          const currentMsgs = state.messagesByChatId[targetChatId] || [];
-          return {
-            messagesByChatId: {
-              ...state.messagesByChatId,
-              [targetChatId]: currentMsgs.map((m) =>
-                m.id === existingMessageId
-                  ? {
-                      ...m,
-                      text: sentText || '',
-                      mediaType: (sentMedia?.type as any) || (mediaItemsPayload && mediaItemsPayload.length > 0 ? (mediaItemsPayload[0]?.type as any) : m.mediaType),
-                      mediaUrl: sentMedia?.url || (mediaItemsPayload && mediaItemsPayload.length > 0 ? mediaItemsPayload[0]?.url : m.mediaUrl),
-                      mediaKey: sentMedia?.key || (mediaItemsPayload && mediaItemsPayload.length > 0 ? mediaItemsPayload[0]?.key : m.mediaKey),
-                      mediaName: sentMedia?.name || (mediaItemsPayload && mediaItemsPayload.length > 0 ? mediaItemsPayload[0]?.name : m.mediaName),
-                      mime: sentMedia?.mime || (mediaItemsPayload && mediaItemsPayload.length > 0 ? mediaItemsPayload[0]?.mime : m.mime),
-                      duration: sentMedia?.duration || (mediaItemsPayload && mediaItemsPayload.length > 0 ? mediaItemsPayload[0]?.duration : m.duration),
-                      waveform: sentMedia?.waveform || m.waveform,
-                      audioMetadata: sentMedia?.audioMetadata || m.audioMetadata,
-                      width: sentMedia?.width || (mediaItemsPayload && mediaItemsPayload.length > 0 ? mediaItemsPayload[0]?.width : m.width),
-                      height: sentMedia?.height || (mediaItemsPayload && mediaItemsPayload.length > 0 ? mediaItemsPayload[0]?.height : m.height),
-                      fileSize: sentMedia?.size || (mediaItemsPayload && mediaItemsPayload.length > 0 ? mediaItemsPayload[0]?.size : m.fileSize),
-                      blurPreview: sentMedia?.blurPreview || (mediaItemsPayload && mediaItemsPayload.length > 0 ? mediaItemsPayload[0]?.blurPreview : m.blurPreview),
-                      thumbnail: ((sentMedia?.thumbnail || sentMedia?.preview || sentMedia?.blurPreview || (mediaItemsPayload && (mediaItemsPayload[0]?.thumbnail || mediaItemsPayload[0]?.preview)) || m.thumbnail) || undefined) as string | undefined,
-                      preview: sentMedia?.preview || (mediaItemsPayload && mediaItemsPayload.length > 0 ? (mediaItemsPayload[0]?.preview as any) : m.preview),
-                      mediaItems: resolvedMediaItems || m.mediaItems,
-                      senderId: m.senderId || effectiveSenderUuid,
-                      uploading: false,
-                    }
-                  : m
-              ),
-            },
-          };
-        });
-        const currentMsgs = useChatStore.getState().messagesByChatId[targetChatId] || [];
-        const target = currentMsgs.find((m) => m.id === existingMessageId);
-        if (target) {
-          (window as any).orbita?.storageAddMessage?.(targetChatId, existingMessageId, target).catch(() => {});
-        }
-      } else {
-        const optimisticMessage: Message = {
-          id: optimisticId,
-          sender: myNickname,
-          senderId: effectiveSenderUuid,
-          text: sentText || '',
-          time: Date.now(),
-          read: true,
-          status: 'sending',
-          isOutgoing: true,
-          mediaType: (sentMedia?.type as Message['mediaType']) || (mediaItemsPayload && mediaItemsPayload.length > 0 ? (mediaItemsPayload[0]?.type as any) : undefined),
-          mediaUrl: sentMedia?.url || (mediaItemsPayload && mediaItemsPayload.length > 0 ? mediaItemsPayload[0]?.url : undefined),
-          mediaName: sentMedia?.name || (mediaItemsPayload && mediaItemsPayload.length > 0 ? mediaItemsPayload[0]?.name : undefined),
-          mediaKey: sentMedia?.key || (mediaItemsPayload && mediaItemsPayload.length > 0 ? mediaItemsPayload[0]?.key : undefined),
-          mime: sentMedia?.mime || (mediaItemsPayload && mediaItemsPayload.length > 0 ? mediaItemsPayload[0]?.mime : undefined),
-          audioMetadata: sentMedia?.audioMetadata,
-          duration: sentMedia?.duration || (mediaItemsPayload && mediaItemsPayload.length > 0 ? mediaItemsPayload[0]?.duration : undefined),
-          waveform: sentMedia?.waveform,
-          width: sentMedia?.width || (mediaItemsPayload && mediaItemsPayload.length > 0 ? mediaItemsPayload[0]?.width : undefined),
-          height: sentMedia?.height || (mediaItemsPayload && mediaItemsPayload.length > 0 ? mediaItemsPayload[0]?.height : undefined),
-          fileSize: sentMedia?.size || (mediaItemsPayload && mediaItemsPayload.length > 0 ? mediaItemsPayload[0]?.size : undefined),
-          blurPreview: sentMedia?.blurPreview || (mediaItemsPayload && mediaItemsPayload.length > 0 ? mediaItemsPayload[0]?.blurPreview : undefined),
-          thumbnail: ((sentMedia?.thumbnail || sentMedia?.preview || sentMedia?.blurPreview || (mediaItemsPayload && (mediaItemsPayload[0]?.thumbnail || mediaItemsPayload[0]?.preview))) || undefined) as string | undefined,
-          preview: sentMedia?.preview || (mediaItemsPayload && mediaItemsPayload.length > 0 ? (mediaItemsPayload[0]?.preview as any) : undefined),
-          mediaItems: mediaItemsPayload,
-          linkPreview: sentPreview || undefined,
-          forwardedFrom: forwardedFromPayload,
-        };
-        addMessage(targetChatId, optimisticMessage);
-      }
-      updateChat(targetChatId, { lastMsg: sentText || sentMedia?.name || (mediaItemsPayload && mediaItemsPayload.length > 0 ? '[MediaGroup]' : 'Новый пост') });
-
-      const targetChannelId = targetChatId;
-
-      if (mediaItemsPayload && mediaItemsPayload.length > 0) {
-        for (let fIdx = 0; fIdx < mediaItemsPayload.length; fIdx++) {
-          const f = mediaItemsPayload[fIdx];
-          channelService.publishPost(
-            targetChannelId,
-            myNickname,
-            fIdx === 0 ? sentText : '',
-            {
-              type: f.type,
-              url: f.url,
-              name: f.name,
-              mime: f.mime,
-              duration: f.duration,
-              width: f.width,
-              height: f.height,
-              audioMetadata: f.audioMetadata,
-            },
-            sentPreview,
-            fIdx === 0 ? optimisticId : undefined,
-            myUserId
-          ).then((post) => {
-            if (post) {
-              const validPostTime = (typeof post.time === 'number' && post.time > 0) ? post.time : Date.now();
-              try {
-                (window as any).orbita?.storageDeleteMessage?.(optimisticId).catch(() => {});
-              } catch {}
-              useChatStore.setState((state) => {
-                const currentMsgs = state.messagesByChatId[targetChannelId] || [];
-                const updated = currentMsgs.map((m) =>
-                  m.id === optimisticId || m.id === post.id
-                    ? { ...m, id: post.id, time: validPostTime, status: 'read' as const, senderId: m.senderId || effectiveSenderUuid, isOutgoing: true }
-                    : m
-                );
-                const saved = updated.find((m) => m.id === post.id);
-                if (saved) {
-                  try {
-                    (window as any).orbita?.storageAddMessage?.(targetChannelId, post.id, saved).catch(() => {});
-                  } catch {}
-                }
-                return {
-                  messagesByChatId: {
-                    ...state.messagesByChatId,
-                    [targetChannelId]: updated,
-                  },
-                };
-              });
-            }
-          });
-        }
-        return;
-      }
-
-      channelService.publishPost(
-        targetChannelId,
-        myNickname,
-        sentText,
-        sentMedia ? {
-          type: sentMedia.type,
-          url: sentMedia.url,
-          name: sentMedia.name,
-          mime: sentMedia.mime,
-          duration: sentMedia.duration,
-          waveform: sentMedia.waveform,
-          audioMetadata: sentMedia.audioMetadata,
-          width: sentMedia.width,
-          height: sentMedia.height,
-        } : undefined,
-        sentPreview,
-        optimisticId,
-        myUserId
-      ).then((post) => {
-        if (post) {
-          const validPostTime = (typeof post.time === 'number' && post.time > 0) ? post.time : Date.now();
-          try {
-            (window as any).orbita?.storageDeleteMessage?.(optimisticId).catch(() => {});
-          } catch {}
-          useChatStore.setState((state) => {
-            const currentMsgs = state.messagesByChatId[targetChannelId] || [];
-            const updated = currentMsgs.map((m) =>
-              m.id === optimisticId || m.id === post.id
-                ? { ...m, id: post.id, time: validPostTime, status: 'read' as const, senderId: m.senderId || effectiveSenderUuid, isOutgoing: true }
-                : m
-            );
-            const saved = updated.find((m) => m.id === post.id);
-            if (saved) {
-              try {
-                (window as any).orbita?.storageAddMessage?.(targetChannelId, post.id, saved).catch(() => {});
-              } catch {}
-            }
-            return {
-              messagesByChatId: {
-                ...state.messagesByChatId,
-                [targetChannelId]: updated,
-              },
-            };
-          });
-        }
-      });
-      return;
-    }
-
     const pusher = getPusher();
     if (!chat) return;
 
@@ -527,8 +334,7 @@ export const useChatMessageSend = ({
       forwardedFrom: forwardedFromPayload,
     };
 
-    const currentActiveChannelId = useChatStore.getState().activeChannelId;
-    const effectiveChatKey = (targetChatId.startsWith('lobby_') && currentActiveChannelId) ? `${targetChatId}:${currentActiveChannelId}` : targetChatId;
+    const effectiveChatKey = targetChatId;
 
     if (existingMessageId) {
       useChatStore.setState((state) => {
@@ -646,173 +452,6 @@ export const useChatMessageSend = ({
 
         let freshChat = useChatStore.getState().chats.find(c => c.id === targetChatId);
         const wasDraft = Boolean(freshChat?.isDraft || targetChat?.isDraft);
-
-        if (targetChatId.startsWith('lobby_')) {
-          let lobbySecret = freshChat?.sharedSecret;
-          if (!lobbySecret) {
-            try {
-              const lobby = await lobbyService.getLobbyById(targetChatId);
-              if (lobby?.sharedSecret) {
-                lobbySecret = lobby.sharedSecret;
-                useChatStore.getState().updateChat(targetChatId, { sharedSecret: lobby.sharedSecret });
-              }
-            } catch {}
-          }
-          if (!lobbySecret) {
-            lobbySecret = deriveGroupKey(targetChatId);
-          }
-
-          const activeChannelId = useChatStore.getState().activeChannelId;
-          const targetChatKey = activeChannelId ? `${targetChatId}:${activeChannelId}` : targetChatId;
-          const currentAvatar = useAuthStore.getState().avatarUrl;
-          try {
-            await lobbyService.sendLobbyMessage({
-              id: messageId,
-              lobbyId: targetChatId,
-              channelId: activeChannelId,
-              senderCode: myCode,
-              senderId: effectiveSenderUuid || myUserId || myCode,
-              senderNickname: myNickname,
-              senderAvatarUrl: currentAvatar,
-              text,
-              sharedSecret: lobbySecret,
-              mediaType: (mediaPayload?.type as any) || (sanitizedMediaItems && sanitizedMediaItems[0]?.type as any) || null,
-              mediaUrl: mediaPayload?.url || (sanitizedMediaItems && sanitizedMediaItems[0]?.url) || null,
-              mediaName: mediaPayload?.name || (sanitizedMediaItems && sanitizedMediaItems[0]?.name) || null,
-              mediaSize: mediaPayload?.size || (sanitizedMediaItems && sanitizedMediaItems[0]?.size) || null,
-              mediaKey: mediaPayload?.key || (mediaPayload as any)?.mediaKey || (sanitizedMediaItems && sanitizedMediaItems[0]?.key) || null,
-              mediaItems: sanitizedMediaItems || null,
-              replyToId: replyingTo?.id,
-            });
-            useChatStore.getState().updateMessageStatus(targetChatKey, messageId, 'sent');
-            if (targetChatKey !== targetChatId) {
-              useChatStore.getState().updateMessageStatus(targetChatId, messageId, 'sent');
-            }
-            networkManager.removeOutboxItem(messageId).catch(() => {});
-          } catch (err) {
-            console.error('Failed to send lobby message:', err);
-            useChatStore.getState().updateMessageStatus(targetChatKey, messageId, 'failed');
-            if (targetChatKey !== targetChatId) {
-              useChatStore.getState().updateMessageStatus(targetChatId, messageId, 'failed');
-            }
-          }
-        } else if (freshChat?.type === 'group') {
-          let groupSecret = freshChat.sharedSecret;
-          if (!groupSecret && freshChat.id && freshChat.id.length === 36) {
-            groupSecret = deriveGroupKey(freshChat.id);
-          }
-          if (!groupSecret && freshChat.inviteCode && isValidGroupCode(freshChat.inviteCode)) {
-            groupSecret = deriveGroupKey(freshChat.inviteCode);
-          }
-          if (!groupSecret && freshChat.code && isValidGroupCode(freshChat.code)) {
-            groupSecret = deriveGroupKey(freshChat.code);
-          }
-          if (!groupSecret) {
-            const fetched = await groupService.getGroup(targetChatId);
-            groupSecret = fetched?.sharedSecret || deriveGroupKey(targetChatId);
-          }
-
-          if (groupSecret) {
-              const ciphertext = await encryptMessage(JSON.stringify(messageData), groupSecret);
-              const groupPusher = getGroupPusher();
-              const channel = groupPusher.subscribe(`presence-group-${targetChatId}`);
-              const firstGroupItem = mediaItemsPayload?.[0];
-              const payload = {
-                mediaType: mediaPayload?.type || firstGroupItem?.type || null,
-                mediaUrl: mediaPayload?.url || firstGroupItem?.url || null,
-                mediaKey: mediaPayload?.key || firstGroupItem?.key || null,
-                mediaName: mediaPayload?.name || firstGroupItem?.name || null,
-                mime: mediaPayload?.mime || firstGroupItem?.mime || null,
-                width: mediaPayload?.width || firstGroupItem?.width || null,
-                height: mediaPayload?.height || firstGroupItem?.height || null,
-                duration: mediaPayload?.duration || firstGroupItem?.duration || null,
-                ...(sanitizedMediaItems && sanitizedMediaItems.length > 0 ? { mediaItems: sanitizedMediaItems } : {}),
-                sender: myNickname,
-                senderCode: myCode,
-                senderId: effectiveSenderUuid,
-                senderUserId: effectiveSenderUuid,
-                ciphertext,
-                type: 'message',
-                messageId,
-                chatId: targetChatId,
-                time: Date.now(),
-              };
-              const doSendPusher = () => {
-                try {
-                  const jsonStr = JSON.stringify(payload);
-                  if (jsonStr.length < 9800) {
-                    channel.trigger('client-message', payload);
-                  } else {
-                    const { mediaItems: _, ...compactPayload } = payload;
-                    channel.trigger('client-message', compactPayload);
-                  }
-                } catch {}
-              };
-              if (channel.subscribed) doSendPusher(); else channel.bind('pusher:subscription_succeeded', doSendPusher);
-
-              groupService.sendGroupMessage({
-                id: messageId,
-                groupId: targetChatId,
-                senderCode: myCode,
-                senderId: effectiveSenderUuid,
-                senderUserId: effectiveSenderUuid,
-                senderNickname: myNickname,
-                ciphertext,
-                mediaType: forwardedFromPayload?.forwardRefId ? null : (mediaPayload?.type || (mediaItemsPayload?.[0]?.type) || null),
-                mediaUrl: forwardedFromPayload?.forwardRefId ? null : (mediaPayload?.url || (mediaItemsPayload?.[0]?.url) || null),
-                mediaName: forwardedFromPayload?.forwardRefId ? null : (mediaPayload?.name || (mediaItemsPayload?.[0]?.name) || null),
-                mediaKey: forwardedFromPayload?.forwardRefId ? null : (mediaPayload?.key || (mediaItemsPayload?.[0]?.key) || null),
-                mediaItems: forwardedFromPayload?.forwardRefId ? undefined : (sanitizedMediaItems || undefined),
-                mime: forwardedFromPayload?.forwardRefId ? null : (mediaPayload?.mime || (mediaItemsPayload?.[0]?.mime) || null),
-                duration: mediaPayload?.duration || (mediaItemsPayload?.[0]?.duration) || null,
-                width: mediaPayload?.width || (mediaItemsPayload?.[0]?.width) || null,
-                height: mediaPayload?.height || (mediaItemsPayload?.[0]?.height) || null,
-                waveform: forwardedFromPayload?.forwardRefId ? null : (mediaPayload?.waveform || null),
-                audioMetadata: forwardedFromPayload?.forwardRefId ? null : networkAudioMetadata,
-                linkPreview: forwardedFromPayload?.forwardRefId ? null : (linkPreviewPayload || null),
-              }).then((res) => {
-                if (res) {
-                  useChatStore.getState().updateMessageStatus(targetChatId, messageId, 'sent');
-                  networkManager.removeOutboxItem(messageId).catch(() => {});
-                } else {
-                  if (typeof navigator !== 'undefined' && !navigator.onLine) {
-                    networkManager.enqueueOutbox({
-                      id: messageId,
-                      chatId: targetChatId,
-                      text,
-                      sender: myNickname,
-                      time: localMessage.time || Date.now(),
-                      recipientTargets: [],
-                      chatType: 'group',
-                      mediaPayload,
-                      sanitizedMediaItems: sanitizedMediaItems || undefined,
-                    }).catch(() => {});
-                    useChatStore.getState().updateMessageStatus(targetChatId, messageId, 'sending');
-                  } else {
-                    useChatStore.getState().updateMessageStatus(targetChatId, messageId, 'failed');
-                  }
-                }
-              }).catch(() => {
-                if (typeof navigator !== 'undefined' && !navigator.onLine) {
-                  networkManager.enqueueOutbox({
-                    id: messageId,
-                  chatId: targetChatId,
-                  text,
-                  sender: myNickname,
-                  time: localMessage.time || Date.now(),
-                  recipientTargets: [],
-                  chatType: 'group',
-                  mediaPayload,
-                  sanitizedMediaItems: sanitizedMediaItems || undefined,
-                }).catch(() => {});
-                useChatStore.getState().updateMessageStatus(targetChatId, messageId, 'sending');
-              } else {
-                useChatStore.getState().updateMessageStatus(targetChatId, messageId, 'failed');
-              }
-            });
-          }
-          return;
-        }
 
         if (freshChat?.isDraft) {
           const friendCode = freshChat.peerCode || targetChat?.peerCode;
@@ -1156,8 +795,6 @@ export const useChatMessageSend = ({
     const targetChatObj = useChatStore.getState().chats.find((c) => c.id === targetChatId) || null;
     const granteeTargets: string[] = targetChatId === 'notes'
       ? []
-      : targetChatObj?.type === 'group'
-      ? [targetChatId, ...(targetChatObj.members || []).map((m) => m.userCode || m.userId)].filter((x): x is string => Boolean(x))
       : [targetChatObj?.peerCode, targetChatObj?.originalPeerCode, targetChatObj?.numericId, targetChatId].filter((x): x is string => Boolean(x));
 
     for (const msg of fwdMsgs) {

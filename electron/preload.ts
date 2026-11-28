@@ -126,7 +126,6 @@ contextBridge.exposeInMainWorld('orbita', {
       textDim?: string;
     };
     hideAllText?: string;
-    isGroup?: boolean;
     hideAvatar?: boolean;
     appIcon?: string;
   }) => {
@@ -569,8 +568,6 @@ contextBridge.exposeInMainWorld('orbita', {
     ipcRenderer.invoke('orbita:rustDeriveRootKey', sharedSecretHex),
   rustGetDirectChatId: (userAUuid: string, userBUuid: string) =>
     ipcRenderer.invoke('orbita:rustGetDirectChatId', userAUuid, userBUuid),
-  rustDeriveChannelKey: (channelId: string) =>
-    ipcRenderer.invoke('orbita:rustDeriveChannelKey', channelId),
   rustDeriveTicketKey: (ticketNumber: string) =>
     ipcRenderer.invoke('orbita:rustDeriveTicketKey', ticketNumber),
   rustGenerateKeyPair: () =>

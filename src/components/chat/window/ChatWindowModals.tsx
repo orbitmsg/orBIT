@@ -12,7 +12,6 @@ import { type MediaViewerItem } from '../TelegramMediaViewer';
 import { type MediaOriginRect } from '../media-viewer/types';
 import { type AttachedFile } from '../FileAttachmentModal';
 import { MessageContextMenu, type ContextMenuState } from '../MessageContextMenu';
-import { AddGroupMemberModal } from '../AddGroupMemberModal';
 import { parseMedia, decryptedUrlCache } from './chatWindowHelpers';
 import { EmojiPicker } from '../EmojiPicker';
 const DiscordFileLimitModal = React.lazy(() => import('../DiscordFileLimitModal').then((m) => ({ default: m.DiscordFileLimitModal })));
@@ -77,7 +76,6 @@ export interface ChatWindowModalsProps {
   handleSaveAs: (indexOrId?: any) => void;
   handleSelectFromMenu: () => void;
   triggerReactionMessage: (indexOrId: any, emoji: string, sourceRect?: { left: number; top: number; width: number; height: number } | null) => void;
-  isChannelOwner: boolean;
   messages: Message[];
   handleRetryMessage?: (indexOrId: number | string) => void;
   isEmojiPanelOpen: boolean;
@@ -95,8 +93,6 @@ export interface ChatWindowModalsProps {
   setActivePickerTab: (tab: any) => void;
   unsafeLinkData: { isOpen: boolean; url: string };
   setUnsafeLinkData: (v: { isOpen: boolean; url: string }) => void;
-  isAddMemberModalOpen: boolean;
-  setIsAddMemberModalOpen: (v: boolean) => void;
   isForwardModalOpen?: boolean;
   setIsForwardModalOpen?: (v: boolean) => void;
   messagesToForward?: Message[];
@@ -150,7 +146,6 @@ export const ChatWindowModals: React.FC<ChatWindowModalsProps> = ({
   handleSaveAs,
   handleSelectFromMenu,
   triggerReactionMessage,
-  isChannelOwner,
   messages,
   handleRetryMessage,
   isEmojiPanelOpen,
@@ -168,8 +163,6 @@ export const ChatWindowModals: React.FC<ChatWindowModalsProps> = ({
   setActivePickerTab,
   unsafeLinkData,
   setUnsafeLinkData,
-  isAddMemberModalOpen,
-  setIsAddMemberModalOpen,
 }) => {
   const { t } = useTranslation();
 
@@ -384,7 +377,7 @@ export const ChatWindowModals: React.FC<ChatWindowModalsProps> = ({
               onForward={onForwardMessage ? () => onForwardMessage(contextMenu.messageId || contextMenu.messageIndex) : undefined}
               onSelect={handleSelectFromMenu}
               onSelectReaction={(emoji, sourceRect) => triggerReactionMessage(contextMenu.messageId ?? contextMenu.messageIndex, emoji, sourceRect)}
-              canManageMessages={activeChat?.type !== 'channel' || isChannelOwner}
+              canManageMessages={true}
               onRetry={handleRetryMessage ? () => handleRetryMessage(contextMenu.messageId || contextMenu.messageIndex) : undefined}
             />
           </AnimatePresence>,
@@ -503,14 +496,6 @@ export const ChatWindowModals: React.FC<ChatWindowModalsProps> = ({
             isOpen={unsafeLinkData.isOpen}
             url={unsafeLinkData.url}
             onClose={() => setUnsafeLinkData({ isOpen: false, url: '' })}
-          />
-        )}
-
-        {activeChat?.type === 'group' && isAddMemberModalOpen && (
-          <AddGroupMemberModal
-            isOpen={isAddMemberModalOpen}
-            onClose={() => setIsAddMemberModalOpen(false)}
-            group={activeChat}
           />
         )}
       </Suspense>

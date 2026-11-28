@@ -1,7 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { ActionConfirmModal, type ConfirmActionType } from '../common/ActionConfirmModal';
-import type { ChannelInfo } from '../../services/channelService';
 import { useChatStore, type IncomingFriendRequest } from '../../store/useChatStore';
 
 const lazyRetry = <T,>(fn: () => Promise<T>, retries = 2, interval = 500): Promise<T> => {
@@ -21,18 +20,10 @@ const DeleteAccountModal = lazy(() => lazyRetry(() => import('../common/DeleteAc
 const IncomingCallModal = lazy(() => lazyRetry(() => import('../call/IncomingCallModal')).then(m => ({ default: m.IncomingCallModal })));
 const CallWindow = lazy(() => lazyRetry(() => import('../call/CallWindow')).then(m => ({ default: m.CallWindow })));
 const DevicePermissionModal = lazy(() => lazyRetry(() => import('../common/DevicePermissionModal')).then(m => ({ default: m.DevicePermissionModal })));
-const GroupInviteModal = lazy(() => lazyRetry(() => import('../chat/GroupInviteModal')).then(m => ({ default: m.GroupInviteModal })));
-const ChannelInviteModal = lazy(() => import('../chat/ChannelInviteModal').then(m => ({ default: m.ChannelInviteModal })));
 
 export interface MainLayoutModalsProps {
-  groupInviteUrl?: string | null;
-  setGroupInviteUrl?: (url: string | null) => void;
-  channelInviteUrl?: string | null;
-  setChannelInviteUrl?: (url: string | null) => void;
-  channelInviteData?: ChannelInfo | null;
-  setChannelInviteData?: (data: ChannelInfo | null) => void;
-  connectModalConfig: { isOpen: boolean; type: 'friend' | 'group' | 'channel' };
-  setConnectModalConfig: React.Dispatch<React.SetStateAction<{ isOpen: boolean; type: 'friend' | 'group' | 'channel' }>>;
+  connectModalConfig: { isOpen: boolean; type: 'friend' };
+  setConnectModalConfig: React.Dispatch<React.SetStateAction<{ isOpen: boolean; type: 'friend' }>>;
   handleConnectRequest: (friendCode: string, callback: (success: boolean, error?: string) => void) => void;
   isMyProfileOpen: boolean;
   setIsMyProfileOpen: (open: boolean) => void;
@@ -102,18 +93,11 @@ export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
   pendingSwitchChatId,
   setPendingSwitchChatId,
   showCallModalsInWindow,
-  groupInviteUrl,
-  setGroupInviteUrl,
-  channelInviteUrl,
-  setChannelInviteUrl,
-  channelInviteData,
-  setChannelInviteData,
 }) => {
   return (
     <Suspense fallback={null}>
       {connectModalConfig.isOpen && (
         <ConnectModal
-          type={connectModalConfig.type}
           onClose={() => setConnectModalConfig(prev => ({ ...prev, isOpen: false }))}
           onConnectRequest={handleConnectRequest}
         />
@@ -161,7 +145,7 @@ export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
         onConfirm={() => {
           if (confirmModal.type === 'clear_history') {
             handleClearHistory(confirmModal.chatId);
-          } else if (confirmModal.type === 'delete_chat' || confirmModal.type === 'leave_channel') {
+          } else if (confirmModal.type === 'delete_chat') {
             handleDeleteChat(confirmModal.chatId);
           }
           setConfirmModal(prev => ({ ...prev, isOpen: false, type: null }));
@@ -219,22 +203,6 @@ export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
       {showCallModalsInWindow && <IncomingCallModal />}
       {showCallModalsInWindow && <CallWindow />}
       <DevicePermissionModal />
-      {groupInviteUrl && (
-        <GroupInviteModal
-          inviteUrl={groupInviteUrl}
-          onClose={() => setGroupInviteUrl?.(null)}
-        />
-      )}
-      {(channelInviteUrl || channelInviteData) && (
-        <ChannelInviteModal
-          inviteUrl={channelInviteUrl || null}
-          initialChannel={channelInviteData || null}
-          onClose={() => {
-            setChannelInviteUrl?.(null);
-            setChannelInviteData?.(null);
-          }}
-        />
-      )}
     </Suspense>
   );
 };

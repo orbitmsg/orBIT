@@ -7,10 +7,8 @@ import { getPusher } from '../../../utils/pusher';
 import { ablyService } from '../../../services/ablyService';
 import { supabaseService, type OfflineMessageRecord } from '../../../services/supabaseService';
 import { gatewayManager } from '../../../services/gatewayManager';
-import { groupService } from '../../../services/groupService';
-import { generateKeyPair, deriveSharedSecret, deriveRootKey, derivePublicKey, encryptMessage, getDirectChatId } from '../../../lib/crypto';
+import { generateKeyPair, deriveSharedSecret, deriveRootKey, derivePublicKey, getDirectChatId } from '../../../lib/crypto';
 import { networkManager, type OutboxItem } from '../../../services/networkManager';
-import { isValidGroupCode, deriveGroupKey } from '../../../lib/groupCrypto';
 import { DoubleRatchet } from '../../../lib/double-ratchet';
 import { revalidateDevelopersOnConnection } from '../../ui/DeveloperBadge';
 import { sendEncryptedReadReceipt, receiptQueue } from '../../../services/receiptService';
@@ -236,56 +234,6 @@ export const useMainLayoutSync = ({
   }, [nickname, myCode, addIncomingFriendRequest, updateChat]);
 
   const seenPayloadSignaturesRef = useRef<Set<string>>(new Set());
-  const lastGroupSyncTimeRef = useRef<number>(0);
-
-  const loadPendingGroups = useCallback(async () => {
-    if (!myCode && !nickname) return;
-    const now = Date.now();
-    if (now - lastGroupSyncTimeRef.current < 600000) return;
-    lastGroupSyncTimeRef.current = now;
-    try {
-      const currentUid = useAuthStore.getState().userId;
-      const serverGroups = await groupService.fetchMyGroups(myCode || '', currentUid);
-      if (!serverGroups || serverGroups.length === 0) return;
-      const currentChats = useChatStore.getState().chats;
-      const currentIds = new Set(currentChats.map((c) => c.id));
-      for (const g of serverGroups) {
-        if (useChatStore.getState().deletedChatIds?.includes(g.id)) continue;
-        if (currentIds.has(g.id)) {
-          useChatStore.getState().updateChat(g.id, {
-            name: g.name,
-            description: g.description || '',
-            avatarUrl: g.avatarUrl || undefined,
-            members: (g.members || []) as any[],
-            membersCount: g.membersCount || g.members?.length || 1,
-            role: (g.role as any) || 'member',
-          });
-          continue;
-        }
-        useChatStore.getState().addChat({
-          id: g.id,
-          type: 'group',
-          name: g.name,
-          description: g.description || '',
-          lastMsg: 'E2EE_SECURE_CHANNEL_READY',
-          online: false,
-          sharedSecret: g.sharedSecret,
-          role: (g.role as any) || 'member',
-          inviteCode: g.code,
-          creatorNickname: g.creatorNickname,
-          creatorCode: g.creatorCode || undefined,
-          avatarUrl: g.avatarUrl || undefined,
-          members: (g.members || []) as any[],
-          membersCount: g.membersCount || 1,
-          createdAt: g.createdAt || Date.now(),
-          unreadCount: 0,
-          lastReadTimestamp: Date.now(),
-          muted: false,
-          notificationsEnabled: true,
-        });
-      }
-    } catch {}
-  }, [myCode, nickname]);
 
   const loadPendingMessages = useCallback(async () => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
@@ -892,42 +840,6 @@ export const useMainLayoutSync = ({
               continue;
             }
 
-            if (messageData?.type === 'group-added' && messageData?.group) {
-              const g = messageData.group;
-              if (g.id && g.code) {
-                const existing = useChatStore.getState().chats.find((c) => c.id === g.id || c.inviteCode === g.code);
-                if (!existing) {
-                  const sharedSecret = g.sharedSecret || (isValidGroupCode(g.code) ? deriveGroupKey(g.code) : undefined);
-                  useChatStore.setState((s) => ({
-                    chats: [{
-                      id: g.id,
-                      type: 'group' as const,
-                      name: g.name,
-                      description: g.description || '',
-                      lastMsg: 'E2EE_SECURE_CHANNEL_READY',
-                      online: false,
-                      sharedSecret,
-                      role: 'member' as const,
-                      inviteCode: g.code,
-                      creatorNickname: g.creatorNickname,
-                      creatorCode: g.creatorCode || undefined,
-                      avatarUrl: g.avatarUrl || undefined,
-                      members: g.members || [],
-                      membersCount: g.membersCount || 1,
-                      maxMembers: g.maxMembers || 10,
-                      createdAt: g.createdAt || Date.now(),
-                      unreadCount: 0,
-                      lastReadTimestamp: Date.now(),
-                      muted: false,
-                      notificationsEnabled: true,
-                    }, ...s.chats],
-                  }));
-                }
-              }
-              nonDeliveredIds.push(record.id);
-              continue;
-            }
-
             const currentChats = useChatStore.getState().chats;
             const chat = currentChats.find(c => c.id === record.chat_id);
             if (!chat) {
@@ -1219,15 +1131,7 @@ export const useMainLayoutSync = ({
                 } else if (!bodyText) {
                   bodyText = t('chatWindow.new_message') || 'Новое сообщение';
                 }
-                if (targetChat?.type === 'group') {
-                  const groupTitle = targetChat.name || '';
-                  const sender = (item.message.sender && item.message.sender !== 'system') ? item.message.sender : '';
-                  const isSys = item.message.mediaType === 'system' || (item.message as any).systemType || (typeof bodyText === 'string' && sender && bodyText.startsWith(sender));
-                  const finalBody = (sender && !isSys) ? `${sender}: ${bodyText}` : bodyText;
-                  showNotification(groupTitle, finalBody, item.chatId, targetChat?.avatarUrl || null, true);
-                } else {
-                  showNotification(senderName, bodyText, item.chatId, targetChat?.avatarUrl || null);
-                }
+                showNotification(senderName, bodyText, item.chatId, targetChat?.avatarUrl || null);
               }
             }
           }
@@ -1261,8 +1165,6 @@ export const useMainLayoutSync = ({
   loadPendingHandshakesRef.current = loadPendingHandshakes;
   const loadPendingMessagesRef = useRef(loadPendingMessages);
   loadPendingMessagesRef.current = loadPendingMessages;
-  const loadPendingGroupsRef = useRef(loadPendingGroups);
-  loadPendingGroupsRef.current = loadPendingGroups;
   const recoverProfilesRef = useRef(recoverCorruptedFriendProfiles);
   recoverProfilesRef.current = recoverCorruptedFriendProfiles;
   const reconcileSelfProfileRef = useRef(reconcileSelfProfile);
@@ -1469,55 +1371,6 @@ export const useMainLayoutSync = ({
 
       const myUserId = useAuthStore.getState().userId;
       const mySenderCode = myCode || '';
-
-      if (item.chatType === 'group') {
-        let groupSecret = chat.sharedSecret || deriveGroupKey(chat.id);
-        if (!groupSecret) return false;
-        const ciphertext = await encryptMessage(JSON.stringify({
-          id: item.id,
-          senderId: mySenderCode,
-          sender: item.sender,
-          text: item.text,
-          time: item.time,
-          mediaType: item.mediaPayload?.type || item.sanitizedMediaItems?.[0]?.type || null,
-          mediaUrl: item.mediaPayload?.url || item.sanitizedMediaItems?.[0]?.url || null,
-          mediaName: item.mediaPayload?.name || item.sanitizedMediaItems?.[0]?.name || null,
-          mediaKey: item.mediaPayload?.key || item.sanitizedMediaItems?.[0]?.key || null,
-          width: item.mediaPayload?.width || item.sanitizedMediaItems?.[0]?.width || null,
-          height: item.mediaPayload?.height || item.sanitizedMediaItems?.[0]?.height || null,
-          duration: item.mediaPayload?.duration || item.sanitizedMediaItems?.[0]?.duration || null,
-          waveform: item.mediaPayload?.waveform || null,
-          thumbnail: item.mediaPayload?.thumbnail || item.sanitizedMediaItems?.[0]?.thumbnail || null,
-          blurPreview: item.mediaPayload?.blurPreview || item.sanitizedMediaItems?.[0]?.blurPreview || null,
-          mime: item.mediaPayload?.mime || item.sanitizedMediaItems?.[0]?.mime || null,
-          mediaItems: item.sanitizedMediaItems,
-          linkPreview: item.linkPreview,
-        }), groupSecret);
-        const res = await groupService.sendGroupMessage({
-          id: item.id,
-          groupId: item.chatId,
-          senderCode: mySenderCode,
-          senderId: myUserId || mySenderCode,
-          senderNickname: item.sender,
-          ciphertext,
-          mediaType: item.mediaPayload?.type || item.sanitizedMediaItems?.[0]?.type || null,
-          mediaUrl: item.mediaPayload?.url || item.sanitizedMediaItems?.[0]?.url || null,
-          mediaName: item.mediaPayload?.name || item.sanitizedMediaItems?.[0]?.name || null,
-          mediaKey: item.mediaPayload?.key || item.sanitizedMediaItems?.[0]?.key || null,
-          width: item.mediaPayload?.width || item.sanitizedMediaItems?.[0]?.width || null,
-          height: item.mediaPayload?.height || item.sanitizedMediaItems?.[0]?.height || null,
-          duration: item.mediaPayload?.duration || item.sanitizedMediaItems?.[0]?.duration || null,
-          waveform: item.mediaPayload?.waveform || null,
-          thumbnail: item.mediaPayload?.thumbnail || item.sanitizedMediaItems?.[0]?.thumbnail || null,
-          blurPreview: item.mediaPayload?.blurPreview || item.sanitizedMediaItems?.[0]?.blurPreview || null,
-          mime: item.mediaPayload?.mime || item.sanitizedMediaItems?.[0]?.mime || null,
-        });
-        if (res) {
-          useChatStore.getState().updateMessageStatus(item.chatId, item.id, 'sent');
-          return true;
-        }
-        return false;
-      }
 
       const recipientTargets = item.recipientTargets && item.recipientTargets.length > 0
         ? item.recipientTargets

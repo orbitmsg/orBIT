@@ -2,11 +2,10 @@ import React, { useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useChatStore, type Chat, type Message, type IncomingFriendRequest } from '../../../store/useChatStore';
 import { useAuthStore, getInitialNumericId } from '../../../store/useAuthStore';
-import { getPusher, getGroupPusher } from '../../../utils/pusher';
+import { getPusher } from '../../../utils/pusher';
 import { ablyService } from '../../../services/ablyService';
 import { supabaseService } from '../../../services/supabaseService';
 import { generateKeyPair, derivePublicKey, deriveSharedSecret, deriveRootKey } from '../../../lib/crypto';
-import { deriveGroupKey, isValidGroupCode } from '../../../lib/groupCrypto';
 import { DoubleRatchet } from '../../../lib/double-ratchet';
 import { revalidateDevelopersOnConnection } from '../../ui/DeveloperBadge';
 import { recordPinStateSystemMessage } from '../../../utils/pinSystemMessage';
@@ -63,88 +62,6 @@ export const useHandshakeListeners = ({
   ablyMessageUnsubscribes,
 }: UseHandshakeListenersParams) => {
   const { t } = useTranslation();
-
-  useEffect(() => {
-    const pusher = getGroupPusher();
-    const groupOwnerChannels: any[] = [];
-
-    chats.forEach((chat) => {
-      if (chat.type !== 'group' || !chat.inviteCode) return;
-      if (chat.role !== 'owner' && chat.role !== 'admin') return;
-
-      const channelName = `private-group-invite-${chat.inviteCode}`;
-      const ch = pusher.subscribe(channelName);
-
-      const handleJoinRequest = (data: any) => {
-        const currentChat = useChatStore.getState().chats.find(c => c.id === chat.id);
-        if (!currentChat) return;
-
-        if (currentChat.inviteCodeTTL && Date.now() > currentChat.inviteCodeTTL) {
-          ch.trigger('client-invite-response', { error: t('connectModal.invite_expired') });
-          return;
-        }
-
-        const candidateId = data.userId || data.userCode;
-        const alreadyMember = currentChat.members?.some(m => {
-          const mId = m.userId || (m as any).userCode;
-          if (mId && candidateId) return mId === candidateId;
-          return false;
-        });
-        if (alreadyMember) {
-          ch.trigger('client-invite-response', {
-            chatId: currentChat.id,
-            name: currentChat.name,
-            sharedSecret: currentChat.sharedSecret,
-            members: currentChat.members,
-            inviteCodeTTL: currentChat.inviteCodeTTL,
-          });
-          return;
-        }
-
-        const newMember = {
-          userId: candidateId,
-          userCode: candidateId,
-          nickname: data.nickname,
-          role: 'member' as const,
-          lastSeen: Date.now(),
-        };
-        const updatedMembers = [...(currentChat.members || []), newMember];
-        updateChat(currentChat.id, { members: updatedMembers });
-
-        const respond = () => ch.trigger('client-invite-response', {
-          chatId: currentChat.id,
-          name: currentChat.name,
-          sharedSecret: currentChat.sharedSecret,
-          members: updatedMembers,
-          inviteCodeTTL: currentChat.inviteCodeTTL,
-        });
-
-        if (ch.subscribed) respond();
-        else ch.bind('pusher:subscription_succeeded', respond);
-
-        const groupChannel = pusher.subscribe(`presence-group-${currentChat.id}`);
-        const notifyMembers = () => groupChannel.trigger('client-message', {
-          type: 'member-joined',
-          nickname: data.nickname,
-          userId: candidateId,
-          userCode: candidateId,
-          members: updatedMembers,
-        });
-        if (groupChannel.subscribed) notifyMembers();
-        else groupChannel.bind('pusher:subscription_succeeded', notifyMembers);
-      };
-
-      ch.bind('client-join-request', handleJoinRequest);
-      groupOwnerChannels.push({ ch, channelName });
-    });
-
-    return () => {
-      groupOwnerChannels.forEach(({ ch, channelName }) => {
-        ch.unbind_all();
-        pusher.unsubscribe(channelName);
-      });
-    };
-  }, [chats.map(c => c.id + (c.inviteCode || '')).join(','), updateChat, t]);
 
   useEffect(() => {
     if (!myCode && !nickname) return;
@@ -401,39 +318,6 @@ export const useHandshakeListeners = ({
           subscribeToChat(data.chatId, (updates.sharedSecret || existing.sharedSecret)!);
         }
       }
-    };
-
-    const handleGroupAdded = (data: any) => {
-      if (!data?.group) return;
-      const g = data.group;
-      if (!g.id || !g.code) return;
-      const existing = useChatStore.getState().chats.find((c) => c.id === g.id || c.inviteCode === g.code);
-      if (existing) return;
-      const sharedSecret = g.sharedSecret || (isValidGroupCode(g.code) ? deriveGroupKey(g.code) : undefined);
-      useChatStore.setState((s) => ({
-        chats: [{
-          id: g.id,
-          type: 'group' as const,
-          name: g.name,
-          description: g.description || '',
-          lastMsg: 'E2EE_SECURE_CHANNEL_READY',
-          online: false,
-          sharedSecret,
-          role: 'member' as const,
-          inviteCode: g.code,
-          creatorNickname: g.creatorNickname,
-          creatorCode: g.creatorCode || undefined,
-          avatarUrl: g.avatarUrl || undefined,
-          members: g.members || [],
-          membersCount: g.membersCount || 1,
-          maxMembers: g.maxMembers || 10,
-          createdAt: g.createdAt || Date.now(),
-          unreadCount: 0,
-          lastReadTimestamp: Date.now(),
-          muted: false,
-          notificationsEnabled: true,
-        }, ...s.chats],
-      }));
     };
 
     const handleDirectMessage = async (data: any) => {
@@ -817,7 +701,6 @@ export const useHandshakeListeners = ({
       const channel = pusher.subscribe(`private-handshake-${key}`);
       channel.bind('client-request-identity', handleRequest);
       channel.bind('client-identity-confirmed', handleConfirm);
-      channel.bind('client-group-added', handleGroupAdded);
       channel.bind('client-message', handleDirectMessage);
 
       unsubscribes.push(() => {

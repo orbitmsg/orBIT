@@ -10,7 +10,6 @@ import {
   Settings,
   User,
   UserPlus,
-  Users,
   Bookmark,
 } from 'lucide-react';
 import { Avatar } from '../../common/Avatar';
@@ -24,7 +23,6 @@ import { useChatStore, type Chat, type IncomingFriendRequest } from '../../../st
 import { useAuthStore } from '../../../store/useAuthStore';
 import { useConnectionStore } from '../../../store/useConnectionStore';
 import { useCallStore } from '../../../store/useCallStore';
-import type { ChannelInfo } from '../../../services/channelService';
 import type { UserDirectoryRecord } from '../../../services/supabaseService';
 
 export interface SidebarContentProps {
@@ -48,14 +46,10 @@ export interface SidebarContentProps {
   handleScrollbarThumbMouseDown: (e: React.MouseEvent<HTMLDivElement>, el: HTMLElement | null) => void;
   visibleChats: Chat[];
   renderChat: (chat: Chat) => React.ReactNode;
-  searchChannelResult: ChannelInfo | null;
-  handleSelectFoundChannel: (ch: ChannelInfo) => void;
   globalFoundUsers: UserDirectoryRecord[];
   handleSelectFoundUser: (user: UserDirectoryRecord) => void;
   isLightTheme: boolean;
   setIsMainMenuOpen?: (val: boolean) => void;
-  onOpenCreateGroup?: () => void;
-  onOpenCreateChannel?: () => void;
   onOpenAddFriend?: () => void;
   onOpenSettings?: () => void;
   onOpenProfile?: () => void;
@@ -83,13 +77,9 @@ export const SidebarContent: React.FC<SidebarContentProps> = React.memo(({
   handleScrollbarThumbMouseDown,
   visibleChats,
   renderChat,
-  searchChannelResult,
-  handleSelectFoundChannel,
   globalFoundUsers,
   handleSelectFoundUser,
   isLightTheme,
-  onOpenCreateGroup: _onOpenCreateGroup,
-  onOpenCreateChannel: _onOpenCreateChannel,
   onOpenAddFriend,
   onOpenSettings,
   onOpenProfile,
@@ -120,15 +110,12 @@ export const SidebarContent: React.FC<SidebarContentProps> = React.memo(({
   const surfaceTint = 'var(--surface-container, #212121)';
 
   const [isBurgerMenuOpen, setIsBurgerMenuOpen] = useState(false);
-  const [isNewChatMenuOpen, setIsNewChatMenuOpen] = useState(false);
   const [isChatListHovered, setIsChatListHovered] = useState(false);
   const burgerMenuRef = useRef<HTMLDivElement>(null);
   const burgerBtnRef = useRef<HTMLButtonElement>(null);
-  const newChatMenuRef = useRef<HTMLDivElement>(null);
-  const newChatBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!isBurgerMenuOpen && !isNewChatMenuOpen) return;
+    if (!isBurgerMenuOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as Node;
       if (
@@ -140,20 +127,10 @@ export const SidebarContent: React.FC<SidebarContentProps> = React.memo(({
       ) {
         setIsBurgerMenuOpen(false);
       }
-      if (
-        isNewChatMenuOpen &&
-        newChatMenuRef.current &&
-        !newChatMenuRef.current.contains(target) &&
-        newChatBtnRef.current &&
-        !newChatBtnRef.current.contains(target)
-      ) {
-        setIsNewChatMenuOpen(false);
-      }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsBurgerMenuOpen(false);
-        setIsNewChatMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -162,7 +139,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = React.memo(({
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isBurgerMenuOpen, isNewChatMenuOpen]);
+  }, [isBurgerMenuOpen]);
 
   const handleOpenSavedMessages = () => {
     const { chats: currentChats, addChat, setActiveChat } = useChatStore.getState();
@@ -635,70 +612,6 @@ export const SidebarContent: React.FC<SidebarContentProps> = React.memo(({
                   isLightTheme={isLightTheme}
                 />
               )}
-              {searchChannelResult && (
-                <div className="w-full">
-                  <div
-                    onClick={() => handleSelectFoundChannel(searchChannelResult)}
-                    className="flex items-center gap-3 cursor-pointer transition-colors rounded-2xl"
-                    style={{
-                      borderRadius: '10px',
-                      border: 'none',
-                      margin: '2.5px 2px 2.5px 6px',
-                      width: 'calc(100% - 8px)',
-                      padding: '8px 8px 8px 6px',
-                      boxSizing: 'border-box',
-                      backgroundColor: 'transparent',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = 'var(--surface-hover, rgba(128, 128, 128, 0.08))';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = 'transparent';
-                    }}
-                  >
-                    <Avatar
-                      src={searchChannelResult.avatarUrl}
-                      alt={searchChannelResult.name}
-                      className="w-12 h-12 rounded-full flex-shrink-0"
-                    />
-                    <div className="flex-1 min-w-0" style={{ transform: 'translateY(-6px)' }}>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-semibold text-[14px] text-[var(--text-main)] truncate">
-                          {searchChannelResult.name}
-                        </span>
-                        {searchChannelResult.isOfficial && (
-                          <span
-                            className="px-2 py-0.5 rounded-full text-[10px] font-bold"
-                            style={{
-                              backgroundColor: 'color-mix(in srgb, var(--accent-color, #5865F2) 16%, transparent)',
-                              color: 'var(--accent-text, var(--accent-color))',
-                            }}
-                          >
-                            orBIT
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs text-[var(--text-dim)] truncate mt-0.5">
-                        {searchChannelResult.description || `${searchChannelResult.subscribersCount || 1} ${t('createModal.subscribers', 'подписчиков')}`}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleSelectFoundChannel(searchChannelResult);
-                      }}
-                      aria-label={chats.some(c => c.id === searchChannelResult.id) ? t('common.open', 'Открыть') : t('common.join', 'Вступить')}
-                      className="tg-btn-primary px-3 py-1.5 text-xs flex-shrink-0"
-                      style={{ borderRadius: '12px' }}
-                    >
-                      {chats.some(c => c.id === searchChannelResult.id)
-                        ? t('common.open', 'Открыть')
-                        : t('common.join', 'Вступить')}
-                    </button>
-                  </div>
-                </div>
-              )}
               {!isViewingArchive && !searchQuery.trim() && archivedChats.length > 0 && (
                 <ArchiveListItem
                   archivedChats={archivedChats}
@@ -785,7 +698,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = React.memo(({
                   </span>
                 </div>
               )}
-              {searchQuery.trim().length >= 2 && visibleChats.length === 0 && !searchChannelResult && globalFoundUsers.length === 0 && (
+              {searchQuery.trim().length >= 2 && visibleChats.length === 0 && globalFoundUsers.length === 0 && (
                 <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
                   <span className="text-sm text-[var(--text-dim)]">
                     {t('search.no_results', 'Ничего не найдено')}
@@ -822,76 +735,16 @@ export const SidebarContent: React.FC<SidebarContentProps> = React.memo(({
           }}
         />
         {!isViewingArchive && !searchQuery.trim() && (
-          <>
-            <AnimatePresence>
-              {isNewChatMenuOpen && (
-                <motion.div
-                  ref={newChatMenuRef}
-                  initial={{ opacity: 0, scale: 0.88, y: 8 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.88, y: 8 }}
-                  transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
-                  className="absolute bottom-[84px] right-[20px] z-[300] select-none overflow-hidden flex flex-col"
-                  style={{
-                    minWidth: '216px',
-                    backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.78))',
-                    backdropFilter: 'blur(50px) saturate(1.4)',
-                    WebkitBackdropFilter: 'blur(50px) saturate(1.4)',
-                    borderRadius: '16px',
-                    border: 'none',
-                    boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.44))',
-                    padding: '6px',
-                    transformOrigin: 'bottom right',
-                  }}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsNewChatMenuOpen(false);
-                      onOpenAddFriend?.();
-                    }}
-                    aria-label={t('mainMenu.add_friend', 'Добавить друга')}
-                    className="tg-btn-menu-item w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium rounded-[12px] text-left select-none text-[var(--text-main,#ffffff)]"
-                    style={{ background: 'transparent' }}
-                  >
-                    <UserPlus size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
-                    <span className="truncate">{t('mainMenu.add_friend', 'Добавить друга')}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsNewChatMenuOpen(false);
-                      _onOpenCreateGroup?.();
-                    }}
-                    aria-label={t('mainMenu.create_group', 'Создать лобби')}
-                    className="tg-btn-menu-item w-full flex items-center gap-3.5 px-3 h-[40px] text-[14px] font-medium rounded-[12px] text-left select-none text-[var(--text-main,#ffffff)]"
-                    style={{ background: 'transparent' }}
-                  >
-                    <Users size={19} className="text-[var(--text-dim,#aaaaaa)] shrink-0" />
-                    <span className="truncate">{t('mainMenu.create_group', 'Создать лобби')}</span>
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            <button
-              ref={newChatBtnRef}
-              type="button"
-              onClick={() => setIsNewChatMenuOpen((prev) => !prev)}
-              aria-label={t('mainMenu.add_friend', 'Добавить людей')}
-              aria-expanded={isNewChatMenuOpen}
-              className={`tg-sidebar-corner-btn${isChatListHovered || isNewChatMenuOpen || isMobileView ? ' is-visible' : ''}`}
-            >
-              <span className={`tg-sidebar-corner-icon${isNewChatMenuOpen ? ' is-hidden' : ' is-shown'}`}>
-                <UserPlus size={22} />
-              </span>
-              <span className={`tg-sidebar-corner-icon${isNewChatMenuOpen ? ' is-shown' : ' is-hidden'}`}>
-                <X size={22} />
-              </span>
-            </button>
-          </>
+          <button
+            type="button"
+            onClick={() => onOpenAddFriend?.()}
+            aria-label={t('mainMenu.add_friend', 'Добавить друга')}
+            className={`tg-sidebar-corner-btn${isChatListHovered || isMobileView ? ' is-visible' : ''}`}
+          >
+            <span className="tg-sidebar-corner-icon is-shown">
+              <UserPlus size={22} />
+            </span>
+          </button>
         )}
         </div>
       </div>

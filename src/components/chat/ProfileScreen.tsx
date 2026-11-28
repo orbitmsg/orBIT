@@ -1,29 +1,20 @@
 import { useState, useRef, useCallback, memo, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { channelService } from '../../services/channelService';
-import { groupService } from '../../services/groupService';
-import { lobbyService } from '../../services/lobbyService';
 import { supabaseService } from '../../services/supabaseService';
-import { deriveGroupKey } from '../../lib/groupCrypto';
-import { ArrowLeft, Check, Pencil } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { DeveloperBadge, DeveloperToast } from '../ui/DeveloperBadge';
 import { VerifiedBadge } from '../common/VerifiedBadge';
 import { SUPPORT_AVATAR_URL } from '../../services/supportService';
-import { AddGroupMemberModal } from './AddGroupMemberModal';
-import { DeleteGroupModal } from './DeleteGroupModal';
 import { formatLastSeen } from '../../utils/messageUtils';
-import { isStaticImageFile, MAX_AVATAR_BANNER_SIZE, uploadAvatarDataUrl } from '../../utils/staticImageValidation';
 import { handleScrollbarThumbMouseDown, handleScrollbarTrackMouseDown } from '../../utils/scrollbarDrag';
 import { useHorizontalScroll } from '../../utils/horizontalScroll';
 import { useChatStore, type Chat } from '../../store/useChatStore';
 import { useAuthStore } from '../../store/useAuthStore';
-import { MD3CircularSpinner } from '../common/MD3CircularSpinner';
 import { Avatar, optimizeAvatarUrl } from '../common/Avatar';
 import { OnlineIndicator } from '../common/OnlineIndicator';
 import { NotesAvatar } from '../common/NotesAvatar';
 import { getOrbitaMediaUrl } from '../../lib/media-utils';
-import { mediaManager } from '../../services/mediaManager';
 import { useShallow } from 'zustand/react/shallow';
 import { TelegramMediaViewer, type MediaViewerItem } from './TelegramMediaViewer';
 import { type MediaOriginRect, captureOriginRect, tryOpenInSeparateMediaWindow } from './media-viewer/types';
@@ -32,8 +23,6 @@ import {
   type ProfileScreenProps,
 } from './profile/types';
 import { computeMediaGroups } from './profile/mediaGrouping';
-import { ProfileGroupMembers } from './profile/ProfileGroupMembers';
-import { ProfileEditChannel } from './profile/ProfileEditChannel';
 import {
   ProfileMediaGridTile,
   ProfileFileListItem,
@@ -68,7 +57,6 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     originRect: null,
   });
 
-  const [isResettingLink, setIsResettingLink] = useState(false);
   const [devToastOpen, setDevToastOpen] = useState(false);
 
   const triggerDevToast = useCallback(() => {
@@ -124,7 +112,6 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
   useEffect(() => {
     setIsAvatarExpanded(false);
     setScrollOffset(0);
-    setIsEditingChannel(false);
     setActiveMediaTab('media');
     if (profileScrollRef.current) {
       profileScrollRef.current.scrollTop = 0;
@@ -187,7 +174,6 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
 
 
   const messages = useChatStore(useShallow((s) => s.messagesByChatId[chatId] || []));
-  const setActiveChat = useChatStore((state) => state.setActiveChat);
   const myNickname = useAuthStore((state) => state.nickname) || 'YOU';
   const myUserId = useAuthStore((state) => state.userId);
 
@@ -226,47 +212,6 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     };
   }, [chatId, chat?.peerCode, chat?.originalPeerCode, chat?.username, myUserId]);
 
-  const isChannel = chat?.type === 'channel';
-  const isGroup = chat?.type === 'group';
-  const isLobby = Boolean(chat?.id && (chat.id.startsWith('lobby_') || (chat as any).isLobby));
-  const [isAddMemberModalOpen, setIsAddMemberModalOpen] = useState(false);
-  const [isDeleteGroupModalOpen, setIsDeleteGroupModalOpen] = useState(false);
-  const [groupModalMode, setGroupModalMode] = useState<'delete' | 'leave'>('delete');
-
-  const isChannelOwner = useMemo(() => {
-    if (!isChannel || !chat) return false;
-    if (chat.isOwner) return true;
-    if (chat.role === 'owner') return true;
-    if (myUserId && chat.creatorId && chat.creatorId === myUserId) return true;
-    if (myUserId && chat.members?.some((m) => m.userId === myUserId && m.role === 'owner')) return true;
-    return false;
-  }, [isChannel, chat, myUserId]);
-
-  const isGroupOwner = useMemo(() => {
-    if (!isGroup || !chat) return false;
-    if (chat.isOwner) return true;
-    if (chat.role === 'owner') return true;
-    const currentCode = useChatStore.getState().myCode;
-    if (currentCode && chat.creatorCode && chat.creatorCode === currentCode) return true;
-    if (myUserId && chat.creatorId && chat.creatorId === myUserId) return true;
-    if (chat.members?.some((m: any) => {
-      const id = m.userId || m.userCode;
-      return id && ((myUserId && id === myUserId) || (currentCode && id === currentCode)) && m.role === 'owner';
-    })) return true;
-    return false;
-  }, [isGroup, chat, myUserId]);
-
-  const isGroupAdmin = useMemo(() => {
-    if (!isGroup || !chat) return false;
-    if (isGroupOwner) return true;
-    if (chat.role === 'admin') return true;
-    const currentCode = useChatStore.getState().myCode;
-    if (chat.members?.some((m: any) => {
-      const id = m.userId || m.userCode;
-      return id && ((myUserId && id === myUserId) || (currentCode && id === currentCode)) && (m.role === 'admin' || m.role === 'owner');
-    })) return true;
-    return false;
-  }, [isGroup, chat, isGroupOwner, myUserId]);
   const profileId = useMemo(() => resolveProfileId(chat, chatId), [chat, chatId]);
 
   const formattedProfileId = useMemo(() => {
@@ -280,150 +225,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     }
   }, [chat, onClose]);
 
-  useEffect(() => {
-    if (!chat || chat.type !== 'group') return;
-    groupService.getGroup(chat.id).then(async (info) => {
-      if (info) {
-        const current = useChatStore.getState().chats.find((c) => c.id === chat.id);
-        const currentUserId = useAuthStore.getState().userId;
-        const currentCode = useChatStore.getState().myCode;
-
-        if (info.members && info.members.length > 0) {
-          const isStillMember = info.members.some((m: any) => {
-            const mCodes = [m.userId, m.userCode, m.user_id, m.user_code].filter(Boolean);
-            if (currentUserId && mCodes.includes(currentUserId)) return true;
-            if (currentCode && mCodes.includes(currentCode)) return true;
-            if (myNickname && m.nickname === myNickname) return true;
-            return false;
-          });
-          if (!isStillMember) {
-            useChatStore.getState().deleteChat(chat.id);
-            onClose();
-            return;
-          }
-        }
-
-        const isCreator = Boolean(
-          current?.isOwner ||
-          current?.role === 'owner' ||
-          (currentUserId && info.creatorCode && info.creatorCode === currentUserId) ||
-          (currentUserId && chat.creatorId && chat.creatorId === currentUserId) ||
-          (myNickname && info.creatorNickname === myNickname)
-        );
-        const validName = (info.name && info.name !== 'Group Chat') ? info.name : (current?.name || info.name);
-        const validMembers = (info.members && info.members.length > 0)
-          ? info.members.map((m) => ({
-              userId: m.userId || m.userCode,
-              userCode: m.userCode || m.userId,
-              nickname: m.nickname,
-              role: m.role,
-              lastSeen: m.lastSeen || Date.now(),
-              avatarUrl: m.avatarUrl || null,
-            }))
-          : current?.members;
-
-        const updates: Partial<Chat> = {
-          name: validName,
-          description: info.description || current?.description,
-          avatarUrl: info.avatarUrl || current?.avatarUrl || undefined,
-          membersCount: (validMembers && validMembers.length > 0) ? validMembers.length : (info.membersCount || 1),
-          inviteCode: info.code || current?.inviteCode,
-          members: validMembers,
-        };
-        if (isCreator) {
-          updates.isOwner = true;
-          updates.role = 'owner';
-        }
-        updateChat(chat.id, updates);
-      } else {
-        const lobby = await lobbyService.getLobbyById(chat.id);
-        if (lobby) {
-          const lobbyMembers = await lobbyService.getLobbyMembers(chat.id);
-          const current = useChatStore.getState().chats.find((c) => c.id === chat.id);
-          const currentUserId = useAuthStore.getState().userId;
-          const validMembers = lobbyMembers.map((m) => ({
-            userId: m.userCode || m.id,
-            userCode: m.userCode,
-            nickname: m.nickname,
-            role: m.role,
-            lastSeen: m.lastSeen || Date.now(),
-            avatarUrl: m.avatarUrl || null,
-          }));
-          const isCreator = Boolean(
-            current?.isOwner ||
-            current?.role === 'owner' ||
-            (currentUserId && lobby.creatorCode && lobby.creatorCode === currentUserId) ||
-            (myNickname && lobby.creatorNickname === myNickname)
-          );
-          const updates: Partial<Chat> = {
-            name: lobby.name || current?.name,
-            description: lobby.description || current?.description,
-            avatarUrl: lobby.avatarUrl || current?.avatarUrl || undefined,
-            membersCount: validMembers.length || lobby.membersCount || 1,
-            inviteCode: lobby.code || current?.inviteCode,
-            members: validMembers,
-          };
-          if (isCreator) {
-            updates.isOwner = true;
-            updates.role = 'owner';
-          }
-          updateChat(chat.id, updates);
-        }
-      }
-    });
-  }, [chat?.id, chat?.type, updateChat, myNickname, onClose]);
-
-  const [memberAvatars, setMemberAvatars] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    if (!chat || chat.type !== 'group' || !chat.members) return;
-    let isMounted = true;
-    chat.members.forEach((m) => {
-      const code = m.userId || (m as any).userCode || (m as any).user_code || (m as any).user_id;
-      if (!code) return;
-      supabaseService.lookupPublicProfile(code).then((profile) => {
-        if (!isMounted || !profile) return;
-        if (profile.avatar_url) {
-          setMemberAvatars((prev) => ({ ...prev, [code]: profile.avatar_url! }));
-        }
-        if (profile.nickname || profile.avatar_url) {
-          useChatStore.getState().setUserProfile(code, {
-            nickname: profile.nickname,
-            avatarUrl: profile.avatar_url,
-          });
-          const curChat = useChatStore.getState().chats.find((c) => c.id === chat.id);
-          if (curChat?.members) {
-            const hasChange = curChat.members.some((mb: any) => {
-              const mCodes = [mb.userId, mb.userCode, mb.user_id, mb.user_code].filter(Boolean);
-              return mCodes.includes(code) && (
-                (profile.nickname && mb.nickname !== profile.nickname) ||
-                (profile.avatar_url && mb.avatarUrl !== profile.avatar_url)
-              );
-            });
-            if (hasChange) {
-              const updatedMembers = curChat.members.map((mb: any) => {
-                const mCodes = [mb.userId, mb.userCode, mb.user_id, mb.user_code].filter(Boolean);
-                if (mCodes.includes(code)) {
-                  return {
-                    ...mb,
-                    nickname: profile.nickname || mb.nickname,
-                    avatarUrl: profile.avatar_url !== undefined ? profile.avatar_url : mb.avatarUrl,
-                  };
-                }
-                return mb;
-              });
-              useChatStore.getState().updateChat(chat.id, { members: updatedMembers });
-            }
-          }
-        }
-      }).catch(() => {});
-    });
-    return () => {
-      isMounted = false;
-    };
-  }, [chat?.id, chat?.members]);
-
-  const handleCopyChannelKey = useCallback(async (customId?: string | React.MouseEvent) => {
+  const handleCopyKey = useCallback(async (customId?: string | React.MouseEvent) => {
     const idToCopy = (typeof customId === 'string' && customId) ? customId : chat?.id;
     if (!idToCopy) return;
     await writeClipboardTextSafe(idToCopy);
@@ -434,41 +236,6 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
         : t('common.id_copied', 'ID аккаунта скопирован в буфер обмена.');
     useToastStore.getState().showToast(toastMessage, 'copy');
   }, [chat?.id, t]);
-
-  useEffect(() => {
-    if (!chat || chat.type !== 'channel') return;
-    channelService.getChannel(chat.id).then((info) => {
-      if (info) {
-        const current = useChatStore.getState().chats.find((c) => c.id === chat.id);
-        if (current?.updatedAt && info.updatedAt && current.updatedAt > info.updatedAt) {
-          return;
-        }
-        const currentUserId = useAuthStore.getState().userId;
-        const isCreator = Boolean(
-          current?.isOwner ||
-          current?.role === 'owner' ||
-          (currentUserId && info.creatorId && info.creatorId === currentUserId) ||
-          (currentUserId && chat.creatorId && chat.creatorId === currentUserId) ||
-          (currentUserId && current?.creatorId && current.creatorId === currentUserId)
-        );
-        const updates: Partial<Chat> = {
-          subscribersCount: info.subscribersCount,
-          creatorId: info.creatorId || chat.creatorId,
-          creatorNickname: info.creatorNickname || chat.creatorNickname,
-        };
-        if (isCreator) {
-          updates.isOwner = true;
-          updates.role = 'owner';
-        }
-        if (info.name) updates.name = info.name;
-        if (info.username !== undefined) updates.username = info.username;
-        if (info.description !== undefined) updates.description = info.description;
-        updates.avatarUrl = info.avatarUrl || undefined;
-        if (info.updatedAt) updates.updatedAt = info.updatedAt;
-        updateChat(chat.id, updates);
-      }
-    });
-  }, [chat?.id, chat?.type, updateChat]);
 
   useEffect(() => {
     if (!chat || chat.type !== 'private' || chatId === 'notes') return;
@@ -620,205 +387,11 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     };
   }, [chat?.id, chat?.type, chat?.peerCode, chat?.originalPeerCode, chat?.username, updateChat]);
 
-  const [isEditingChannel, setIsEditingChannel] = useState(false);
-
-  useEffect(() => {
-    const el = profileScrollRef.current;
-    if (!el || isEditingChannel) return;
-    const onWheel = (e: WheelEvent) => {
-      if (el.scrollTop > 2) return;
-      if (e.deltaY < -4 && !isAvatarExpandedRef.current && hasExpandableAvatar) {
-        e.preventDefault();
-        setIsAvatarExpanded(true);
-      } else if (e.deltaY > 4 && isAvatarExpandedRef.current) {
-        e.preventDefault();
-        setIsAvatarExpanded(false);
-      }
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [hasExpandableAvatar, isEditingChannel, chatId]);
-  const [editName, setEditName] = useState(chat?.name || '');
-  const [editDescription, setEditDescription] = useState(chat?.description || '');
-  const [editUsername, setEditUsername] = useState(chat?.username ? chat.username.replace(/^@+/, '') : '');
-  const [editUsernameError, setEditUsernameError] = useState<string | null>(null);
-  const [editAvatarUrl, setEditAvatarUrl] = useState<string | null>(chat?.avatarUrl || null);
-  const [isSavingChannel, setIsSavingChannel] = useState(false);
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-  const [cropperModalOpen, setCropperModalOpen] = useState(false);
-  const [cropperImageSrc, setCropperImageSrc] = useState<string | null>(null);
-  const emojiBtnRef = useRef<HTMLButtonElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (chat && !isEditingChannel) {
-      setEditName(chat.name || '');
-      setEditDescription(chat.description || '');
-      setEditUsername(chat.username ? chat.username.replace(/^@+/, '') : '');
-      setEditUsernameError(null);
-      setEditAvatarUrl(chat.avatarUrl || null);
-    }
-  }, [chat?.name, chat?.description, chat?.username, chat?.avatarUrl, isEditingChannel]);
-
-  const handleAvatarFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > MAX_AVATAR_BANNER_SIZE) {
-        alert(t('settings.file_too_large_3mb'));
-        if (e.target) e.target.value = '';
-        return;
-      }
-      const check = await isStaticImageFile(file);
-      const isAnim = file.type.startsWith('video/') || file.type === 'image/gif' || file.name.match(/\.(gif|mp4|webm|mov)$/i);
-      if (!check.ok && !isAnim) {
-        alert(t('settings.static_images_only'));
-        if (e.target) e.target.value = '';
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setCropperImageSrc(event.target?.result as string);
-        setCropperModalOpen(true);
-      };
-      reader.readAsDataURL(file);
-    }
-  }, [t]);
-
-  const handleSaveChannel = useCallback(async () => {
-    if (!chat || isSavingChannel) return;
-    const newName = editName.trim();
-    if (!newName) return;
-    const newDesc = editDescription.trim();
-    const cleanUsername = editUsername.trim().replace(/^@+/, '').toLowerCase();
-    const initialAvatar = editAvatarUrl;
-
-    if (chat.type === 'channel' && cleanUsername) {
-      if (!/^[a-z0-9_]{3,32}$/.test(cleanUsername)) {
-        setEditUsernameError(t('channelSettings.username_invalid', 'От 3 до 32 символов: латиница, цифры и _'));
-        return;
-      }
-      const originalUsername = (chat.username || '').replace(/^@+/, '').toLowerCase();
-      if (cleanUsername !== originalUsername) {
-        try {
-          const isAvailable = await channelService.checkChannelUsername(cleanUsername, chat.id);
-          if (!isAvailable) {
-            setEditUsernameError(t('channelSettings.username_taken', 'Этот юзернейм уже занят'));
-            return;
-          }
-        } catch {
-          setEditUsernameError(t('common.error', 'Ошибка проверки юзернейма'));
-          return;
-        }
-      }
-    }
-
-    const originalName = (chat.name || '').trim();
-    const originalDesc = (chat.description || '').trim();
-    const originalAvatar = chat.avatarUrl || null;
-    const nameChanged = originalName !== newName;
-    const descChanged = originalDesc !== newDesc;
-
-    setIsSavingChannel(true);
-
-    try {
-      let finalAvatarUrl = initialAvatar;
-      if (initialAvatar && initialAvatar.startsWith('data:')) {
-        try {
-          const uploaded = await uploadAvatarDataUrl(initialAvatar, `ch_${chat.id}`);
-          const binaryStr = atob(uploaded.base64);
-          const bytes = new Uint8Array(binaryStr.length);
-          for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
-          const avatarBlob = new Blob([bytes], { type: uploaded.mime });
-          mediaManager.setDirectDecryptedMedia(initialAvatar, '', avatarBlob, uploaded.mime);
-          if (uploaded.url) {
-            finalAvatarUrl = uploaded.url;
-            mediaManager.setDirectDecryptedMedia(finalAvatarUrl, '', avatarBlob, uploaded.mime);
-          }
-        } catch (uploadErr) {
-          console.error('[ProfileScreen] Failed to upload channel avatar:', uploadErr);
-        }
-      }
-
-      const avatarChanged = (originalAvatar || null) !== (finalAvatarUrl || null);
-      const now = Date.now();
-
-      updateChat(chat.id, {
-        name: newName,
-        description: newDesc,
-        username: chat.type === 'channel' ? (cleanUsername || null) : chat.username,
-        avatarUrl: finalAvatarUrl || undefined,
-        updatedAt: now,
-      });
-
-      if (chat.type === 'group') {
-        const groupUpdate: { name?: string; description?: string; avatarUrl?: string | null } = {};
-        if (nameChanged) groupUpdate.name = newName;
-        if (descChanged) groupUpdate.description = newDesc;
-        if (avatarChanged) groupUpdate.avatarUrl = finalAvatarUrl;
-        if (Object.keys(groupUpdate).length > 0) {
-          const secret = chat.sharedSecret || (chat.inviteCode ? deriveGroupKey(chat.inviteCode) : deriveGroupKey(chat.id));
-          await groupService.updateGroup(chat.id, secret, groupUpdate, myNickname);
-          try {
-            await lobbyService.updateLobby(chat.id, {
-              name: newName,
-              description: newDesc,
-              avatarUrl: finalAvatarUrl,
-            });
-          } catch (lobErr) {
-            console.error('Failed to update lobby in supabase:', lobErr);
-          }
-        }
-      } else {
-        const currentUserId = useAuthStore.getState().userId || useChatStore.getState().myCode;
-        await channelService.updateChannel(chat.id, {
-          name: newName,
-          description: newDesc,
-          username: cleanUsername || null,
-          avatarUrl: finalAvatarUrl,
-        }, currentUserId);
-      }
-
-      setEditAvatarUrl(finalAvatarUrl || null);
-      setIsEditingChannel(false);
-    } catch (err) {
-      console.error('Failed to save channel:', err);
-    } finally {
-      setIsSavingChannel(false);
-    }
-  }, [chat, isSavingChannel, editName, editDescription, editUsername, editAvatarUrl, updateChat, myNickname, t]);
-
-  const handleConfirmGroupAction = useCallback(async () => {
-    if (!chat) return;
-    const targetChatId = chat.id;
-    const currentMode = groupModalMode;
-    setIsDeleteGroupModalOpen(false);
-    onClose();
-    const myCode = useChatStore.getState().myCode || '';
-    if (currentMode === 'delete') {
-      await groupService.deleteGroup(targetChatId);
-      try {
-        await lobbyService.deleteLobby(targetChatId);
-      } catch (delErr) {
-        console.error('Failed to delete lobby in supabase:', delErr);
-      }
-    } else {
-      if (chat.sharedSecret) {
-        await groupService.leaveGroup(targetChatId, chat.sharedSecret, myNickname, myCode, myUserId);
-      }
-      try {
-        await lobbyService.leaveLobby(targetChatId, myCode);
-      } catch (leaveErr) {
-        console.error('Failed to leave lobby in supabase:', leaveErr);
-      }
-    }
-    useChatStore.getState().deleteChat(targetChatId);
-  }, [chat, groupModalMode, onClose, myNickname, myUserId]);
-
   const innerContentRef = useRef<HTMLDivElement>(null);
   const [targetHeight, setTargetHeight] = useState<number | null>(null);
 
   useEffect(() => {
-    if (isDocked || isMobileView || isEditingChannel) {
+    if (isDocked || isMobileView) {
       setTargetHeight(null);
       return;
     }
@@ -846,7 +419,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
       clearTimeout(timer);
       ro?.disconnect();
     };
-  }, [isMobileView, isEditingChannel, chat?.id, activeMediaTab]);
+  }, [isMobileView, chat?.id, activeMediaTab]);
 
   const mediaGroups = useMemo(() => {
     return computeMediaGroups(chat, messages, i18n.language);
@@ -953,32 +526,15 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
     return null;
   }
 
-  const formatSubscribers = (count: number) => {
-    const c = Math.max(1, count);
-    const mod10 = c % 10;
-    const mod100 = c % 100;
-    if (mod10 === 1 && mod100 !== 11) return `${c} подписчик`;
-    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return `${c} подписчика`;
-    return `${c} подписчиков`;
-  };
-
   const isDeletedPeer = Boolean(chat.isDeletedAccount || chat.name === '__ORBITA_DELETED__');
 
   const statusText = (chatId === 'notes' || chat.type === 'bot')
     ? ''
     : isDeletedPeer
       ? t('profile.deleted_last_seen', 'был(а) очень давно')
-      : chat.type === 'channel'
-      ? formatSubscribers(chat.subscribersCount || 0)
-      : chat.type === 'group'
-        ? (() => {
-            const total = chat.members?.length || chat.membersCount || 1;
-            const online = Math.min(total, Math.max(1, chat.onlineCount || 1));
-            return t('groupSettings.members_and_online', { count: total, online });
-          })()
-        : chat.online
-          ? t('userStatus.online')
-          : formatLastSeen(chat.lastSeen, t);
+      : chat.online
+        ? t('userStatus.online')
+        : formatLastSeen(chat.lastSeen, t);
 
   const openAvatarLightbox = (originEl?: HTMLElement | null) => {
     const photos = peerAvatars;
@@ -1206,8 +762,8 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
               className="truncate"
               style={{
                 fontSize: '13px',
-                color: (!isDeletedPeer && !isChannel && chatId !== 'notes' && chat.online) ? 'var(--accent-color)' : 'var(--text-dim)',
-                fontWeight: (!isDeletedPeer && !isChannel && chatId !== 'notes' && chat.online) ? 600 : 400,
+                color: (!isDeletedPeer && chatId !== 'notes' && chat.online) ? 'var(--accent-color)' : 'var(--text-dim)',
+                fontWeight: (!isDeletedPeer && chatId !== 'notes' && chat.online) ? 600 : 400,
                 lineHeight: 1.25,
                 marginTop: '3px',
               }}
@@ -1229,39 +785,13 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
 
       <ProfileInfoCard
         chat={chat}
-        isGroup={isGroup}
-        isGroupAdmin={isGroupAdmin}
-        isChannel={isChannel}
-        isChannelOwner={isChannelOwner}
         profileId={profileId}
         formattedProfileId={formattedProfileId}
-        isResettingLink={isResettingLink}
-        setIsResettingLink={setIsResettingLink}
-        onCopyKey={(text) => handleCopyChannelKey(text)}
-        onEditClick={() => setIsEditingChannel(true)}
+        onCopyKey={(text) => handleCopyKey(text)}
         notificationsMuted={Boolean(chat.muted)}
         onToggleNotifications={chatId !== 'notes' ? handleSoundClick : undefined}
         i18nLang={i18n.language}
       />
-
-      {isGroup && (
-        <ProfileGroupMembers
-          chat={chat}
-          myUserId={myUserId}
-          myNickname={myNickname}
-          memberAvatars={memberAvatars}
-          isGroupOwner={isGroupOwner}
-          isGroupAdmin={isGroupAdmin}
-          onOpenAddMember={() => setIsAddMemberModalOpen(true)}
-          onOpenDeleteGroup={() => {
-            setGroupModalMode('delete');
-            setIsDeleteGroupModalOpen(true);
-          }}
-          onClose={onClose}
-          setActiveChat={setActiveChat}
-          hideMemberList={isLobby}
-        />
-      )}
 
       {mediaTabs.length > 0 && (
         <div
@@ -1407,56 +937,6 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
 
   const profileCardInner = (
     <>
-          {isEditingChannel ? (
-            <div
-              style={{
-                width: '100%',
-                height: '48px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '0 12px',
-                boxSizing: 'border-box',
-                borderBottom: 'none',
-                flexShrink: 0,
-                zIndex: 30,
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => setIsEditingChannel(false)}
-                aria-label={t('common.back', 'Назад')}
-                className="tg-btn-icon"
-                style={{
-                  width: '34px',
-                  height: '34px',
-                  padding: 0,
-                }}
-              >
-                <ArrowLeft size={20} />
-              </button>
-
-              <span style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-main)' }}>
-                {isGroup ? t('groupSettings.edit_group', 'Редактировать лобби') : t('channel.edit_channel', 'Редактировать канал')}
-              </span>
-
-              <button
-                type="button"
-                onClick={handleSaveChannel}
-                disabled={isSavingChannel || !editName.trim()}
-                aria-label={t('channel.save', 'Сохранить')}
-                className="tg-btn-icon"
-                style={{
-                  color: 'var(--accent-color, #7C3AED)',
-                  width: '34px',
-                  height: '34px',
-                  padding: 0,
-                }}
-              >
-                {isSavingChannel ? <MD3CircularSpinner size="small" /> : <Check size={20} />}
-              </button>
-            </div>
-          ) : (
             <div
               style={{
                 width: '100%',
@@ -1516,35 +996,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                     : t('profile.info', 'Информация')}
                 </span>
               </div>
-
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  flexShrink: 0,
-                  marginLeft: 'auto',
-                }}
-              >
-                {(isChannelOwner || isGroupAdmin) && (
-                  <button
-                    type="button"
-                    onClick={() => setIsEditingChannel(true)}
-                    aria-label={isGroup ? t('groupSettings.edit_group', 'Редактировать лобби') : t('channel.edit_channel', 'Редактировать канал')}
-                    className="tg-btn-icon"
-                    style={{
-                      color: 'var(--text-dim)',
-                      width: '34px',
-                      height: '34px',
-                      padding: 0,
-                    }}
-                  >
-                    <Pencil size={18} />
-                  </button>
-                )}
-              </div>
             </div>
-          )}
 
           <div
             style={{
@@ -1587,36 +1039,11 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
                   flex: 'none',
                 }}
               >
-                {isEditingChannel ? (
-                  <ProfileEditChannel
-                    isGroup={isGroup}
-                    editName={editName}
-                    setEditName={setEditName}
-                    editDescription={editDescription}
-                    setEditDescription={setEditDescription}
-                    editUsername={editUsername}
-                    setEditUsername={setEditUsername}
-                    editUsernameError={editUsernameError}
-                    setEditUsernameError={setEditUsernameError}
-                    editAvatarUrl={editAvatarUrl}
-                    setEditAvatarUrl={setEditAvatarUrl}
-                    fileInputRef={fileInputRef}
-                    handleAvatarFileChange={handleAvatarFileChange}
-                    emojiBtnRef={emojiBtnRef}
-                    showEmojiPicker={showEmojiPicker}
-                    setShowEmojiPicker={setShowEmojiPicker}
-                    cropperModalOpen={cropperModalOpen}
-                    setCropperModalOpen={setCropperModalOpen}
-                    cropperImageSrc={cropperImageSrc}
-                    setCropperImageSrc={setCropperImageSrc}
-                  />
-                ) : (
-                  renderMainContent()
-                )}
+                {renderMainContent()}
               </div>
             </div>
 
-            {!isEditingChannel && profileThumb && (
+            {profileThumb && (
               <>
                 <div
                   className="overlay-scroll-track"
@@ -1670,9 +1097,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
       animate={{
         opacity: 1,
         scale: 1,
-        height: isEditingChannel
-          ? (typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750)
-          : targetHeight !== null
+        height: targetHeight !== null
           ? Math.min(targetHeight, typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750)
           : (typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.85, 750) : 750),
       }}
@@ -1739,23 +1164,6 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           showCarouselAlways={true}
           originRect={viewerState.originRect}
           onClose={() => setViewerState({ isOpen: false, items: [], initialIndex: 0, originRect: null })}
-        />
-      )}
-
-      {isGroup && chat && (
-        <AddGroupMemberModal
-          isOpen={isAddMemberModalOpen}
-          onClose={() => setIsAddMemberModalOpen(false)}
-          group={chat}
-        />
-      )}
-
-      {isGroup && (
-        <DeleteGroupModal
-          isOpen={isDeleteGroupModalOpen}
-          onClose={() => setIsDeleteGroupModalOpen(false)}
-          onConfirm={handleConfirmGroupAction}
-          mode={groupModalMode}
         />
       )}
     </>

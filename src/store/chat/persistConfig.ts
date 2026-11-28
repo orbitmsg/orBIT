@@ -175,14 +175,18 @@ export const chatStorePersistConfig: PersistOptions<ChatState, any> = {
     }
     if (state && Array.isArray(state.chats)) {
       const deletedSet = new Set<string>(Array.isArray(state.deletedChatIds) ? state.deletedChatIds : []);
-      const activeChatsList = deletedSet.size > 0
-        ? state.chats.filter((c) => c && c.id && !deletedSet.has(c.id))
-        : state.chats;
+      const activeChatsList = state.chats.filter(
+        (c) =>
+          c &&
+          c.id &&
+          !deletedSet.has(c.id) &&
+          !c.id.startsWith('lobby_') &&
+          (c.type as string) !== 'group' &&
+          (c.type as string) !== 'channel'
+      );
       const privateChats = activeChatsList.filter((c) => c.type === 'private' && c.id !== 'notes');
-      const groupChats = activeChatsList.filter((c) => c.type === 'group');
       const otherChats = activeChatsList
-        .filter((c) => c.type !== 'private' && c.type !== 'group' || c.id === 'notes')
-        .filter((c) => !(c.type === 'channel' && !c.isOwner && c.isSubscribed === false))
+        .filter((c) => c.type !== 'private' || c.id === 'notes')
         .map((c) => ({
           ...c,
           online: false,
@@ -221,93 +225,23 @@ export const chatStorePersistConfig: PersistOptions<ChatState, any> = {
         return score;
       };
 
-      const groupClusters: typeof groupChats[] = [];
-      for (const chat of groupChats) {
-        let foundCluster = groupClusters.find((cluster) =>
-          cluster.some((c) => {
-            if (c.id === chat.id) return true;
-            if (chat.inviteCode && c.inviteCode && c.inviteCode === chat.inviteCode) return true;
-            if (chat.name && c.name && chat.name.trim().toLowerCase() === c.name.trim().toLowerCase()) return true;
-            return false;
-          })
-        );
-        if (foundCluster) {
-          foundCluster.push(chat);
-        } else {
-          groupClusters.push([chat]);
-        }
-      }
-
-      const deduplicatedGroups: typeof groupChats = [];
-      for (const cluster of groupClusters) {
-        if (cluster.length === 1) {
-          deduplicatedGroups.push({ ...cluster[0], online: false });
-          continue;
-        }
-
-        cluster.sort((a, b) => getChatScore(b) - getChatScore(a));
-        let canonical = cluster[0];
-        let mergedMessages: Message[] = messagesMap[canonical.id] ? [...messagesMap[canonical.id]] : [];
-        const seenMsgKeys = new Set(mergedMessages.map((m) => m.id || `${m.time}_${m.text}`));
-
-        for (let i = 1; i < cluster.length; i++) {
-          const dup = cluster[i];
-          const dupMsgs = messagesMap[dup.id] || [];
-          for (const m of dupMsgs) {
-            const key = m.id || `${m.time}_${m.text}`;
-            if (!seenMsgKeys.has(key)) {
-              seenMsgKeys.add(key);
-              mergedMessages.push(m);
-            }
-          }
-          delete messagesMap[dup.id];
-
-          if (typeof window !== 'undefined' && (window as any).orbita?.storageMigrateChat) {
-            (window as any).orbita.storageMigrateChat(dup.id, canonical.id).catch(() => {});
-          }
-
-          if (state.activeChatId === dup.id) {
-            state.activeChatId = canonical.id;
-          }
-          if (state.activeProfileChatId === dup.id) {
-            state.activeProfileChatId = canonical.id;
-          }
-
-          canonical = {
-            ...dup,
-            ...canonical,
-            id: canonical.id,
-            online: false,
-            sharedSecret: canonical.sharedSecret || dup.sharedSecret,
-            avatarUrl: canonical.avatarUrl || dup.avatarUrl,
-            description: canonical.description || dup.description,
-            inviteCode: canonical.inviteCode || dup.inviteCode,
-            name: (canonical.name && canonical.name !== 'Unknown') ? canonical.name : dup.name,
-          };
-        }
-
-        mergedMessages.sort((a, b) => (Number(a.time) || 0) - (Number(b.time) || 0));
-        messagesMap[canonical.id] = mergedMessages;
-        deduplicatedGroups.push(canonical);
-      }
-
       const isValidString = (val: unknown): val is string =>
         typeof val === 'string' && val.trim().length > 0 && val.trim() !== 'undefined' && val.trim() !== 'null';
 
       const pickValid = (primary: any, fallback: any) =>
         isValidString(primary) ? primary : (isValidString(fallback) ? fallback : (primary ?? fallback));
 
-      const groups: typeof privateChats[] = [];
+      const peerClusters: typeof privateChats[] = [];
       for (const chat of privateChats) {
-        let foundGroup = groups.find((group) =>
-          group.some((c) => {
+        let foundCluster = peerClusters.find((cluster) =>
+          cluster.some((c) => {
             if (c.id === chat.id) return true;
             if (chat.peerCode && c.peerCode && (c.peerCode === chat.peerCode || c.originalPeerCode === chat.peerCode || c.peerCode === chat.originalPeerCode)) return true;
             if (chat.originalPeerCode && c.originalPeerCode && c.originalPeerCode === chat.originalPeerCode) return true;
             if (chat.peerPublicKey && c.peerPublicKey && c.peerPublicKey === chat.peerPublicKey) return true;
             if (chat.numericId && c.numericId && chat.numericId === c.numericId) return true;
             if (chat.username && c.username && chat.username.replace(/^@+/, '').trim().toLowerCase() === c.username.replace(/^@+/, '').trim().toLowerCase()) return true;
-            if (chat.name && c.name && chat.name !== 'Unknown' && c.name !== 'Unknown' && chat.name.trim().toLowerCase() === c.name.trim().toLowerCase()) {
+            if (chat.name && c.name && chat.name !== 'Unknown' && c.name.trim().toLowerCase() === c.name.trim().toLowerCase()) {
               if (chat.peerCode && c.peerCode && chat.peerCode !== c.peerCode) return false;
               if (chat.originalPeerCode && c.originalPeerCode && chat.originalPeerCode !== c.originalPeerCode) return false;
               if (chat.peerPublicKey && c.peerPublicKey && chat.peerPublicKey !== c.peerPublicKey) return false;
@@ -320,28 +254,28 @@ export const chatStorePersistConfig: PersistOptions<ChatState, any> = {
             return false;
           })
         );
-        if (foundGroup) {
-          foundGroup.push(chat);
+        if (foundCluster) {
+          foundCluster.push(chat);
         } else {
-          groups.push([chat]);
+          peerClusters.push([chat]);
         }
       }
 
       const deduplicatedPrivate: typeof privateChats = [];
 
-      for (const group of groups) {
-        if (group.length === 1) {
-          deduplicatedPrivate.push({ ...group[0], online: false });
+      for (const cluster of peerClusters) {
+        if (cluster.length === 1) {
+          deduplicatedPrivate.push({ ...cluster[0], online: false });
           continue;
         }
 
-        group.sort((a, b) => getChatScore(b) - getChatScore(a));
-        let canonical = group[0];
+        cluster.sort((a, b) => getChatScore(b) - getChatScore(a));
+        let canonical = cluster[0];
         let mergedMessages: Message[] = messagesMap[canonical.id] ? [...messagesMap[canonical.id]] : [];
         const seenMsgKeys = new Set(mergedMessages.map((m) => m.id || `${m.time}_${m.text}`));
 
-        for (let i = 1; i < group.length; i++) {
-          const dup = group[i];
+        for (let i = 1; i < cluster.length; i++) {
+          const dup = cluster[i];
           const dupMsgs = messagesMap[dup.id] || [];
           for (const m of dupMsgs) {
             const key = m.id || `${m.time}_${m.text}`;
@@ -388,7 +322,7 @@ export const chatStorePersistConfig: PersistOptions<ChatState, any> = {
         deduplicatedPrivate.push(canonical);
       }
 
-      state.chats = [...otherChats, ...deduplicatedGroups, ...deduplicatedPrivate].map((c) => {
+      state.chats = [...otherChats, ...deduplicatedPrivate].map((c) => {
         if (typeof c.description === 'string' && /<!--(?:presence|banner|music):.*?-->/.test(c.description)) {
           return {
             ...c,

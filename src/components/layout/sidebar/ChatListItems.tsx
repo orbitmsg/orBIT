@@ -3,8 +3,6 @@ import { Archive } from 'lucide-react';
 import { DeveloperBadge } from '../../ui/DeveloperBadge';
 import { ActionIcon } from '../../chat/ChatHeader';
 import { CustomPinIcon } from '../../chat/ChatIcons';
-import { ChannelMegaphoneIcon } from '../../common/ChannelMegaphoneIcon';
-import { GroupUsersIcon } from '../../common/GroupUsersIcon';
 import { Avatar } from '../../common/Avatar';
 import { NotesAvatar } from '../../common/NotesAvatar';
 import { BotAvatar } from '../../common/BotAvatar';
@@ -156,56 +154,10 @@ export const ChatListItem = React.memo(({
               ariaLabel={chat.online ? t('userStatus.online', 'В сети') : undefined}
             />
           )}
-          {chat.type === 'group' && chat.activeCallRoom && (
-            <span
-              aria-label={t('call.group_call_in_progress', 'Идёт групповой звонок')}
-              style={{
-                position: 'absolute',
-                bottom: -2,
-                right: -2,
-                width: 22,
-                height: 22,
-                borderRadius: '50%',
-                backgroundColor: '#22c55e',
-                boxShadow: `0 0 0 2px ${ringColor}`,
-                zIndex: 3,
-                pointerEvents: 'none',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-                transition: 'box-shadow 0.12s ease',
-              }}
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="13" height="13" style={{ color: '#ffffff' }}>
-                <path fill="currentColor" d="m19.23 15.26l-2.54-.29a1.99 1.99 0 0 0-1.64.57l-1.84 1.84a15.05 15.05 0 0 1-6.59-6.59l1.85-1.85c.43-.43.64-1.03.57-1.64l-.29-2.52a2 2 0 0 0-1.99-1.77H5.03c-1.13 0-2.07.94-2 2.07c.53 8.54 7.36 15.36 15.89 15.89c1.13.07 2.07-.87 2.07-2v-1.73c.01-1.01-.75-1.86-1.76-1.98" />
-              </svg>
-            </span>
-          )}
         </div>
         <div className="flex flex-col min-w-0 flex-1" style={{ transform: 'translateY(-6px)' }}>
           <div className="flex items-center gap-1.5 mb-0.5 min-w-0">
             <div className="flex items-center gap-1 min-w-0 flex-1">
-              {chat.type === 'channel' && (
-                <ChannelMegaphoneIcon
-                  size={15}
-                  className="flex-shrink-0"
-                  style={{
-                    color: 'var(--text-main)',
-                    marginRight: 2,
-                  }}
-                />
-              )}
-              {chat.type === 'group' && (
-                <GroupUsersIcon
-                  size={15}
-                  className="flex-shrink-0"
-                  style={{
-                    color: 'var(--text-main)',
-                    marginRight: 2,
-                  }}
-                />
-              )}
               <span
                 className="text-[13.5px] font-semibold truncate whitespace-nowrap overflow-hidden text-ellipsis min-w-0"
                 style={{
@@ -233,17 +185,6 @@ export const ChatListItem = React.memo(({
                   size={24}
                   style={{ pointerEvents: 'none' }}
                 />
-              )}
-              {chat.type === 'channel' && chat.isOfficial && (
-                <span
-                  className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase flex-shrink-0 leading-none"
-                  style={{
-                    backgroundColor: 'color-mix(in srgb, var(--accent-color, #5865F2) 16%, transparent)',
-                    color: 'var(--accent-text, var(--accent-color))',
-                  }}
-                >
-                  {t('channel.official', 'ОФИЦ')}
-                </span>
               )}
             </div>
             <div className="ml-auto flex items-center flex-shrink-0" style={{ marginRight: '0px' }}>
@@ -290,27 +231,11 @@ export const ChatListItem = React.memo(({
                 <span className="inline-flex items-center gap-1.5 min-w-0 truncate font-medium" style={{ color: 'var(--accent-text, var(--accent-color))' }}>
                   <span className="truncate">
                     {(() => {
-                      const count = chatTypingUsers.length;
                       const first = chatTypingUsers[0];
                       const act = first?.action || 'typing';
-                      const getSingleText = () => {
-                        if (act === 'sticker') return t('chatWindow.is_choosing_sticker_single');
-                        if (act === 'voice') return t('chatWindow.is_recording_voice_single');
-                        return t('chatWindow.is_typing_single');
-                      };
-                      const getPluralText = () => {
-                        if (act === 'sticker') return t('chatWindow.are_choosing_sticker_plural');
-                        if (act === 'voice') return t('chatWindow.are_recording_voice_plural');
-                        return t('chatWindow.are_typing_plural');
-                      };
-                      if (chat.type !== 'group') {
-                        if (act === 'sticker') return t('chatWindow.choosing_sticker');
-                        if (act === 'voice') return t('chatWindow.recording_voice');
-                        return t('chatWindow.typing');
-                      }
-                      if (count === 1) return `${first.nickname} ${getSingleText()}`;
-                      if (count === 2) return `${chatTypingUsers[0].nickname}, ${chatTypingUsers[1].nickname} ${getPluralText()}`;
-                      return `${chatTypingUsers[0].nickname}, ${chatTypingUsers[1].nickname} ${t('chatWindow.and_more_typing', { count: count - 2, defaultValue: `и еще ${count - 2} активны` })}`;
+                      if (act === 'sticker') return t('chatWindow.choosing_sticker');
+                      if (act === 'voice') return t('chatWindow.recording_voice');
+                      return t('chatWindow.typing');
                     })()}
                   </span>
                   <ActionIcon action={chatTypingUsers[0]?.action} />

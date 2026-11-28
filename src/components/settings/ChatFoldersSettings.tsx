@@ -151,17 +151,9 @@ export const ChatFoldersSettings: React.FC<ChatFoldersSettingsProps> = React.mem
     }
 
     let personalCount = 0;
-    let groupCount = 0;
-    let channelCount = 0;
 
     for (const c of folderChats) {
-      if (c.type === 'channel') {
-        channelCount++;
-      } else if (c.type === 'group') {
-        groupCount++;
-      } else {
-        personalCount++;
-      }
+      if (c) personalCount++;
     }
 
     if (folderChats.length < chatIds.length) {
@@ -171,12 +163,6 @@ export const ChatFoldersSettings: React.FC<ChatFoldersSettingsProps> = React.mem
     const parts: string[] = [];
     if (personalCount > 0) {
       parts.push(getPluralForm(personalCount, 'folderManager.personalCount_one', 'folderManager.personalCount_few', 'folderManager.personalCount_many'));
-    }
-    if (groupCount > 0) {
-      parts.push(getPluralForm(groupCount, 'folderManager.groupCount_one', 'folderManager.groupCount_few', 'folderManager.groupCount_many'));
-    }
-    if (channelCount > 0) {
-      parts.push(getPluralForm(channelCount, 'folderManager.channelCount_one', 'folderManager.channelCount_few', 'folderManager.channelCount_many'));
     }
 
     if (parts.length === 0) {
@@ -512,11 +498,7 @@ export const ChatFoldersSettings: React.FC<ChatFoldersSettingsProps> = React.mem
                             {chat.name}
                           </div>
                           <div style={{ fontSize: 11.5, color: MD3.onSurfaceVar, marginTop: 1 }}>
-                            {chat.type === 'channel'
-                              ? t('chat.type_channel', 'Канал')
-                              : chat.type === 'group'
-                              ? t('chat.type_group', 'Группа')
-                              : t('chat.type_personal', 'Личный чат')}
+                            {t('chat.type_personal', 'Личный чат')}
                           </div>
                         </div>
                       </div>

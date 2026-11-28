@@ -1,9 +1,8 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useChatStore, type Message, isMessageOutgoing } from '../../../store/useChatStore';
 import { useUploadProgressStore } from '../../../store/useUploadProgressStore';
-import { getPusher, getGroupPusher } from '../../../utils/pusher';
+import { getPusher } from '../../../utils/pusher';
 import { ablyService } from '../../../services/ablyService';
-import { groupService } from '../../../services/groupService';
 import { supabaseService } from '../../../services/supabaseService';
 
 import { sendEncryptedReadReceipt } from '../../../services/receiptService';
@@ -329,11 +328,10 @@ export const useChatScroll = ({
   const notifyPeerReadBatch = useCallback((lastMsgId: string, lastTime: number, readIds?: string[]) => {
     if (!readReceiptsEnabled || useChatStore.getState().ghostModeEnabled || !activeChatId || activeChatId === 'notes') return;
     const allIds = readIds && readIds.length > 0 ? readIds : (lastMsgId ? [lastMsgId] : []);
-    const isGroup = activeChat?.type === 'group';
 
     try {
-      const pusher = isGroup ? getGroupPusher() : getPusher();
-      const channelName = isGroup ? `presence-group-${activeChatId}` : `private-chat-${activeChatId}`;
+      const pusher = getPusher();
+      const channelName = `private-chat-${activeChatId}`;
       const channel = pusher.subscribe(channelName);
       const sendRead = () => channel.trigger('client-message', {
         type: 'read',
@@ -362,20 +360,8 @@ export const useChatScroll = ({
       senderId: myUserId || myCode,
     }).catch(() => {});
 
-    if (isGroup) {
-      groupService.markGroupMessagesRead({
-        groupId: activeChatId,
-        messageId: lastMsgId,
-        readIds: allIds,
-        time: lastTime,
-        sender: myNickname,
-        senderUserId: myUserId,
-        senderCode: myCode,
-      });
-    } else {
-      sendEncryptedReadReceipt(activeChatId, allIds, lastTime);
-    }
-  }, [readReceiptsEnabled, activeChatId, activeChat?.type, myNickname, myUserId, myCode]);
+    sendEncryptedReadReceipt(activeChatId, allIds, lastTime);
+  }, [readReceiptsEnabled, activeChatId, myNickname, myUserId, myCode]);
 
   useEffect(() => {
     if (!readReceiptsEnabled || useChatStore.getState().ghostModeEnabled || !activeChatId || activeChatId === 'notes') return;

@@ -153,18 +153,11 @@ class AccountSyncService {
       sharedSecret: chat.sharedSecret,
       ratchetState: chat.ratchetState,
       pinnedMessage: chat.pinnedMessage,
-      role: chat.role,
-      members: chat.members,
-      inviteCode: chat.inviteCode,
       isBlocked: chat.isBlocked,
       muted: chat.muted,
       notificationsEnabled: chat.notificationsEnabled,
       isOfficial: chat.isOfficial,
-      isOwner: chat.isOwner,
-      creatorId: chat.creatorId,
-      creatorNickname: chat.creatorNickname,
       description: chat.description,
-      subscribersCount: chat.subscribersCount,
     }));
 
     return {

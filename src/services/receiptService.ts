@@ -85,7 +85,7 @@ export async function sendMediaListenedReceipt(chatId: string, messageId: string
 
     try {
       const pusher = getPusher();
-      const channelName = chat.type === 'group' ? `presence-group-${chatId}` : `private-chat-${chatId}`;
+      const channelName = `private-chat-${chatId}`;
       const ch = pusher.channel(channelName) || pusher.subscribe(channelName);
       const trigger = () => {
         try {

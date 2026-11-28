@@ -35,7 +35,7 @@ export interface ActiveCall {
   peerEphemeralPublicKey?: string;
   token?: string;
   url?: string;
-  chatType?: 'group' | 'private' | 'channel';
+  chatType?: 'private';
 }
 
 export interface CallStore {

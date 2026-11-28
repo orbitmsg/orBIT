@@ -7,7 +7,7 @@ export interface OutboxItem {
   sender: string;
   time: number;
   recipientTargets: string[];
-  chatType: 'private' | 'group' | 'channel' | 'notes';
+  chatType: 'private' | 'notes';
   mediaPayload?: any;
   sanitizedMediaItems?: any[];
   linkPreview?: any;

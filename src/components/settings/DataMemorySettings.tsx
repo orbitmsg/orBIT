@@ -334,13 +334,7 @@ export const DataMemorySettings: React.FC<DataMemorySettingsProps> = React.memo(
     (rawChatId: string): Chat | null => {
       if (!rawChatId) return null;
       const baseId = rawChatId.includes(':') ? rawChatId.split(':')[0] : rawChatId;
-      const candidates = Array.from(
-        new Set([
-          rawChatId,
-          baseId,
-          baseId.startsWith('lobby_') ? baseId.replace(/^lobby_/, '') : `lobby_${baseId}`,
-        ])
-      );
+      const candidates = Array.from(new Set([rawChatId, baseId]));
 
       for (const cand of candidates) {
         const lower = cand.toLowerCase();

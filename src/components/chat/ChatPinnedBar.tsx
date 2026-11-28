@@ -8,7 +8,6 @@ import { SafeMarkdownText } from '../common/SafeMarkdownText';
 interface ChatPinnedBarProps {
   pinnedMessage: Message | null | undefined;
   activeChat?: Chat | null;
-  isChannelOwner?: boolean;
   isMobileView?: boolean;
   onScrollToPinned: () => void;
   onUnpin: () => void;
@@ -17,8 +16,7 @@ interface ChatPinnedBarProps {
 
 export const ChatPinnedBar: React.FC<ChatPinnedBarProps> = ({
   pinnedMessage,
-  activeChat,
-  isChannelOwner,
+  activeChat: _activeChat,
   isMobileView = false,
   onScrollToPinned,
   onUnpin,
@@ -82,19 +80,17 @@ export const ChatPinnedBar: React.FC<ChatPinnedBarProps> = ({
           </div>
         </div>
 
-        {(activeChat?.type !== 'channel' || isChannelOwner) && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onUnpin();
-            }}
-            className="tg-btn-icon w-8 h-8 flex-shrink-0"
-            aria-label={t('common.unpin')}
-          >
-            <X size={18} />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onUnpin();
+          }}
+          className="tg-btn-icon w-8 h-8 flex-shrink-0"
+          aria-label={t('common.unpin')}
+        >
+          <X size={18} />
+        </button>
       </div>
     </div>
   );

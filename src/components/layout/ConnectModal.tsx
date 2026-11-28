@@ -1,59 +1,39 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Camera,
   Loader2,
   X,
-  Megaphone,
   Search,
   Copy,
   Check,
-  Shield,
-  Link2,
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useTranslation } from 'react-i18next';
-import { useChatStore, type Chat } from '../../store/useChatStore';
+import { useChatStore } from '../../store/useChatStore';
 import { useAuthStore } from '../../store/useAuthStore';
-import { channelService } from '../../services/channelService';
-import { groupService } from '../../services/groupService';
 import { extractCodeFromInput, parseOrbitaLink } from '../../utils/inviteLink';
-import { extractGroupCode, isValidGroupCode } from '../../lib/groupCrypto';
-import { generateChannelId } from '../../lib/codes';
 import { useToastStore } from '../../store/useToastStore';
-import { AvatarCropperModal } from '../settings/AvatarCropperModal';
-import { isStaticImageFile, MAX_AVATAR_BANNER_SIZE, uploadAvatarDataUrl } from '../../utils/staticImageValidation';
 import { supabaseService, type UserDirectoryRecord } from '../../services/supabaseService';
 import { Avatar } from '../common/Avatar';
 
-export type CreateModalType = 'group' | 'channel' | 'friend';
+export type CreateModalType = 'friend';
 
 interface ConnectModalProps {
-  type: CreateModalType;
+  type?: CreateModalType;
   onClose: () => void;
   onConnectRequest: (friendCode: string, callback: (success: boolean, error?: string) => void) => void;
 }
 
 export const ConnectModal: React.FC<ConnectModalProps> = ({
-  type,
   onClose,
   onConnectRequest,
 }) => {
   const { t } = useTranslation();
-  const activeType = type;
   const [inputValue, setInputValue] = useState('');
-  const [descriptionValue, setDescriptionValue] = useState('');
-  const [channelUsername, setChannelUsername] = useState('');
   const [isFocused, setIsFocused] = useState(false);
-  const [isDescFocused, setIsDescFocused] = useState(false);
-  const [isUsernameFocused, setIsUsernameFocused] = useState(false);
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [cropperModalOpen, setCropperModalOpen] = useState(false);
-  const [cropperImageSrc, setCropperImageSrc] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tempWarning, setTempWarning] = useState<string | null>(null);
-  const [usernameError, setUsernameError] = useState<string | null>(null);
   const [liveResults, setLiveResults] = useState<UserDirectoryRecord[]>([]);
   const [copiedContactField, setCopiedContactField] = useState<'username' | 'id' | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
@@ -61,20 +41,6 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
   const copyContactTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    setInputValue('');
-    setDescriptionValue('');
-    setChannelUsername('');
-    setError(null);
-    setTempWarning(null);
-    setUsernameError(null);
-    setLiveResults([]);
-  }, [type]);
-
-  useEffect(() => {
-    if (activeType !== 'friend') {
-      setLiveResults([]);
-      return;
-    }
     const clean = inputValue.replace(/^@+/, '').trim().toLowerCase();
     if (clean.length < 2) {
       setLiveResults([]);
@@ -97,20 +63,16 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [inputValue, activeType]);
+  }, [inputValue]);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const myNickname = useAuthStore((s) => s.nickname) || 'YOU';
   const myUsername = useAuthStore((s) => s.username) || '';
   const myUserId = useAuthStore((s) => s.userId);
   const myCode = useChatStore((s) => s.myCode);
-  const addChannelChat = useChatStore((s) => s.addChannelChat);
-  const setActiveChat = useChatStore((s) => s.setActiveChat);
 
   useEffect(() => {
-    if (activeType !== 'friend' || !myCode) {
+    if (!myCode) {
       setQrDataUrl('');
       return;
     }
@@ -130,7 +92,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [activeType, myCode]);
+  }, [myCode]);
 
   const cleanMyUsername = myUsername.replace(/^@+/, '').trim();
 
@@ -193,121 +155,45 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  const handleAvatarClick = useCallback(() => {
-    fileInputRef.current?.click();
-  }, []);
-
-  const handleFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > MAX_AVATAR_BANNER_SIZE) {
-        useToastStore.getState().showToast(t('settings.file_too_large_3mb'));
-        if (e.target) e.target.value = '';
-        return;
-      }
-      const check = await isStaticImageFile(file);
-      const isAnim = file.type.startsWith('video/') || file.type === 'image/gif' || file.name.match(/\.(gif|mp4|webm|mov)$/i);
-      if (!check.ok && !isAnim) {
-        useToastStore.getState().showToast(t('settings.static_images_only'));
-        if (e.target) e.target.value = '';
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setCropperImageSrc(event.target?.result as string);
-        setCropperModalOpen(true);
-      };
-      reader.readAsDataURL(file);
-    }
-  }, [t]);
-
   const handleSubmit = useCallback(async () => {
     if (isLoading) return;
     const trimmed = inputValue.trim();
 
     if (!trimmed) {
-      if (activeType === 'friend') {
-        showTempWarning(t('createModal.specify_friend_id', 'Укажите ID вашего друга'));
-      } else if (activeType === 'channel') {
-        showTempWarning(t('createModal.specify_channel_name', 'Укажите название канала'));
-      } else {
-        showTempWarning(t('createModal.specify_group_name', 'Укажите название группы'));
-      }
+      showTempWarning(t('createModal.specify_friend_id', 'Укажите ID вашего друга'));
       return;
     }
 
-    if (activeType === 'friend') {
-      const parsed = parseOrbitaLink(trimmed);
-      if (parsed) {
-        if (parsed.kind === 'group') {
+    const parsed = parseOrbitaLink(trimmed);
+    const cleanInput = (parsed && (parsed.kind === 'user' || parsed.kind === 'slug'))
+      ? parsed.identifier
+      : extractCodeFromInput(trimmed).trim();
+    const rawClean = cleanInput.replace(/^@+/, '').trim();
+    if (!rawClean) {
+      showTempWarning(t('createModal.invalid_content', 'Неверное содержимое'));
+      return;
+    }
+
+    if (
+      (myCode && rawClean.toUpperCase() === myCode.toUpperCase()) ||
+      (myUserId && rawClean.toUpperCase() === myUserId.toUpperCase())
+    ) {
+      showTempWarning(t('discord.cannotAddSelf', 'Нельзя добавить самого себя'));
+      return;
+    }
+
+    setIsLoading(true);
+    setError(null);
+
+    if (/^\d{8}$/.test(rawClean)) {
+      onConnectRequest(rawClean, (ok, msg) => {
+        setIsLoading(false);
+        if (ok) {
           onClose();
-          window.dispatchEvent(new CustomEvent('orbita:open-group-invite', { detail: { url: trimmed } }));
-          return;
+        } else {
+          showTempWarning(msg || t('createModal.invalid_content', 'Неверное содержимое'));
         }
-        if (parsed.kind === 'channel') {
-          onClose();
-          window.dispatchEvent(new CustomEvent('orbita:open-channel-invite', { detail: { url: trimmed } }));
-          return;
-        }
-        if (parsed.kind === 'slug') {
-          setIsLoading(true);
-          try {
-            const channel = await channelService.getChannel(parsed.identifier);
-            if (channel) {
-              setIsLoading(false);
-              onClose();
-              window.dispatchEvent(new CustomEvent('orbita:open-channel-invite', { detail: { url: trimmed, channel } }));
-              return;
-            }
-          } catch {}
-          setIsLoading(false);
-        }
-      }
-
-      const isExplicitGroup = trimmed.includes('group') || trimmed.includes('join') || trimmed.includes('#') || trimmed.startsWith('join_');
-      const groupCode = isExplicitGroup ? extractGroupCode(trimmed) : '';
-      if (groupCode && isValidGroupCode(groupCode)) {
-        onClose();
-        window.dispatchEvent(new CustomEvent('orbita:open-group-invite', { detail: { url: trimmed } }));
-        return;
-      }
-
-      const channelMatch = trimmed.match(/\/(?:c|channel)\/([A-Z0-9_-]{10,})/i);
-      if (channelMatch && channelMatch[1]) {
-        onClose();
-        window.dispatchEvent(new CustomEvent('orbita:open-channel-invite', { detail: { url: trimmed } }));
-        return;
-      }
-
-      const cleanInput = (parsed && (parsed.kind === 'user' || parsed.kind === 'slug'))
-        ? parsed.identifier
-        : extractCodeFromInput(trimmed).trim();
-      const rawClean = cleanInput.replace(/^@+/, '').trim();
-      if (!rawClean) {
-        showTempWarning(t('createModal.invalid_content', 'Неверное содержимое'));
-        return;
-      }
-
-      if (
-        (myCode && rawClean.toUpperCase() === myCode.toUpperCase()) ||
-        (myUserId && rawClean.toUpperCase() === myUserId.toUpperCase())
-      ) {
-        showTempWarning(t('discord.cannotAddSelf', 'Нельзя добавить самого себя'));
-        return;
-      }
-
-      setIsLoading(true);
-      setError(null);
-
-      if (/^\d{8}$/.test(rawClean)) {
-        onConnectRequest(rawClean, (ok, msg) => {
-          setIsLoading(false);
-          if (ok) {
-            onClose();
-          } else {
-            showTempWarning(msg || t('createModal.invalid_content', 'Неверное содержимое'));
-          }
-        });
+      });
         return;
       }
 
@@ -350,154 +236,12 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
         setIsLoading(false);
         showTempWarning(t('createModal.user_not_found', 'Пользователь не найден'));
       }
-      return;
-    }
+  }, [inputValue, isLoading, onConnectRequest, myCode, myUserId, onClose, t, showTempWarning]);
 
-    if (activeType === 'group') {
-      setIsLoading(true);
-      setError(null);
-      const myUserId = useAuthStore.getState().userId;
-      const myUserAvatar = useAuthStore.getState().avatarUrl;
-
-      let finalGroupAvatar = avatarUrl;
-      if (avatarUrl && avatarUrl.startsWith('data:')) {
-        const uploaded = await uploadAvatarDataUrl(avatarUrl, myCode);
-        if (uploaded.url) {
-          finalGroupAvatar = uploaded.url;
-        }
-      }
-
-      groupService.createGroup(trimmed, descriptionValue, myNickname, myCode, finalGroupAvatar, myUserId, myUserAvatar).then((res) => {
-        setIsLoading(false);
-        if (res && res.group) {
-          const initialMember = {
-            userCode: myCode,
-            userId: myUserId || myCode,
-            nickname: myNickname,
-            role: 'owner' as const,
-            lastSeen: Date.now(),
-            avatarUrl: myUserAvatar || null,
-          };
-          const newChat: Chat = {
-            id: res.group.id,
-            type: 'group',
-            name: res.group.name || trimmed,
-            description: res.group.description || descriptionValue || '',
-            lastMsg: 'E2EE_SECURE_CHANNEL_READY',
-            online: false,
-            sharedSecret: res.sharedSecret,
-            role: 'owner',
-            isOwner: true,
-            creatorNickname: myNickname,
-            creatorId: myCode,
-            inviteCode: res.group.code,
-            avatarUrl: res.group.avatarUrl || finalGroupAvatar || undefined,
-            members: [initialMember],
-            membersCount: 1,
-            createdAt: Date.now(),
-            unreadCount: 0,
-            lastReadTimestamp: Date.now(),
-            muted: false,
-            notificationsEnabled: true,
-          };
-          useChatStore.setState((s) => ({ chats: [newChat, ...s.chats] }));
-          setActiveChat(res.group.id);
-          onClose();
-        }
-      }).catch((err) => {
-        setIsLoading(false);
-        useToastStore.getState().showToast(t('common.error', 'Ошибка создания группы') + (err?.message ? `: ${err.message}` : ''));
-      });
-      return;
-    }
-
-    if (activeType === 'channel') {
-      const cleanUname = channelUsername.trim().replace(/^@+/, '').toLowerCase();
-      if (cleanUname) {
-        if (!/^[a-z0-9_]{3,32}$/.test(cleanUname)) {
-          setUsernameError(t('channelSettings.username_invalid', 'От 3 до 32 символов: латиница, цифры и _'));
-          return;
-        }
-        setIsLoading(true);
-        try {
-          const isAvailable = await channelService.checkChannelUsername(cleanUname);
-          if (!isAvailable) {
-            setIsLoading(false);
-            setUsernameError(t('channelSettings.username_taken', 'Этот юзернейм уже занят'));
-            return;
-          }
-        } catch {
-          setIsLoading(false);
-          setUsernameError(t('common.error', 'Ошибка проверки юзернейма'));
-          return;
-        }
-      }
-
-      setIsLoading(true);
-      setError(null);
-      const channelId = generateChannelId();
-      try {
-        const channel = await channelService.createChannel(
-          trimmed,
-          descriptionValue.trim(),
-          avatarUrl,
-          myNickname,
-          myUserId,
-          channelId,
-          cleanUname || undefined
-        );
-        setIsLoading(false);
-        if (channel) {
-          addChannelChat({
-            id: channel.id || channelId,
-            name: channel.name || trimmed,
-            username: channel.username || cleanUname || null,
-            description: channel.description || descriptionValue.trim(),
-            avatarUrl: channel.avatarUrl || avatarUrl || null,
-            creatorNickname: myNickname,
-            creatorId: myUserId,
-            subscribersCount: 1,
-            isOfficial: false,
-            isOwner: true,
-          });
-          setActiveChat(channel.id || channelId);
-          onClose();
-        }
-      } catch (err: any) {
-        setIsLoading(false);
-        useToastStore.getState().showToast(t('common.error', 'Ошибка создания сообщества') + (err?.message ? `: ${err.message}` : ''));
-      }
-      return;
-    }
-  }, [inputValue, descriptionValue, channelUsername, isLoading, activeType, onConnectRequest, myNickname, myCode, avatarUrl, addChannelChat, setActiveChat, onClose, t]);
-
-  const label =
-    activeType === 'friend'
-      ? t('createModal.friend_id', 'Имя пользователя или ID друга')
-      : activeType === 'channel'
-      ? t('createModal.channel_name', 'Название канала')
-      : t('createModal.group_name', 'Название группы');
-
-  const modalTitle =
-    activeType === 'friend'
-      ? t('createModal.add_friend_title', 'Добавить в друзья')
-      : activeType === 'channel'
-      ? t('createModal.create_channel_title', 'Создать канал')
-      : t('createModal.create_group_title', 'Создать группу');
-
-  const modalSubtitle =
-    activeType === 'friend'
-      ? t('createModal.add_friend_subtitle', 'Найдите человека по @username, ID аккаунта или вставьте ссылку-приглашение')
-      : activeType === 'channel'
-      ? t('createModal.create_channel_subtitle', 'Публикации, новости и объявления для неограниченной аудитории')
-      : t('createModal.create_group_subtitle', 'Приватное пространство со сквозным шифрованием для друзей и команды');
-
-  const submitLabel =
-    activeType === 'friend'
-      ? t('createModal.send_request', 'Добавить')
-      : activeType === 'channel'
-      ? t('createModal.create_channel_btn', 'Создать канал')
-      : t('createModal.create_group_btn', 'Создать группу');
+  const label = t('createModal.friend_id', 'Имя пользователя или ID друга');
+  const modalTitle = t('createModal.add_friend_title', 'Добавить в друзья');
+  const modalSubtitle = t('createModal.add_friend_subtitle', 'Найдите человека по @username, ID аккаунта или вставьте ссылку-приглашение');
+  const submitLabel = t('createModal.send_request', 'Добавить');
 
   return (
     <AnimatePresence>
@@ -524,7 +268,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
           transition={{ duration: 0.16, ease: 'easeOut' }}
           className="w-full overflow-hidden relative"
           style={{
-            maxWidth: activeType === 'friend' ? '480px' : '440px',
+            maxWidth: '480px',
             backgroundColor: 'var(--settings-bg, var(--bg-secondary, #1e1b2e))',
             color: 'var(--text-main)',
             borderRadius: '10px',
@@ -577,8 +321,6 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
             </button>
           </div>
 
-          {activeType === 'friend' ? (
-            <>
               <div
                 className="flex items-center gap-2 transition-all"
                 style={{
@@ -852,324 +594,8 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                   </div>
                 </div>
               )}
-            </>
-          ) : (
-            <>
-              <div
-                style={{
-                  backgroundColor: 'var(--surface-container-soft)',
-                  borderRadius: '20px',
-                  padding: '16px',
-                  border: 'none',
-                  boxSizing: 'border-box',
-                }}
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="shrink-0 relative">
-                    <button
-                      type="button"
-                      onClick={handleAvatarClick}
-                      aria-label={t('createModal.choose_photo', 'Выбрать фото')}
-                      className="w-16 h-16 rounded-full flex items-center justify-center cursor-pointer overflow-hidden relative border-none outline-none transition-transform hover:scale-[1.04] active:scale-[0.97]"
-                      style={{
-                        border: 'none',
-                        outline: 'none',
-                        background: 'var(--accent-gradient, var(--accent-color, #5865F2))',
-                      }}
-                    >
-                      {avatarUrl ? (
-                        <Avatar src={avatarUrl} style={{ width: '100%', height: '100%' }} />
-                      ) : (
-                        <Camera size={24} style={{ color: 'var(--accent-on-color, #ffffff)' }} />
-                      )}
-                    </button>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
-                      className="hidden"
-                      style={{ display: 'none' }}
-                      onChange={handleFileChange}
-                    />
-                  </div>
-
-                  <div className="flex-1 min-w-0 flex flex-col">
-                    <label
-                      htmlFor="connect-modal-main-input"
-                      className="text-[11.5px] font-semibold mb-1.5 px-0.5 truncate transition-colors"
-                      style={{
-                        color: tempWarning
-                          ? '#ef4444'
-                          : isFocused
-                          ? 'var(--accent-text, var(--accent-color, #7C3AED))'
-                          : 'var(--text-dim)',
-                      }}
-                    >
-                      {tempWarning || label}
-                    </label>
-                    <input
-                      id="connect-modal-main-input"
-                      ref={inputRef}
-                      type="text"
-                      value={inputValue}
-                      placeholder={label}
-                      aria-label={label}
-                      onChange={(e) => {
-                        setInputValue(e.target.value);
-                        if (tempWarning) setTempWarning(null);
-                        if (error) setError(null);
-                      }}
-                      onFocus={() => setIsFocused(true)}
-                      onBlur={() => setIsFocused(false)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          handleSubmit();
-                        } else if (e.key === 'Escape') {
-                          onClose();
-                        }
-                      }}
-                      className="w-full outline-none text-[14.5px] transition-all"
-                      style={{
-                        color: 'var(--text-main)',
-                        backgroundColor: 'var(--surface-container)',
-                        border: 'none',
-                        outline: 'none',
-                        borderRadius: '10px',
-                        padding: '10px 14px',
-                        boxSizing: 'border-box',
-                        boxShadow: tempWarning
-                          ? '0 0 0 2px rgba(239, 68, 68, 0.5)'
-                          : isFocused
-                          ? '0 0 0 2px color-mix(in srgb, var(--accent-color, #7C3AED) 45%, transparent)'
-                          : 'none',
-                      }}
-                      autoFocus
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-3">
-                  <input
-                    type="text"
-                    value={descriptionValue}
-                    onChange={(e) => setDescriptionValue(e.target.value)}
-                    onFocus={() => setIsDescFocused(true)}
-                    onBlur={() => setIsDescFocused(false)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        handleSubmit();
-                      } else if (e.key === 'Escape') {
-                        onClose();
-                      }
-                    }}
-                    placeholder={
-                      activeType === 'group'
-                        ? t('groupSettings.group_desc', 'Описание группы')
-                        : t('channel.description_optional', 'Описание (необязательно)')
-                    }
-                    aria-label={
-                      activeType === 'group'
-                        ? t('groupSettings.group_desc', 'Описание группы')
-                        : t('channel.description_optional', 'Описание (необязательно)')
-                    }
-                    className="w-full outline-none text-[13.5px] transition-all"
-                    style={{
-                      color: 'var(--text-main)',
-                      backgroundColor: 'var(--surface-container)',
-                      border: 'none',
-                      outline: 'none',
-                      borderRadius: '10px',
-                      padding: '10px 14px',
-                      boxSizing: 'border-box',
-                      boxShadow: isDescFocused
-                        ? '0 0 0 2px color-mix(in srgb, var(--accent-color, #7C3AED) 45%, transparent)'
-                        : 'none',
-                    }}
-                  />
-                </div>
-
-                {activeType === 'channel' && (
-                  <div className="mt-3">
-                    <div
-                      className="flex items-center gap-2 transition-all"
-                      style={{
-                        backgroundColor: 'var(--surface-container)',
-                        borderRadius: '10px',
-                        padding: '0 14px',
-                        boxShadow: usernameError
-                          ? '0 0 0 2px rgba(239, 68, 68, 0.5)'
-                          : isUsernameFocused
-                          ? '0 0 0 2px color-mix(in srgb, var(--accent-color, #7C3AED) 45%, transparent)'
-                          : 'none',
-                        boxSizing: 'border-box',
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: '14px',
-                          fontWeight: 600,
-                          color: 'var(--accent-text, var(--accent-color, #7C3AED))',
-                          fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
-                        }}
-                      >
-                        @
-                      </span>
-                      <input
-                        type="text"
-                        value={channelUsername}
-                        onChange={(e) => {
-                          const val = e.target.value.replace(/^@+/, '').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 32);
-                          setChannelUsername(val);
-                          if (usernameError) setUsernameError(null);
-                        }}
-                        onFocus={() => setIsUsernameFocused(true)}
-                        onBlur={() => setIsUsernameFocused(false)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            handleSubmit();
-                          } else if (e.key === 'Escape') {
-                            onClose();
-                          }
-                        }}
-                        placeholder={t('channelSettings.username_optional', 'Юзернейм (необязательно)')}
-                        aria-label={t('channelSettings.username_optional', 'Юзернейм (необязательно)')}
-                        className="w-full outline-none text-[13.5px] py-2.5 bg-transparent border-none"
-                        style={{
-                          color: 'var(--text-main)',
-                          border: 'none',
-                          outline: 'none',
-                        }}
-                      />
-                    </div>
-                    {usernameError && (
-                      <div className="mt-1.5 px-1 text-[11.5px] font-medium" style={{ color: '#ef4444' }}>
-                        {usernameError}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 mt-3.5">
-                {activeType === 'group' ? (
-                  <>
-                    <span
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-medium"
-                      style={{
-                        borderRadius: '999px',
-                        backgroundColor: 'var(--surface-container-soft)',
-                        color: 'var(--text-dim)',
-                      }}
-                    >
-                      <Shield size={13} style={{ color: 'var(--accent-text, var(--accent-color))' }} />
-                      {t('createModal.feature_e2ee', 'E2EE шифрование')}
-                    </span>
-                    <span
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-medium"
-                      style={{
-                        borderRadius: '999px',
-                        backgroundColor: 'var(--surface-container-soft)',
-                        color: 'var(--text-dim)',
-                      }}
-                    >
-                      <Link2 size={13} style={{ color: 'var(--accent-text, var(--accent-color))' }} />
-                      {t('createModal.feature_instant_invite', 'Приглашения по ссылке')}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-medium"
-                      style={{
-                        borderRadius: '999px',
-                        backgroundColor: 'var(--surface-container-soft)',
-                        color: 'var(--text-dim)',
-                      }}
-                    >
-                      <Megaphone size={13} style={{ color: 'var(--accent-text, var(--accent-color))' }} />
-                      {t('createModal.feature_broadcast', 'Лента публикаций')}
-                    </span>
-                    <span
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-medium"
-                      style={{
-                        borderRadius: '999px',
-                        backgroundColor: 'var(--surface-container-soft)',
-                        color: 'var(--text-dim)',
-                      }}
-                    >
-                      <Link2 size={13} style={{ color: 'var(--accent-text, var(--accent-color))' }} />
-                      {t('createModal.feature_channel_link', 'Быстрый доступ по ID')}
-                    </span>
-                  </>
-                )}
-              </div>
-
-              {error && (
-                <div className="text-[12px] mt-2 px-1" style={{ color: '#ef4444' }}>
-                  {error}
-                </div>
-              )}
-
-              <div className="flex justify-end items-center gap-2.5 mt-5">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label={t('common.cancel', 'Отмена')}
-                  className="px-4 py-2.5 text-[13.5px] font-semibold transition-colors cursor-pointer border-none outline-none"
-                  style={{
-                    borderRadius: '10px',
-                    backgroundColor: 'var(--surface-container-soft)',
-                    color: 'var(--text-main)',
-                    border: 'none',
-                    outline: 'none',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--surface-container-soft)';
-                  }}
-                >
-                  {t('common.cancel', 'Отмена')}
-                </button>
-
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={handleSubmit}
-                  disabled={isLoading}
-                  aria-label={submitLabel}
-                  className="px-5 py-2.5 text-[13.5px] font-semibold transition-opacity cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 border-none outline-none"
-                  style={{
-                    borderRadius: '10px',
-                    background: 'var(--accent-gradient, var(--accent-color, #5865F2))',
-                    color: 'var(--accent-on-color, #ffffff)',
-                    border: 'none',
-                    outline: 'none',
-                  }}
-                >
-                  {isLoading && <Loader2 size={14} className="animate-spin" />}
-                  <span>{submitLabel}</span>
-                </button>
-              </div>
-            </>
-          )}
         </motion.div>
       </motion.div>
-
-      <AvatarCropperModal
-        isOpen={cropperModalOpen}
-        imageSrc={cropperImageSrc}
-        onClose={() => {
-          setCropperModalOpen(false);
-          setCropperImageSrc(null);
-        }}
-        onSave={(dataUrl) => {
-          setAvatarUrl(dataUrl);
-          setCropperModalOpen(false);
-          setCropperImageSrc(null);
-        }}
-      />
     </AnimatePresence>
   );
 };

@@ -26,7 +26,7 @@ export const CallMiniPlayer = ({ isMobileView = false }: CallMiniPlayerProps) =>
   const otherName = chat?.name || activeCall?.chatId || '';
 
   if (!activeCall) return null;
-  if (activeCall.chatType === 'group' || chat?.type === 'group' || activeCall.chatId === activeChatId) return null;
+  if (activeCall.chatId === activeChatId) return null;
 
   const isPreparing = callState === 'preparing';
   const isConnected = callState === 'connected';

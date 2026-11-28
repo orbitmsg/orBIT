@@ -44,11 +44,8 @@ export function showNotification(
   body: string,
   chatId?: string,
   avatarUrl?: string | null,
-  isGroup?: boolean,
 ): void {
   const state = useChatStore.getState();
-  const targetChat = chatId ? state.chats.find(c => c.id === chatId) : null;
-  const isGroupChat = typeof isGroup === 'boolean' ? isGroup : targetChat?.type === 'group';
 
   if (chatId) {
     const targetChat = state.chats.find(c => c.id === chatId);
@@ -186,7 +183,6 @@ export function showNotification(
       avatarUrl:    finalAvatarUrl,
       colors,
       hideAllText:  i18n.t('common.hide_all') || 'Скрыть все',
-      isGroup:      isGroupChat,
       appIcon:      state.appIcon || 'orbita1',
     });
     return;

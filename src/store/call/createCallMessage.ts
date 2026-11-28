@@ -7,12 +7,11 @@ export async function createCallMessage(
   direction: CallDirection,
   duration: number,
   endedStatus: CallEndedStatus,
-  activeChatType?: string
+  _activeChatType?: string
 ) {
   try {
     const chat = useChatStore.getState().chats.find((c) => c.id === chatId);
-    if (!chat || chat.type === 'group' || chat.type === 'channel') return;
-    if (activeChatType === 'group' || activeChatType === 'channel') return;
+    if (!chat) return;
     const myNickname = useAuthStore.getState().nickname || 'YOU';
     const sender = direction === 'outgoing' ? myNickname : chat.name;
     const directionText = direction === 'outgoing' ? 'Исходящий' : 'Входящий';

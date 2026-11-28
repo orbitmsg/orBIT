@@ -8,11 +8,9 @@ export function maskPersonName(value?: string | null, fallback = 'Пользов
 }
 
 export function maskChatTitle(
-  type?: 'private' | 'group' | 'channel' | 'bot' | string,
+  type?: 'private' | 'bot' | string,
   t?: (key: string, defaultValue: string) => string,
 ): string {
-  if (type === 'group') return t ? t('settings.masked_group', 'Группа') : 'Группа';
-  if (type === 'channel') return t ? t('settings.masked_channel', 'Канал') : 'Канал';
   if (type === 'bot') return t ? t('settings.masked_bot', 'Бот') : 'Бот';
   return t ? t('settings.masked_chat', 'Собеседник') : 'Собеседник';
 }

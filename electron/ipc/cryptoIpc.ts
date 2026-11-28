@@ -129,18 +129,6 @@ export function registerRustCryptoIpcHandlers(getNativeModule: () => any): void 
     return null;
   });
 
-  ipcMain.handle('orbita:rustDeriveChannelKey', async (_event, channelId: string) => {
-    const nativeModule = getNativeModule();
-    if (nativeModule && nativeModule.deriveChannelKey) {
-      try {
-        return nativeModule.deriveChannelKey(channelId);
-      } catch {
-        return null;
-      }
-    }
-    return null;
-  });
-
   ipcMain.handle('orbita:rustDeriveTicketKey', async (_event, ticketNumber: string) => {
     const nativeModule = getNativeModule();
     if (nativeModule && nativeModule.deriveTicketKey) {

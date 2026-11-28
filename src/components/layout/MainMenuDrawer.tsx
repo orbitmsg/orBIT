@@ -2,8 +2,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   User,
-  Users,
-  Megaphone,
   UserPlus,
   Phone,
   Bookmark,
@@ -26,8 +24,6 @@ interface MainMenuDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenProfile: () => void;
-  onOpenCreateGroup: () => void;
-  onOpenCreateChannel: () => void;
   onOpenCreateChat: () => void;
   onOpenCalls: () => void;
   onOpenSavedMessages: () => void;
@@ -38,8 +34,6 @@ export const MainMenuDrawer: React.FC<MainMenuDrawerProps> = ({
   isOpen,
   onClose,
   onOpenProfile,
-  onOpenCreateGroup,
-  onOpenCreateChannel,
   onOpenCreateChat,
   onOpenCalls,
   onOpenSavedMessages,
@@ -317,54 +311,6 @@ export const MainMenuDrawer: React.FC<MainMenuDrawerProps> = ({
             <User size={18} className="text-[var(--text-dim)] shrink-0" />
             <span className="text-[13px] font-normal truncate">
               {t('mainMenu.my_profile', 'Мой профиль')}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenCreateGroup}
-            aria-label={t('mainMenu.create_group', 'Создать группу')}
-            className="flex items-center gap-3 text-left transition-colors cursor-pointer text-[var(--text-main)]"
-            style={{
-              border: 'none',
-              background: 'transparent',
-              outline: 'none',
-              borderRadius: '10px',
-              margin: '1px 8px',
-              width: 'calc(100% - 16px)',
-              padding: '7px 12px',
-              boxSizing: 'border-box',
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-container-strong)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
-          >
-            <Users size={18} className="text-[var(--text-dim)] shrink-0" />
-            <span className="text-[13px] font-normal truncate">
-              {t('mainMenu.create_group', 'Создать группу')}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenCreateChannel}
-            aria-label={t('mainMenu.create_channel', 'Создать канал')}
-            className="flex items-center gap-3 text-left transition-colors cursor-pointer text-[var(--text-main)]"
-            style={{
-              border: 'none',
-              background: 'transparent',
-              outline: 'none',
-              borderRadius: '10px',
-              margin: '1px 8px',
-              width: 'calc(100% - 16px)',
-              padding: '7px 12px',
-              boxSizing: 'border-box',
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-container-strong)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
-          >
-            <Megaphone size={18} className="text-[var(--text-dim)] shrink-0" />
-            <span className="text-[13px] font-normal truncate">
-              {t('mainMenu.create_channel', 'Создать канал')}
             </span>
           </button>
 

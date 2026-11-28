@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { VideoOff, Maximize2, Minimize2 } from 'lucide-react';
 import type { RemoteTrack } from 'livekit-client';
@@ -6,14 +6,11 @@ import { Avatar } from '../common/Avatar';
 import { CallVerificationBadge } from './CallVerificationBadge';
 import { TitleBar } from '../layout/TitleBar';
 import { ScreenSharePickerModal } from './ScreenSharePickerModal';
-import { liveKitService, type ParticipantInfo } from '../../services/livekitService';
-import { groupLiveKitService } from '../../services/groupLiveKitService';
+import { liveKitService } from '../../services/livekitService';
 import { gatewayManager } from '../../services/gatewayManager';
 import { callSoundService } from '../../services/callSoundService';
 import { generateCallVerificationEmojis } from '../../lib/call-verification';
-import { deriveGroupKey } from '../../lib/groupCrypto';
 import { useChatStore, FONT_MAP, type FontFamily } from '../../store/useChatStore';
-import { useAuthStore } from '../../store/useAuthStore';
 import { SignalStrengthIcon } from './SignalStrengthIcon';
 
 interface CallStatePayload {
@@ -32,8 +29,7 @@ interface CallStatePayload {
     url?: string;
     verificationSecret?: string;
     verificationSalt?: string;
-    chatType?: 'private' | 'group' | 'channel' | 'bot';
-    members?: any[];
+    chatType?: 'private' | 'bot';
   } | null;
   incomingCall: {
     from: string;
@@ -58,7 +54,6 @@ interface CallStatePayload {
   noiseSuppressionMode?: 'krisp' | 'standard' | 'none';
 }
 
-import { GroupParticipantTile, ExpandedGroupParticipantTile } from './GroupParticipantTiles';
 import { CallDualStreamView } from './CallDualStreamView';
 import { CallWindowControls } from './CallWindowControls';
 
@@ -74,8 +69,8 @@ export const CallWindowView = () => {
         const chatId = searchParams.get('chatId') || '';
         const stateParam = (searchParams.get('state') as any) || 'preparing';
         const avatarParam = searchParams.get('avatar') || null;
-        const chatType = (searchParams.get('chatType') as any) || (searchParams.get('roomName')?.startsWith('group-call-') ? 'group' : 'private');
-        const roomName = searchParams.get('roomName') || (chatType === 'group' ? `group-call-${chatId}` : '');
+        const chatType = 'private' as const;
+        const roomName = searchParams.get('roomName') || '';
         const verificationSecret = searchParams.get('secret') || undefined;
         const verificationSalt = searchParams.get('salt') || undefined;
         const emojisParam = searchParams.get('emojis');
@@ -110,7 +105,7 @@ export const CallWindowView = () => {
           isMicEnabled: true,
           duration: 0,
           statusMessage: '',
-          myNickname: searchParams.get('myNickname') || useAuthStore.getState().nickname || null,
+          myNickname: searchParams.get('myNickname') || null,
         };
       }
       const saved = sessionStorage.getItem('orbita_active_call_state');
@@ -229,7 +224,6 @@ export const CallWindowView = () => {
       if (localScreenShareRef.current) localScreenShareRef.current.srcObject = null;
       if (bgVideoRef.current) bgVideoRef.current.srcObject = null;
       liveKitService.disconnect().catch(() => {});
-      groupLiveKitService.disconnect().catch(() => {});
     };
 
     if (orbita?.getCallState) {
@@ -273,10 +267,7 @@ export const CallWindowView = () => {
     });
 
     const unsubCallAction = orbita?.onCallAction?.((action: any) => {
-      const isGrp = callData?.activeCall?.chatType === 'group' ||
-        Boolean(callData?.activeCall?.roomName?.startsWith('group-call-')) ||
-        new URLSearchParams(window.location.search).get('chatType') === 'group';
-      const svc = isGrp ? groupLiveKitService : liveKitService;
+      const svc = liveKitService;
       if (action?.type === 'toggleMic') {
         const target = typeof action?.payload === 'boolean' ? action.payload : !micEnabledRef.current;
         micEnabledRef.current = target;
@@ -323,10 +314,7 @@ export const CallWindowView = () => {
             resetCallStateAndDisconnect();
           }
         } else if (event.data?.type === 'CALL_ACTION') {
-          const isGrp = callData?.activeCall?.chatType === 'group' ||
-            Boolean(callData?.activeCall?.roomName?.startsWith('group-call-')) ||
-            new URLSearchParams(window.location.search).get('chatType') === 'group';
-          const svc = isGrp ? groupLiveKitService : liveKitService;
+          const svc = liveKitService;
           if (event.data.action === 'toggleMic') {
             const target = typeof event.data?.payload === 'boolean' ? event.data.payload : !micEnabledRef.current;
             micEnabledRef.current = target;
@@ -502,90 +490,9 @@ export const CallWindowView = () => {
   const otherName = activeCall?.otherName || incomingCall?.otherName || incomingCall?.from || activeCall?.chatId || '';
   const otherAvatar = activeCall?.otherAvatar || incomingCall?.otherAvatar || null;
 
-  const isGroupCall = Boolean(
-    callData?.activeCall
-      ? (callData.activeCall.chatType === 'group' || callData.activeCall.roomName?.startsWith('group-call-'))
-      : (callData?.incomingCall ? false : new URLSearchParams(window.location.search).get('chatType') === 'group')
-  );
-
-  const [groupParticipants, setGroupParticipants] = useState<ParticipantInfo[]>([]);
-  const [expandedGroupParticipant, setExpandedGroupParticipant] = useState<ParticipantInfo | null>(null);
-
-  const handleOpenChat = useCallback((participant: ParticipantInfo) => {
-    if (participant.isLocal) return;
-    const memberInfo = callData?.activeCall?.members?.find(
-      (m: any) =>
-        (m.userCode && (m.userCode === participant.identity || participant.identity.includes(m.userCode))) ||
-        (m.user_code && (m.user_code === participant.identity || participant.identity.includes(m.user_code))) ||
-        (m.userId && (m.userId === participant.identity || participant.identity.includes(m.userId))) ||
-        (m.user_id && (m.user_id === participant.identity || participant.identity.includes(m.user_id)))
-    );
-    const candidateCodes = [
-      memberInfo?.userCode,
-      memberInfo?.user_code,
-      memberInfo?.userId,
-      memberInfo?.user_id,
-      participant.identity,
-    ].filter((x): x is string => typeof x === 'string' && x.length > 0);
-    const targetPublicId = candidateCodes.find((c) => /^\d{8}$/.test(c));
-    const targetCode = targetPublicId || candidateCodes[0] || participant.identity;
-    const targetName = participant.name || memberInfo?.nickname || participant.identity;
-    const targetAvatar = memberInfo?.avatarUrl || memberInfo?.avatar_url || null;
-
-    sendAction('openChat', {
-      peerCode: targetCode,
-      name: targetName,
-      avatarUrl: targetAvatar,
-    });
-    try {
-      (window as any).orbita?.showWindow?.();
-    } catch {}
-    try {
-      const bc = new BroadcastChannel('orbita-call-channel');
-      bc.postMessage({
-        type: 'CALL_ACTION',
-        action: 'openChat',
-        payload: {
-          peerCode: targetCode,
-          name: targetName,
-          avatarUrl: targetAvatar,
-        },
-      });
-      setTimeout(() => { try { bc.close(); } catch {} }, 500);
-    } catch {}
-  }, [callData?.activeCall?.members]);
-
-  useEffect(() => {
-    if (!isConnected || !isGroupCall) return;
-    const updateList = () => {
-      setGroupParticipants(groupLiveKitService.getParticipants());
-    };
-    updateList();
-    groupLiveKitService.on('participantsChanged', updateList);
-    groupLiveKitService.on('activeSpeakersChanged', updateList);
-    groupLiveKitService.on('trackSubscribed', updateList);
-    groupLiveKitService.on('trackUnsubscribed', updateList);
-    groupLiveKitService.on('trackMuted', updateList);
-    groupLiveKitService.on('trackUnmuted', updateList);
-    groupLiveKitService.on('cameraChanged', updateList);
-    groupLiveKitService.on('screenShareChanged', updateList);
-    groupLiveKitService.on('remoteScreenShareChanged', updateList);
-    return () => {
-      groupLiveKitService.off('participantsChanged', updateList);
-      groupLiveKitService.off('activeSpeakersChanged', updateList);
-      groupLiveKitService.off('trackSubscribed', updateList);
-      groupLiveKitService.off('trackUnsubscribed', updateList);
-      groupLiveKitService.off('trackMuted', updateList);
-      groupLiveKitService.off('trackUnmuted', updateList);
-      groupLiveKitService.off('cameraChanged', updateList);
-      groupLiveKitService.off('screenShareChanged', updateList);
-      groupLiveKitService.off('remoteScreenShareChanged', updateList);
-    };
-  }, [isConnected, isGroupCall]);
-
   useEffect(() => {
     if (!isConnected) return;
-    const svc = isGroupCall ? groupLiveKitService : liveKitService;
+    const svc = liveKitService;
     let isCancelled = false;
     let audioCtx: AudioContext | null = null;
     let analyser: AnalyserNode | null = null;
@@ -693,7 +600,7 @@ export const CallWindowView = () => {
         try { channel.close(); } catch {}
       }
     };
-  }, [isConnected, isGroupCall]);
+  }, [isConnected]);
 
   useEffect(() => {
     const onQuality = (quality: any) => {
@@ -704,45 +611,6 @@ export const CallWindowView = () => {
       liveKitService.off('connectionQuality', onQuality);
     };
   }, []);
-
-  const allGroupParticipants = useMemo(() => {
-    if (groupParticipants.length > 0) return groupParticipants;
-    return [{
-      identity: callData?.myNickname || 'local',
-      name: callData?.myNickname || otherName || 'Вы',
-      audioEnabled: isMicEnabled,
-      videoEnabled: isVideoEnabled,
-      screenShareEnabled: isLocalScreenShareActive,
-      isSpeaking: false,
-      isLocal: true,
-    }];
-  }, [groupParticipants, callData?.myNickname, otherName, isMicEnabled, isVideoEnabled, isLocalScreenShareActive]);
-
-  const formatParticipantsCount = useCallback((count: number) => {
-    const mod10 = count % 10;
-    const mod100 = count % 100;
-    if (mod100 >= 11 && mod100 <= 19) {
-      return t('call.participants_other', { count, defaultValue: `${count} участников` });
-    }
-    if (mod10 === 1) {
-      return t('call.participants_1', { count, defaultValue: `${count} участник` });
-    }
-    if (mod10 >= 2 && mod10 <= 4) {
-      return t('call.participants_2_4', { count, defaultValue: `${count} участника` });
-    }
-    return t('call.participants_other', { count, defaultValue: `${count} участников` });
-  }, [t]);
-
-  useEffect(() => {
-    if (expandedGroupParticipant) {
-      const current = allGroupParticipants.find((p) => p.identity === expandedGroupParticipant.identity);
-      if (!current) {
-        setExpandedGroupParticipant(null);
-      } else if (current !== expandedGroupParticipant) {
-        setExpandedGroupParticipant(current);
-      }
-    }
-  }, [allGroupParticipants, expandedGroupParticipant]);
 
   const connectTimeRef = useRef<number>(0);
   useEffect(() => {
@@ -809,16 +677,13 @@ export const CallWindowView = () => {
   }, [isConnected, isConnecting]);
 
   const handleHangupOrCancel = async (action: 'cancelCall' | 'endCall' | 'rejectCall') => {
-    const svc = isGroupCall ? groupLiveKitService : liveKitService;
+    const svc = liveKitService;
     try {
       await svc.stopScreenShare();
     } catch {}
     const remainingRemotes = svc.remoteParticipants.length;
     try {
       await liveKitService.disconnect();
-    } catch {}
-    try {
-      await groupLiveKitService.disconnect();
     } catch {}
     setIsLocalScreenShareActive(false);
     setIsRemoteScreenShareActive(false);
@@ -854,10 +719,9 @@ export const CallWindowView = () => {
     if (!activeCall) return;
     const isShouldConnect = callState === 'connected' || callState === 'connecting' || (callState === 'ringing' && activeCall.direction === 'outgoing');
     if (!isShouldConnect) return;
-    const isGrp = activeCall.chatType === 'group' || activeCall.roomName?.startsWith('group-call-');
-    const svc = isGrp ? groupLiveKitService : liveKitService;
+    const svc = liveKitService;
     if (svc.isConnected || svc.isCurrentlyConnecting) {
-      if (svc.isConnected && (isGrp || svc.remoteParticipants.length > 0)) {
+      if (svc.isConnected && svc.remoteParticipants.length > 0) {
         sendAction('activateConnected');
       }
       return;
@@ -868,7 +732,7 @@ export const CallWindowView = () => {
       try {
         if (svc.isConnected || svc.isCurrentlyConnecting) return;
         const roomName = activeCall.roomName;
-        const myNick = callData?.myNickname || useAuthStore.getState().nickname || 'User';
+        const myNick = callData?.myNickname || 'User';
         const sessionKey = activeCall.verificationSecret
           ? (activeCall.verificationSalt ? `${activeCall.verificationSecret}:${activeCall.verificationSalt}` : activeCall.verificationSecret)
           : undefined;
@@ -876,8 +740,7 @@ export const CallWindowView = () => {
         let token = activeCall.token;
         let url = activeCall.url;
         if (!token || !url) {
-          const myUserId = useAuthStore.getState().userId || null;
-          const uniqueTag = myUserId || Math.random().toString(36).slice(2, 8);
+          const uniqueTag = Math.random().toString(36).slice(2, 8);
           const endpoint = '/token';
           const sessionNonce = Math.random().toString(36).slice(2, 6);
           const identity = `${myNick}_${uniqueTag}_${sessionNonce}`;
@@ -909,7 +772,7 @@ export const CallWindowView = () => {
         if (isVideoEnabled) {
           await svc.enableCamera();
         }
-        if (isGrp || svc.remoteParticipants.length > 0) {
+        if (svc.remoteParticipants.length > 0) {
           sendAction('activateConnected');
         }
       } catch {}
@@ -924,8 +787,8 @@ export const CallWindowView = () => {
 
   useEffect(() => {
     if (!activeCall || (activeCall.verificationEmojis && activeCall.verificationEmojis.length === 4)) return;
-    const secret = activeCall.verificationSecret || (activeCall.chatId ? deriveGroupKey(activeCall.chatId) : (activeCall.roomName ? deriveGroupKey(activeCall.roomName) : undefined));
-    const salt = activeCall.verificationSalt || activeCall.roomName || (activeCall.chatId ? `group-salt-${activeCall.chatId}` : 'orbita-salt');
+    const secret = activeCall.verificationSecret;
+    const salt = activeCall.verificationSalt || activeCall.roomName || 'orbita-salt';
     if (secret && salt) {
       generateCallVerificationEmojis(secret + salt)
         .then((emojis) => {
@@ -1098,8 +961,7 @@ export const CallWindowView = () => {
         if (bgVideoRef.current && (!sTrack || sTrack.isMuted)) rTrack.attach(bgVideoRef.current);
       }
       if (micEnabledRef.current) {
-        const svc = isGroupCall ? groupLiveKitService : liveKitService;
-        svc.enableMicrophone().catch(() => {});
+        liveKitService.enableMicrophone().catch(() => {});
       }
       if (liveKitService.remoteParticipants.length > 0) {
         sendAction('activateConnected');
@@ -1132,18 +994,7 @@ export const CallWindowView = () => {
     liveKitService.on('micChanged', handleMicChanged);
     liveKitService.on('remoteMicChanged', handleRemoteMicChanged);
 
-    groupLiveKitService.on('trackSubscribed', handleTrackSubscribed);
-    groupLiveKitService.on('trackUnsubscribed', handleTrackUnsubscribed);
-    groupLiveKitService.on('cameraChanged', handleCameraChanged);
-    groupLiveKitService.on('remoteCameraChanged', handleRemoteCameraChanged);
-    groupLiveKitService.on('screenShareChanged', handleScreenShareChanged);
-    groupLiveKitService.on('remoteScreenShareChanged', handleRemoteScreenShareChanged);
-    groupLiveKitService.on('connected', handleConnected);
-    groupLiveKitService.on('participantJoined', handleParticipantJoined);
-    groupLiveKitService.on('micChanged', handleMicChanged);
-    groupLiveKitService.on('remoteMicChanged', handleRemoteMicChanged);
-
-    if (liveKitService.isConnected || groupLiveKitService.isConnected) {
+    if (liveKitService.isConnected) {
       handleConnected();
     }
 
@@ -1158,17 +1009,6 @@ export const CallWindowView = () => {
       liveKitService.off('participantJoined', handleParticipantJoined);
       liveKitService.off('micChanged', handleMicChanged);
       liveKitService.off('remoteMicChanged', handleRemoteMicChanged);
-
-      groupLiveKitService.off('trackSubscribed', handleTrackSubscribed);
-      groupLiveKitService.off('trackUnsubscribed', handleTrackUnsubscribed);
-      groupLiveKitService.off('cameraChanged', handleCameraChanged);
-      groupLiveKitService.off('remoteCameraChanged', handleRemoteCameraChanged);
-      groupLiveKitService.off('screenShareChanged', handleScreenShareChanged);
-      groupLiveKitService.off('remoteScreenShareChanged', handleRemoteScreenShareChanged);
-      groupLiveKitService.off('connected', handleConnected);
-      groupLiveKitService.off('participantJoined', handleParticipantJoined);
-      groupLiveKitService.off('micChanged', handleMicChanged);
-      groupLiveKitService.off('remoteMicChanged', handleRemoteMicChanged);
     };
   }, []);
 
@@ -1187,7 +1027,6 @@ export const CallWindowView = () => {
         try { liveKitService.getScreenShareTrack()?.detach(localScreenShareRef.current); } catch {}
       }
       liveKitService.disconnect().catch(() => {});
-      groupLiveKitService.disconnect().catch(() => {});
     };
   }, []);
 
@@ -1195,11 +1034,10 @@ export const CallWindowView = () => {
     const next = !isMicEnabled;
     micEnabledRef.current = next;
     setCallData((prev) => (prev ? { ...prev, isMicEnabled: next } : prev));
-    const svc = isGroupCall ? groupLiveKitService : liveKitService;
     if (next) {
-      await svc.enableMicrophone();
+      await liveKitService.enableMicrophone();
     } else {
-      await svc.disableMicrophone();
+      await liveKitService.disableMicrophone();
     }
     sendAction('toggleMic', next);
   };
@@ -1209,31 +1047,29 @@ export const CallWindowView = () => {
 
   const prevMicRef = useRef(isMicEnabled);
   useEffect(() => {
-    const svc = isGroupCall ? groupLiveKitService : liveKitService;
-    if (prevMicRef.current !== isMicEnabled && svc.isConnected) {
+    if (prevMicRef.current !== isMicEnabled && liveKitService.isConnected) {
       prevMicRef.current = isMicEnabled;
       if (isMicEnabled) {
-        svc.enableMicrophone().catch(() => {});
+        liveKitService.enableMicrophone().catch(() => {});
       } else {
-        svc.disableMicrophone().catch(() => {});
+        liveKitService.disableMicrophone().catch(() => {});
       }
     }
-  }, [isMicEnabled, isGroupCall]);
+  }, [isMicEnabled]);
 
   const handleToggleVideo = async () => {
     const next = !isVideoEnabled;
     setCallData((prev) => (prev ? { ...prev, isVideoEnabled: next } : prev));
-    const svc = isGroupCall ? groupLiveKitService : liveKitService;
     if (next) {
-      await svc.enableCamera();
+      await liveKitService.enableCamera();
     } else {
-      await svc.disableCamera();
+      await liveKitService.disableCamera();
     }
     sendAction('toggleVideo', next);
   };
 
   const handleToggleScreenShare = async () => {
-    const svc = isGroupCall ? groupLiveKitService : liveKitService;
+    const svc = liveKitService;
     if (hasLocalScreenShare) {
       await svc.stopScreenShare();
       setIsLocalScreenShareActive(false);
@@ -1335,33 +1171,9 @@ export const CallWindowView = () => {
             </div>
           </div>
         )}
-        {isConnected && isGroupCall && !activeCall?.verificationEmojis && (
-          <div
-            className="relative inline-flex flex-col items-center justify-center select-none px-4 py-1.5 rounded-full shadow-md"
-            style={{
-              backgroundColor: 'var(--surface-container, var(--surface-muted, rgba(255, 255, 255, 0.08)))',
-              border: 'none',
-              outline: 'none',
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
-              borderRadius: 9999,
-              minHeight: 46,
-              minWidth: 140,
-            }}
-          >
-            <div className="text-xs font-semibold truncate max-w-[200px] leading-tight text-center" style={{ color: 'var(--text-main)' }}>
-              {(useChatStore.getState().chats || []).find((c) => c.id === activeCall?.chatId)?.name || otherName || t('call.group_call')}
-            </div>
-            <div className="text-[11px] font-medium leading-tight text-center mt-0.5 flex items-center justify-center gap-1.5" style={{ color: 'var(--text-dim)' }}>
-              <span>{formatParticipantsCount(allGroupParticipants.length)}</span>
-              <span className="opacity-60">·</span>
-              <span className="font-mono opacity-85">{formatDuration(localDuration > 0 ? localDuration : duration)}</span>
-            </div>
-          </div>
-        )}
       </div>
 
-      {!isGroupCall && isLocalVideoActive && (
+      {isLocalVideoActive && (
         <div className="absolute top-12 right-5 z-40 w-32 h-44 sm:w-36 sm:h-48 rounded-2xl overflow-hidden shadow-2xl bg-black/70 border-0 select-none">
           <video
             ref={attachLocalVideo}
@@ -1386,56 +1198,6 @@ export const CallWindowView = () => {
       )}
 
       <div className="flex flex-col items-center justify-center flex-1 py-2 z-10 w-full relative min-h-0 overflow-hidden">
-        {isGroupCall ? (
-          expandedGroupParticipant ? (
-            <div className="fixed inset-0 z-40 bg-black flex items-center justify-center p-3 sm:p-5 select-none">
-              <div className="relative w-full h-full flex items-center justify-center">
-                <ExpandedGroupParticipantTile
-                  participant={expandedGroupParticipant}
-                  chatMembers={callData?.activeCall?.members}
-                  isLocalVideoActive={isLocalVideoActive}
-                  isScreenSharing={isLocalScreenShareActive}
-                  isMicEnabled={isMicEnabled}
-                  myAvatar={callData?.myAvatar}
-                  knownAvatars={callData?.knownAvatars}
-                  onAvatarClick={handleOpenChat}
-                />
-                <button
-                  type="button"
-                  onClick={() => setExpandedGroupParticipant(null)}
-                  aria-label={t('call.exit_fullscreen')}
-                  className="absolute top-4 right-4 z-50 p-2.5 rounded-xl bg-black/60 hover:bg-black/80 text-white/90 transition-all border-0 cursor-pointer"
-                >
-                  <Minimize2 size={20} />
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="w-full h-full flex-1 flex flex-col items-center justify-start sm:justify-center p-2 sm:p-4 min-h-0 overflow-y-auto custom-scrollbar">
-              <div className={`grid gap-3 sm:gap-4 w-full mx-auto items-center justify-center py-2 ${
-                allGroupParticipants.length <= 1 ? 'grid-cols-1 max-w-xl' :
-                allGroupParticipants.length <= 4 ? 'grid-cols-1 sm:grid-cols-2 max-w-4xl' :
-                'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 max-w-5xl'
-              }`}>
-                {allGroupParticipants.map((p) => (
-                  <GroupParticipantTile
-                    key={p.identity}
-                    participant={p}
-                    chatMembers={callData?.activeCall?.members}
-                    isLocalVideoActive={isLocalVideoActive}
-                    isScreenSharing={isLocalScreenShareActive}
-                    isMicEnabled={isMicEnabled}
-                    myAvatar={callData?.myAvatar}
-                    knownAvatars={callData?.knownAvatars}
-                    onTileClick={(part) => setExpandedGroupParticipant(part)}
-                    onAvatarClick={handleOpenChat}
-                  />
-                ))}
-              </div>
-            </div>
-          )
-        ) : (
-          <>
             {isDualStream ? (
               <CallDualStreamView
                 expandedShare={expandedShare}
@@ -1586,8 +1348,6 @@ export const CallWindowView = () => {
             ) : null}
           </>
         )}
-          </>
-        )}
       </div>
 
       <div className={`${(expandedShare && hasAnyActiveStream) ? 'fixed bottom-0 inset-x-0 z-50 pb-6 pt-8 bg-gradient-to-t from-black/90 via-black/50 to-transparent' : 'pb-5 pt-1 relative z-20'} flex flex-col items-center gap-3 transition-all duration-300`}>
@@ -1637,8 +1397,7 @@ export const CallWindowView = () => {
         onClose={() => setIsScreenPickerOpen(false)}
         onStart={async (options) => {
           setIsScreenPickerOpen(false);
-          const svc = isGroupCall ? groupLiveKitService : liveKitService;
-          const success = await svc.startScreenShare(options);
+          const success = await liveKitService.startScreenShare(options);
           if (success) {
             setIsLocalScreenShareActive(true);
             setCallData((prev) => (prev ? { ...prev, isScreenSharing: true } : prev));

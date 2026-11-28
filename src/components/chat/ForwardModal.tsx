@@ -91,9 +91,6 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
     const pinnedSet = new Set(pinnedChatIds || []);
     const allowedChats = chats.filter((c) => {
       if (c.isBlocked || c.id === 'notes') return false;
-      if (c.type === 'channel' && !c.isOwner && c.role !== 'owner' && c.role !== 'admin') {
-        return false;
-      }
       return true;
     });
 
@@ -194,14 +191,6 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({
       return { text: t('forward.saved_messages_sub', 'Сохранить на память') };
     }
     const c = chat as Chat;
-    if (c.type === 'channel') {
-      const count = c.subscribersCount || c.members?.length;
-      return { text: count ? `${t('forward.channel', 'Канал')} • ${count}` : t('forward.channel', 'Канал') };
-    }
-    if (c.type === 'group') {
-      const count = c.membersCount || c.members?.length;
-      return { text: count ? `${t('forward.group', 'Лобби')} • ${count}` : t('forward.group', 'Лобби') };
-    }
     if (c.online) {
       return { text: t('userStatus.online', 'в сети'), online: true };
     }

@@ -94,14 +94,6 @@ export const deriveRootKey = (sharedSecret: string): string => {
   return hexEncode(derived);
 };
 
-export const deriveChannelKey = (channelId: string): string => {
-  const ikm = new TextEncoder().encode(`orbita:channel:${channelId.trim()}`);
-  const salt = new Uint8Array(32);
-  const info = new TextEncoder().encode('orbita-channel-e2ee-key');
-  const derived = hkdfSha256(ikm, salt, info, 32);
-  return hexEncode(derived);
-};
-
 export const deriveTicketKey = (ticketNumber: string): string => {
   const ikm = new TextEncoder().encode(`orbita:ticket:${ticketNumber.trim().toUpperCase()}`);
   const salt = new Uint8Array(32);

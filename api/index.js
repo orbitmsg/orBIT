@@ -523,13 +523,6 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    if (pathname.startsWith('/groups') || pathname.startsWith('/channels')) {
-      return sendJson(res, {
-        error: 'Groups and channels are temporarily unavailable',
-        disabled: true,
-      }, 503);
-    }
-
     if (!checkRateLimit(req)) {
       return sendError(res, 'Rate limit exceeded. Please wait a minute.', 429);
     }

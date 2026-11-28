@@ -13,7 +13,6 @@ import { useAudioRecorder } from '../../../hooks/useAudioRecorder';
 export interface UseChatAudioAndFilesProps {
   activeChatId: string | null;
   activeChat: any;
-  isChannelOwner: boolean;
   sharedSecret?: string | null;
   isRatchetReady: boolean;
   myCode: string;
@@ -102,7 +101,6 @@ export const cancelActiveMediaUpload = (chatId?: string | null, messageId?: stri
 export const useChatAudioAndFiles = ({
   activeChatId,
   activeChat,
-  isChannelOwner,
   sharedSecret,
   isRatchetReady,
   myCode,
@@ -137,16 +135,13 @@ export const useChatAudioAndFiles = ({
 
   const handleStartRecording = useCallback(async () => {
     const isBotChat = activeChatId === 'system_support';
-    const isChannel = activeChat?.type === 'channel';
-    const canPostInChannel = isChannelOwner || Boolean(activeChat?.isOwner) || activeChat?.role === 'owner' || Boolean(myNickname && activeChat?.creatorNickname && activeChat.creatorNickname.toLowerCase() === myNickname.toLowerCase());
-    if (!isBotChat && !isChannel && (!sharedSecret || !isRatchetReady) && !activeChat?.isDraft && !activeChat?.peerCode) return;
-    if (isChannel && !canPostInChannel) return;
+    if (!isBotChat && (!sharedSecret || !isRatchetReady) && !activeChat?.isDraft && !activeChat?.peerCode) return;
     try {
       await startAudioRecording();
     } catch (err) {
       showToast(t('chatWindow.mic_permission_error'));
     }
-  }, [activeChatId, activeChat?.type, isChannelOwner, sharedSecret, isRatchetReady, startAudioRecording, showToast, t]);
+  }, [activeChatId, activeChat?.isDraft, activeChat?.peerCode, sharedSecret, isRatchetReady, startAudioRecording, showToast, t]);
 
   const handleStopRecordingAndSend = useCallback(async () => {
     const recorded = await stopAudioRecording();
@@ -157,10 +152,7 @@ export const useChatAudioAndFiles = ({
     const targetChatId = activeChatId;
 
     const isBotChat = targetChatId === 'system_support';
-    const isChannel = activeChat?.type === 'channel';
-    const canPostInChannel = isChannelOwner || Boolean(activeChat?.isOwner) || activeChat?.role === 'owner' || Boolean(myNickname && activeChat?.creatorNickname && activeChat.creatorNickname.toLowerCase() === myNickname.toLowerCase());
-    if (!isBotChat && !isChannel && !sharedSecret) return;
-    if (isChannel && !canPostInChannel) return;
+    if (!isBotChat && !sharedSecret) return;
 
     const voiceFileName = `voice_${Date.now()}.ogg`;
     const localBlobUrl = URL.createObjectURL(blob);
@@ -197,7 +189,7 @@ export const useChatAudioAndFiles = ({
 
     (async () => {
       try {
-        const isPublic = isBotChat || isChannel;
+        const isPublic = isBotChat;
         let fileKey: string | undefined = undefined;
         let encryptedBase64: string;
 
@@ -277,7 +269,7 @@ export const useChatAudioAndFiles = ({
         useChatStore.getState().deleteMessage(targetChatId, optimisticMessageId);
       }
     })();
-  }, [sharedSecret, activeChatId, activeChat?.type, isChannelOwner, stopAudioRecording, triggerMessage, showToast, t, myCode, myNickname, addMessage, updateChat, scrollToBottom]);
+  }, [sharedSecret, activeChatId, stopAudioRecording, triggerMessage, showToast, t, myCode, myNickname, addMessage, updateChat, scrollToBottom]);
 
   const handleSendVideoCircle = useCallback(async (circle: {
     filePath: string;
@@ -292,10 +284,7 @@ export const useChatAudioAndFiles = ({
     if (!activeChatId || !circle?.filePath) return;
     const targetChatId = activeChatId;
     const isBotChat = targetChatId === 'system_support';
-    const isChannel = activeChat?.type === 'channel';
-    const canPostInChannel = isChannelOwner || Boolean(activeChat?.isOwner) || activeChat?.role === 'owner' || Boolean(myNickname && activeChat?.creatorNickname && activeChat.creatorNickname.toLowerCase() === myNickname.toLowerCase());
-    if (!isBotChat && !isChannel && !sharedSecret && targetChatId !== 'notes') return;
-    if (isChannel && !canPostInChannel) return;
+    if (!isBotChat && !sharedSecret && targetChatId !== 'notes') return;
 
     const circleFileName = `circle_${Date.now()}.mp4`;
     const optimisticMessageId = `msg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -345,7 +334,7 @@ export const useChatAudioAndFiles = ({
       updateChat(targetChatId, { lastMsg: t('chatWindow.video_note', 'Видеосообщение') });
       requestAnimationFrame(() => scrollToBottom(false));
 
-      const isPublic = isBotChat || isChannel;
+      const isPublic = isBotChat;
       let fileKey: string | undefined = undefined;
       let uploadPath = circle.filePath;
       let shouldDeleteTemp = true;
@@ -421,7 +410,7 @@ export const useChatAudioAndFiles = ({
       showToast(t('chatWindow.upload_failed'));
       useChatStore.getState().deleteMessage(targetChatId, optimisticMessageId);
     }
-  }, [activeChatId, activeChat?.type, isChannelOwner, myNickname, sharedSecret, senderUuid, addMessage, updateChat, scrollToBottom, triggerMessage, showToast, t]);
+  }, [activeChatId, myNickname, sharedSecret, senderUuid, addMessage, updateChat, scrollToBottom, triggerMessage, showToast, t]);
 
   const getMediaDimensionsForFile = useCallback(async (
     filePath: string,
@@ -708,19 +697,8 @@ export const useChatAudioAndFiles = ({
     const chat = useChatStore.getState().chats.find((c) => c.id === targetChatId);
     if (!chat) return;
 
-    const isLobby = Boolean(targetChatId.startsWith('lobby_'));
-    const isChannel = chat.type === 'channel';
     const isBotChat = targetChatId === 'system_support';
-    const isGroup = chat.type === 'group' || isLobby;
-    const currentActiveChannelId = useChatStore.getState().activeChannelId;
-    const effectiveChatKey = (isLobby && currentActiveChannelId) ? `${targetChatId}:${currentActiveChannelId}` : targetChatId;
-    const canPostInChannel = isChannelOwner || Boolean(chat.isOwner) || chat.role === 'owner' || Boolean(myNickname && chat.creatorNickname && chat.creatorNickname.toLowerCase() === myNickname.toLowerCase());
-    if (isChannel) {
-      if (!canPostInChannel) return;
-    } else if (isBotChat || isGroup) {
-    } else {
-      if (!sharedSecret && !activeChat?.isDraft && !activeChat?.peerCode) return;
-    }
+    if (!isBotChat && !sharedSecret && !activeChat?.isDraft && !activeChat?.peerCode) return;
 
     const filesToSend = [...attachedFiles];
     if (draftDebounceTimerRef.current) {
@@ -820,7 +798,7 @@ export const useChatAudioAndFiles = ({
         let tempPath: string | null = null;
         let cleanedBuffer: ArrayBuffer | null = null;
         let uploadTotalBytes = 0;
-        const isPublic = isChannel || isBotChat;
+        const isPublic = isBotChat;
         const ext = isTranscodedTemp ? 'mp4' : (file.name?.match(/\.([^.]+)$/) || [])[1]?.toLowerCase();
         const photoMaxDim = qualityMode === 'hd' ? 2560 : 1600;
         const photoQuality = qualityMode === 'hd' ? 92 : 82;
@@ -1075,10 +1053,7 @@ export const useChatAudioAndFiles = ({
           mediaItems: initialMediaItems,
           chatId: targetChatId,
         };
-        addMessage(effectiveChatKey, localMessage);
-        if (effectiveChatKey !== targetChatId) {
-          addMessage(targetChatId, { ...localMessage, chatId: targetChatId });
-        }
+        addMessage(targetChatId, localMessage);
         updateChat(targetChatId, { lastMsg: chunkCaption || '[MediaGroup]' });
 
         for (let fIdx = 0; fIdx < chunkFiles.length; fIdx++) {
@@ -1104,20 +1079,14 @@ export const useChatAudioAndFiles = ({
               useUploadProgressStore.getState().clearProgress(`${messageId}_${fIdx}`);
               useUploadProgressStore.getState().clearProgress(messageId);
               useChatStore.getState().setIsUploadingMedia(false);
-              const isStillPresent = useChatStore.getState().messagesByChatId[effectiveChatKey]?.some((m) => m.id === messageId)
-                || useChatStore.getState().messagesByChatId[targetChatId]?.some((m) => m.id === messageId);
+              const isStillPresent = useChatStore.getState().messagesByChatId[targetChatId]?.some((m) => m.id === messageId);
               if (!isStillPresent) return;
               useChatStore.setState((state) => ({
                 messagesByChatId: {
                   ...state.messagesByChatId,
-                  [effectiveChatKey]: (state.messagesByChatId[effectiveChatKey] || []).map((m) =>
+                  [targetChatId]: (state.messagesByChatId[targetChatId] || []).map((m) =>
                     m.id === messageId ? { ...m, status: 'error' as const, uploading: false } : m
                   ),
-                  ...(effectiveChatKey !== targetChatId ? {
-                    [targetChatId]: (state.messagesByChatId[targetChatId] || []).map((m) =>
-                      m.id === messageId ? { ...m, status: 'error' as const, uploading: false } : m
-                    ),
-                  } : {}),
                 },
               }));
               showToast(t('chatWindow.upload_failed'));
@@ -1135,8 +1104,7 @@ export const useChatAudioAndFiles = ({
             });
           }
 
-          const isPresent = useChatStore.getState().messagesByChatId[effectiveChatKey]?.some((m) => m.id === messageId)
-            || useChatStore.getState().messagesByChatId[targetChatId]?.some((m) => m.id === messageId);
+          const isPresent = useChatStore.getState().messagesByChatId[targetChatId]?.some((m) => m.id === messageId);
           if (!isPresent) {
             useUploadProgressStore.getState().clearProgress(messageId);
             useChatStore.getState().setIsUploadingMedia(false);
@@ -1212,10 +1180,7 @@ export const useChatAudioAndFiles = ({
           thumbnail: file.preview || (file as any).thumbnail || file.blurPreview,
           mediaItems: [singleMediaItem],
         };
-        addMessage(effectiveChatKey, localMessage);
-        if (effectiveChatKey !== targetChatId) {
-          addMessage(targetChatId, { ...localMessage, chatId: targetChatId });
-        }
+        addMessage(targetChatId, localMessage);
         updateChat(targetChatId, { lastMsg: postCaption || file.name || `[${itemType}]` });
         useUploadProgressStore.getState().setProgress(messageId, 0, fileSizeBytes || 1);
 
@@ -1232,20 +1197,14 @@ export const useChatAudioAndFiles = ({
           if (!uploaded) {
             useUploadProgressStore.getState().clearProgress(messageId);
             useChatStore.getState().setIsUploadingMedia(false);
-            const isStillPresent = useChatStore.getState().messagesByChatId[effectiveChatKey]?.some((m) => m.id === messageId)
-              || useChatStore.getState().messagesByChatId[targetChatId]?.some((m) => m.id === messageId);
+            const isStillPresent = useChatStore.getState().messagesByChatId[targetChatId]?.some((m) => m.id === messageId);
             if (!isStillPresent) return;
             useChatStore.setState((state) => ({
               messagesByChatId: {
                 ...state.messagesByChatId,
-                [effectiveChatKey]: (state.messagesByChatId[effectiveChatKey] || []).map((m) =>
+                [targetChatId]: (state.messagesByChatId[targetChatId] || []).map((m) =>
                   m.id === messageId ? { ...m, status: 'error' as const, uploading: false } : m
                 ),
-                ...(effectiveChatKey !== targetChatId ? {
-                  [targetChatId]: (state.messagesByChatId[targetChatId] || []).map((m) =>
-                    m.id === messageId ? { ...m, status: 'error' as const, uploading: false } : m
-                  ),
-                } : {}),
               },
             }));
             showToast(t('chatWindow.upload_failed'));
@@ -1255,8 +1214,7 @@ export const useChatAudioAndFiles = ({
           useUploadProgressStore.getState().setProgress(messageId, uploaded.size || 1, uploaded.size || 1);
           await new Promise((r) => setTimeout(r, 220));
 
-          const isPresent = useChatStore.getState().messagesByChatId[effectiveChatKey]?.some((m) => m.id === messageId)
-            || useChatStore.getState().messagesByChatId[targetChatId]?.some((m) => m.id === messageId);
+          const isPresent = useChatStore.getState().messagesByChatId[targetChatId]?.some((m) => m.id === messageId);
           if (!isPresent) {
             useUploadProgressStore.getState().clearProgress(messageId);
             useChatStore.getState().setIsUploadingMedia(false);

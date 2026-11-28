@@ -1,16 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import { liveKitService } from '../../services/livekitService';
-import { groupLiveKitService } from '../../services/groupLiveKitService';
 import { useAppVisibility } from '../../utils/appVisibility';
 
 interface CallAvatarVoiceWaveProps {
   isCallActive: boolean;
-  isGroup?: boolean;
 }
 
 export const CallAvatarVoiceWave: React.FC<CallAvatarVoiceWaveProps> = ({
   isCallActive,
-  isGroup = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -39,7 +36,7 @@ export const CallAvatarVoiceWave: React.FC<CallAvatarVoiceWaveProps> = ({
     }
 
     let isCancelled = false;
-    const svc = isGroup ? groupLiveKitService : liveKitService;
+    const svc = liveKitService;
 
     const setupRemoteAnalyser = () => {
       try {
@@ -120,7 +117,7 @@ export const CallAvatarVoiceWave: React.FC<CallAvatarVoiceWaveProps> = ({
       }
       streamRef.current = null;
     };
-  }, [isCallActive, isGroup]);
+  }, [isCallActive]);
 
   useEffect(() => {
     if (!isCallActive) return;

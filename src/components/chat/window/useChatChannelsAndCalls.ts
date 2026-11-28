@@ -1,30 +1,20 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { useChatStore, type Message } from '../../../store/useChatStore';
 import { useAuthStore, getInitialNumericId } from '../../../store/useAuthStore';
 import { useToastStore } from '../../../store/useToastStore';
 import { ablyService } from '../../../services/ablyService';
 import { supabaseService } from '../../../services/supabaseService';
-import { channelService, type ChannelPost } from '../../../services/channelService';
-import { lobbyService } from '../../../services/lobbyService';
 import { supportService } from '../../../services/supportService';
-import { sqliteStorage } from '../../../services/sqliteStorage';
-import { getPusher, getGroupPusher } from '../../../utils/pusher';
-import { deriveChannelKey, decryptMessage, generateChatId, getDirectChatId, generateKeyPair } from '../../../lib/crypto';
-import { isValidGroupCode, extractGroupCode, isExternalNonOrbitaUrl } from '../../../lib/groupCrypto';
+import { getPusher } from '../../../utils/pusher';
+import { generateChatId, getDirectChatId, generateKeyPair } from '../../../lib/crypto';
 import { parseOrbitaLink } from '../../../utils/inviteLink';
 import { useDevicePermissionStore } from '../../../store/useDevicePermissionStore';
-import { mergeReactions } from './chatWindowHelpers';
 import { buildReplyQuoteText } from '../../../utils/messageUtils';
 
 export interface UseChatChannelsAndCallsProps {
   activeChatId: string | null;
   activeChat: any;
-  isChannelOwner: boolean;
   messages: Message[];
-  messagesContainerRef: React.RefObject<HTMLDivElement | null>;
-  atBottomRef: React.MutableRefObject<boolean>;
-  lastChatSwitchTimeRef: React.MutableRefObject<number>;
-  setShowScrollDown: (v: boolean) => void;
   setHighlightedIndex: (idx: number | null) => void;
   setReplyingTo: React.Dispatch<React.SetStateAction<any>>;
   setInputText: React.Dispatch<React.SetStateAction<string>>;
@@ -32,8 +22,6 @@ export interface UseChatChannelsAndCallsProps {
   setUnsafeLinkData: React.Dispatch<React.SetStateAction<{ isOpen: boolean; url: string }>>;
   myCode: string;
   myNickname: string;
-  myUserId?: string;
-  memberAvatars: Record<string, string>;
   voiceCallsEnabled: boolean;
   startCall: (chatId: string, type: 'audio' | 'video', nickname: string) => Promise<any>;
   showToast: (msg: string) => void;
@@ -48,21 +36,13 @@ export interface UseChatChannelsAndCallsReturn {
   handleMediaGoToMessage: (msgId: string) => void;
   handleMediaForwardMessage: (msgId: string) => void;
   handleMediaDeleteMessage: (msgId: string) => void;
-  isSubscribed: boolean;
-  isSubscribing: boolean;
-  handleSubscribeToChannel: () => Promise<void>;
-  handleMessageButtonClick: (btn: { text: string; action: string; channelId?: string; url?: string; data?: string }) => void;
+  handleMessageButtonClick: (btn: { text: string; action: string; url?: string; data?: string }) => void;
 }
 
 export const useChatChannelsAndCalls = ({
   activeChatId,
   activeChat,
-  isChannelOwner,
   messages,
-  messagesContainerRef,
-  atBottomRef,
-  lastChatSwitchTimeRef,
-  setShowScrollDown,
   setHighlightedIndex,
   setReplyingTo,
   setInputText,
@@ -70,14 +50,11 @@ export const useChatChannelsAndCalls = ({
   setUnsafeLinkData,
   myCode,
   myNickname,
-  myUserId,
-  memberAvatars,
   voiceCallsEnabled,
   startCall,
   showToast,
   t,
 }: UseChatChannelsAndCallsProps): UseChatChannelsAndCallsReturn => {
-  const [isSubscribing, setIsSubscribing] = useState(false);
 
   const openUserByUsername = useCallback((rawTarget: string) => {
     const targetUsername = rawTarget.replace(/^@+/, '').trim().toLowerCase();
@@ -174,28 +151,8 @@ export const useChatChannelsAndCalls = ({
     const parsed = parseOrbitaLink(cleanUrl);
 
     if (parsed) {
-      if (parsed.kind === 'group') {
-        window.dispatchEvent(new CustomEvent('orbita:open-group-invite', { detail: { url: cleanUrl } }));
-        return;
-      }
-      if (parsed.kind === 'channel') {
-        const existing = useChatStore.getState().chats.find((c) => c.type === 'channel' && c.id === parsed.identifier);
-        if (existing) {
-          useChatStore.getState().setActiveChat(existing.id);
-        } else {
-          window.dispatchEvent(new CustomEvent('orbita:open-channel-invite', { detail: { url: cleanUrl } }));
-        }
-        return;
-      }
       if (parsed.kind === 'slug') {
         const lowerSlug = parsed.identifier.toLowerCase();
-        const existingChannel = useChatStore.getState().chats.find(
-          (c) => c.type === 'channel' && ((c.username && c.username.toLowerCase() === lowerSlug) || c.id.toLowerCase() === lowerSlug)
-        );
-        if (existingChannel) {
-          useChatStore.getState().setActiveChat(existingChannel.id);
-          return;
-        }
         const existingUser = useChatStore.getState().chats.find(
           (c) =>
             c.type === 'private' &&
@@ -208,16 +165,7 @@ export const useChatChannelsAndCalls = ({
           useChatStore.getState().setActiveProfileChatId(existingUser.id);
           return;
         }
-
-        channelService.getChannel(lowerSlug).then((ch) => {
-          if (ch) {
-            window.dispatchEvent(new CustomEvent('orbita:open-channel-invite', { detail: { url: cleanUrl, channel: ch } }));
-            return;
-          }
-          openUserByUsername(lowerSlug);
-        }).catch(() => {
-          openUserByUsername(lowerSlug);
-        });
+        openUserByUsername(lowerSlug);
         return;
       }
       if (parsed.kind === 'user') {
@@ -231,60 +179,28 @@ export const useChatChannelsAndCalls = ({
       return;
     }
 
-    if (!isExternalNonOrbitaUrl(cleanUrl)) {
-      const groupCode = extractGroupCode(cleanUrl);
-      if (groupCode && isValidGroupCode(groupCode)) {
-        window.dispatchEvent(new CustomEvent('orbita:open-group-invite', { detail: { url: cleanUrl } }));
-        return;
-      }
-      const channelMatch = cleanUrl.match(/\/(?:c|channel)\/([A-Z0-9_-]{10,})/i);
-      if (channelMatch && channelMatch[1]) {
-        const chId = channelMatch[1];
-        const existing = useChatStore.getState().chats.find((c) => c.id === chId);
-        if (existing) {
-          useChatStore.getState().setActiveChat(chId);
-        } else {
-          window.dispatchEvent(new CustomEvent('orbita:open-channel-invite', { detail: { url: cleanUrl } }));
-        }
-        return;
-      }
-    }
     setUnsafeLinkData({ isOpen: true, url: cleanUrl });
-  }, [t, setUnsafeLinkData, openUserByUsername]);
+  }, [setUnsafeLinkData, openUserByUsername]);
 
   const handleOpenDirectChat = useCallback((senderId?: string, senderName?: string, memberObj?: any) => {
     const chatStore = useChatStore.getState();
     const storeMyCode = chatStore.myCode;
     const myUid = useAuthStore.getState().userId;
-    const myIds = [storeMyCode, myUid, useAuthStore.getState().userId].filter((x): x is string => typeof x === 'string' && x.length > 0);
-
-    const resolvedMember = memberObj || (senderId ? activeChat?.members?.find((m: any) =>
-      m.userId === senderId ||
-      m.userCode === senderId ||
-      (m as any).user_id === senderId ||
-      (m as any).user_code === senderId ||
-      (m.nickname && senderName && m.nickname === senderName)
-    ) : (senderName ? activeChat?.members?.find((m: any) => m.nickname === senderName) : null));
+    const myIds = [storeMyCode, myUid].filter((x): x is string => typeof x === 'string' && x.length > 0);
 
     const candidateCodes = new Set<string>();
     if (senderId) candidateCodes.add(senderId);
-    if (resolvedMember?.userCode) candidateCodes.add(resolvedMember.userCode);
-    if ((resolvedMember as any)?.user_code) candidateCodes.add((resolvedMember as any).user_code);
-    if (resolvedMember?.userId) candidateCodes.add(resolvedMember.userId);
-    if ((resolvedMember as any)?.user_id) candidateCodes.add((resolvedMember as any).user_id);
-    const targetAvatar = resolvedMember?.avatarUrl || (resolvedMember as any)?.avatar_url || (senderId ? memberAvatars[senderId] : null) || null;
+    if (memberObj?.userCode) candidateCodes.add(memberObj.userCode);
+    if (memberObj?.user_code) candidateCodes.add(memberObj.user_code);
+    if (memberObj?.userId) candidateCodes.add(memberObj.userId);
+    if (memberObj?.user_id) candidateCodes.add(memberObj.user_id);
+    const targetAvatar = memberObj?.avatarUrl || memberObj?.avatar_url || null;
 
     myIds.forEach((myId) => candidateCodes.delete(myId));
     if (candidateCodes.size === 0) return;
 
     for (const code of Array.from(candidateCodes)) {
       for (const c of chatStore.chats) {
-        if (c.members) {
-          const mb = c.members.find((m: any) => m.userId === code || m.userCode === code || (m as any).user_code === code || (m as any).user_id === code);
-          if (mb?.userCode) candidateCodes.add(mb.userCode);
-          if ((mb as any)?.user_code) candidateCodes.add((mb as any).user_code);
-          if (mb?.userId) candidateCodes.add(mb.userId);
-        }
         if (c.type === 'private' && c.id !== 'notes') {
           if (
             (c.peerCode && candidateCodes.has(c.peerCode)) ||
@@ -344,8 +260,8 @@ export const useChatChannelsAndCalls = ({
       const myKeys = generateKeyPair();
       const preferredMyId = storeMyCode || myIds.find((id) => /^\d{8}$/.test(id)) || myIds[0];
       const newChatId = (preferredMyId && targetCode) ? getDirectChatId(preferredMyId, targetCode) : generateChatId();
-      const targetName = resolvedMember?.nickname || senderName || 'User';
-      const targetAv = resolvedMember?.avatarUrl || (resolvedMember as any)?.avatar_url || memberAvatars[targetCode] || null;
+      const targetName = memberObj?.nickname || senderName || 'User';
+      const targetAv = memberObj?.avatarUrl || memberObj?.avatar_url || null;
       chatStore.addChat({
         id: newChatId,
         type: 'private',
@@ -360,7 +276,7 @@ export const useChatChannelsAndCalls = ({
       });
       chatStore.setActiveChat(newChatId);
     }
-  }, [activeChat?.members, memberAvatars]);
+  }, []);
 
   const handleAudioCallPress = useCallback(async () => {
     if (!activeChatId) return;
@@ -395,7 +311,6 @@ export const useChatChannelsAndCalls = ({
   }, [messages, setHighlightedIndex]);
 
   const handleMediaForwardMessage = useCallback((msgId: string) => {
-    if (activeChat?.type === 'channel' && !isChannelOwner) return;
     const msg = messages.find((m) => m.id === msgId);
     if (msg) {
       setReplyingTo({
@@ -406,18 +321,11 @@ export const useChatChannelsAndCalls = ({
         time: msg.time,
       });
     }
-  }, [activeChat?.type, isChannelOwner, messages, setReplyingTo]);
+  }, [messages, setReplyingTo]);
 
   const handleMediaDeleteMessage = useCallback((msgId: string) => {
-    if (activeChat?.type === 'channel' && !isChannelOwner) return;
     if (activeChatId) {
-      const isLobby = activeChatId.startsWith('lobby_');
-      const currentActiveChannelId = useChatStore.getState().activeChannelId;
-      const effectiveChatKey = (isLobby && currentActiveChannelId) ? `${activeChatId}:${currentActiveChannelId}` : activeChatId;
       useChatStore.getState().deleteMessage(activeChatId, msgId);
-      if (effectiveChatKey !== activeChatId) {
-        useChatStore.getState().deleteMessage(effectiveChatKey, msgId);
-      }
       try {
         (window as any).orbita?.storageDeleteMessage?.(msgId);
       } catch {}
@@ -428,36 +336,24 @@ export const useChatChannelsAndCalls = ({
         targetMessageId: msgId,
       };
       ablyService.sendMessage(activeChatId, payload).catch(() => {});
-      const isGroup = activeChat?.type === 'group' || isLobby;
-      const pusher = isGroup ? getGroupPusher() : getPusher();
-      const channel = pusher.subscribe(
-        activeChat?.type === 'channel'
-          ? `public-channel-${activeChatId}`
-          : isGroup
-          ? `presence-group-${activeChatId}`
-          : `private-chat-${activeChatId}`
-      );
+      const pusher = getPusher();
+      const channel = pusher.subscribe(`private-chat-${activeChatId}`);
       const send = () => {
         try {
           channel.trigger('client-message', payload);
         } catch {}
       };
       if (channel.subscribed) send(); else channel.bind('pusher:subscription_succeeded', send);
-      if (isLobby) {
-        lobbyService.deleteLobbyMessage(activeChatId, msgId);
-      } else if (activeChat?.type === 'channel') {
-        channelService.deletePost(activeChatId, msgId, myUserId);
-      } else {
-        const recipientTargets = Array.from(new Set([
-          activeChat?.peerCode,
-          activeChat?.name && /^\d{8}$/.test(activeChat.name.trim()) ? activeChat.name.trim() : undefined,
-        ].filter((x): x is string => Boolean(x && x !== myCode && x !== myUserId))));
-        for (const rId of recipientTargets) {
-          supabaseService.deleteMessage(activeChatId, msgId, rId, myCode).catch(() => {});
-        }
+      const myUid = useAuthStore.getState().userId;
+      const recipientTargets = Array.from(new Set([
+        activeChat?.peerCode,
+        activeChat?.name && /^\d{8}$/.test(activeChat.name.trim()) ? activeChat.name.trim() : undefined,
+      ].filter((x): x is string => Boolean(x && x !== myCode && x !== myUid))));
+      for (const rId of recipientTargets) {
+        supabaseService.deleteMessage(activeChatId, msgId, rId, myCode).catch(() => {});
       }
     }
-  }, [activeChat?.type, activeChat?.peerCode, activeChat?.name, activeChatId, isChannelOwner, myCode, myNickname, myUserId]);
+  }, [activeChat?.peerCode, activeChat?.name, activeChatId, myCode, myNickname]);
 
   useEffect(() => {
     const handleAction = (action: any) => {
@@ -510,312 +406,7 @@ export const useChatChannelsAndCalls = ({
     };
   }, [activeChatId, handleMediaGoToMessage, handleMediaForwardMessage, handleMediaDeleteMessage]);
 
-  const isSubscribed = useMemo(() => {
-    if (activeChat?.type !== 'channel') return true;
-    if (isChannelOwner) return true;
-    return activeChat?.isSubscribed !== false;
-  }, [activeChat?.type, activeChat?.isSubscribed, isChannelOwner]);
-
-  const handleSubscribeToChannel = useCallback(async () => {
-    if (!activeChatId || isSubscribing) return;
-    setIsSubscribing(true);
-    try {
-      const newCount = await channelService.joinChannel(activeChatId, myNickname || 'User');
-      const currentCount = activeChat?.subscribersCount || 1;
-      const finalCount = typeof newCount === 'number' ? newCount : currentCount + 1;
-      useChatStore.getState().updateChat(activeChatId, {
-        isSubscribed: true,
-        subscribersCount: finalCount,
-      });
-      try {
-        ablyService.sendMessage(`public-channel-${activeChatId}`, {
-          type: 'subscribers-updated',
-          channelId: activeChatId,
-          subscribersCount: finalCount,
-          action: 'join',
-          nickname: myNickname,
-        }).catch(() => {});
-      } catch {}
-    } catch {} finally {
-      setIsSubscribing(false);
-    }
-  }, [activeChatId, isSubscribing, myNickname, activeChat?.subscribersCount]);
-
-  useEffect(() => {
-    if (!activeChatId) return;
-    const currentChat = useChatStore.getState().chats.find((c) => c.id === activeChatId);
-    if (currentChat?.type !== 'channel') return;
-
-    (async () => {
-      try {
-        const cachedStr = await sqliteStorage.get(`orbita_channel_posts_${activeChatId}`);
-        if (cachedStr) {
-          const cachedPosts: ChannelPost[] = JSON.parse(cachedStr);
-          if (Array.isArray(cachedPosts) && cachedPosts.length > 0) {
-            const currentMsgs = useChatStore.getState().messagesByChatId[activeChatId];
-            if (!currentMsgs || currentMsgs.length === 0) {
-              const myNick = myNickname;
-              useChatStore.setState((state) => ({
-                messagesByChatId: {
-                  ...state.messagesByChatId,
-                  [activeChatId]: cachedPosts.map((post) => {
-                    const isMine = Boolean(
-                      (myUserId && post.senderId && post.senderId === myUserId) ||
-                      (myCode && post.senderId && post.senderId === myCode) ||
-                      (myNick && post.sender && post.sender.trim().toLowerCase() === myNick.trim().toLowerCase())
-                    );
-                    return {
-                      id: post.id,
-                      sender: post.sender,
-                      senderId: post.senderId,
-                      text: post.text,
-                      time: post.time,
-                      read: true,
-                      status: isMine ? 'read' : undefined,
-                      isOutgoing: isMine,
-                      mediaType: post.mediaType || undefined,
-                      mediaUrl: post.mediaUrl || undefined,
-                      mediaName: post.mediaName || undefined,
-                      mime: post.mime || undefined,
-                      duration: post.duration || undefined,
-                      width: post.width || undefined,
-                      height: post.height || undefined,
-                      waveform: post.waveform || undefined,
-                      audioMetadata: post.audioMetadata || undefined,
-                      linkPreview: post.linkPreview || undefined,
-                      reactions: (post.reactions && Object.keys(post.reactions).length > 0) ? post.reactions : undefined,
-                    };
-                  }),
-                },
-              }));
-            } else {
-              useChatStore.setState((state) => {
-                const now = state.messagesByChatId[activeChatId] || [];
-                const postsMap = new Map(cachedPosts.map((p) => [p.id, p]));
-                let changed = false;
-                const updated = now.map((m) => {
-                  if (!m.id) return m;
-                  const cp = postsMap.get(m.id);
-                  if (cp && cp.reactions && JSON.stringify(cp.reactions) !== JSON.stringify(m.reactions)) {
-                    changed = true;
-                    return { ...m, reactions: cp.reactions };
-                  }
-                  return m;
-                });
-                if (changed) {
-                  return {
-                    messagesByChatId: {
-                      ...state.messagesByChatId,
-                      [activeChatId]: updated,
-                    },
-                  };
-                }
-                return state;
-              });
-            }
-          }
-        }
-      } catch {}
-    })();
-
-    const targetChannelId = activeChatId;
-    channelService.getChannelPosts(targetChannelId).then((posts) => {
-      if (posts) {
-        useChatStore.setState((state) => {
-          if (useChatStore.getState().activeChatId !== targetChannelId) return state;
-          const currentMsgs = state.messagesByChatId[targetChannelId] || [];
-          const fetchedIds = new Set(posts.map((p) => p.id));
-          const existingIds = new Set<string>();
-          const isOwnerOfActiveChannel = activeChat?.type === 'channel' && Boolean(
-            (myUserId && activeChat.creatorId === myUserId) ||
-            (activeChat.isOwner && (!activeChat.creatorId || (myUserId && activeChat.creatorId === myUserId)))
-          );
-
-          const validExisting = currentMsgs.filter((m) =>
-            !m.id || fetchedIds.has(m.id) || m.isOutgoing || (Date.now() - (m.time || 0) < 60000)
-          );
-
-          const updatedExisting = validExisting.map((m) => {
-            const fetched = posts.find(
-              (p) =>
-                p.id === m.id ||
-                (m.isOutgoing &&
-                  ((m.senderId && p.senderId && m.senderId === p.senderId) ||
-                    (myUserId && m.senderId === myUserId) ||
-                    (myNickname && p.sender && m.sender && p.sender.trim().toLowerCase() === m.sender.trim().toLowerCase())) &&
-                  ((p.text && m.text === p.text) || (p.mediaUrl && m.mediaUrl === p.mediaUrl) || (p.mediaName && m.mediaName === p.mediaName)) &&
-                  Math.abs(m.time - (p.time || 0)) < 60000)
-            );
-            if (fetched) {
-              existingIds.add(fetched.id);
-              const effectiveSenderId = fetched.senderId || (isOwnerOfActiveChannel && myUserId ? myUserId : m.senderId);
-              const isMine = Boolean(
-                m.isOutgoing ||
-                (myUserId && effectiveSenderId && effectiveSenderId === myUserId) ||
-                (myCode && effectiveSenderId && effectiveSenderId === myCode) ||
-                (myNickname && ((fetched.sender && fetched.sender.trim().toLowerCase() === myNickname.trim().toLowerCase()) || (m.sender && m.sender.trim().toLowerCase() === myNickname.trim().toLowerCase()))) ||
-                (isOwnerOfActiveChannel && (!fetched.senderId || fetched.senderId === myUserId))
-              );
-              return {
-                ...m,
-                id: fetched.id,
-                senderId: effectiveSenderId,
-                text: fetched.text || m.text,
-                time: fetched.time || m.time,
-                reactions: mergeReactions(m.reactions, fetched.reactions),
-                isOutgoing: isMine,
-                status: isMine ? ('read' as const) : m.status,
-              };
-            }
-            if (m.id) existingIds.add(m.id);
-            return m;
-          });
-
-          const newItems: Message[] = [];
-          posts.forEach((post) => {
-            if (!existingIds.has(post.id)) {
-              const effectiveSenderId = post.senderId || (isOwnerOfActiveChannel && myUserId ? myUserId : undefined);
-              const isMine = Boolean(
-                (myUserId && effectiveSenderId && effectiveSenderId === myUserId) ||
-                (myCode && effectiveSenderId && effectiveSenderId === myCode) ||
-                (myNickname && post.sender && post.sender.trim().toLowerCase() === myNickname.trim().toLowerCase()) ||
-                (isOwnerOfActiveChannel && (!post.senderId || post.senderId === myUserId))
-              );
-              const safeTime = (typeof post.time === 'number' && !isNaN(post.time) && post.time > 0) ? post.time : Date.now();
-              newItems.push({
-                id: post.id,
-                sender: post.sender,
-                senderId: effectiveSenderId,
-                text: post.text,
-                time: safeTime,
-                read: true,
-                status: isMine ? 'read' : undefined,
-                isOutgoing: isMine,
-                mediaType: post.mediaType || undefined,
-                mediaUrl: post.mediaUrl || undefined,
-                mediaName: post.mediaName || undefined,
-                mime: post.mime || undefined,
-                duration: post.duration || undefined,
-                width: post.width || undefined,
-                height: post.height || undefined,
-                waveform: post.waveform || undefined,
-                audioMetadata: post.audioMetadata || undefined,
-                linkPreview: post.linkPreview || undefined,
-                reactions: (post.reactions && Object.keys(post.reactions).length > 0) ? post.reactions : undefined,
-              });
-            }
-          });
-
-          const merged = [...updatedExisting, ...newItems].sort((a, b) => (Number(a.time) || 0) - (Number(b.time) || 0));
-          const staleOptimistics = (state.messagesByChatId[targetChannelId] || []).filter(
-            (m) => m.status === 'sending' && m.id != null && !fetchedIds.has(m.id) && (Date.now() - (m.time || 0)) > 120000
-          );
-          staleOptimistics.forEach((m) => {
-            try {
-              (window as any).orbita?.storageDeleteMessage?.(m.id).catch(() => {});
-            } catch {}
-          });
-          return {
-            messagesByChatId: {
-              ...state.messagesByChatId,
-              [targetChannelId]: merged,
-            },
-          };
-        });
-        requestAnimationFrame(() => {
-          const el = messagesContainerRef.current;
-          if (el && (atBottomRef.current || (performance.now() - lastChatSwitchTimeRef.current < 1500))) {
-            el.scrollTop = el.scrollHeight;
-            atBottomRef.current = true;
-            setShowScrollDown(false);
-          }
-        });
-      }
-    });
-  }, [activeChatId, activeChat?.type, activeChat?.creatorId, activeChat?.isOwner, myNickname, myUserId, messagesContainerRef, atBottomRef, lastChatSwitchTimeRef, setShowScrollDown]);
-
-  useEffect(() => {
-    if (activeChat?.type === 'channel' && myUserId) {
-      if (!activeChat.creatorId && (activeChat.isOwner || activeChat.role === 'owner')) {
-        useChatStore.getState().updateChat(activeChat.id, { creatorId: myUserId, isOwner: true });
-        channelService.updateChannelCreatorId(activeChat.id, myUserId).catch(() => {});
-      } else if (!activeChat.isOwner && isChannelOwner) {
-        useChatStore.getState().updateChat(activeChat.id, { isOwner: true });
-      }
-    }
-  }, [activeChat?.id, activeChat?.type, activeChat?.creatorId, activeChat?.isOwner, activeChat?.role, isChannelOwner, myUserId]);
-
-  useEffect(() => {
-    if (activeChat?.type !== 'channel' || !activeChatId) return;
-    const encryptedMsgs = messages.filter((m) => m.text?.startsWith('orb_e2e:'));
-    if (encryptedMsgs.length === 0) return;
-
-    const channelKey = deriveChannelKey(activeChatId);
-    Promise.all(
-      encryptedMsgs.map(async (m) => {
-        const plain = await decryptMessage(m.text.slice(8), channelKey);
-        return {
-          id: m.id,
-          text: plain && plain !== '[ENCRYPTED MESSAGE]' ? plain : m.text,
-        };
-      })
-    ).then((decryptedList) => {
-      const decMap = new Map(decryptedList.map((d) => [d.id, d.text]));
-      useChatStore.setState((state) => {
-        const list = state.messagesByChatId[activeChatId] || [];
-        let hasChanges = false;
-        const updated = list.map((m) => {
-          if (decMap.has(m.id)) {
-            const newText = decMap.get(m.id)!;
-            if (newText !== m.text) {
-              hasChanges = true;
-              return { ...m, text: newText };
-            }
-          }
-          return m;
-        });
-        if (!hasChanges) return state;
-        return {
-          messagesByChatId: {
-            ...state.messagesByChatId,
-            [activeChatId]: updated,
-          },
-        };
-      });
-    });
-  }, [activeChatId, activeChat?.type, messages]);
-
-  const handleMessageButtonClick = useCallback((btn: { text: string; action: string; channelId?: string; url?: string; data?: string }) => {
-    if (btn.action === 'open_channel' && btn.channelId) {
-      const channelId = btn.channelId.trim();
-      const existing = useChatStore.getState().chats.find((c) => c.id === channelId);
-      if (existing) {
-        useChatStore.getState().setActiveChat(channelId);
-      } else {
-        channelService.getChannel(channelId).then((info) => {
-          if (info) {
-            useChatStore.getState().addChannelChat({
-              id: info.id,
-              name: info.name,
-              description: info.description,
-              avatarUrl: info.avatarUrl,
-              creatorNickname: info.creatorNickname,
-              subscribersCount: info.subscribersCount,
-              isOfficial: info.isOfficial,
-              isOwner: false,
-              isSubscribed: false,
-            });
-            useChatStore.getState().setActiveChat(channelId);
-          } else {
-            useChatStore.getState().setActiveChat(channelId);
-          }
-        }).catch(() => {
-          useChatStore.getState().setActiveChat(channelId);
-        });
-      }
-      return;
-    }
-
+  const handleMessageButtonClick = useCallback((btn: { text: string; action: string; url?: string; data?: string }) => {
     if (btn.action === 'open_backup') {
       useChatStore.getState().openSettings('backup');
       return;
@@ -852,9 +443,6 @@ export const useChatChannelsAndCalls = ({
     handleMediaGoToMessage,
     handleMediaForwardMessage,
     handleMediaDeleteMessage,
-    isSubscribed,
-    isSubscribing,
-    handleSubscribeToChannel,
     handleMessageButtonClick,
   };
 };

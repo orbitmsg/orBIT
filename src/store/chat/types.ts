@@ -204,23 +204,12 @@ export interface Message {
   waveform?: number[];
   reactions?: Record<string, string[]>;
   linkPreview?: LinkPreviewData;
-  buttons?: Array<{ text: string; action: string; channelId?: string; url?: string; data?: string; icon?: 'channel' | 'backup' | 'help' | 'link' }>;
+  buttons?: Array<{ text: string; action: string; url?: string; data?: string; icon?: 'backup' | 'help' | 'link' }>;
   forwarded_from?: ForwardedFrom;
   forwardedFrom?: ForwardedFrom;
   isEdited?: boolean;
   editedAt?: number;
   isListened?: boolean;
-}
-
-export interface ChatMember {
-  userId?: string;
-  userCode?: string;
-  user_code?: string;
-  user_id?: string;
-  nickname: string;
-  role: 'owner' | 'admin' | 'member';
-  lastSeen: number;
-  avatarUrl?: string | null;
 }
 
 export interface UserProfile {
@@ -274,25 +263,6 @@ export function isMessageOutgoing(
       return true;
     }
   }
-  if (chat && chat.type === 'channel') {
-    const isOwner = Boolean(
-      chat.isOwner ||
-      chat.role === 'owner' ||
-      (myUserId && chat.creatorId === myUserId) ||
-      (myNickname && chat.creatorNickname && chat.creatorNickname.trim().toLowerCase() === myNickname.trim().toLowerCase())
-    );
-    if (isOwner) {
-      if (myNickname && msg.sender && msg.sender.trim().toLowerCase() === myNickname.trim().toLowerCase()) {
-        return true;
-      }
-      if (myUserId && msg.senderId && msg.senderId === myUserId) {
-        return true;
-      }
-      if (typeof msg.isOutgoing === 'boolean') {
-        return msg.isOutgoing;
-      }
-    }
-  }
   if (typeof msg.isOutgoing === 'boolean') {
     return msg.isOutgoing;
   }
@@ -312,21 +282,14 @@ export function isMessageOutgoing(
 
 export interface Chat {
   id: string;
-  type: 'private' | 'group' | 'channel' | 'bot';
+  type: 'private' | 'bot';
   name: string;
   lastMsg: string;
   online: boolean;
   sharedSecret?: string;
   ratchetState?: RatchetState;
   pinnedMessage?: { id?: string; messageId?: string; sender: string; text: string; time: number } | null;
-  role?: 'owner' | 'admin' | 'member';
   lastSeen?: number;
-  members?: ChatMember[];
-  inviteCode?: string;
-  code?: string;
-  inviteCodeTTL?: number;
-  inviteActive?: boolean;
-  inviteExpiresAt?: number | null;
   createdAt?: number;
   unreadCount?: number;
   lastReadTimestamp?: number;
@@ -343,14 +306,7 @@ export interface Chat {
   numericId?: string | null;
   birthday?: string | null;
   profileMusic?: ProfileMusic | null;
-  creatorId?: string;
-  creatorCode?: string;
-  creatorNickname?: string;
-  subscribersCount?: number;
-  isOwner?: boolean;
   isOfficial?: boolean;
-  isSubscribed?: boolean;
-  channelKey?: string;
   peerCode?: string;
   originalPeerCode?: string;
   isBlocked?: boolean;
@@ -358,10 +314,6 @@ export interface Chat {
   isDraft?: boolean;
   peerPublicKey?: string | null;
   updatedAt?: number;
-  activeCallRoom?: string | null;
-  membersCount?: number;
-  onlineCount?: number;
-  onlineMemberIds?: string[];
 }
 
 export interface IncomingFriendRequest {
@@ -429,10 +381,6 @@ export interface ChatState {
   pinnedChatIds: string[];
   activeChatId: string | null;
   activeProfileChatId: string | null;
-  activeChannelId: string | null;
-  activeChannelName: string | null;
-  activeChannelType: 'text' | 'voice' | null;
-  setActiveChannel: (id: string | null, name?: string | null, type?: 'text' | 'voice' | null) => void;
   messagesByChatId: Record<string, Message[]>;
   deletingMessageIds?: Record<string, boolean>;
   passcode: string | null;
@@ -445,7 +393,7 @@ export interface ChatState {
   distanceUnit: DistanceUnit;
   timeFormat: TimeFormatOption;
   chatBackground: ChatBackgroundConfig | null;
-  currentView: 'chats' | 'settings' | 'explore';
+  currentView: 'chats' | 'settings';
   dotOverlay: boolean;
   blurProtection: boolean;
   hideOnBackground: boolean;
@@ -654,7 +602,7 @@ export interface ChatState {
   setTimeFormat: (format: TimeFormatOption) => void;
   setChatBackground: (bg: ChatBackgroundConfig | null) => void;
   toggleDots: () => void;
-  setCurrentView: (view: 'chats' | 'settings' | 'explore') => void;
+  setCurrentView: (view: 'chats' | 'settings') => void;
   initialSettingsTab?: string;
   openSettings: (tab?: string) => void;
   setBlurProtection: (type: 'hideOnBackground' | 'hideFromScreenCapture' | 'main', val: boolean) => void;
@@ -668,8 +616,6 @@ export interface ChatState {
   resetChats: () => void;
   exportChatState: () => any;
   importChatState: (data: any) => void;
-  createGroupChat: (name: string, ttl: number) => void;
-  joinGroupByCode: (inviteCode: string, callback: (success: boolean, error?: string) => void) => void;
   setIsHandshaking: (val: boolean) => void;
   markChatAsRead: (chatId: string) => void;
   getUnreadChatsCount: () => number;
@@ -729,19 +675,6 @@ export interface ChatState {
   addIncomingFriendRequest: (req: IncomingFriendRequest) => void;
   removeIncomingFriendRequest: (id: string) => void;
   clearIncomingFriendRequests: () => void;
-  addChannelChat: (channel: {
-    id: string;
-    name: string;
-    username?: string | null;
-    description?: string;
-    avatarUrl?: string | null;
-    creatorNickname?: string;
-    creatorId?: string | null;
-    isOwner?: boolean;
-    isOfficial?: boolean;
-    subscribersCount?: number;
-    isSubscribed?: boolean;
-  }) => void;
   folders: ChatFolder[];
   activeFolderId: string | null;
   createFolder: (name: string, chatIds: string[]) => string;

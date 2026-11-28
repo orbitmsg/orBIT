@@ -2,9 +2,6 @@ import { useCallback, useRef } from 'react';
 import { useChatStore, type Chat } from '../../../store/useChatStore';
 import { useAuthStore } from '../../../store/useAuthStore';
 import { supabaseService } from '../../../services/supabaseService';
-import { groupService } from '../../../services/groupService';
-import { channelService } from '../../../services/channelService';
-import { lobbyService } from '../../../services/lobbyService';
 
 export const isValidProfileString = (val: unknown): val is string =>
   typeof val === 'string' && val.trim().length > 0 && val.trim() !== 'undefined' && val.trim() !== 'null';
@@ -239,7 +236,6 @@ export const useProfileSync = ({
   }, [nickname, myCode, updateChat]);
 
   const lastProfileCheckTimeRef = useRef<Map<string, number>>(new Map());
-  const lastChannelCheckTimeRef = useRef<Map<string, number>>(new Map());
   const lastSelfProfileSyncRef = useRef<number>(0);
 
   const reconcileSelfProfile = useCallback(async () => {
@@ -520,112 +516,6 @@ export const useProfileSync = ({
         }
         lastProfileCheckTimeRef.current.set(chat.id, now);
       } catch {}
-    }
-
-    return;
-
-    const currentChannels = useChatStore.getState().chats.filter((c) => c.type === 'channel');
-    for (const ch of currentChannels) {
-      const lastCheck = lastChannelCheckTimeRef.current.get(ch.id) || 0;
-      if (now - lastCheck < PROFILE_TTL) {
-        continue;
-      }
-      lastChannelCheckTimeRef.current.set(ch.id, now);
-      channelService.getChannel(ch.id).then((info: any) => {
-        if (info) {
-          const current = useChatStore.getState().chats.find((c) => c.id === ch.id);
-          if (current?.updatedAt && info.updatedAt && current.updatedAt > info.updatedAt) {
-            return;
-          }
-          const currentUserId = useAuthStore.getState().userId;
-          const isCreator = Boolean(
-            current?.isOwner ||
-            current?.role === 'owner' ||
-            (currentUserId && (
-              (info.creatorId && info.creatorId === currentUserId) ||
-              (ch.creatorId && ch.creatorId === currentUserId) ||
-              (current?.creatorId && current.creatorId === currentUserId) ||
-              (current?.members?.some(m => m.userId === currentUserId && (m.role === 'owner' || m.role === 'admin')))
-            ))
-          );
-          const updates: Partial<Chat> = {
-            subscribersCount: info.subscribersCount,
-            creatorId: info.creatorId || ch.creatorId,
-            creatorNickname: info.creatorNickname || ch.creatorNickname,
-          };
-          if (isCreator) {
-            updates.isOwner = true;
-          }
-          if (info.name) updates.name = info.name;
-          if (info.description !== undefined) updates.description = info.description;
-          updates.avatarUrl = info.avatarUrl || undefined;
-          if (info.updatedAt) updates.updatedAt = info.updatedAt;
-          useChatStore.getState().updateChat(ch.id, updates);
-        }
-      }).catch(() => {});
-    }
-
-    const currentGroups = useChatStore.getState().chats.filter((c) => c.type === 'group');
-    for (const grp of currentGroups) {
-      const lastCheck = lastProfileCheckTimeRef.current.get(grp.id) || 0;
-      if (now - lastCheck < PROFILE_TTL) {
-        continue;
-      }
-      lastProfileCheckTimeRef.current.set(grp.id, now);
-      groupService.getGroup(grp.id).then((info) => {
-        if (info && info.members && info.members.length > 0) {
-          const myUid = useAuthStore.getState().userId;
-          const myC = useChatStore.getState().myCode;
-          const myNick = useAuthStore.getState().nickname;
-          const isStillMember = info.members.some((m: any) => {
-            const mCodes = [m.userId, m.userCode, m.user_id, m.user_code].filter(Boolean);
-            if (myUid && mCodes.includes(myUid)) return true;
-            if (myC && mCodes.includes(myC)) return true;
-            if (myNick && m.nickname === myNick) return true;
-            return false;
-          });
-          if (!isStillMember) {
-            useChatStore.getState().deleteChat(grp.id);
-            return;
-          }
-          useChatStore.getState().updateChat(grp.id, {
-            name: info.name,
-            description: info.description || '',
-            avatarUrl: info.avatarUrl || undefined,
-            members: info.members as any[],
-            membersCount: (info.members && info.members.length > 0) ? info.members.length : (info.membersCount || 1),
-            creatorNickname: info.creatorNickname,
-          });
-        }
-      }).catch(() => {});
-    }
-
-    const currentLobbies = useChatStore.getState().chats.filter((c) => c.id.startsWith('lobby_'));
-    for (const lob of currentLobbies) {
-      const lastCheck = lastProfileCheckTimeRef.current.get(lob.id) || 0;
-      if (now - lastCheck < PROFILE_TTL) {
-        continue;
-      }
-      lastProfileCheckTimeRef.current.set(lob.id, now);
-      const rawLobbyId = lob.id.replace(/^lobby_/, '');
-      lobbyService.getLobbyById(rawLobbyId).then(async (lobbyData) => {
-        if (!lobbyData) {
-          useChatStore.getState().deleteChat(lob.id);
-          return;
-        }
-        const myUid = useAuthStore.getState().userId;
-        const myC = useChatStore.getState().myCode;
-        if (lobbyData.creatorCode === myC || (myUid && lobbyData.creatorCode === myUid)) {
-          return;
-        }
-        const members = await lobbyService.getLobbyMembers(rawLobbyId);
-        const isStillMember = members.some((m) => {
-          return (myC && m.userCode === myC) || (myUid && (m as any).userId === myUid);
-        });
-        if (!isStillMember) {
-          useChatStore.getState().deleteChat(lob.id);
-        }
-      }).catch(() => {});
     }
   }, [updateChat]);
 

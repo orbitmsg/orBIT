@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { CustomEditIcon, CustomReplyIcon } from '../ChatIcons';
 import { WebAForwardIcon } from '../../common/WebAIcons';
-import { ChannelMegaphoneIcon } from '../../common/ChannelMegaphoneIcon';
 import { SafeMarkdownText } from '../../common/SafeMarkdownText';
 import { formatPreviewText } from '../../../utils/messageUtils';
 import { Message } from '../../../store/useChatStore';
@@ -48,7 +47,6 @@ interface MessageInputActionBannerProps {
   replyingTo: { index: number; sender: string; text: string; time: number } | null;
   forwardingMessages?: Message[] | null;
   anonymousForwardingEnabled?: boolean;
-  isChannel?: boolean;
   onCancel: () => void;
 }
 
@@ -59,7 +57,6 @@ export const MessageInputActionBanner: React.FC<MessageInputActionBannerProps> =
   replyingTo,
   forwardingMessages,
   anonymousForwardingEnabled,
-  isChannel,
   onCancel,
 }) => {
   const { t } = useTranslation();
@@ -100,19 +97,6 @@ export const MessageInputActionBanner: React.FC<MessageInputActionBannerProps> =
               )
             ) : editingIndex !== null ? (
               t('chatWindow.editing')
-            ) : isChannel && replyingTo ? (
-              (() => {
-                const full = t('chatWindow.reply_to', { sender: '___ORBITA_SENDER___' });
-                const parts = full.split('___ORBITA_SENDER___');
-                return (
-                  <span className="inline-flex items-center gap-1 min-w-0 truncate">
-                    {parts[0] && <span>{parts[0]}</span>}
-                    <ChannelMegaphoneIcon size={13} className="flex-shrink-0" />
-                    <span className="truncate">{replyingTo.sender}</span>
-                    {parts[1] && <span>{parts[1]}</span>}
-                  </span>
-                );
-              })()
             ) : (
               t('chatWindow.reply_to', { sender: replyingTo?.sender || '' })
             )}

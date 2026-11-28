@@ -62,7 +62,6 @@ interface MessageInputProps {
   isEmojiOpen: boolean;
   canSend: boolean;
   isPrivateChat: boolean;
-  isChannel?: boolean;
   isRatchetReady?: boolean;
   emojiButtonRef: React.RefObject<HTMLButtonElement | null>;
   inputRef?: React.RefObject<HTMLDivElement | null>;
@@ -99,7 +98,6 @@ export const MessageInput = memo<MessageInputProps>(({
   isEmojiOpen,
   canSend,
   isPrivateChat: _isPrivateChat,
-  isChannel = false,
   isRatchetReady = true,
   emojiButtonRef,
   inputRef,
@@ -316,7 +314,6 @@ export const MessageInput = memo<MessageInputProps>(({
       { command: '/start', desc: t('commands.start_desc', 'Запустить бота и получить приветствие') },
       { command: '/help', desc: t('commands.help_desc', 'Справка и список возможностей') },
       { command: '/backup', desc: t('commands.backup_desc', 'Инструкция и создание резервной копии') },
-      { command: '/channels', desc: t('commands.channels_desc', 'Официальные каналы и новости') },
       { command: '/security', desc: t('commands.security_desc', 'Сквозное шифрование и безопасность') },
       { command: '/privacy', desc: t('commands.privacy_desc', 'Конфиденциальность и скрытие ID') },
       { command: '/calls', desc: t('commands.calls_desc', 'Голосовые и видеозвонки P2P') },
@@ -1619,7 +1616,6 @@ export const MessageInput = memo<MessageInputProps>(({
             replyingTo={replyingTo}
             forwardingMessages={pendingForwardMessages}
             anonymousForwardingEnabled={anonymousForwardingEnabled}
-            isChannel={isChannel}
             onCancel={cancelCurrentAction}
           />
         </div>

@@ -9,7 +9,6 @@ import { SafeMarkdownText } from '../common/SafeMarkdownText';
 import { isEmojiOnly } from '../../lib/emoji-data';
 import { MessageStatus } from '../MessageStatus';
 import { MessageReactions } from './ReactionBadge';
-import { ChannelMegaphoneIcon } from '../common/ChannelMegaphoneIcon';
 import { ForwardedMessageBlock } from './ForwardedMessageBlock';
 import { isValidLinkPreview } from '../../utils/linkPreviewUtils';
 import { MessageText } from './MessageText';
@@ -31,17 +30,15 @@ interface MessageItemProps {
   currentUserId?: string;
   onToggleReaction?: (emoji: string) => void;
   onQuoteClick?: (q: { id?: string; sender: string; text: string; time: string }) => void;
-  isGroup?: boolean;
-  isPrevSameSender?: boolean;
   onLinkClick?: (url: string) => void;
-  onButtonClick?: (button: { text: string; action: string; channelId?: string; url?: string; data?: string; icon?: 'channel' | 'backup' | 'help' | 'link' }) => void;
+  onButtonClick?: (button: { text: string; action: string; url?: string; data?: string; icon?: 'backup' | 'help' | 'link' }) => void;
   onSenderClick?: (senderId?: string, senderName?: string) => void;
   activeChat?: Chat;
   onRetry?: (messageId: string) => void;
 }
 
 export const MessageItem: React.FC<MessageItemProps> = React.memo(
-  ({ msg, isOwn, isPinned, onContextMenu, themeColor, bubbleRadius, currentUserId, onToggleReaction, onQuoteClick, isGroup = false, isPrevSameSender = false, onLinkClick, onButtonClick, onSenderClick, activeChat: activeChatProp, onRetry }) => {
+  ({ msg, isOwn, isPinned, onContextMenu, themeColor, bubbleRadius, currentUserId, onToggleReaction, onQuoteClick, onLinkClick, onButtonClick, activeChat: activeChatProp, onRetry }) => {
     const { t } = useTranslation();
     const myCode = useChatStore((s) => s.myCode);
     const myNickname = useAuthStore((s) => s.nickname);
@@ -67,15 +64,8 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
       return 'inherit';
     }, [isEmoji, emojiCount]);
 
-    const isChannel = activeChat?.type === 'channel';
-
-    const msgReactions = msg.reactions;
-    const hasReactions = Boolean(msgReactions && Object.keys(msgReactions).some((k) => !k.startsWith('_') && Array.isArray(msgReactions[k]) && msgReactions[k]!.length > 0));
-    const hasLinkPreview = Boolean(
-      msg.linkPreview &&
-      isValidLinkPreview(msg.linkPreview)
-    );
-
+    const hasLinkPreview = Boolean(msg.linkPreview && isValidLinkPreview(msg.linkPreview));
+    const hasReactions = Boolean(msg.reactions && Object.keys(msg.reactions).length > 0);
     const isStickerEmoji = isEmoji && (emojiCount === 1 || emojiCount === 2) && !hasLinkPreview && parsed.quotes.length === 0 && !msg.forwardedFrom;
     const isSingleEmoji = isStickerEmoji && emojiCount === 1;
     const singleEmojiRef = useRef<HTMLDivElement>(null);
@@ -199,96 +189,6 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
               overflow: 'visible',
             }}
           >
-            {!isOwn && isGroup && msg.sender && !isPrevSameSender && (() => {
-              const sMember = activeChat?.members?.find(
-                (m) =>
-                  (m.userId && m.userId === msg.senderId) ||
-                  ((m as any).userCode && (m as any).userCode === msg.senderId) ||
-                  ((m as any).user_code && (m as any).user_code === msg.senderId) ||
-                  ((m as any).user_id && (m as any).user_id === msg.senderId) ||
-                  (m.nickname && msg.sender && m.nickname === msg.sender)
-              );
-              const sDisplayName = sMember?.nickname || msg.sender;
-              const isSenderOwner = Boolean(
-                sMember?.role === 'owner' ||
-                (activeChat?.creatorCode && (activeChat.creatorCode === msg.senderId || activeChat.creatorCode === (msg as any).senderUserId || activeChat.creatorCode === (msg as any).senderCode)) ||
-                (activeChat?.creatorId && (activeChat.creatorId === msg.senderId || activeChat.creatorId === (msg as any).senderUserId)) ||
-                activeChat?.members?.some((m) => {
-                  const mId = m.userId || (m as any).userCode || (m as any).user_code;
-                  const sId = msg.senderId || (msg as any).senderUserId || (msg as any).senderCode;
-                  return Boolean(mId && sId && mId === sId && m.role === 'owner');
-                })
-              );
-              const isSenderAdmin = !isSenderOwner && Boolean(
-                sMember?.role === 'admin' ||
-                activeChat?.members?.some((m) => {
-                  const mId = m.userId || (m as any).userCode || (m as any).user_code;
-                  const sId = msg.senderId || (msg as any).senderUserId || (msg as any).senderCode;
-                  return Boolean(mId && sId && mId === sId && m.role === 'admin');
-                })
-              );
-
-              return (
-                <div
-                  className="flex items-center mb-1"
-                  style={{
-                    width: 'fit-content',
-                    maxWidth: '100%',
-                  }}
-                >
-                  <span
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (window.getSelection()?.toString()?.trim()) return;
-                      onSenderClick?.((msg as any).senderCode || (sMember as any)?.userCode || (sMember as any)?.user_code || msg.senderId, sDisplayName);
-                    }}
-                    className="font-semibold select-text cursor-text hover:underline"
-                    style={{
-                      color: 'var(--accent-text, var(--accent-color, #7C3AED))',
-                      fontSize: '12.5px',
-                      lineHeight: '1.2',
-                      userSelect: 'text',
-                      WebkitUserSelect: 'text',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      maxWidth: 380,
-                    }}
-                  >
-                    {isScreenshotMaskActive ? maskPersonName(sDisplayName, t('settings.masked_user', 'Пользователь')) : sDisplayName}
-                  </span>
-                  {isSenderOwner && (
-                    <span
-                      className="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold flex-shrink-0 select-none inline-flex items-center"
-                      style={{
-                        backgroundColor: 'var(--accent-color, #7C3AED)',
-                        color: '#ffffff',
-                        lineHeight: 1.2,
-                        userSelect: 'none',
-                        WebkitUserSelect: 'none',
-                      }}
-                    >
-                      {(sMember as any)?.customTitle || (sMember as any)?.roleTitle || t('lobby.role_owner', 'Владелец')}
-                    </span>
-                  )}
-                  {isSenderAdmin && (
-                    <span
-                      className="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold flex-shrink-0 select-none inline-flex items-center"
-                      style={{
-                        backgroundColor: '#4a4d57',
-                        color: '#ffffff',
-                        lineHeight: 1.2,
-                        userSelect: 'none',
-                        WebkitUserSelect: 'none',
-                      }}
-                    >
-                      {(sMember as any)?.customTitle || (sMember as any)?.roleTitle || t('lobby.role_admin', 'Админ')}
-                    </span>
-                  )}
-                </div>
-              );
-            })()}
-
             {msg.forwardedFrom && (
               <div className="mb-1">
                 <ForwardedMessageBlock forwarded={msg.forwardedFrom} isOwn={isOwn} themeColor={themeColor} />
@@ -315,7 +215,6 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                   >
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1">
-                        {isChannel && <ChannelMegaphoneIcon size={12} className="flex-shrink-0 select-none" />}
                         <p
                           className="truncate font-semibold select-text cursor-text"
                           style={{
@@ -450,7 +349,6 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                       onToggleReaction={(emoji) => onToggleReaction?.(emoji)}
                       isOwn={isOwn}
                       activeChatId={activeChat?.id}
-                      isChannel={isChannel}
                       isSmallMessage={true}
                     />
                   </div>
@@ -555,7 +453,6 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
                     onToggleReaction={(emoji) => onToggleReaction?.(emoji)}
                     isOwn={isOwn}
                     activeChatId={activeChat?.id}
-                    isChannel={isChannel}
                     isSmallMessage={isShortMessage}
                   />
                   <div
@@ -628,7 +525,6 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
     prev.msg.time === next.msg.time &&
     prev.isOwn === next.isOwn &&
     prev.isPinned === next.isPinned &&
-    prev.isPrevSameSender === next.isPrevSameSender &&
     prev.bubbleRadius === next.bubbleRadius &&
     prev.currentUserId === next.currentUserId &&
     prev.onButtonClick === next.onButtonClick

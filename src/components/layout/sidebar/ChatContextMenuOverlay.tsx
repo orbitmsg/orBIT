@@ -11,7 +11,6 @@ import {
   WebAUnmuteIcon,
   WebAEraserIcon,
   WebADeleteIcon,
-  WebALogoutIcon,
 } from '../../common/WebAIcons';
 
 export interface ChatContextMenuProps {
@@ -41,7 +40,6 @@ export const ChatContextMenuOverlay = ({
 
   const isNotes = chatContextMenu.chatId === 'notes';
   const targetChat = chats.find((c) => c.id === chatContextMenu.chatId);
-  const isChannel = targetChat?.type === 'channel';
   const isPinned = pinnedChatsSet.has(chatContextMenu.chatId);
   const isMuted = targetChat?.muted;
 
@@ -75,7 +73,7 @@ export const ChatContextMenuOverlay = ({
     });
   }
 
-  if (!isNotes && !isChannel) {
+  if (!isNotes) {
     items.push({
       label: t('common.clear_history'),
       onClick: () => requestClearHistory(chatContextMenu.chatId),
@@ -85,9 +83,9 @@ export const ChatContextMenuOverlay = ({
   }
 
   items.push({
-    label: isChannel ? t('channel.leave_channel', 'Покинуть канал') : t('common.delete_chat'),
+    label: t('common.delete_chat'),
     onClick: () => requestDeleteChat(chatContextMenu.chatId),
-    icon: isChannel ? <WebALogoutIcon size={20} /> : <WebADeleteIcon size={20} />,
+    icon: <WebADeleteIcon size={20} />,
     isDanger: true,
   });
 

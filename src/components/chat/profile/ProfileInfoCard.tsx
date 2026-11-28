@@ -1,25 +1,15 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pencil, RefreshCw, Unlock, Lock, Clock, Bell } from 'lucide-react';
-import { buildGroupInviteLink } from '../../../lib/groupCrypto';
-import { buildChannelInviteLink } from '../../../utils/inviteLink';
-import { groupService } from '../../../services/groupService';
-import { useChatStore, type Chat } from '../../../store/useChatStore';
+import { Bell } from 'lucide-react';
+import { type Chat } from '../../../store/useChatStore';
 import { formatBirthday } from '../../../utils/birthday';
 import { hasActiveSelection, triggerCopyMarkerFlash } from '../../../utils/clipboardToast';
 
 interface ProfileInfoCardProps {
   chat: Chat;
-  isGroup: boolean;
-  isGroupAdmin: boolean;
-  isChannel: boolean;
-  isChannelOwner: boolean;
   profileId?: string;
   formattedProfileId?: string;
-  isResettingLink: boolean;
-  setIsResettingLink: (val: boolean) => void;
   onCopyKey: (text?: string) => void;
-  onEditClick: () => void;
   notificationsMuted?: boolean;
   onToggleNotifications?: () => void;
   i18nLang: string;
@@ -27,16 +17,9 @@ interface ProfileInfoCardProps {
 
 export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
   chat,
-  isGroup,
-  isGroupAdmin,
-  isChannel,
-  isChannelOwner,
   profileId,
   formattedProfileId,
-  isResettingLink,
-  setIsResettingLink,
   onCopyKey,
-  onEditClick,
   notificationsMuted = false,
   onToggleNotifications,
   i18nLang,
@@ -44,8 +27,6 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
   const { t } = useTranslation();
 
   const shouldShow =
-    isChannel ||
-    isGroup ||
     Boolean(profileId) ||
     Boolean(chat.description) ||
     Boolean(chat.username) ||
@@ -67,410 +48,7 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
         boxSizing: 'border-box',
       }}
     >
-      {isGroup ? (
-        <>
-          {chat.description ? (
-            <div
-              onClick={() => {
-                if (hasActiveSelection() || !isGroupAdmin) return;
-                onEditClick();
-              }}
-              style={{
-                padding: '12px 20px',
-                borderBottom: 'none',
-                cursor: isGroupAdmin ? 'pointer' : 'default',
-                display: 'flex',
-                flexDirection: 'column',
-              }}
-            >
-              <div className="select-text cursor-text" style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', wordBreak: 'break-word' }}>
-                {chat.description}
-              </div>
-              <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px', userSelect: 'none' }}>
-                {t('channel.description', 'Описание')}
-              </div>
-            </div>
-          ) : isGroupAdmin ? (
-            <div
-              onClick={onEditClick}
-              style={{
-                padding: '12px 20px',
-                borderBottom: 'none',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                userSelect: 'none',
-              }}
-            >
-              <span style={{ fontSize: '14px', color: 'var(--accent-color, #9b7dd4)' }}>
-                + {t('groupSettings.add_description', 'Добавить описание')}
-              </span>
-              <Pencil size={14} style={{ color: 'var(--accent-color, #9b7dd4)' }} />
-            </div>
-          ) : null}
-
-          <div
-            style={{
-              padding: '12px 20px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px',
-              borderBottom: 'none',
-            }}
-          >
-            <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
-              <span
-                className="select-text cursor-text"
-                onClick={(e) => {
-                  if (hasActiveSelection()) return;
-                  triggerCopyMarkerFlash(e.currentTarget);
-                  onCopyKey(chat.id);
-                }}
-                style={{
-                  fontSize: '13.5px',
-                  fontWeight: 600,
-                  color: 'var(--accent-color, #9b7dd4)',
-                  wordBreak: 'break-all',
-                  lineHeight: 1.3,
-                  fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
-                  width: 'fit-content',
-                  borderRadius: '4px',
-                }}
-              >
-                {chat.id}
-              </span>
-              <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px', userSelect: 'none' }}>
-                {t('groupSettings.group_id', 'ID')}
-              </span>
-            </div>
-          </div>
-
-          <div
-            style={{
-              padding: '12px 20px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-              borderBottom: 'none',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px',
-              }}
-            >
-              <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
-                <span
-                  className="select-text cursor-text"
-                  onClick={(e) => {
-                    if (hasActiveSelection()) return;
-                    triggerCopyMarkerFlash(e.currentTarget);
-                    const link = buildGroupInviteLink(chat.inviteCode || chat.id, chat.name, chat.creatorNickname);
-                    onCopyKey(link);
-                  }}
-                  style={{
-                    fontSize: '13.5px',
-                    fontWeight: 500,
-                    color: chat.inviteActive === false ? 'var(--text-dim, #8e8e93)' : 'var(--accent-color, #9b7dd4)',
-                    textDecoration: chat.inviteActive === false ? 'line-through' : 'none',
-                    wordBreak: 'break-all',
-                    lineHeight: 1.3,
-                    fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
-                    width: 'fit-content',
-                    borderRadius: '4px',
-                  }}
-                >
-                  {buildGroupInviteLink(chat.inviteCode || chat.id, chat.name, chat.creatorNickname)}
-                </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '3px' }}>
-                  <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)' }}>
-                    {t('groupSettings.invite_link', 'Ссылка-приглашение')}
-                  </span>
-                  {chat.inviteActive === false && (
-                    <span style={{ fontSize: '10px', color: '#ff4d4f', fontWeight: 600 }}>
-                      {t('groupSettings.link_revoked', 'Доступ закрыт')}
-                    </span>
-                  )}
-                  {chat.inviteExpiresAt && chat.inviteExpiresAt < Date.now() && (
-                    <span style={{ fontSize: '10px', color: '#ff4d4f', fontWeight: 600 }}>
-                      {t('groupSettings.link_expired', 'Срок истек')}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {isGroupAdmin && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  aria-label={t('groupSettings.reset_link', 'Обновить ссылку')}
-                  disabled={isResettingLink}
-                  onClick={async (e) => {
-                    e.stopPropagation();
-                    if (isResettingLink) return;
-                    setIsResettingLink(true);
-                    try {
-                      const newCode = await groupService.resetInviteLink(chat.id);
-                      if (newCode) {
-                        useChatStore.getState().updateChat(chat.id, { inviteCode: newCode, inviteActive: true });
-                      }
-                    } finally {
-                      setTimeout(() => setIsResettingLink(false), 300);
-                    }
-                  }}
-                  style={{
-                    padding: '6px 12px',
-                    background: 'rgba(255, 255, 255, 0.06)',
-                    border: 'none',
-                    borderRadius: '9999px',
-                    color: 'var(--text-main, #ffffff)',
-                    fontSize: '11.5px',
-                    fontWeight: 500,
-                    cursor: isResettingLink ? 'default' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    opacity: isResettingLink ? 0.7 : 1,
-                  }}
-                >
-                  <RefreshCw size={13} style={{ transform: isResettingLink ? 'rotate(180deg)' : 'none', transition: 'transform 0.3s ease' }} />
-                  <span>{t('groupSettings.reset_link', 'Обновить ссылку')}</span>
-                </button>
-
-                <button
-                  type="button"
-                  aria-label={chat.inviteActive === false ? t('groupSettings.open_link', 'Открыть доступ') : t('groupSettings.close_link', 'Закрыть доступ')}
-                  onClick={async (e) => {
-                    e.stopPropagation();
-                    const newActive = chat.inviteActive === false;
-                    if (newActive) {
-                      await groupService.enableInviteLink(chat.id);
-                    } else {
-                      await groupService.revokeInviteLink(chat.id);
-                    }
-                    useChatStore.getState().updateChat(chat.id, { inviteActive: newActive });
-                  }}
-                  style={{
-                    padding: '6px 12px',
-                    background: chat.inviteActive === false ? 'var(--accent-glow-light, rgba(88, 101, 242, 0.15))' : 'rgba(255, 77, 79, 0.1)',
-                    border: 'none',
-                    borderRadius: '9999px',
-                    color: chat.inviteActive === false ? 'var(--accent-color, #9b7dd4)' : '#ff4d4f',
-                    fontSize: '11.5px',
-                    fontWeight: 500,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                  }}
-                >
-                  {chat.inviteActive === false ? <Unlock size={13} /> : <Lock size={13} />}
-                  <span>{chat.inviteActive === false ? t('groupSettings.open_link', 'Открыть доступ') : t('groupSettings.close_link', 'Закрыть доступ')}</span>
-                </button>
-
-                <button
-                  type="button"
-                  aria-label={t('groupSettings.expire_action', 'Срок действия')}
-                  onClick={async (e) => {
-                    e.stopPropagation();
-                    const nextDur = !chat.inviteExpiresAt ? 86400000 : (chat.inviteExpiresAt - Date.now() > 3600000 * 20 ? 3600000 : null);
-                    const exp = nextDur ? Date.now() + nextDur : null;
-                    await groupService.setInviteExpiration(chat.id, exp);
-                    useChatStore.getState().updateChat(chat.id, { inviteExpiresAt: exp });
-                  }}
-                  style={{
-                    padding: '6px 12px',
-                    background: 'rgba(255, 255, 255, 0.06)',
-                    border: 'none',
-                    borderRadius: '9999px',
-                    color: 'var(--text-main, #ffffff)',
-                    fontSize: '11.5px',
-                    fontWeight: 500,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                  }}
-                >
-                  <Clock size={13} />
-                  <span>
-                    {!chat.inviteExpiresAt
-                      ? t('groupSettings.expire_never', 'Бессрочно')
-                      : chat.inviteExpiresAt - Date.now() > 3600000 * 2
-                        ? t('groupSettings.expire_24h', '24 часа')
-                        : t('groupSettings.expire_1h', '1 час')}
-                  </span>
-                </button>
-              </div>
-            )}
-          </div>
-        </>
-      ) : isChannel ? (
-        <>
-          {chat.description ? (
-            <div
-              onClick={() => {
-                if (hasActiveSelection() || !isChannelOwner) return;
-                onEditClick();
-              }}
-              style={{
-                padding: '12px 20px',
-                borderBottom: 'none',
-                cursor: isChannelOwner ? 'pointer' : 'default',
-                display: 'flex',
-                flexDirection: 'column',
-              }}
-            >
-              <div className="select-text cursor-text" style={{ fontSize: '14px', color: 'var(--text-main, #ffffff)', lineHeight: '1.35', wordBreak: 'break-word' }}>
-                {chat.description}
-              </div>
-              <div style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px', userSelect: 'none' }}>
-                {t('channel.description', 'Описание')}
-              </div>
-            </div>
-          ) : isChannelOwner ? (
-            <div
-              onClick={onEditClick}
-              style={{
-                padding: '12px 20px',
-                borderBottom: 'none',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                userSelect: 'none',
-              }}
-            >
-              <span style={{ fontSize: '14px', color: 'var(--accent-color, #9b7dd4)' }}>
-                + {t('channel.add_description', 'Добавить описание')}
-              </span>
-              <Pencil size={14} style={{ color: 'var(--accent-color, #9b7dd4)' }} />
-            </div>
-          ) : null}
-
-          {chat.username && (
-            <div
-              style={{
-                padding: '12px 20px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px',
-                borderBottom: 'none',
-              }}
-            >
-              <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
-                <span
-                  className="select-text cursor-text"
-                  onClick={(e) => {
-                    if (hasActiveSelection()) return;
-                    triggerCopyMarkerFlash(e.currentTarget);
-                    onCopyKey(`@${chat.username}`);
-                  }}
-                  style={{
-                    fontSize: '14px',
-                    fontWeight: 500,
-                    color: 'var(--accent-color, #9b7dd4)',
-                    wordBreak: 'break-all',
-                    lineHeight: 1.3,
-                    fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
-                    width: 'fit-content',
-                    borderRadius: '4px',
-                  }}
-                >
-                  @{chat.username}
-                </span>
-                <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px', userSelect: 'none' }}>
-                  {t('profile.username', 'Имя пользователя')}
-                </span>
-              </div>
-            </div>
-          )}
-
-          <div
-            style={{
-              padding: '12px 20px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px',
-              borderBottom: 'none',
-            }}
-          >
-            <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
-              <span
-                className="select-text cursor-text"
-                onClick={(e) => {
-                  if (hasActiveSelection()) return;
-                  triggerCopyMarkerFlash(e.currentTarget);
-                  const link = buildChannelInviteLink({ id: chat.id, username: chat.username });
-                  onCopyKey(link);
-                }}
-                style={{
-                  fontSize: '13.5px',
-                  fontWeight: 500,
-                  color: 'var(--accent-color, #9b7dd4)',
-                  wordBreak: 'break-all',
-                  lineHeight: 1.3,
-                  fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
-                  width: 'fit-content',
-                  borderRadius: '4px',
-                }}
-              >
-                {buildChannelInviteLink({ id: chat.id, username: chat.username })}
-              </span>
-              <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px', userSelect: 'none' }}>
-                {t('channelSettings.invite_link', 'Ссылка на канал')}
-              </span>
-            </div>
-          </div>
-
-          <div
-            style={{
-              padding: '12px 20px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px',
-              borderBottom: 'none',
-            }}
-          >
-            <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
-              <span
-                className="select-text cursor-text"
-                onClick={(e) => {
-                  if (hasActiveSelection()) return;
-                  triggerCopyMarkerFlash(e.currentTarget);
-                  onCopyKey(chat.id);
-                }}
-                style={{
-                  fontSize: '13.5px',
-                  fontWeight: 600,
-                  color: 'var(--accent-color, #9b7dd4)',
-                  wordBreak: 'break-all',
-                  lineHeight: 1.3,
-                  fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
-                  width: 'fit-content',
-                  borderRadius: '4px',
-                }}
-              >
-                {chat.id}
-              </span>
-              <span style={{ fontSize: '11px', color: 'var(--text-dim, #8e8e93)', marginTop: '3px', userSelect: 'none' }}>
-                {t('channelSettings.channel_id', 'ID')}
-              </span>
-            </div>
-          </div>
-        </>
-      ) : (
-        <>
-          {chat.username && (
+      {chat.username && (
             <div
               style={{
                 padding: '12px 16px',
@@ -527,7 +105,7 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
             </div>
           )}
 
-          {!isGroup && profileId ? (
+          {profileId ? (
             <div
               style={{
                 padding: '12px 16px',
@@ -583,8 +161,6 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
               </div>
             </div>
           )}
-        </>
-      )}
 
       {onToggleNotifications && (
         <div style={{ padding: '2px 6px' }}>

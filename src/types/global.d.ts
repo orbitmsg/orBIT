@@ -26,7 +26,6 @@ interface OrbitaCustomNotificationPayload {
     textDim?: string;
   };
   hideAllText?: string;
-  isGroup?: boolean;
   hideAvatar?: boolean;
   appIcon?: string;
 }
@@ -204,7 +203,6 @@ declare global {
       rustDeriveSharedSecret?: (myPrivateKeyHex: string, otherPublicKeyHex: string) => Promise<string | null>;
       rustDeriveRootKey?: (sharedSecretHex: string) => Promise<string | null>;
       rustGetDirectChatId?: (userAUuid: string, userBUuid: string) => Promise<string | null>;
-      rustDeriveChannelKey?: (channelId: string) => Promise<string | null>;
       rustDeriveTicketKey?: (ticketNumber: string) => Promise<string | null>;
       rustGenerateKeyPair?: () => Promise<{ public_key: string; private_key: string } | null>;
       rustDerivePublicKey?: (privateKeyHex: string) => Promise<string | null>;

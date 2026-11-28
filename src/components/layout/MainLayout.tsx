@@ -3,22 +3,19 @@ import { useChatStore, type Chat } from '../../store/useChatStore';
 import { flushStorageSet, notifyAccountChatChanged } from '../../store/chat/storage';
 import { useAuthStore, getInitialNumericId } from '../../store/useAuthStore';
 import { motion, AnimatePresence } from 'framer-motion';
-import { getPusher, getGroupPusher } from '../../utils/pusher';
+import { getPusher } from '../../utils/pusher';
 import {
   deriveRootKey,
   getDirectChatId,
   generateChatId,
 } from '../../lib/crypto';
 import { isUserPublicId } from '../../lib/codes';
-import { groupService } from '../../services/groupService';
-import { extractCodeFromInput } from '../../utils/inviteLink';
 import { ChatPlaceholder } from '../chat/ChatPlaceholder';
 import { ChatWindow } from '../chat/ChatWindow';
 import { ablyService } from '../../services/ablyService';
 import { handleScrollbarThumbMouseDown, handleScrollbarTrackMouseDown } from '../../utils/scrollbarDrag';
 import { DoubleRatchet } from '../../lib/double-ratchet';
 import { useTranslation } from 'react-i18next';
-import { channelService, type ChannelInfo } from '../../services/channelService';
 import { useCallStore } from '../../store/useCallStore';
 import { ResizableSidebar } from './ResizableSidebar';
 import { supabaseService, type UserDirectoryRecord } from '../../services/supabaseService';
@@ -44,20 +41,15 @@ const lazyRetry = <T,>(fn: () => Promise<T>, retries = 2, interval = 500): Promi
 const SettingsScreen = lazy(() => lazyRetry(() => import('../chat/SettingsScreen')).then(m => ({ default: m.SettingsScreen })));
 const ProfileScreen = lazy(() => lazyRetry(() => import('../chat/ProfileScreen')).then(m => ({ default: m.ProfileScreen })));
 const InChatSidebarSearch = lazy(() => lazyRetry(() => import('./InChatSidebarSearch')).then(m => ({ default: m.InChatSidebarSearch })));
-const LobbyChannelsSidebar = lazy(() => lazyRetry(() => import('../chat/lobby/LobbyChannelsSidebar')).then(m => ({ default: m.LobbyChannelsSidebar })));
 import { MainLayoutModals } from './MainLayoutModals';
 import { useAccountStore } from '../../services/accountManager';
 import { ChatListItem } from './sidebar/ChatListItems';
 import { ChatContextMenuOverlay } from './sidebar/ChatContextMenuOverlay';
 import { SidebarContent } from './sidebar/SidebarContent';
-import { lobbyService } from '../../services/lobbyService';
-import { useGroupSubscriptions } from './hooks/useGroupSubscriptions';
 import { usePrivateChatSubscriptions } from './hooks/usePrivateChatSubscriptions';
 import { useHandshakeListeners } from './hooks/useHandshakeListeners';
 import { useMainLayoutSync } from './hooks/useMainLayoutSync';
 import { useConnectRequestHandler } from './hooks/useConnectRequestHandler';
-const CreateLobbyModal = lazy(() => lazyRetry(() => import('../lobby/CreateLobbyModal')).then(m => ({ default: m.CreateLobbyModal })));
-const ExploreLobbiesView = lazy(() => lazyRetry(() => import('../lobby/ExploreLobbiesView')).then(m => ({ default: m.ExploreLobbiesView })));
 import { TelegramWallpaperLayer } from '../common/TelegramWallpaperLayer';
 
 interface ChatContextMenu {
@@ -90,7 +82,6 @@ export const MainLayout = () => {
     removeIncomingFriendRequest,
     inChatSearch,
     closeInChatSearch,
-    addChannelChat,
     deletedChatSessions,
     folders,
     activeFolderId,
@@ -119,12 +110,11 @@ export const MainLayout = () => {
     removeIncomingFriendRequest: state.removeIncomingFriendRequest,
     inChatSearch: state.inChatSearch,
     closeInChatSearch: state.closeInChatSearch,
-    addChannelChat: state.addChannelChat,
     deletedChatSessions: state.deletedChatSessions,
     _hasHydrated: state._hasHydrated,
   })));
   const windowTitle = useMemo(() => {
-    if (!activeChatId || currentView === 'explore') {
+    if (!activeChatId) {
       return 'orBIT';
     }
     if (activeChatId === 'notes') {
@@ -158,17 +148,12 @@ export const MainLayout = () => {
   const [globalFoundUsers, setGlobalFoundUsers] = useState<UserDirectoryRecord[]>([]);
   const [connectModalConfig, setConnectModalConfig] = useState<{
     isOpen: boolean;
-    type: 'group' | 'channel' | 'friend';
+    type: 'friend';
   }>({ isOpen: false, type: 'friend' });
-  const [isCreateLobbyOpen, setIsCreateLobbyOpen] = useState(false);
-  const [searchChannelResult, setSearchChannelResult] = useState<ChannelInfo | null>(null);
   const [isMyProfileOpen, setIsMyProfileOpen] = useState(false);
   const [showCallsModal, setShowCallsModal] = useState(false);
   const [showFriendRequestsModal, setShowFriendRequestsModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [groupInviteUrl, setGroupInviteUrl] = useState<string | null>(null);
-  const [channelInviteUrl, setChannelInviteUrl] = useState<string | null>(null);
-  const [channelInviteData, setChannelInviteData] = useState<any | null>(null);
   const [globalUnsafeLink, setGlobalUnsafeLink] = useState<{ isOpen: boolean; url: string }>({
     isOpen: false,
     url: '',
@@ -191,18 +176,6 @@ export const MainLayout = () => {
     }, 150);
     return () => clearTimeout(timer);
   }, []);
-
-  useEffect(() => {
-    const showUnavailable = () => {
-      useToastStore.getState().showToast(t('common.groups_channels_unavailable', 'Группы и каналы временно недоступны'));
-    };
-    window.addEventListener('orbita:open-group-invite', showUnavailable);
-    window.addEventListener('orbita:open-channel-invite', showUnavailable);
-    return () => {
-      window.removeEventListener('orbita:open-group-invite', showUnavailable);
-      window.removeEventListener('orbita:open-channel-invite', showUnavailable);
-    };
-  }, [t]);
   const [isMobileView, setIsMobileView] = useState(() => typeof window !== 'undefined' ? window.innerWidth < 680 : false);
   const [chatContextMenu, setChatContextMenu] = useState<ChatContextMenu>({
     visible: false,
@@ -421,16 +394,6 @@ export const MainLayout = () => {
     };
   }, []);
 
-  const { subscribeToGroupChat, subscribeToPublicChannel } = useGroupSubscriptions({
-    activeSubscriptions,
-    lastPongTime,
-    ablyMessageUnsubscribes,
-    nickname,
-    myCode,
-    addMessage,
-    updateChat,
-  });
-
   const { subscribeToChat, subscribeToDeliveryUpdates } = usePrivateChatSubscriptions({
     activeSubscriptions,
     processedMessageIds,
@@ -447,8 +410,6 @@ export const MainLayout = () => {
     deletedChatSessions,
     addMessage,
     updateChat,
-    subscribeToGroupChat,
-    subscribeToPublicChannel,
   });
 
   const { handleAcceptFriendRequest, handleRejectFriendRequest } = useHandshakeListeners({
@@ -556,12 +517,11 @@ export const MainLayout = () => {
     const chat = chats.find(c => c.id === chatId);
     if (!chat) return;
     const isNotes = chat.id === 'notes';
-    const isChannel = chat.type === 'channel';
     const chatName = isNotes ? t('connectModal.notes') : chat.name;
     setChatContextMenu(prev => ({ ...prev, visible: false }));
     setConfirmModal({
       isOpen: true,
-      type: isChannel ? 'leave_channel' : 'delete_chat',
+      type: 'delete_chat',
       chatId,
       chatName,
       avatarUrl: chat.avatarUrl,
@@ -636,40 +596,7 @@ export const MainLayout = () => {
   const handleDeleteChat = (chatId: string) => {
     const chat = chats.find(c => c.id === chatId);
     if (!chat) return;
-    if (chat.type === 'channel') {
-      channelService.leaveChannel(chatId, nickname);
-      if (activeSubscriptions.current.has(chatId)) {
-        const sub = activeSubscriptions.current.get(chatId)!;
-        sub.channel.unbind_all();
-        getPusher().unsubscribe(`public-channel-${chatId}`);
-        activeSubscriptions.current.delete(chatId);
-      }
-      if (ablyMessageUnsubscribes.current.has(chatId)) {
-        const unsub = ablyMessageUnsubscribes.current.get(chatId)!;
-        unsub();
-        ablyMessageUnsubscribes.current.delete(chatId);
-      }
-    } else if (chat.type === 'group') {
-      const myUid = useAuthStore.getState().userId;
-      const isOwner = chat.role === 'owner' || chat.isOwner || (chat.creatorCode && (chat.creatorCode === myCode || chat.creatorCode === myUid)) || (chat.creatorId && chat.creatorId === myUid);
-      if (isOwner) {
-        groupService.deleteGroup(chatId).catch(() => {});
-      } else {
-        groupService.leaveGroup(chatId, chat.sharedSecret!, nickname, myCode, myUid).catch(() => {});
-      }
-      if (activeSubscriptions.current.has(chatId)) {
-        const sub = activeSubscriptions.current.get(chatId)!;
-        sub.channel.unbind_all();
-        getGroupPusher().unsubscribe(`presence-group-${chatId}`);
-        activeSubscriptions.current.delete(chatId);
-      }
-      if (ablyMessageUnsubscribes.current.has(chatId)) {
-        const unsub = ablyMessageUnsubscribes.current.get(chatId)!;
-        unsub();
-        ablyMessageUnsubscribes.current.delete(chatId);
-      }
-    } else {
-      if (chat.id !== 'notes') {
+    if (chat.id !== 'notes') {
         const deletePayload = {
           type: 'system',
           action: 'delete-chat',
@@ -743,7 +670,6 @@ export const MainLayout = () => {
         unsub();
         ablyMessageUnsubscribes.current.delete(chatId);
       }
-    }
     if (deliveryUnsubscribes.current.has(chatId)) {
       const unsub = deliveryUnsubscribes.current.get(chatId)!;
       try { unsub(); } catch {}
@@ -917,83 +843,12 @@ export const MainLayout = () => {
     useChatStore.getState().openSettings('main');
   };
 
-  const handleSelectLobbyChannel = useCallback((ch: any) => {
-    useChatStore.getState().setActiveChannel(ch.id, ch.name, ch.type);
-  }, []);
-
-  const handleOpenLobbyVoiceCall = useCallback((ch: any) => {
-    const curActive = useChatStore.getState().chats.find((c) => c.id === useChatStore.getState().activeChatId);
-    if (!curActive) return;
-    useChatStore.getState().setActiveChannel(ch.id, ch.name, ch.type);
-    const voiceRoom = `lobby-voice-${curActive.id}-${ch.id}`;
-    useCallStore.getState().startCall(curActive.id, 'audio', nickname || 'User', voiceRoom);
-    const currentMyCode = useChatStore.getState().myCode;
-    if (currentMyCode) {
-      lobbyService.setMemberVoiceChannel(curActive.id, currentMyCode, ch.id).catch(() => {});
-    }
-  }, [nickname]);
-
-  const handleDisconnectLobbyVoice = useCallback(() => {
-    useCallStore.getState().endCall();
-    const curActive = useChatStore.getState().chats.find((c) => c.id === useChatStore.getState().activeChatId);
-    const currentMyCode = useChatStore.getState().myCode;
-    if (curActive && currentMyCode) {
-      lobbyService.setMemberVoiceChannel(curActive.id, currentMyCode, null).catch(() => {});
-    }
-  }, []);
-
   const CHAT_BATCH_SIZE = 25;
   const [renderedChatCount, setRenderedChatCount] = useState<number>(CHAT_BATCH_SIZE);
 
   useEffect(() => {
     setRenderedChatCount(CHAT_BATCH_SIZE);
   }, [searchQuery]);
-
-  useEffect(() => {
-    const trimmed = extractCodeFromInput(searchQuery).trim();
-    if (trimmed.length < 3) {
-      setSearchChannelResult(null);
-      return;
-    }
-
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      channelService.getChannel(trimmed).then((channel) => {
-        if (!cancelled) {
-          setSearchChannelResult(channel);
-        }
-      }).catch(() => {
-        if (!cancelled) {
-          setSearchChannelResult(null);
-        }
-      });
-    }, 250);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [searchQuery]);
-
-  const handleSelectFoundChannel = useCallback(async (channel: ChannelInfo) => {
-    const exists = chats.some(c => c.id === channel.id);
-    if (!exists) {
-      addChannelChat({
-        id: channel.id,
-        name: channel.name,
-        description: channel.description,
-        avatarUrl: channel.avatarUrl,
-        creatorNickname: channel.creatorNickname,
-        subscribersCount: channel.subscribersCount,
-        isOfficial: channel.isOfficial,
-        isOwner: false,
-        isSubscribed: false,
-      });
-    }
-    setActiveChat(channel.id);
-    setSearchQuery('');
-    setSearchChannelResult(null);
-  }, [chats, addChannelChat, setActiveChat]);
 
   const visibleChats = useMemo(() => {
     return searchedChats.slice(0, renderedChatCount);
@@ -1117,8 +972,6 @@ export const MainLayout = () => {
   }, [isProfilePanelOpen, isMobileView]);
 
   const isCallMinimized = useCallStore((state) => state.isMinimized && !!state.activeCall);
-  const isVoiceActive = useCallStore((state) => Boolean(state.activeCall && state.callState !== 'idle'));
-  const activeChannelId = useChatStore((state) => state.activeChannelId);
   const showCallModalsInWindow = !((window as any).orbita?.openCallWindow);
 
   const handleBannerReconnect = useCallback(() => {
@@ -1241,11 +1094,6 @@ export const MainLayout = () => {
     );
   }, [pinnedChatsSet, handleSelectChat, handleChatContextMenu, nickname, myCode, t, isLightTheme]);
 
-  const activeChatObj = useMemo(
-    () => (activeChatId ? chats.find((c) => c.id === activeChatId) || null : null),
-    [activeChatId, chats]
-  );
-
   const workspaceRef = useRef<HTMLDivElement>(null);
 
   const handleProfileLinkClick = useCallback(
@@ -1330,57 +1178,35 @@ export const MainLayout = () => {
               }}
             >
               <div className="relative w-full h-full overflow-hidden">
-                {activeChatObj && activeChatObj.type === 'group' && currentView === 'chats' ? (
-                  <Suspense fallback={null}>
-                    <LobbyChannelsSidebar
-                      lobbyId={activeChatObj.id}
-                      lobbyName={activeChatObj.name}
-                      isOwnerOrAdmin={Boolean(activeChatObj.isOwner || activeChatObj.role === 'owner' || activeChatObj.role === 'admin')}
-                      activeChannelId={activeChannelId}
-                      onSelectChannel={handleSelectLobbyChannel}
-                      onOpenVoiceCall={handleOpenLobbyVoiceCall}
-                      isVoiceActive={isVoiceActive}
-                      onDisconnectVoice={handleDisconnectLobbyVoice}
-                      onProfileClick={() => setActiveProfileChatId(activeChatObj.id)}
-                      onOpenProfile={() => setIsMyProfileOpen(true)}
-                      onOpenSettings={handleOpenSettings}
-                    />
-                  </Suspense>
-                ) : (
-                  <SidebarContent
-                    isMobileView={isMobileView}
-                    hideDock={true}
-                    isViewingArchive={isViewingArchive}
-                    setIsViewingArchive={setIsViewingArchive}
-                    archivedChats={archivedChats}
-                    searchQuery={searchQuery}
-                    setSearchQuery={setSearchQuery}
-                    setShowFriendRequestsModal={setShowFriendRequestsModal}
-                    incomingFriendRequests={incomingFriendRequests}
-                    isNetworkOnline={isNetworkOnline}
-                    handleBannerReconnect={handleBannerReconnect}
-                    chatListScrollRef={chatListScrollRef}
-                    handleChatListScroll={handleChatListScroll}
-                    showChatScrollbar={showChatScrollbar}
-                    handleChatListMouseLeave={handleChatListMouseLeave}
-                    chatTrackRef={chatTrackRef}
-                    chatThumbRef={chatThumbRef}
-                    handleScrollbarTrackMouseDown={handleScrollbarTrackMouseDown}
-                    handleScrollbarThumbMouseDown={handleScrollbarThumbMouseDown}
-                    visibleChats={visibleChats}
-                    renderChat={renderChat}
-                    searchChannelResult={searchChannelResult}
-                    handleSelectFoundChannel={handleSelectFoundChannel}
-                    globalFoundUsers={globalFoundUsers}
-                    handleSelectFoundUser={handleSelectFoundUser}
-                    isLightTheme={isLightTheme}
-                    onOpenCreateGroup={() => useToastStore.getState().showToast(t('common.groups_channels_unavailable', 'Группы и каналы временно недоступны'))}
-                    onOpenCreateChannel={() => useToastStore.getState().showToast(t('common.groups_channels_unavailable', 'Группы и каналы временно недоступны'))}
-                    onOpenAddFriend={() => setConnectModalConfig({ isOpen: true, type: 'friend' })}
-                    onOpenSettings={handleOpenSettings}
-                    onOpenProfile={() => setIsMyProfileOpen(true)}
-                  />
-                )}
+                <SidebarContent
+                  isMobileView={isMobileView}
+                  hideDock={true}
+                  isViewingArchive={isViewingArchive}
+                  setIsViewingArchive={setIsViewingArchive}
+                  archivedChats={archivedChats}
+                  searchQuery={searchQuery}
+                  setSearchQuery={setSearchQuery}
+                  setShowFriendRequestsModal={setShowFriendRequestsModal}
+                  incomingFriendRequests={incomingFriendRequests}
+                  isNetworkOnline={isNetworkOnline}
+                  handleBannerReconnect={handleBannerReconnect}
+                  chatListScrollRef={chatListScrollRef}
+                  handleChatListScroll={handleChatListScroll}
+                  showChatScrollbar={showChatScrollbar}
+                  handleChatListMouseLeave={handleChatListMouseLeave}
+                  chatTrackRef={chatTrackRef}
+                  chatThumbRef={chatThumbRef}
+                  handleScrollbarTrackMouseDown={handleScrollbarTrackMouseDown}
+                  handleScrollbarThumbMouseDown={handleScrollbarThumbMouseDown}
+                  visibleChats={visibleChats}
+                  renderChat={renderChat}
+                  globalFoundUsers={globalFoundUsers}
+                  handleSelectFoundUser={handleSelectFoundUser}
+                  isLightTheme={isLightTheme}
+                  onOpenAddFriend={() => setConnectModalConfig({ isOpen: true, type: 'friend' })}
+                  onOpenSettings={handleOpenSettings}
+                  onOpenProfile={() => setIsMyProfileOpen(true)}
+                />
 
                 <Suspense fallback={null}>
                   <AnimatePresence>
@@ -1432,11 +1258,7 @@ export const MainLayout = () => {
               {!(isMobileView && !activeChatId) && (isCallMinimized ? <CallMiniPlayer isMobileView={isMobileView} /> : <GlobalAudioPlayer isMobileView={isMobileView} />)}
               <div className="flex flex-col flex-1 min-h-0 relative">
                 <div className="relative flex flex-col flex-1 min-h-0">
-                  {currentView === 'explore' ? (
-                    <Suspense fallback={null}>
-                      <ExploreLobbiesView />
-                    </Suspense>
-                  ) : activeChatId && chats.some(c => c.id === activeChatId) ? (
+                  {activeChatId && chats.some(c => c.id === activeChatId) ? (
                     <ChatWindow
                       isMobileView={isMobileView}
                       onBack={handleChatWindowBack}
@@ -1539,22 +1361,7 @@ export const MainLayout = () => {
             </motion.div>
           )}
         </AnimatePresence>
-        {isCreateLobbyOpen && (
-          <Suspense fallback={null}>
-            <CreateLobbyModal
-              isOpen={isCreateLobbyOpen}
-              onClose={() => setIsCreateLobbyOpen(false)}
-            />
-          </Suspense>
-        )}
-
         <MainLayoutModals
-          groupInviteUrl={groupInviteUrl}
-          setGroupInviteUrl={setGroupInviteUrl}
-          channelInviteUrl={channelInviteUrl}
-          setChannelInviteUrl={setChannelInviteUrl}
-          channelInviteData={channelInviteData}
-          setChannelInviteData={setChannelInviteData}
           connectModalConfig={connectModalConfig}
           setConnectModalConfig={setConnectModalConfig}
           handleConnectRequest={handleConnectRequest}

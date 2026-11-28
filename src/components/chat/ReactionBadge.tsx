@@ -111,7 +111,6 @@ interface ReactionBadgeProps {
   users: string[];
   onToggle: (emoji: string) => void;
   activeChatId?: string;
-  isChannel?: boolean;
   isOwn?: boolean;
   forceShowNumber?: boolean;
   maxAvatars?: number;
@@ -122,7 +121,6 @@ export const ReactionBadge: React.FC<ReactionBadgeProps> = React.memo(({
   users,
   onToggle,
   activeChatId,
-  isChannel: isChannelProp,
   isOwn = false,
   forceShowNumber = false,
   maxAvatars = 4,
@@ -142,8 +140,7 @@ export const ReactionBadge: React.FC<ReactionBadgeProps> = React.memo(({
   const chats = useChatStore((s) => s.chats);
   const usersById = useChatStore((s) => s.usersById);
 
-  const isChannel = isChannelProp !== undefined ? isChannelProp : (activeChat?.type === 'channel');
-  const showNumber = isChannel || forceShowNumber;
+  const showNumber = forceShowNumber;
   const [, setCacheTick] = useState(0);
 
   const { uniqueUsers, uniqueCount, hasReacted } = useMemo(
@@ -172,17 +169,6 @@ export const ReactionBadge: React.FC<ReactionBadgeProps> = React.memo(({
       if (isMe) return;
 
       const candidateCodes = [u];
-      if (activeChat?.members) {
-        const mb = activeChat.members.find(
-          (m: any) =>
-            m.userId === u ||
-            m.userCode === u ||
-            m.nickname === u ||
-            (m.nickname && m.nickname.toLowerCase() === lowerU)
-        );
-        if (mb?.userCode) candidateCodes.push(mb.userCode);
-        if (mb?.userId) candidateCodes.push(mb.userId);
-      }
 
       candidateCodes.forEach((code) => {
         if (code && code.length >= 6) {
@@ -234,15 +220,10 @@ export const ReactionBadge: React.FC<ReactionBadgeProps> = React.memo(({
         lowerU === 'you';
 
       if (isMe) {
-        const selfMember = activeChat?.members?.find((m: any) =>
-          (myCode && (m.userCode === myCode || m.userId === myCode)) ||
-          (myUserId && m.userId === myUserId) ||
-          (myNickname && m.nickname === myNickname)
-        );
         return {
           id: '__ME__',
           name: myNickname,
-          avatarUrl: myAvatarUrl || selfMember?.avatarUrl || (selfMember as any)?.avatar_url || null,
+          avatarUrl: myAvatarUrl || null,
         };
       }
 
@@ -256,45 +237,6 @@ export const ReactionBadge: React.FC<ReactionBadgeProps> = React.memo(({
 
       const candidateCodes: string[] = [u];
       let matchedMember: any = null;
-      if (activeChat?.members) {
-        matchedMember = activeChat.members.find(
-          (m: any) =>
-            m.userId === u ||
-            m.userCode === u ||
-            m.nickname === u ||
-            m.user_code === u ||
-            m.user_id === u ||
-            (m.nickname && m.nickname.toLowerCase() === lowerU) ||
-            (m.userCode && m.userCode.toLowerCase() === lowerU) ||
-            (m.user_code && String(m.user_code).toLowerCase() === lowerU)
-        );
-        if (matchedMember) {
-          if (matchedMember.userId) candidateCodes.push(matchedMember.userId);
-          if (matchedMember.userCode) candidateCodes.push(matchedMember.userCode);
-          if (matchedMember.user_code) candidateCodes.push(matchedMember.user_code);
-          if (matchedMember.nickname) candidateCodes.push(matchedMember.nickname);
-        }
-      }
-
-      for (const c of chats) {
-        if (c.members) {
-          const mb = c.members.find(
-            (m: any) =>
-              m.userId === u ||
-              m.userCode === u ||
-              m.nickname === u ||
-              m.user_code === u ||
-              m.user_id === u ||
-              (m.nickname && m.nickname.toLowerCase() === lowerU) ||
-              (m.userCode && m.userCode.toLowerCase() === lowerU)
-          );
-          if (mb) {
-            if (mb.userId) candidateCodes.push(mb.userId);
-            if (mb.userCode) candidateCodes.push(mb.userCode);
-            if (mb.nickname) candidateCodes.push(mb.nickname);
-          }
-        }
-      }
 
       const userObj = usersById[u] || Object.values(usersById || {}).find(
         (usr: any) =>
@@ -385,7 +327,7 @@ export const ReactionBadge: React.FC<ReactionBadgeProps> = React.memo(({
     }
 
     return result;
-  }, [uniqueUsers, showNumber, maxAvatars, isChannel, myUserId, myCode, myNickname, myAvatarUrl, activeChat, chats, usersById]);
+  }, [uniqueUsers, showNumber, maxAvatars, myUserId, myCode, myNickname, myAvatarUrl, activeChat, chats, usersById]);
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -499,7 +441,6 @@ interface MessageReactionsProps {
   onToggleReaction: (emoji: string) => void;
   isOwn?: boolean;
   activeChatId?: string;
-  isChannel?: boolean;
   isSmallMessage?: boolean;
 }
 
@@ -508,7 +449,6 @@ export const MessageReactions: React.FC<MessageReactionsProps> = React.memo(({
   onToggleReaction,
   isOwn = false,
   activeChatId,
-  isChannel,
   isSmallMessage = false,
 }) => {
   const myNickname = useAuthStore((s) => s.nickname) || 'YOU';
@@ -574,7 +514,6 @@ export const MessageReactions: React.FC<MessageReactionsProps> = React.memo(({
           users={users}
           onToggle={onToggleReaction}
           activeChatId={activeChatId}
-          isChannel={isChannel}
           isOwn={isOwn}
           forceShowNumber={shouldShowNumbersForAll}
           maxAvatars={maxAvatarsPerBadge}

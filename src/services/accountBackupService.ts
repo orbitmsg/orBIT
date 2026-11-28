@@ -82,20 +82,13 @@ export const createAccountBackup = async (mnemonic: string): Promise<Uint8Array>
         sharedSecret: chat.sharedSecret,
         ratchetState: chat.ratchetState,
         pinnedMessage: chat.pinnedMessage,
-        role: chat.role,
-        members: chat.members,
-        inviteCode: chat.inviteCode,
         avatarUrl: chat.avatarUrl,
         peerCode: chat.peerCode,
         isBlocked: chat.isBlocked,
         muted: chat.muted,
         notificationsEnabled: chat.notificationsEnabled,
         isOfficial: chat.isOfficial,
-        isOwner: chat.isOwner,
-        creatorId: chat.creatorId,
-        creatorNickname: chat.creatorNickname,
         description: chat.description,
-        subscribersCount: chat.subscribersCount,
       })),
       passcode: chatState.passcode,
       currentTheme: chatState.currentTheme,
@@ -313,19 +306,12 @@ export const restoreAccountBackup = async (
   const restoredBio = pickField(payload.auth.bio, currentAuth.bio);
   const restoredBirthday = pickField(payload.auth.birthday, currentAuth.birthday);
   const restoredChats = Array.isArray(payload.chatStore.chats)
-    ? payload.chatStore.chats.map((c: any) => {
-        const isOwner = c.isOwner !== undefined
-          ? c.isOwner
-          : (c.type === 'channel' && c.creatorId && restoredUserId ? c.creatorId === restoredUserId : false);
-        return {
-          ...c,
-          creatorId: c.creatorId,
-          isOwner,
-          online: false,
-          lastMsg: '',
-          unreadCount: 0,
-        };
-      })
+    ? payload.chatStore.chats.map((c: any) => ({
+        ...c,
+        online: false,
+        lastMsg: '',
+        unreadCount: 0,
+      }))
     : [];
 
   const existingUsers = isSameUser ? (currentChat.usersById || {}) : {};

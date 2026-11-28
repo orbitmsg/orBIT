@@ -1,14 +1,11 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo, memo } from 'react';
 
-import { GroupEmptyCard } from './GroupEmptyCard';
-import { useChatStore, type Message, type ChatAction, type ChatTypingUser, isMessageOutgoing } from '../../store/useChatStore';
+import { useChatStore, type Message, type ChatAction, isMessageOutgoing } from '../../store/useChatStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { ablyService } from '../../services/ablyService';
-import { deriveChannelKey } from '../../lib/crypto';
 import { useTranslation } from 'react-i18next';
 import { useCallStore } from '../../store/useCallStore';
 import { useConnectionStore } from '../../store/useConnectionStore';
-import { supabaseService } from '../../services/supabaseService';
 import { AttachedFile } from './FileAttachmentModal';
 import { useSelection } from '../../hooks/useSelection';
 import { useMessageDragSelect } from '../../hooks/useMessageDragSelect';
@@ -17,14 +14,12 @@ import { handleScrollbarThumbMouseDown, handleScrollbarTrackMouseDown } from '..
 import { MessageInput } from './MessageInput';
 import { useShallow } from 'zustand/react/shallow';
 import { useToastStore } from '../../store/useToastStore';
-import { groupService } from '../../services/groupService';
 import { type ConfirmActionType } from '../common/ActionConfirmModal';
 import { type MediaViewerItem } from './TelegramMediaViewer';
 import { type MediaOriginRect, captureOriginRect, buildMediaMvKey, tryOpenInSeparateMediaWindow } from './media-viewer/types';
 import { mediaManager } from '../../services/mediaManager';
 import { stripReplyPrefix } from '../../utils/messageUtils';
 import { EmptyChatGreeting } from './EmptyChatGreeting';
-import { ChannelEmptyCard } from './ChannelEmptyCard';
 export {
   CustomPinIcon,
   CustomUnpinIcon,
@@ -37,8 +32,6 @@ export {
 import { type ContextMenuState } from './MessageContextMenu';
 import { ChatPinnedBar } from './ChatPinnedBar';
 import { ChatHeader } from './ChatHeader';
-import { LobbyVoiceStage } from './lobby/LobbyVoiceStage';
-import { lobbyService } from '../../services/lobbyService';
 import { ChatWindowModals } from './window/ChatWindowModals';
 import { ChatScrollToBottomButton } from './window/ChatScrollToBottomButton';
 import { ChatMessageItem } from './window/ChatMessageItem';
@@ -93,11 +86,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
       };
     })
   );
-  const activeChannelId = useChatStore((s) => s.activeChannelId);
-  const activeChannelName = useChatStore((s) => s.activeChannelName);
-  const activeChannelType = useChatStore((s) => s.activeChannelType);
-  const isLobby = Boolean(activeChatId?.startsWith('lobby_'));
-  const effectiveChatKey = isLobby && activeChannelId ? `${activeChatId}:${activeChannelId}` : (activeChatId || '');
+  const effectiveChatKey = activeChatId || '';
 
   const rawMessages = useChatStore(useShallow((s) => {
     if (!effectiveChatKey) return EMPTY_ARRAY;
@@ -146,12 +135,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
 
   const [renderedCount, setRenderedCount] = useState<number>(getOptimalMessageBatchSize);
   const [prevChatId, setPrevChatId] = useState<string | null>(activeChatId);
-  const isLobbyVoice = Boolean(
-    activeChat?.type === 'group' && (
-      activeChannelType === 'voice' ||
-      (activeChannelName && (activeChannelName.toLowerCase().includes('голос') || activeChannelName.toLowerCase().includes('voice')))
-    )
-  );
   const prevScrollHeightRef = useRef<number | null>(null);
   const prevScrollTopRef = useRef<number | null>(null);
 
@@ -220,7 +203,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
   const [isDiscordFileLimitModalOpen, setIsDiscordFileLimitModalOpen] = useState(false);
   const [isSendAsTxtModalOpen, setIsSendAsTxtModalOpen] = useState(false);
   const [unsafeLinkData, setUnsafeLinkData] = useState<{ isOpen: boolean; url: string }>({ isOpen: false, url: '' });
-  const [isAddMemberModalOpen, setIsAddMemberModalOpen] = useState(false);
 
   useEffect(() => {
     const handleReplyTicketEvent = (e: any) => {
@@ -232,110 +214,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     window.addEventListener('orbita:reply-ticket', handleReplyTicketEvent);
     return () => window.removeEventListener('orbita:reply-ticket', handleReplyTicketEvent);
   }, []);
-
-  useEffect(() => {
-    if (activeChat?.type === 'group' && activeChatId && !activeChatId.startsWith('lobby_') && !(activeChat as any).isLobby) {
-      groupService.getGroup(activeChatId).then((info) => {
-        if (info && info.members && info.members.length > 0) {
-          const myUid = useAuthStore.getState().userId;
-          const myC = useChatStore.getState().myCode;
-          const myNick = useAuthStore.getState().nickname;
-          const isStillMember = info.members.some((m: any) => {
-            const mCodes = [m.userId, m.userCode, m.user_id, m.user_code].filter(Boolean);
-            if (myUid && mCodes.includes(myUid)) return true;
-            if (myC && mCodes.includes(myC)) return true;
-            if (myNick && m.nickname === myNick) return true;
-            return false;
-          });
-          if (!isStillMember) {
-            useChatStore.getState().deleteChat(activeChatId);
-            useChatStore.getState().setActiveChat(null);
-            return;
-          }
-          useChatStore.getState().updateChat(activeChatId, {
-            members: info.members as any[],
-            membersCount: (info.members && info.members.length > 0) ? info.members.length : (info.membersCount || 1),
-          });
-        }
-      }).catch(() => {});
-    }
-  }, [activeChatId, activeChat?.type]);
-
-  const [memberAvatars, setMemberAvatars] = useState<Record<string, string>>({});
-  const checkedMembersRef = useRef<Set<string>>(new Set());
-
-  useEffect(() => {
-    if (!activeChat || activeChat.type !== 'group' || !activeChat.members) return;
-    let isMounted = true;
-    const allChats = useChatStore.getState().chats || [];
-    const usersById = useChatStore.getState().usersById || {};
-
-    activeChat.members.forEach((m) => {
-      const code = m.userId || (m as any).userCode || (m as any).user_code || (m as any).user_id;
-      if (!code) return;
-
-      const directChat = allChats.find(
-        (c) => c.type === 'private' && (c.peerCode === code || c.originalPeerCode === code || (c as any).userId === code)
-      );
-      const knownProfile = usersById[code];
-
-      const localAvatar = knownProfile?.avatarUrl || directChat?.avatarUrl;
-      const localNickname = knownProfile?.nickname || (directChat?.name && directChat.name !== directChat.peerCode ? directChat.name : undefined);
-
-      if (localAvatar) {
-        setMemberAvatars((prev) => ({ ...prev, [code]: localAvatar }));
-      }
-
-      if (checkedMembersRef.current.has(code)) return;
-      checkedMembersRef.current.add(code);
-
-      supabaseService.lookupPublicProfile(code).then((profile) => {
-        if (!isMounted || !profile) return;
-        const freshAvatar = profile.avatar_url || localAvatar;
-        const freshNick = profile.nickname || localNickname;
-
-        if (freshAvatar) {
-          setMemberAvatars((prev) => ({ ...prev, [code]: freshAvatar }));
-        }
-
-        if (freshAvatar || freshNick) {
-          useChatStore.getState().setUserProfile(code, {
-            nickname: freshNick,
-            avatarUrl: freshAvatar,
-          });
-
-          const currentChat = useChatStore.getState().chats.find((c) => c.id === activeChat.id);
-          if (currentChat?.members) {
-            const hasChange = currentChat.members.some((mb: any) => {
-              const mCodes = [mb.userId, mb.userCode, mb.user_id, mb.user_code].filter(Boolean);
-              return mCodes.includes(code) && (
-                (freshNick && mb.nickname !== freshNick) ||
-                (freshAvatar && mb.avatarUrl !== freshAvatar)
-              );
-            });
-            if (hasChange) {
-              const updatedMembers = currentChat.members.map((mb: any) => {
-                const mCodes = [mb.userId, mb.userCode, mb.user_id, mb.user_code].filter(Boolean);
-                if (mCodes.includes(code)) {
-                  return {
-                    ...mb,
-                    nickname: freshNick || mb.nickname,
-                    avatarUrl: freshAvatar !== undefined ? freshAvatar : mb.avatarUrl,
-                  };
-                }
-                return mb;
-              });
-              useChatStore.getState().updateChat(activeChat.id, { members: updatedMembers });
-            }
-          }
-        }
-      }).catch(() => {});
-    });
-    return () => {
-      isMounted = false;
-    };
-  }, [activeChat?.id, activeChat?.type, activeChat?.members]);
-
 
   const selection = useSelection();
   const inputRef = useRef<HTMLDivElement>(null);
@@ -420,9 +298,8 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
   const activeChatTypingUsers = useChatStore(
     useShallow((s) => (activeChatId ? s.typingByChatId[activeChatId] || EMPTY_TYPING_USERS : EMPTY_TYPING_USERS))
   );
-  const otherUserTyping = Boolean(activeChat?.type !== 'group' && activeChatTypingUsers.length > 0);
+  const otherUserTyping = Boolean(activeChatTypingUsers.length > 0);
   const otherUserAction: ChatAction = activeChatTypingUsers[0]?.action || 'typing';
-  const groupTypingUsers: ChatTypingUser[] = activeChat?.type === 'group' ? activeChatTypingUsers : EMPTY_TYPING_USERS;
   const reactionDebounceTimers = useRef<Map<string, any>>(new Map());
   const [mediaViewerState, setMediaViewerState] = useState<{
     isOpen: boolean;
@@ -435,12 +312,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     originRect: null,
   });
 
-  const sharedSecret = useMemo(() => {
-    if (activeChat?.type === 'channel') {
-      return activeChat.sharedSecret || deriveChannelKey(activeChat.id);
-    }
-    return activeChat?.sharedSecret;
-  }, [activeChat?.id, activeChat?.type, activeChat?.sharedSecret]);
+  const sharedSecret = activeChat?.sharedSecret;
 
   const chatMediaViewerItems = useMemo(() => {
     return buildChatMediaViewerItems(messages, sharedSecret, activeChatId, myUserId);
@@ -828,7 +700,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     scrollToBottom,
     scrollToPinnedMessage,
     handleQuoteClick,
-    notifyPeerReadBatch,
   } = useChatScroll({
     activeChatId,
     activeChat,
@@ -855,18 +726,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     headerHeight,
     inputHeight,
   });
-
-  const isChannelOwner = useMemo(() => {
-    if (activeChat?.type !== 'channel') return false;
-    if (activeChat.isOwner) return true;
-    if (activeChat.role === 'owner' || activeChat.role === 'admin') return true;
-    if (myNickname && activeChat.creatorNickname && activeChat.creatorNickname.toLowerCase() === myNickname.toLowerCase()) return true;
-    if (myUserId) {
-      if (activeChat.creatorId && activeChat.creatorId === myUserId) return true;
-      if (activeChat.members?.some((m) => m.userId === myUserId && (m.role === 'owner' || m.role === 'admin'))) return true;
-    }
-    return false;
-  }, [activeChat, myUserId, myNickname]);
 
   const {
     isDragOver,
@@ -898,7 +757,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     myNickname,
     myUserId,
     myAvatarUrl,
-    isChannelOwner,
     updateChat,
     addMessage,
     replyingTo,
@@ -944,7 +802,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     myNickname,
     myUserId,
     sharedSecret,
-    isChannelOwner,
     selection,
     pinnedMessage,
     inputRef,
@@ -1046,12 +903,9 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
   useChatRealtime({
     activeChatId,
     activeChat,
-    messagesContainerRef,
     myCode,
     myNickname,
     myUserId,
-    notifyPeerReadBatch,
-    setMemberAvatars,
   });
 
   const isRatchetReady = useMemo(() => {
@@ -1080,7 +934,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
   } = useChatAudioAndFiles({
     activeChatId,
     activeChat,
-    isChannelOwner,
     sharedSecret,
     isRatchetReady,
     myCode,
@@ -1121,24 +974,15 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
 
   const {
     handleLinkClick,
-    handleOpenDirectChat,
     handleAudioCallPress,
     handleCallPress,
     handleMediaGoToMessage,
     handleMediaDeleteMessage,
-    isSubscribed,
-    isSubscribing,
-    handleSubscribeToChannel,
     handleMessageButtonClick,
   } = useChatChannelsAndCalls({
     activeChatId,
     activeChat,
-    isChannelOwner,
     messages,
-    messagesContainerRef,
-    atBottomRef,
-    lastChatSwitchTimeRef,
-    setShowScrollDown,
     setHighlightedIndex,
     setReplyingTo,
     setInputText,
@@ -1146,36 +990,11 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     setUnsafeLinkData,
     myCode,
     myNickname,
-    myUserId,
-    memberAvatars,
     voiceCallsEnabled,
     startCall,
     showToast,
     t,
   });
-
-  const handleLobbyVoiceConnect = useCallback(() => {
-    if (activeChatId?.startsWith('lobby_')) {
-      const voiceRoom = `lobby-voice-${activeChatId}`;
-      useCallStore.getState().startCall(activeChatId, 'audio', myNickname || 'User', voiceRoom);
-      const currentMyCode = useChatStore.getState().myCode;
-      if (currentMyCode) {
-        lobbyService.setMemberVoiceChannel(activeChatId, currentMyCode, 'lobby-voice').catch(() => {});
-      }
-    } else {
-      handleAudioCallPress();
-    }
-  }, [activeChatId, myNickname, handleAudioCallPress]);
-
-  const handleLobbyVoiceDisconnect = useCallback(() => {
-    useCallStore.getState().endCall();
-    if (activeChatId?.startsWith('lobby_')) {
-      const currentMyCode = useChatStore.getState().myCode;
-      if (currentMyCode) {
-        lobbyService.setMemberVoiceChannel(activeChatId, currentMyCode, null).catch(() => {});
-      }
-    }
-  }, [activeChatId]);
 
 
   useEffect(() => {
@@ -1211,15 +1030,13 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
           handleCopySelected();
         }
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && !isEditingField && !confirmModal.isOpen) {
-        if (activeChat?.type !== 'channel' || isChannelOwner) {
-          e.preventDefault();
-          requestDeleteSelected();
-        }
+        e.preventDefault();
+        requestDeleteSelected();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [closeChat, selection.isSelectionMode, handleCopySelected, requestDeleteSelected, confirmModal.isOpen, activeChat?.type, isChannelOwner]);
+  }, [closeChat, selection.isSelectionMode, handleCopySelected, requestDeleteSelected, confirmModal.isOpen]);
 
   useEffect(() => {
     const blockBrowserMenu = (e: MouseEvent) => { const target = e.target as HTMLElement; if (!target.closest('[data-message]')) e.preventDefault(); };
@@ -1253,7 +1070,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
         editText={editText}
         setEditText={setEditText}
         setEditingIndex={setEditingIndex}
-        memberAvatars={memberAvatars}
         isMessagePinned={isMessagePinned}
         getDateLabel={getDateLabel}
         openMediaViewer={openMediaViewer}
@@ -1265,11 +1081,10 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
         handleQuoteClick={handleQuoteClick}
         handleLinkClick={handleLinkClick}
         handleMessageButtonClick={handleMessageButtonClick}
-        handleOpenDirectChat={handleOpenDirectChat}
         handleRetryMessage={handleRetryMessage}
       />
     );
-  }, [myCode, myNickname, myUserId, activeChat, activeChatId, sharedSecret, bubbleRadius, themeColor, highlightedIndex, editingIndex, editText, memberAvatars, isMessagePinned, getDateLabel, openMediaViewer, triggerReactionMessage, triggerEditMessage, handleMessageClick, handleContextMenu, handleCallPress, handleQuoteClick, handleLinkClick, handleMessageButtonClick, handleOpenDirectChat, handleRetryMessage]);
+  }, [myCode, myNickname, myUserId, activeChat, activeChatId, sharedSecret, bubbleRadius, themeColor, highlightedIndex, editingIndex, editText, isMessagePinned, getDateLabel, openMediaViewer, triggerReactionMessage, triggerEditMessage, handleMessageClick, handleContextMenu, handleCallPress, handleQuoteClick, handleLinkClick, handleMessageButtonClick, handleRetryMessage]);
 
 
 
@@ -1290,17 +1105,14 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
           headerRef={headerRef}
           activeChatId={activeChatId}
           activeChat={activeChat}
-          activeChannelName={activeChannelName || undefined}
           isMobileView={isMobileView}
           onBack={onBack}
           isOnline={isOnline}
           otherUserTyping={otherUserTyping}
           otherUserAction={otherUserAction}
-          groupTypingUsers={groupTypingUsers}
           isServerConnected={isServerConnected}
           voiceCallsEnabled={voiceCallsEnabled}
-          onAudioCallPress={handleLobbyVoiceConnect}
-          onAddMember={() => setIsAddMemberModalOpen(true)}
+          onAudioCallPress={handleAudioCallPress}
           onProfileClick={() => setActiveProfileChatId(activeChatId)}
           isSelectionMode={selection.isSelectionMode}
         />
@@ -1313,7 +1125,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
             canCopy={selectedStats.canCopy}
             onDownload={handleDownloadSelected}
             onCopy={handleCopySelected}
-            onDelete={activeChat?.type === 'channel' && !isChannelOwner ? undefined : requestDeleteSelected}
+            onDelete={requestDeleteSelected}
             onForward={handleOpenForwardForSelected}
             onCancel={selection.exitSelectionMode}
           />
@@ -1322,7 +1134,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
         <ChatPinnedBar
           pinnedMessage={pinnedMessage}
           activeChat={activeChat}
-          isChannelOwner={isChannelOwner}
           isMobileView={isMobileView}
           onScrollToPinned={scrollToPinnedMessage}
           onUnpin={requestUnpinMessage}
@@ -1330,13 +1141,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
         />
       </div>
 
-      {isLobbyVoice ? (
-        <LobbyVoiceStage
-          channelName={activeChannelName || ''}
-          onConnect={handleLobbyVoiceConnect}
-          onDisconnect={handleLobbyVoiceDisconnect}
-        />
-      ) : (
         <>
         <div
           className="absolute inset-0 flex flex-col overflow-hidden z-10"
@@ -1383,22 +1187,16 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
             }}
           >
             {messages.length === 0 ? (
-              activeChat?.type === 'channel' ? (
-                <ChannelEmptyCard key={activeChat.id} chat={activeChat} />
-              ) : activeChat?.type === 'group' ? (
-                <GroupEmptyCard key={activeChat.id} chat={activeChat} />
-              ) : (
-                <EmptyChatGreeting
-                  onSendGreeting={(stk) => {
-                    if (stk) {
-                      handleSendSticker(stk);
-                    } else {
-                      triggerMessage('👋');
-                    }
-                  }}
-                  chatId={activeChatId}
-                />
-              )
+              <EmptyChatGreeting
+                onSendGreeting={(stk) => {
+                  if (stk) {
+                    handleSendSticker(stk);
+                  } else {
+                    triggerMessage('👋');
+                  }
+                }}
+                chatId={activeChatId}
+              />
             ) : (
               <MessageList
                 messages={visibleMessages}
@@ -1453,57 +1251,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
         className="mt-auto relative z-20 w-full pointer-events-none"
         style={{ backgroundColor: 'transparent' }}
       >
-      {activeChat?.type === 'channel' && !isChannelOwner ? (
-        !isSubscribed ? (
-          <div
-            style={{
-              padding: '12px 16px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '100%',
-              margin: '0 auto',
-              pointerEvents: 'auto',
-            }}
-          >
-            <button
-              onClick={handleSubscribeToChannel}
-              disabled={isSubscribing}
-              aria-label={t('channel_settings.subscribe', 'Подписаться')}
-              style={{
-                width: '100%',
-                maxWidth: '280px',
-                padding: '11px 28px',
-                borderRadius: '9999px',
-                border: 'none',
-                outline: 'none',
-                background: 'var(--accent-gradient, var(--accent-color, #5865F2))',
-                color: '#ffffff',
-                fontSize: '14.5px',
-                fontWeight: 600,
-                cursor: isSubscribing ? 'default' : 'pointer',
-                opacity: isSubscribing ? 0.7 : 1,
-                transition: 'background 0.2s ease, opacity 0.2s ease, transform 0.1s ease',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 2px 10px var(--accent-glow, rgba(88, 101, 242, 0.25))',
-              }}
-              onMouseDown={(e) => {
-                if (!isSubscribing) (e.currentTarget as HTMLElement).style.transform = 'scale(0.98)';
-              }}
-              onMouseUp={(e) => {
-                (e.currentTarget as HTMLElement).style.transform = 'scale(1)';
-              }}
-              onMouseLeave={(e) => {
-                (e.currentTarget as HTMLElement).style.transform = 'scale(1)';
-              }}
-            >
-              {t('channel_settings.subscribe', 'Подписаться')}
-            </button>
-          </div>
-        ) : null
-      ) : (
         <div style={{ pointerEvents: 'auto' }}>
           <MessageInput
             key={activeChatId || 'empty'}
@@ -1535,7 +1282,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
             canSend={canSend}
             isRatchetReady={isRatchetReady}
             isPrivateChat={isPrivateChat}
-            isChannel={activeChat?.type === 'channel'}
             emojiButtonRef={emojiButtonRef}
             inputRef={inputRef}
             onOpenTxtModal={handleOpenTxtModal}
@@ -1543,10 +1289,8 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
             onEmojiMouseLeave={handleEmojiMouseLeave}
           />
         </div>
-      )}
       </div>
         </>
-      )}
 
       <ChatWindowModals
           isDiscordFileLimitModalOpen={isDiscordFileLimitModalOpen}
@@ -1594,7 +1338,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
           handleSaveAs={handleSaveAs}
           handleSelectFromMenu={handleSelectFromMenu}
           triggerReactionMessage={triggerReactionMessage}
-          isChannelOwner={isChannelOwner}
           messages={messages}
           handleRetryMessage={handleRetryMessage}
           isEmojiPanelOpen={isEmojiPanelOpen}
@@ -1612,8 +1355,6 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
           setActivePickerTab={setActivePickerTab}
           unsafeLinkData={unsafeLinkData}
           setUnsafeLinkData={setUnsafeLinkData}
-          isAddMemberModalOpen={isAddMemberModalOpen}
-          setIsAddMemberModalOpen={setIsAddMemberModalOpen}
         />
     </div>
   );

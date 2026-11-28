@@ -3,11 +3,8 @@ import { useChatStore, type Message } from '../../../store/useChatStore';
 import { useToastStore } from '../../../store/useToastStore';
 import { ablyService } from '../../../services/ablyService';
 import { supabaseService } from '../../../services/supabaseService';
-import { channelService } from '../../../services/channelService';
-import { groupService } from '../../../services/groupService';
-import { lobbyService } from '../../../services/lobbyService';
 import { mediaManager } from '../../../services/mediaManager';
-import { getPusher, getGroupPusher, CLIENT_SESSION_ID } from '../../../utils/pusher';
+import { getPusher, CLIENT_SESSION_ID } from '../../../utils/pusher';
 import { DoubleRatchet } from '../../../lib/double-ratchet';
 import { clampMenuPosition, type ContextMenuState } from '../MessageContextMenu';
 import { type ConfirmActionType } from '../../common/ActionConfirmModal';
@@ -24,7 +21,6 @@ export interface UseChatMessageActionsProps {
   myNickname: string;
   myUserId?: string;
   sharedSecret?: string | null;
-  isChannelOwner: boolean;
   selection: any;
   pinnedMessage?: any;
   inputRef: React.RefObject<any>;
@@ -88,7 +84,6 @@ export const useChatMessageActions = ({
   myNickname,
   myUserId,
   sharedSecret,
-  isChannelOwner,
   selection,
   pinnedMessage,
   inputRef,
@@ -106,7 +101,6 @@ export const useChatMessageActions = ({
 }: UseChatMessageActionsProps): UseChatMessageActionsReturn => {
   const triggerEditMessage = async (index: number, newText: string) => {
     if (!activeChatId || !sharedSecret) return;
-    if (activeChat?.type === 'channel' && !isChannelOwner) return;
 
     setEditingIndex(null);
     setEditText('');
@@ -236,7 +230,6 @@ export const useChatMessageActions = ({
 
   const triggerDeleteMessage = (indexOrId?: number | string) => {
     if (!activeChatId) return;
-    if (activeChat?.type === 'channel' && !isChannelOwner) return;
     const targetMsg = (typeof indexOrId === 'string' ? messages.find((m) => m.id === indexOrId) : null)
       || (typeof indexOrId === 'number' && indexOrId >= 0 ? messages[indexOrId] : null)
       || (contextMenu.messageId ? messages.find((m) => m.id === contextMenu.messageId) : null);
@@ -258,15 +251,8 @@ export const useChatMessageActions = ({
       return;
     }
 
-    const isLobby = activeChatId.startsWith('lobby_');
-    const currentActiveChannelId = useChatStore.getState().activeChannelId;
-    const effectiveChatKey = (isLobby && currentActiveChannelId) ? `${activeChatId}:${currentActiveChannelId}` : activeChatId;
-
     if (targetMsgId) {
       useChatStore.getState().deleteMessage(activeChatId, targetMsgId);
-      if (effectiveChatKey !== activeChatId) {
-        useChatStore.getState().deleteMessage(effectiveChatKey, targetMsgId);
-      }
       try {
         (window as any).orbita?.storageDeleteMessage?.(targetMsgId);
       } catch {}
@@ -276,7 +262,6 @@ export const useChatMessageActions = ({
         messagesByChatId: {
           ...state.messagesByChatId,
           [activeChatId]: updatedMessages,
-          ...(effectiveChatKey !== activeChatId ? { [effectiveChatKey]: updatedMessages } : {}),
         },
       }));
       updateChat(activeChatId, { lastMsg: updatedMessages.length > 0 ? updatedMessages[updatedMessages.length - 1].text : t('common.history_cleared') });
@@ -294,13 +279,8 @@ export const useChatMessageActions = ({
 
     ablyService.sendMessage(activeChatId, payload).catch(() => {});
 
-    const isGroup = activeChat?.type === 'group' || isLobby;
-    const pusher = isGroup ? getGroupPusher() : getPusher();
-    const chanName = activeChat?.type === 'channel'
-      ? `public-channel-${activeChatId}`
-      : isGroup
-      ? `presence-group-${activeChatId}`
-      : `private-chat-${activeChatId}`;
+    const pusher = getPusher();
+    const chanName = `private-chat-${activeChatId}`;
     const channel = pusher.channel(chanName) || pusher.subscribe(chanName);
     const send = () => {
       channel.trigger('client-message', payload);
@@ -308,15 +288,7 @@ export const useChatMessageActions = ({
     };
     if (channel.subscribed) send(); else channel.bind('pusher:subscription_succeeded', send);
 
-    if (isLobby) {
-      if (targetMsgId) {
-        lobbyService.deleteLobbyMessage(activeChatId, targetMsgId);
-      }
-    } else if (activeChat?.type === 'channel') {
-      if (targetMsgId) {
-        channelService.deletePost(activeChatId, targetMsgId, myUserId);
-      }
-    } else if (targetMsgId) {
+    if (targetMsgId) {
       const recipientTargets = Array.from(new Set([
         activeChat?.peerCode,
         activeChat?.originalPeerCode,
@@ -334,7 +306,6 @@ export const useChatMessageActions = ({
 
   const triggerPinMessage = (indexOrId?: number | string) => {
     if (!activeChatId || !sharedSecret) return;
-    if (activeChat?.type === 'channel' && !isChannelOwner) return;
     const targetMsg = (typeof indexOrId === 'string' ? messages.find((m) => m.id === indexOrId) : null)
       || (typeof indexOrId === 'number' && indexOrId >= 0 ? messages[indexOrId] : null)
       || (contextMenu.messageId ? messages.find((m) => m.id === contextMenu.messageId) : null);
@@ -383,13 +354,8 @@ export const useChatMessageActions = ({
     };
     ablyService.sendMessage(activeChatId, pinPayload).catch(() => {});
 
-    const isGroup = activeChat?.type === 'group';
-    const pusher = isGroup ? getGroupPusher() : getPusher();
-    const chanName = activeChat?.type === 'channel'
-      ? `public-channel-${activeChatId}`
-      : isGroup
-      ? `presence-group-${activeChatId}`
-      : `private-chat-${activeChatId}`;
+    const pusher = getPusher();
+    const chanName = `private-chat-${activeChatId}`;
     const channel = pusher.channel(chanName) || pusher.subscribe(chanName);
     const send = () => {
       channel.trigger('client-message', pinPayload);
@@ -397,29 +363,11 @@ export const useChatMessageActions = ({
     };
     if (channel.subscribed) send(); else channel.bind('pusher:subscription_succeeded', send);
 
-    if (isGroup) {
-      groupService.sendGroupMessage({
-        id: pinSystemMsg.id,
-        groupId: activeChatId,
-        senderNickname: myNickname || 'system',
-        senderCode: 'system',
-        ciphertext: JSON.stringify({
-          text: pinSystemMsg.text,
-          mediaType: 'system',
-          systemType: 'pin',
-          actorNickname: myNickname,
-          targetNickname: pinnedMsg.sender || '',
-        }),
-        mediaType: 'system',
-      }).catch(() => {});
-    }
-
     setContextMenu((prev) => ({ ...prev, visible: false }));
   };
 
   const triggerUnpinMessage = () => {
     if (!activeChatId) return;
-    if (activeChat?.type === 'channel' && !isChannelOwner) return;
 
     updateChat(activeChatId, { pinnedMessage: null });
 
@@ -451,13 +399,8 @@ export const useChatMessageActions = ({
     };
     ablyService.sendMessage(activeChatId, unpinPayload).catch(() => {});
 
-    const isGroup = activeChat?.type === 'group';
-    const pusher = isGroup ? getGroupPusher() : getPusher();
-    const chanName = activeChat?.type === 'channel'
-      ? `public-channel-${activeChatId}`
-      : isGroup
-      ? `presence-group-${activeChatId}`
-      : `private-chat-${activeChatId}`;
+    const pusher = getPusher();
+    const chanName = `private-chat-${activeChatId}`;
     const channel = pusher.channel(chanName) || pusher.subscribe(chanName);
     const send = () => {
       channel.trigger('client-message', unpinPayload);
@@ -465,27 +408,10 @@ export const useChatMessageActions = ({
     };
     if (channel.subscribed) send(); else channel.bind('pusher:subscription_succeeded', send);
 
-    if (isGroup) {
-      groupService.sendGroupMessage({
-        id: unpinSystemMsg.id,
-        groupId: activeChatId,
-        senderNickname: myNickname || 'system',
-        senderCode: 'system',
-        ciphertext: JSON.stringify({
-          text: unpinSystemMsg.text,
-          mediaType: 'system',
-          systemType: 'unpin',
-          actorNickname: myNickname,
-        }),
-        mediaType: 'system',
-      }).catch(() => {});
-    }
-
     setContextMenu((prev) => ({ ...prev, visible: false }));
   };
 
   const requestDeleteMessage = (indexOrId?: number | string) => {
-    if (activeChat?.type === 'channel' && !isChannelOwner) return;
     setContextMenu((prev) => ({ ...prev, visible: false }));
     const msg = typeof indexOrId === 'number'
       ? messages[indexOrId]
@@ -515,7 +441,6 @@ export const useChatMessageActions = ({
   };
 
   const requestPinMessage = (indexOrId?: number | string) => {
-    if (activeChat?.type === 'channel' && !isChannelOwner) return;
     setContextMenu((prev) => ({ ...prev, visible: false }));
     const msg = typeof indexOrId === 'number'
       ? messages[indexOrId]
@@ -533,7 +458,6 @@ export const useChatMessageActions = ({
   };
 
   const requestUnpinMessage = () => {
-    if (activeChat?.type === 'channel' && !isChannelOwner) return;
     setContextMenu((prev) => ({ ...prev, visible: false }));
     setConfirmModal({
       isOpen: true,
@@ -557,45 +481,24 @@ export const useChatMessageActions = ({
       if (resolvedBatchIds.length > 0) {
         const ids = Array.from(new Set(resolvedBatchIds));
         if (activeChatId) {
-          const isLobby = activeChatId.startsWith('lobby_');
-          const currentActiveChannelId = useChatStore.getState().activeChannelId;
-          const effectiveChatKey = (isLobby && currentActiveChannelId) ? `${activeChatId}:${currentActiveChannelId}` : activeChatId;
           useChatStore.getState().deleteMessages(activeChatId, ids);
-          if (effectiveChatKey !== activeChatId) {
-            useChatStore.getState().deleteMessages(effectiveChatKey, ids);
-          }
 
           if (activeChatId !== 'notes') {
-            if (isLobby) {
-              Promise.allSettled(ids.map((id) => lobbyService.deleteLobbyMessage(activeChatId, id))).catch(() => {});
-            } else if (activeChat?.type === 'channel') {
-              if (isChannelOwner) {
-                Promise.allSettled(ids.map((id) => channelService.deletePost(activeChatId, id, myUserId))).catch(() => {});
-              }
-            } else {
-              supabaseService.purgeServerMessages(activeChatId, ids).catch(() => {});
-              const recipientTargets = Array.from(new Set([
-                activeChat?.peerCode,
-                activeChat?.originalPeerCode,
-                activeChat?.numericId,
-                activeChat?.username,
-                activeChat?.name && /^\d{8}$/.test(activeChat.name.trim()) ? activeChat.name.trim() : undefined,
-              ].filter((rec): rec is string => Boolean(rec && rec !== myCode && rec !== myUserId))));
-              if (activeChat?.type !== 'group') {
-                for (const rId of recipientTargets) {
-                  supabaseService.sendOfflineDeleteMessagesBatch(activeChatId, ids, rId, myCode || myUserId).catch(() => {});
-                }
-              }
+            supabaseService.purgeServerMessages(activeChatId, ids).catch(() => {});
+            const recipientTargets = Array.from(new Set([
+              activeChat?.peerCode,
+              activeChat?.originalPeerCode,
+              activeChat?.numericId,
+              activeChat?.username,
+              activeChat?.name && /^\d{8}$/.test(activeChat.name.trim()) ? activeChat.name.trim() : undefined,
+            ].filter((rec): rec is string => Boolean(rec && rec !== myCode && rec !== myUserId))));
+            for (const rId of recipientTargets) {
+              supabaseService.sendOfflineDeleteMessagesBatch(activeChatId, ids, rId, myCode || myUserId).catch(() => {});
             }
 
             const CHUNK = 50;
-            const isGroup = activeChat?.type === 'group' || isLobby;
-            const pusher = isGroup ? getGroupPusher() : getPusher();
-            const chanName = activeChat?.type === 'channel'
-              ? `public-channel-${activeChatId}`
-              : isGroup
-              ? `presence-group-${activeChatId}`
-              : `private-chat-${activeChatId}`;
+            const pusher = getPusher();
+            const chanName = `private-chat-${activeChatId}`;
             const channel = pusher.channel(chanName) || pusher.subscribe(chanName);
 
             for (let i = 0; i < ids.length; i += CHUNK) {
@@ -652,12 +555,7 @@ export const useChatMessageActions = ({
   ) => {
     if (!activeChatId) return;
 
-    const isLobby = activeChatId.startsWith('lobby_');
-    const currentActiveChannelId = useChatStore.getState().activeChannelId;
-    const effectiveChatKey = (isLobby && currentActiveChannelId) ? `${activeChatId}:${currentActiveChannelId}` : activeChatId;
-
-    const currentMsgs = useChatStore.getState().messagesByChatId[effectiveChatKey] ||
-      useChatStore.getState().messagesByChatId[activeChatId] || [];
+    const currentMsgs = useChatStore.getState().messagesByChatId[activeChatId] || [];
     const setReaction = useChatStore.getState().setReaction;
 
     const targetMsg = typeof targetMessageIndexOrId === 'number'
@@ -669,8 +567,8 @@ export const useChatMessageActions = ({
     if (!msgId) return;
 
     const userAliases = [myCode, myUserId, myNickname, 'YOU'].filter(Boolean) as string[];
-    const reactionUserId = isLobby ? (myCode || myNickname || myUserId || 'YOU') : (myUserId || myCode || myNickname || 'YOU');
-    const result = setReaction(effectiveChatKey, msgId, emoji, reactionUserId, 'toggle', userAliases);
+    const reactionUserId = myUserId || myCode || myNickname || 'YOU';
+    const result = setReaction(activeChatId, msgId, emoji, reactionUserId, 'toggle', userAliases);
     if (result === 'limit_reached') {
       useToastStore.getState().showToast(t('common.max_reactions_limit'));
       return;
@@ -704,25 +602,13 @@ export const useChatMessageActions = ({
 
     const timer = setTimeout(() => {
       reactionDebounceTimers.current.delete(timerKey);
-      const latestMsgs = useChatStore.getState().messagesByChatId[effectiveChatKey] ||
-        useChatStore.getState().messagesByChatId[activeChatId] || [];
+      const latestMsgs = useChatStore.getState().messagesByChatId[activeChatId] || [];
       const latestMsg = latestMsgs.find((m) => m.id === msgId);
       const currentUsers = latestMsg?.reactions?.[emoji] || [];
       const isPresent = currentUsers.includes(reactionUserId) || (myCode ? currentUsers.includes(myCode) : false) || (myUserId ? currentUsers.includes(myUserId) : false) || currentUsers.includes(myNickname);
       const finalAction: 'add' | 'remove' = isPresent ? 'add' : 'remove';
       if (finalAction === 'add') {
         recordReactionUsage(emoji);
-      }
-
-      if (isLobby) {
-        const cleanLobbyId = activeChatId.split(':')[0];
-        lobbyService.toggleLobbyReaction(cleanLobbyId, msgId, emoji, reactionUserId, finalAction, userAliases);
-        return;
-      }
-
-      if (activeChat?.type === 'channel') {
-        channelService.toggleReaction(activeChatId, msgId, emoji, reactionUserId, finalAction, CLIENT_SESSION_ID);
-        return;
       }
 
       const payload = {
@@ -744,17 +630,8 @@ export const useChatMessageActions = ({
         activeChat?.name && /^\d{8}$/.test(activeChat.name.trim()) ? activeChat.name.trim() : undefined,
       ].filter((rec): rec is string => Boolean(rec && rec !== myCode && rec !== myUserId))));
 
-      if (activeChat?.type === 'group' && activeChat.members) {
-        const memberRecipients = activeChat.members
-          .map((m: any) => m.userId || m.userCode)
-          .filter((id: string) => Boolean(id && id !== myCode && id !== myUserId));
-        for (const mId of memberRecipients) {
-          supabaseService.saveReaction(activeChatId, mId, msgId, emoji, reactionUserId, finalAction, myNickname).catch(() => {});
-        }
-      } else {
-        for (const rId of recipientTargets) {
-          supabaseService.saveReaction(activeChatId, rId, msgId, emoji, reactionUserId, finalAction, myNickname).catch(() => {});
-        }
+      for (const rId of recipientTargets) {
+        supabaseService.saveReaction(activeChatId, rId, msgId, emoji, reactionUserId, finalAction, myNickname).catch(() => {});
       }
       supabaseService.saveReaction(activeChatId, undefined, msgId, emoji, reactionUserId, finalAction, myNickname).catch(() => {});
 
@@ -764,9 +641,8 @@ export const useChatMessageActions = ({
       }).catch(() => {});
 
       try {
-        const isGroup = activeChat?.type === 'group';
-        const pusher = isGroup ? getGroupPusher() : getPusher();
-        const channelName = isGroup ? `presence-group-${activeChatId}` : `private-chat-${activeChatId}`;
+        const pusher = getPusher();
+        const channelName = `private-chat-${activeChatId}`;
         const channel = pusher.channel(channelName) || pusher.subscribe(channelName);
         const send = () => {
           try {
@@ -878,7 +754,6 @@ export const useChatMessageActions = ({
   };
 
   const handleEdit = (indexOrId?: number | string) => {
-    if (activeChat?.type === 'channel' && !isChannelOwner) return;
     const msg = (typeof indexOrId === 'string' ? messages.find((m) => m.id === indexOrId) : null)
       || (typeof indexOrId === 'number' && indexOrId >= 0 ? messages[indexOrId] : null)
       || (contextMenu.messageId ? messages.find((m) => m.id === contextMenu.messageId) : null)

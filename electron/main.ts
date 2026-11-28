@@ -3018,8 +3018,6 @@ ipcMain.handle('orbita:fetchLinkPreview', async (_event, url: string) => {
     lower.includes('orbitachat.vercel.app') ||
     lower.includes('orbitad.vercel.app') ||
     lower.includes('orbita.workers.dev') ||
-    lower.includes('/groups/#') ||
-    lower.includes('/groups/') ||
     lower.includes('localhost') ||
     lower.includes('127.0.0.1')
   ) {
@@ -3974,7 +3972,7 @@ function buildCallUrlQuery(payload?: any): string {
     if (payload.activeCall?.direction) params.set('direction', payload.activeCall.direction);
     if (payload.activeCall?.callType) params.set('type', payload.activeCall.callType);
     if (payload.activeCall?.chatId) params.set('chatId', payload.activeCall.chatId);
-    const chatType = payload.activeCall?.chatType || (payload.activeCall?.roomName?.startsWith('group-call-') ? 'group' : 'private');
+    const chatType = payload.activeCall?.chatType || 'private';
     if (chatType) params.set('chatType', chatType);
     if (payload.activeCall?.roomName) params.set('roomName', payload.activeCall.roomName);
     const secret = payload.activeCall?.verificationSecret;
@@ -5831,7 +5829,6 @@ ipcMain.on('orbita:show-custom-notification', (_event, payload: any) => {
     title: payload.title,
     body: payload.body,
     chatId: payload.chatId,
-    isGroup: payload.isGroup,
     settings: {
       position: payload.position || 'bottom-right',
       theme: payload.theme || 'dark',

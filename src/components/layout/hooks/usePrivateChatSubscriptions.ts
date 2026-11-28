@@ -36,8 +36,6 @@ export interface UsePrivateChatSubscriptionsParams {
   deletedChatSessions: Record<string, Chat> | undefined;
   addMessage: (chatId: string, message: Message, ciphertext?: string, messageIndex?: number) => void;
   updateChat: (chatId: string, updates: Partial<Chat>) => void;
-  subscribeToGroupChat: (chatId: string) => any;
-  subscribeToPublicChannel: (channelId: string) => any;
 }
 
 export const usePrivateChatSubscriptions = ({
@@ -56,11 +54,7 @@ export const usePrivateChatSubscriptions = ({
   deletedChatSessions,
   addMessage,
   updateChat,
-  subscribeToGroupChat,
-  subscribeToPublicChannel,
 }: UsePrivateChatSubscriptionsParams) => {
-  void subscribeToGroupChat;
-  void subscribeToPublicChannel;
   const { t } = useTranslation();
   const tRef = useRef(t);
   tRef.current = t;
@@ -833,8 +827,6 @@ export const usePrivateChatSubscriptions = ({
       }
 
       if (data.type === 'call-hangup') {
-        const targetChat = useChatStore.getState().chats.find((c) => c.id === chatId);
-        if (targetChat?.type === 'group') return;
         useCallStore.getState().handleHangup(data.roomName);
         return;
       }

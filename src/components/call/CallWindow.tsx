@@ -1,20 +1,15 @@
-import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCallStore } from '../../store/useCallStore';
 import { useChatStore } from '../../store/useChatStore';
-import { useAuthStore } from '../../store/useAuthStore';
-import { liveKitService, type ParticipantInfo } from '../../services/livekitService';
-import { groupLiveKitService } from '../../services/groupLiveKitService';
+import { liveKitService } from '../../services/livekitService';
 import { useTranslation } from 'react-i18next';
 import { VideoOff, X, Maximize2, Minimize2 } from 'lucide-react';
 import type { RemoteTrack } from 'livekit-client';
 import { Avatar } from '../common/Avatar';
 import { CallVerificationBadge } from './CallVerificationBadge';
 import { ScreenSharePickerModal } from './ScreenSharePickerModal';
-import { generateKeyPair, generateChatId, getDirectChatId } from '../../lib/crypto';
 import { SignalStrengthIcon } from './SignalStrengthIcon';
-
-import { GroupParticipantTile, ExpandedGroupParticipantTile } from './GroupParticipantTiles';
 import { accentButtonStyle, rejectButtonStyle, neutralButtonStyle, StaticBackground } from './callButtonStyles';
 import { CallDualStreamView } from './CallDualStreamView';
 import { CallAvatarVoiceWave } from './CallAvatarVoiceWave';
@@ -92,157 +87,8 @@ export const CallWindow = () => {
   const chat = useChatStore((state) =>
     activeCall ? state.chats.find((c) => c.id === activeCall.chatId) : null
   );
-  const isGroupCall = chat?.type === 'group' || activeCall?.chatType === 'group' || Boolean(activeCall?.roomName?.startsWith('group-call-'));
   const otherName = chat?.name || activeCall?.chatId || '';
   const otherAvatar = chat?.avatarUrl || null;
-  const [groupParticipants, setGroupParticipants] = useState<ParticipantInfo[]>([]);
-  const [expandedGroupParticipant, setExpandedGroupParticipant] = useState<ParticipantInfo | null>(null);
-
-  const formatParticipantsCount = useCallback((count: number) => {
-    const mod10 = count % 10;
-    const mod100 = count % 100;
-    if (mod100 >= 11 && mod100 <= 19) {
-      return t('call.participants_other', { count, defaultValue: `${count} участников` });
-    }
-    if (mod10 === 1) {
-      return t('call.participants_1', { count, defaultValue: `${count} участник` });
-    }
-    if (mod10 >= 2 && mod10 <= 4) {
-      return t('call.participants_2_4', { count, defaultValue: `${count} участника` });
-    }
-    return t('call.participants_other', { count, defaultValue: `${count} участников` });
-  }, [t]);
-
-  const handleOpenChat = useCallback((participant: ParticipantInfo) => {
-    if (participant.isLocal) return;
-    const memberInfo: any = chat?.members?.find(
-      (m: any) =>
-        (m.userCode && (m.userCode === participant.identity || participant.identity.includes(m.userCode))) ||
-        (m.user_code && (m.user_code === participant.identity || participant.identity.includes(m.user_code))) ||
-        (m.userId && (m.userId === participant.identity || participant.identity.includes(m.userId))) ||
-        (m.user_id && (m.user_id === participant.identity || participant.identity.includes(m.user_id)))
-    );
-    const candidateCodes = new Set<string>();
-    if (memberInfo?.userCode) candidateCodes.add(memberInfo.userCode);
-    if (memberInfo?.user_code) candidateCodes.add(memberInfo.user_code);
-    if (memberInfo?.userId) candidateCodes.add(memberInfo.userId);
-    if (memberInfo?.user_id) candidateCodes.add(memberInfo.user_id);
-    if (participant.identity) candidateCodes.add(participant.identity);
-
-    const myCode = useChatStore.getState().myCode;
-    const myUid = useAuthStore.getState().userId;
-    const myIds = [myCode, myUid].filter((x): x is string => typeof x === 'string' && x.length > 0);
-    myIds.forEach((id) => candidateCodes.delete(id));
-    if (candidateCodes.size === 0) return;
-
-    const targetAvatar = memberInfo?.avatarUrl || memberInfo?.avatar_url || (participant as any)?.avatarUrl || null;
-    const candidates = Array.from(candidateCodes);
-    const targetPublicId = candidates.find((c) => /^\d{8}$/.test(c));
-    const targetCode = targetPublicId || candidates.find((c) => c.length !== 64) || candidates[0];
-    if (!targetCode) return;
-
-    const directChatIds = new Set<string>();
-    for (const myId of myIds) {
-      for (const code of candidates) {
-        directChatIds.add(getDirectChatId(myId, code));
-      }
-    }
-
-    const chatStore = useChatStore.getState();
-    const matchingChats = chatStore.chats.filter(
-      (c) =>
-        c.type === 'private' &&
-        c.id !== 'notes' &&
-        (directChatIds.has(c.id) ||
-          (c.peerCode && candidateCodes.has(c.peerCode)) ||
-          (c.originalPeerCode && candidateCodes.has(c.originalPeerCode)) ||
-          ((c as any).userId && candidateCodes.has((c as any).userId)) ||
-          (targetAvatar && c.avatarUrl && c.avatarUrl === targetAvatar))
-    );
-    const existing = matchingChats.find((c) => c.peerCode && /^\d{8}$/.test(c.peerCode)) || matchingChats[0];
-
-    if (existing) {
-      matchingChats.forEach((c) => {
-        if (c.id !== existing.id && c.peerCode && c.peerCode.length === 64) {
-          chatStore.deleteChat(c.id);
-        }
-      });
-      chatStore.setActiveChat(existing.id);
-    } else {
-      const myKeys = generateKeyPair();
-      const preferredMyId = myCode || myIds.find((id) => /^\d{8}$/.test(id)) || myIds[0];
-      const newChatId = (preferredMyId && targetCode) ? getDirectChatId(preferredMyId, targetCode) : generateChatId();
-      chatStore.addChat({
-        id: newChatId,
-        type: 'private',
-        name: participant.name || memberInfo?.nickname || 'User',
-        lastMsg: '',
-        online: false,
-        isChatInitiator: true,
-        sharedSecret: myKeys.privateKey,
-        avatarUrl: memberInfo?.avatarUrl || memberInfo?.avatar_url || undefined,
-        peerCode: targetCode,
-        originalPeerCode: targetCode,
-      });
-      chatStore.setActiveChat(newChatId);
-    }
-    useCallStore.getState().setMinimized(true);
-    try {
-      (window as any).orbita?.showWindow?.();
-    } catch {}
-  }, [chat?.members]);
-
-  useEffect(() => {
-    if (!isConnected || !isGroupCall) return;
-    const updateList = () => {
-      setGroupParticipants(groupLiveKitService.getParticipants());
-    };
-    updateList();
-    groupLiveKitService.on('participantsChanged', updateList);
-    groupLiveKitService.on('activeSpeakersChanged', updateList);
-    groupLiveKitService.on('trackSubscribed', updateList);
-    groupLiveKitService.on('trackUnsubscribed', updateList);
-    groupLiveKitService.on('trackMuted', updateList);
-    groupLiveKitService.on('trackUnmuted', updateList);
-    groupLiveKitService.on('cameraChanged', updateList);
-    groupLiveKitService.on('screenShareChanged', updateList);
-    groupLiveKitService.on('remoteScreenShareChanged', updateList);
-    return () => {
-      groupLiveKitService.off('participantsChanged', updateList);
-      groupLiveKitService.off('activeSpeakersChanged', updateList);
-      groupLiveKitService.off('trackSubscribed', updateList);
-      groupLiveKitService.off('trackUnsubscribed', updateList);
-      groupLiveKitService.off('trackMuted', updateList);
-      groupLiveKitService.off('trackUnmuted', updateList);
-      groupLiveKitService.off('cameraChanged', updateList);
-      groupLiveKitService.off('screenShareChanged', updateList);
-      groupLiveKitService.off('remoteScreenShareChanged', updateList);
-    };
-  }, [isConnected, isGroupCall]);
-
-  const allGroupParticipants = useMemo(() => {
-    if (groupParticipants.length > 0) return groupParticipants;
-    return [{
-      identity: myNickname || 'local',
-      name: myNickname || 'Вы',
-      audioEnabled: isMicEnabled,
-      videoEnabled: isVideoEnabled,
-      screenShareEnabled: isScreenSharing,
-      isSpeaking: false,
-      isLocal: true,
-    }];
-  }, [groupParticipants, myNickname, isMicEnabled, isVideoEnabled, isScreenSharing]);
-
-  useEffect(() => {
-    if (expandedGroupParticipant) {
-      const current = allGroupParticipants.find((p) => p.identity === expandedGroupParticipant.identity);
-      if (!current) {
-        setExpandedGroupParticipant(null);
-      } else if (current !== expandedGroupParticipant) {
-        setExpandedGroupParticipant(current);
-      }
-    }
-  }, [allGroupParticipants, expandedGroupParticipant]);
 
   const remoteAudioContainerRef = useRef<HTMLDivElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
@@ -654,7 +500,6 @@ export const CallWindow = () => {
   }, [isConnected, isPreparing, isVideoEnabled]);
 
   if (!activeCall) return null;
-  if (activeCall.chatId?.startsWith('lobby_') || activeCall.roomName?.startsWith('lobby-voice-')) return null;
 
   const formatDuration = (seconds: number) => {
     const totalSecs = Math.max(0, Math.floor(seconds));
@@ -816,41 +661,7 @@ export const CallWindow = () => {
         </div>
       )}
 
-      {isConnected && isGroupCall && (
-        <div
-          className="select-none flex items-stretch"
-          style={{
-            position: 'absolute',
-            top: '55px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 30,
-          }}
-        >
-          <div
-            className="relative inline-flex flex-col items-center justify-center select-none px-4 py-1.5 rounded-full shadow-md"
-            style={{
-              backgroundColor: 'var(--surface-muted, rgba(255, 255, 255, 0.08))',
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
-              borderRadius: 9999,
-              minHeight: 46,
-              minWidth: 140,
-            }}
-          >
-            <div className="text-xs font-semibold text-white/90 truncate max-w-[200px] leading-tight text-center">
-              {chat?.name || t('call.group_call')}
-            </div>
-            <div className="text-[11px] font-medium text-white/75 leading-tight text-center mt-0.5 flex items-center justify-center gap-1.5">
-              <span>{formatParticipantsCount(allGroupParticipants.length)}</span>
-              <span className="text-white/40">·</span>
-              <span className="font-mono text-white/60">{formatDuration(duration)}</span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {!isGroupCall && isRemoteScreenShareActive && (
+      {isRemoteScreenShareActive && (
         <div className="absolute top-14 left-16 z-30 flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl bg-black/60 backdrop-blur-md border border-white/10 shadow-lg select-none">
           <span className="text-[12px] font-medium text-white/90">
             {t('call.screen_of', { name: otherName })}
@@ -867,7 +678,7 @@ export const CallWindow = () => {
       )}
 
       <AnimatePresence>
-        {!isGroupCall && (isRemoteVideoActive || isRemoteScreenShareActive) && isLocalVideoActive && (
+        {(isRemoteVideoActive || isRemoteScreenShareActive) && isLocalVideoActive && (
           <motion.div
             initial={{ opacity: 0, scale: 0.85 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -889,7 +700,7 @@ export const CallWindow = () => {
             </div>
           </motion.div>
         )}
-        {!isGroupCall && isVideoEnabled && !hasCamera && (
+        {isVideoEnabled && !hasCamera && (
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -905,52 +716,6 @@ export const CallWindow = () => {
       </AnimatePresence>
 
       <div className="flex-1 flex flex-col items-center justify-center relative z-10 w-full px-4 min-h-0 overflow-hidden">
-        {isGroupCall ? (
-          expandedGroupParticipant ? (
-            <div className="fixed inset-0 z-40 bg-black flex items-center justify-center p-3 sm:p-5 select-none">
-              <div className="relative w-full h-full flex items-center justify-center">
-                <ExpandedGroupParticipantTile
-                  participant={expandedGroupParticipant}
-                  chatMembers={chat?.members}
-                  isLocalVideoActive={isLocalVideoActive}
-                  isScreenSharing={isScreenSharing}
-                  isMicEnabled={isMicEnabled}
-                  onAvatarClick={handleOpenChat}
-                />
-                <button
-                  type="button"
-                  onClick={() => setExpandedGroupParticipant(null)}
-                  aria-label={t('call.exit_fullscreen')}
-                  className="absolute top-4 right-4 z-50 p-2.5 rounded-xl bg-black/60 hover:bg-black/80 text-white/90 transition-all border-0 cursor-pointer"
-                >
-                  <Minimize2 size={20} />
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="w-full h-full flex-1 flex flex-col items-center justify-start sm:justify-center p-2 sm:p-4 min-h-0 overflow-y-auto custom-scrollbar">
-              <div className={`grid gap-3 sm:gap-4 w-full mx-auto items-center justify-center py-2 ${
-                allGroupParticipants.length <= 1 ? 'grid-cols-1 max-w-xl' :
-                allGroupParticipants.length <= 4 ? 'grid-cols-1 sm:grid-cols-2 max-w-4xl' :
-                'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 max-w-5xl'
-              }`}>
-                {allGroupParticipants.map((p) => (
-                  <GroupParticipantTile
-                    key={p.identity}
-                    participant={p}
-                    chatMembers={chat?.members}
-                    isLocalVideoActive={isLocalVideoActive}
-                    isScreenSharing={isScreenSharing}
-                    isMicEnabled={isMicEnabled}
-                    onTileClick={(part) => setExpandedGroupParticipant(part)}
-                    onAvatarClick={handleOpenChat}
-                  />
-                ))}
-              </div>
-            </div>
-          )
-        ) : (
-          <>
             {isDualStream ? (
               <CallDualStreamView
                 expandedShare={expandedShare}
@@ -1072,7 +837,6 @@ export const CallWindow = () => {
             {callAnimationsEnabled && isConnected && (
               <CallAvatarVoiceWave
                 isCallActive={isConnected}
-                isGroup={isGroupCall}
               />
             )}
 
@@ -1093,8 +857,6 @@ export const CallWindow = () => {
                 {statusMessage}
               </p>
             ) : null}
-          </>
-        )}
           </>
         )}
       </div>

@@ -588,13 +588,7 @@ class AblyService {
 
     if (isTyping) {
       const chat = useChatStore.getState().chats.find((c) => c.id === cleanChatId);
-      const resolvedNick = nickname ||
-        chat?.members?.find((m: any) =>
-          (m.userCode && m.userCode === userId) ||
-          (m.user_code && m.user_code === userId) ||
-          (m.userId && m.userId === userId) ||
-          (m.user_id && m.user_id === userId)
-        )?.nickname || chat?.name || userId;
+      const resolvedNick = nickname || chat?.name || userId;
 
       const timer = setTimeout(() => {
         const currentMap = this.activeTypingUsers.get(cleanChatId);

@@ -136,7 +136,7 @@ const parseCallDuration = (text?: string | null, durationSec?: number | null) =>
   return null;
 };
 
-export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, isOwn = false): React.ReactNode => {
+export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, _isOwn = false): React.ReactNode => {
   const accentStyle: React.CSSProperties = { color: 'var(--accent-text, var(--accent-color, #917bbd))' };
 
   if (!lastMsg) {
@@ -145,33 +145,12 @@ export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, i
       return t('common.no_messages');
     }
 
-    let rawFallback = chat.lastMsg.trim();
-    let fallbackSenderPrefix = '';
-    if (chat.type === 'group') {
-      const colonIdx = rawFallback.indexOf(': ');
-      if (colonIdx > 0 && colonIdx < 35 && !rawFallback.startsWith('[Call]')) {
-        fallbackSenderPrefix = rawFallback.slice(0, colonIdx);
-        rawFallback = rawFallback.slice(colonIdx + 2).trim();
-      }
-    }
-
+    const rawFallback = chat.lastMsg.trim();
     const renderFallback = (content: React.ReactNode, isAccent = false) => {
-      if (!fallbackSenderPrefix) {
-        return isAccent ? (
-          <span className="truncate block w-full" style={accentStyle}>{content}</span>
-        ) : (
-          <span className="truncate block w-full">{content}</span>
-        );
-      }
       return isAccent ? (
-        <span className="truncate block w-full" style={accentStyle}>
-          {fallbackSenderPrefix}: {content}
-        </span>
+        <span className="truncate block w-full" style={accentStyle}>{content}</span>
       ) : (
-        <span className="truncate block w-full">
-          <span style={accentStyle}>{fallbackSenderPrefix}: </span>
-          {content}
-        </span>
+        <span className="truncate block w-full">{content}</span>
       );
     };
 
@@ -247,35 +226,11 @@ export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, i
     return <span className="truncate block w-full">{lastMsg.text}</span>;
   }
 
-  const senderMember = chat.members?.find((m) =>
-    (m.userId && m.userId === lastMsg.senderId) ||
-    ((m as any).userCode && (m as any).userCode === lastMsg.senderId) ||
-    ((m as any).user_code && (m as any).user_code === lastMsg.senderId) ||
-    ((m as any).user_id && (m as any).user_id === lastMsg.senderId)
-  );
-  const senderName = isOwn
-    ? t('chatWindow.you', 'Вы')
-    : (senderMember?.nickname || lastMsg.sender || '');
-
-  const hasSenderPrefix = chat.type === 'group' && !lastMsg.text?.startsWith('[Call]') && !!senderName;
-
   const renderWithPrefix = (content: React.ReactNode, isAccent = false) => {
-    if (!hasSenderPrefix) {
-      return isAccent ? (
-        <span className="truncate block w-full" style={accentStyle}>{content}</span>
-      ) : (
-        <span className="truncate block w-full">{content}</span>
-      );
-    }
     return isAccent ? (
-      <span className="truncate block w-full" style={accentStyle}>
-        {senderName}: {content}
-      </span>
+      <span className="truncate block w-full" style={accentStyle}>{content}</span>
     ) : (
-      <span className="truncate block w-full">
-        <span style={accentStyle}>{senderName}: </span>
-        {content}
-      </span>
+      <span className="truncate block w-full">{content}</span>
     );
   };
 

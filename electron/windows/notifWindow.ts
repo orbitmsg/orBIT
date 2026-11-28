@@ -118,10 +118,9 @@ export function showCustomNotification(payload: {
   iconData?: string | null;
   avatarUrl?: string;
   hideAllText?: string;
-  isGroup?: boolean;
   hideAvatar?: boolean;
 }) {
-  const { title, body, chatId, settings, colors, fontFamily, iconData, avatarUrl, hideAllText, isGroup, hideAvatar } = payload;
+  const { title, body, chatId, settings, colors, fontFamily, iconData, avatarUrl, hideAllText, hideAvatar } = payload;
   console.log('[NotifManager] showCustomNotification called:', { title, body, position: settings.position });
 
   if (mainWindowRef && !mainWindowRef.isDestroyed() && !mainWindowRef.isFocused() && settings.flashTaskbar) {
@@ -146,7 +145,6 @@ export function showCustomNotification(payload: {
       volume: settings.volume ?? 100,
       avatarUrl: avatarUrl || null,
       hideAllText: hideAllText || 'Скрыть все',
-      isGroup: Boolean(isGroup),
       iconData: iconData || null,
       hideAvatar: Boolean(hideAvatar),
     });

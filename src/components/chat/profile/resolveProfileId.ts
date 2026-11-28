@@ -3,7 +3,6 @@ import { isUserPublicId } from '../../../lib/codes';
 
 export function resolveProfileId(chat: any, chatId: string): string {
   if (!chat) return '';
-  if (chat.type === 'channel') return chat.id;
   if (chatId === 'notes') return '';
   const candidates = [
     chat.userCode,
@@ -22,13 +21,6 @@ export function resolveProfileId(chat: any, chatId: string): string {
     if (user) {
       const uCode = (user as any).userCode || (user as any).user_code || (isUserPublicId(user.id) ? user.id : null);
       if (uCode && isUserPublicId(uCode)) return uCode;
-    }
-    for (const c of useChatStore.getState().chats) {
-      if (c.members) {
-        const m = c.members.find((mb: any) => mb.userId === code || mb.user_id === code || mb.userCode === code || mb.user_code === code);
-        const mCode = (m?.userCode && isUserPublicId(m.userCode) ? m.userCode : null) || ((m as any)?.user_code && isUserPublicId((m as any).user_code) ? (m as any).user_code : null);
-        if (mCode) return mCode;
-      }
     }
   }
 

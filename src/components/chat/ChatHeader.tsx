@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Hash, Volume2, MoreVertical } from 'lucide-react';
-import { useChatStore, type Chat, type ChatAction, type ChatTypingUser } from '../../store/useChatStore';
+import { ArrowLeft, MoreVertical } from 'lucide-react';
+import { useChatStore, type Chat, type ChatAction } from '../../store/useChatStore';
 import { useConnectionStore } from '../../store/useConnectionStore';
 import { Avatar } from '../common/Avatar';
 import { NotesAvatar } from '../common/NotesAvatar';
@@ -9,8 +9,6 @@ import { BotAvatar } from '../common/BotAvatar';
 import { OnlineIndicator } from '../common/OnlineIndicator';
 import { VerifiedBadge } from '../common/VerifiedBadge';
 import { DeveloperBadge } from '../ui/DeveloperBadge';
-import { ChannelMegaphoneIcon } from '../common/ChannelMegaphoneIcon';
-import { GroupUsersIcon } from '../common/GroupUsersIcon';
 import { ActiveCallBar } from '../call/ActiveCallBar';
 import { formatLastSeen } from '../../utils/messageUtils';
 import { maskChatTitle } from '../../utils/screenshotMask';
@@ -19,17 +17,14 @@ interface ChatHeaderProps {
   headerRef: React.RefObject<HTMLDivElement | null>;
   activeChatId: string | null;
   activeChat: Chat | null | undefined;
-  activeChannelName?: string;
   isMobileView?: boolean;
   onBack?: () => void;
   isOnline: boolean;
   otherUserTyping: boolean;
   otherUserAction?: ChatAction;
-  groupTypingUsers?: ChatTypingUser[];
   isServerConnected: boolean;
   voiceCallsEnabled: boolean;
   onAudioCallPress: () => void;
-  onAddMember?: () => void;
   onProfileClick: () => void;
   isSelectionMode?: boolean;
 }
@@ -65,13 +60,11 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   headerRef,
   activeChatId,
   activeChat,
-  activeChannelName,
   isMobileView,
   onBack,
   isOnline,
   otherUserTyping,
   otherUserAction,
-  groupTypingUsers,
   isServerConnected,
   voiceCallsEnabled,
   onAudioCallPress,
@@ -81,10 +74,6 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   const { t } = useTranslation();
   const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
   const networkStatus = useConnectionStore((s) => s.networkStatus);
-  const isLobby = Boolean(activeChatId?.startsWith('lobby_') || activeChat?.id?.startsWith('lobby_') || (activeChat as any)?.isLobby);
-  const cleanChannel = activeChannelName
-    ? (activeChannelName.replace(/^#+/, '').trim() === 'основной' ? 'Основной чат' : activeChannelName.replace(/^#+/, '').trim())
-    : activeChat?.name;
 
   return (
     <div
@@ -168,20 +157,6 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             </div>
             <div className="flex flex-col min-w-0 flex-1 justify-center" style={{ gap: '1px' }}>
               <div className="flex items-center gap-1.5 min-w-0">
-                {activeChat?.type === 'channel' && (
-                  <ChannelMegaphoneIcon size={16} className="flex-shrink-0 text-[var(--accent-text,var(--accent-color))] select-none" style={{ marginRight: 2 }} />
-                )}
-                {activeChat?.type === 'group' && (
-                  activeChannelName ? (
-                    activeChannelName.toLowerCase().includes('голос') || activeChannelName.toLowerCase().includes('voice') ? (
-                      <Volume2 size={18} className="flex-shrink-0 text-[#80848e] select-none" style={{ marginRight: 2 }} />
-                    ) : (
-                      <Hash size={18} className="flex-shrink-0 text-[#80848e] select-none" style={{ marginRight: 2 }} />
-                    )
-                  ) : (
-                    <GroupUsersIcon size={16} className="flex-shrink-0 text-[var(--accent-text,var(--accent-color))] select-none" style={{ marginRight: 2 }} />
-                  )
-                )}
                 <h2
                   className="font-semibold text-[14.5px] truncate select-text cursor-text m-0"
                   onClick={(e) => {
@@ -197,7 +172,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                     ? maskChatTitle(activeChat?.type, t)
                     : (activeChat?.isDeletedAccount || activeChat?.name === '__ORBITA_DELETED__')
                     ? t('profile.deleted_account', 'Удаленный аккаунт')
-                    : cleanChannel}
+                    : activeChat?.name}
                 </h2>
                 {!activeChat?.isDeletedAccount && activeChat?.name !== '__ORBITA_DELETED__' && (activeChat?.isOfficial || activeChatId === 'system_support') && (
                   <VerifiedBadge size={18} className="flex-shrink-0" />
@@ -211,70 +186,9 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                     size={20}
                   />
                 )}
-                {activeChat?.type === 'channel' && activeChat.isOfficial && (
-                  <span
-                    className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider flex-shrink-0"
-                    style={{
-                      backgroundColor: 'color-mix(in srgb, var(--accent-color) 16%, transparent)',
-                      color: 'var(--accent-text, var(--accent-color))',
-                    }}
-                  >
-                    {t('channel.official')}
-                  </span>
-                )}
               </div>
               <div className="select-none leading-[16px] truncate whitespace-nowrap overflow-hidden min-w-0" style={{ userSelect: 'none', WebkitUserSelect: 'none' }}>
-                {activeChatId === 'notes' ? null : activeChat?.type === 'channel' ? (
-                  <span className="text-[12.5px] font-normal text-[var(--text-dim,#aaaaaa)]">
-                    {activeChat.subscribersCount
-                      ? `${activeChat.subscribersCount.toLocaleString('ru-RU')} ${(() => { const n = activeChat.subscribersCount || 0; const m10 = n % 10; const m100 = n % 100; if (m10 === 1 && m100 !== 11) return 'подписчик'; if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return 'подписчика'; return 'подписчиков'; })()}`
-                      : t('channel.subscribers_none', 'подписчиков пока нет')}
-                  </span>
-                ) : activeChat?.type === 'group' ? (
-                  groupTypingUsers && groupTypingUsers.length > 0 ? (
-                    <span className="text-[12.5px] font-medium text-[var(--accent-text,var(--accent-color))] inline-flex items-center gap-1.5">
-                      <span>
-                        {(() => {
-                          const count = groupTypingUsers.length;
-                          const first = groupTypingUsers[0];
-                          const act = first.action || 'typing';
-                          const getSingleText = () => {
-                            if (act === 'sticker') return t('chatWindow.is_choosing_sticker_single');
-                            if (act === 'voice') return t('chatWindow.is_recording_voice_single');
-                            return t('chatWindow.is_typing_single');
-                          };
-                          const getPluralText = () => {
-                            if (act === 'sticker') return t('chatWindow.are_choosing_sticker_plural');
-                            if (act === 'voice') return t('chatWindow.are_recording_voice_plural');
-                            return t('chatWindow.are_typing_plural');
-                          };
-                          if (count === 1) {
-                            return `${first.nickname} ${getSingleText()}`;
-                          }
-                          if (count === 2) {
-                            return `${groupTypingUsers[0].nickname}, ${groupTypingUsers[1].nickname} ${getPluralText()}`;
-                          }
-                          if (count === 3) {
-                            return `${groupTypingUsers[0].nickname}, ${groupTypingUsers[1].nickname}, ${groupTypingUsers[2].nickname} ${getPluralText()}`;
-                          }
-                          return `${groupTypingUsers[0].nickname}, ${groupTypingUsers[1].nickname} ${t('chatWindow.and_more_typing', { count: count - 2, defaultValue: `и еще ${count - 2} активны` })}`;
-                        })()}
-                      </span>
-                      <ActionIcon action={groupTypingUsers[0].action} />
-                    </span>
-                  ) : isLobby ? null : (
-                    <span className="text-[12.5px] font-normal text-[var(--text-dim,#aaaaaa)]">
-                      {activeChat.onlineCount && activeChat.onlineCount > 0
-                        ? t('groupSettings.members_and_online', {
-                            count: activeChat.membersCount || activeChat.members?.length || 1,
-                            online: Math.min(activeChat.membersCount || activeChat.members?.length || 1, activeChat.onlineCount),
-                          })
-                        : t('groupSettings.members_count', {
-                            count: activeChat.membersCount || activeChat.members?.length || 1,
-                          })}
-                    </span>
-                  )
-                ) : activeChat?.type === 'bot' ? (
+                {activeChatId === 'notes' ? null : activeChat?.type === 'bot' ? (
                   activeChat.username ? (
                     <span className="text-[12.5px] font-normal text-[var(--text-dim,#aaaaaa)] font-mono">
                       @{activeChat.username}
@@ -350,7 +264,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                 <path fill="currentColor" d="M21.71 20.29L18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a1 1 0 0 0 1.42 0a1 1 0 0 0 0-1.39M11 18a7 7 0 1 1 7-7a7 7 0 0 1-7 7" />
               </svg>
             </button>
-            {activeChatId !== 'notes' && activeChat?.type !== 'channel' && voiceCallsEnabled && (
+            {activeChatId !== 'notes' && voiceCallsEnabled && (
               <button
                 type="button"
                 className="tg-btn-icon w-9 h-9"
@@ -379,15 +293,13 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           </div>
         </div>
       </header>
-      {activeChat?.type !== 'group' && !activeChat?.id?.startsWith('lobby_') && (
-        <ActiveCallBar
-          style={{
-            maxWidth: isMobileView ? '100%' : '720px',
-            width: '100%',
-            margin: '6px auto 0 auto',
-          }}
-        />
-      )}
+      <ActiveCallBar
+        style={{
+          maxWidth: isMobileView ? '100%' : '720px',
+          width: '100%',
+          margin: '6px auto 0 auto',
+        }}
+      />
     </div>
   );
 };

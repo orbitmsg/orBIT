@@ -42,7 +42,6 @@ export type {
   ForwardedFrom,
   ChatFolder,
   Message,
-  ChatMember,
   UserProfile,
   Chat,
   IncomingFriendRequest,
@@ -171,11 +170,6 @@ export const useChatStore = create<ChatState>()(
       setActiveFolderId: (id: string | null) => set({ activeFolderId: id }),
       activeChatId: null,
       activeProfileChatId: null,
-      activeChannelId: null,
-      activeChannelName: null,
-      activeChannelType: null,
-      setActiveChannel: (id: string | null, name: string | null = null, type: 'text' | 'voice' | null = null) =>
-        set({ activeChannelId: id, activeChannelName: name, activeChannelType: type }),
       messagesByChatId: {},
       deletingMessageIds: {},
       passcode: null,
@@ -359,10 +353,6 @@ export const useChatStore = create<ChatState>()(
 
         if (previousActiveId) {
           const prevChat = nextChats.find(c => c.id === previousActiveId);
-          if (prevChat && prevChat.type === 'channel' && !prevChat.isOwner && prevChat.isSubscribed === false) {
-            nextChats = nextChats.filter(c => c.id !== previousActiveId);
-            chatsChanged = true;
-          }
           if (prevChat && prevChat.isDraft) {
             const msgs = state.messagesByChatId[previousActiveId] || [];
             if (msgs.length === 0 && !prevChat.peerCode) {
@@ -390,13 +380,12 @@ export const useChatStore = create<ChatState>()(
         }
 
         const isDifferentChat = id !== previousActiveId;
-        const channelReset = isDifferentChat ? { activeChannelId: null, activeChannelName: null, activeChannelType: null } : {};
         const profileSync = isDifferentChat && state.activeProfileChatId ? { activeProfileChatId: id || null } : {};
 
         if (chatsChanged) {
-          set({ activeChatId: id, chats: nextChats, ...channelReset, ...profileSync });
+          set({ activeChatId: id, chats: nextChats, ...profileSync });
         } else {
-          set({ activeChatId: id, ...channelReset, ...profileSync });
+          set({ activeChatId: id, ...profileSync });
         }
       },
       setActiveProfileChatId: (id) => set({ activeProfileChatId: id }),
@@ -404,18 +393,14 @@ export const useChatStore = create<ChatState>()(
         console.log('[ChatStore] addChat called with:', newChat.id, newChat.name);
         const chatEntry: Chat = {
           id: newChat.id || genChatId(),
-          type: newChat.type || 'private',
+          type: newChat.type === 'bot' ? 'bot' : 'private',
           name: newChat.name || 'Unknown',
           lastMsg: newChat.lastMsg || 'E2EE_SECURE_CHANNEL_READY',
           online: newChat.online ?? false,
           sharedSecret: newChat.sharedSecret,
           ratchetState: newChat.ratchetState,
           pinnedMessage: newChat.pinnedMessage || null,
-          role: newChat.role || 'member',
           lastSeen: newChat.lastSeen,
-          members: newChat.members || [],
-          inviteCode: newChat.inviteCode,
-          inviteCodeTTL: newChat.inviteCodeTTL,
           createdAt: newChat.createdAt || Date.now(),
           unreadCount: newChat.unreadCount || 0,
           lastReadTimestamp: newChat.lastReadTimestamp || Date.now(),
@@ -432,9 +417,6 @@ export const useChatStore = create<ChatState>()(
           peerPublicKey: newChat.peerPublicKey || null,
         };
         set((state) => {
-          if (chatEntry.type === 'group' && state.deletedChatIds?.includes(chatEntry.id) && !(newChat as any).isExplicitJoin && !chatEntry.id.startsWith('lobby_')) {
-            return state;
-          }
           if (chatEntry.type === 'private' && chatEntry.peerCode && chatEntry.peerCode.length === 64) {
             const hasRealChat = state.chats.some(
               (c) => c.type === 'private' && c.id !== 'notes' && c.peerCode && /^\d{8}$/.test(c.peerCode) &&
@@ -459,14 +441,6 @@ export const useChatStore = create<ChatState>()(
               if (chatEntry.numericId && c.numericId && c.numericId === chatEntry.numericId) return true;
               if (chatEntry.username && c.username && c.username.replace(/^@+/, '').trim().toLowerCase() === chatEntry.username.replace(/^@+/, '').trim().toLowerCase()) return true;
               if (isSamePrivateChatByName(c, chatEntry)) return true;
-              return false;
-            });
-          } else if (chatEntry.type === 'group') {
-            existsIndex = state.chats.findIndex((c) => {
-              if (c.type !== 'group') return false;
-              if (c.id === chatEntry.id) return true;
-              if (chatEntry.inviteCode && c.inviteCode && c.inviteCode === chatEntry.inviteCode) return true;
-              if (chatEntry.name && c.name && chatEntry.name.trim().toLowerCase() === c.name.trim().toLowerCase()) return true;
               return false;
             });
           } else {
@@ -542,9 +516,6 @@ export const useChatStore = create<ChatState>()(
                       if (c.username && merged.username && c.username.replace(/^@+/, '').trim().toLowerCase() === merged.username.replace(/^@+/, '').trim().toLowerCase()) return false;
                       if (isSamePrivateChatByName(c, merged)) return false;
                     }
-                  } else if (c.type === 'group' && merged.type === 'group') {
-                    if (c.inviteCode && merged.inviteCode && c.inviteCode === merged.inviteCode) return false;
-                    if (c.name && merged.name && c.name.trim().toLowerCase() === merged.name.trim().toLowerCase()) return false;
                   }
                 }
                 return true;
@@ -565,38 +536,6 @@ export const useChatStore = create<ChatState>()(
           };
         });
         flushStorageSet();
-      },
-      addChannelChat: (channel) => {
-        const chatEntry: Chat = {
-          id: channel.id,
-          type: 'channel',
-          name: channel.name,
-          username: channel.username || null,
-          lastMsg: channel.description || 'Канал создан',
-          online: false,
-          description: channel.description,
-          creatorNickname: channel.creatorNickname,
-          creatorId: channel.creatorId || undefined,
-          avatarUrl: channel.avatarUrl || undefined,
-          isOwner: channel.isOwner ?? false,
-          isOfficial: channel.isOfficial ?? false,
-          subscribersCount: channel.subscribersCount || 1,
-          isSubscribed: channel.isSubscribed ?? (channel.isOwner ?? true),
-          createdAt: Date.now(),
-          unreadCount: 0,
-          lastReadTimestamp: Date.now(),
-          muted: false,
-          notificationsEnabled: true,
-        };
-        set((state) => {
-          const exists = state.chats.find((c) => c.id === chatEntry.id);
-          if (exists) {
-            return {
-              chats: state.chats.map((c) => (c.id === chatEntry.id ? { ...c, ...chatEntry } : c)),
-            };
-          }
-          return { chats: [...state.chats, chatEntry] };
-        });
       },
       updateChat: (chatId, updates) =>
         set((state) => {
@@ -1257,24 +1196,6 @@ export const useChatStore = create<ChatState>()(
           if (myUserId) aliases.add(myUserId);
           if (myNickname) aliases.add(myNickname);
           aliases.add('YOU');
-          if (chat?.members) {
-            const searchKeys = [myUserId, myCode, myNickname, user]
-              .filter(Boolean)
-              .map((s) => (s as string).toLowerCase());
-            const member = chat.members.find((m) => {
-              const mKeys = [m.userId, m.userCode, m.nickname, m.user_code, m.user_id]
-                .filter(Boolean)
-                .map((s) => String(s).toLowerCase());
-              return searchKeys.some((sk) => mKeys.includes(sk));
-            });
-            if (member) {
-              if (member.userId) aliases.add(member.userId);
-              if (member.userCode) aliases.add(member.userCode);
-              if (member.nickname) aliases.add(member.nickname);
-              if (member.user_code) aliases.add(member.user_code);
-              if (member.user_id) aliases.add(member.user_id);
-            }
-          }
         } else {
           if (chat && chat.type === 'private') {
             if (chat.peerCode) aliases.add(chat.peerCode);
@@ -1282,24 +1203,6 @@ export const useChatStore = create<ChatState>()(
             if (chat.name) aliases.add(chat.name);
             if (chat.id) aliases.add(chat.id);
             if (chat.username) aliases.add(chat.username);
-          }
-          if (chat?.members) {
-            const lowerUser = user ? user.toLowerCase() : '';
-            const member = chat.members.find(
-              (m) =>
-                (m.userId && (m.userId === user || m.userId.toLowerCase() === lowerUser)) ||
-                (m.userCode && (m.userCode === user || m.userCode.toLowerCase() === lowerUser)) ||
-                (m.nickname && (m.nickname === user || m.nickname.toLowerCase() === lowerUser)) ||
-                (m.user_code && (m.user_code === user || String(m.user_code).toLowerCase() === lowerUser)) ||
-                (m.user_id && (m.user_id === user || String(m.user_id).toLowerCase() === lowerUser))
-            );
-            if (member) {
-              if (member.userId) aliases.add(member.userId);
-              if (member.userCode) aliases.add(member.userCode);
-              if (member.nickname) aliases.add(member.nickname);
-              if (member.user_code) aliases.add(member.user_code);
-              if (member.user_id) aliases.add(member.user_id);
-            }
           }
         }
 
@@ -1707,147 +1610,6 @@ export const useChatStore = create<ChatState>()(
       setEyeCareDensity: (density) => set({ eyeCareDensity: density }),
       setScreenCaptureProtection: (enabled) => set({ screenCaptureProtection: enabled }),
       setMinimizeToTray: (enabled) => set({ minimizeToTray: enabled }),
-      createGroupChat: (name, ttl) => {
-        const chatId = `grp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-        const inviteCode = `orbit-${Math.random().toString(36).substr(2, 5)}-${Math.floor(Math.random() * 90 + 10)}`;
-        const array = new Uint8Array(32);
-        crypto.getRandomValues(array);
-        const sharedSecret = Array.from(array).map(b => b.toString(16).padStart(2, '0')).join('');
-        const authStore = getAuthStoreState() || {};
-        const nickname = authStore.nickname || 'Unknown';
-        const userId = authStore.userId || 'user';
-        const newChat: Chat = {
-          id: chatId,
-          type: 'group',
-          name,
-          lastMsg: 'E2EE_SECURE_CHANNEL_READY',
-          online: false,
-          sharedSecret,
-          role: 'owner',
-          creatorId: userId,
-          inviteCode,
-          inviteCodeTTL: Date.now() + ttl * 1000,
-          members: [{ userId, nickname, role: 'owner', lastSeen: Date.now() }],
-          createdAt: Date.now(),
-          unreadCount: 0,
-          lastReadTimestamp: Date.now(),
-          muted: false,
-          notificationsEnabled: true,
-        };
-        set((state) => ({ chats: [...state.chats, newChat] }));
-        sqliteStorage.getJson<Record<string, any>>('orbita-group-registry', {}).then((groupRegistry) => {
-          groupRegistry[inviteCode] = {
-            chatId,
-            name,
-            sharedSecret,
-            inviteCodeTTL: Date.now() + ttl * 1000,
-            ownerNickname: nickname,
-            ownerUserId: userId,
-          };
-          sqliteStorage.setJson('orbita-group-registry', groupRegistry).catch(() => {});
-        }).catch(() => {});
-      },
-      joinGroupByCode: async (inviteCode, callback) => {
-        const normalized = inviteCode.trim().toLowerCase();
-        if (!normalized) { callback(false, 'Введите код лобби'); return; }
-        const authStore = getAuthStoreState() || {};
-        const nickname = authStore.nickname || 'Unknown';
-        const userId = authStore.userId || 'user';
-        const existing = get().chats.find(c => c.type === 'group' && c.inviteCode === normalized);
-        if (existing) { callback(false, 'Вы уже в этом лобби'); return; }
-        try {
-          const groupRegistry = await sqliteStorage.getJson<Record<string, any>>('orbita-group-registry', {});
-          const groupData = groupRegistry[normalized];
-          if (groupData) {
-            if (groupData.inviteCodeTTL && Date.now() > groupData.inviteCodeTTL) {
-              callback(false, 'Срок действия кода истёк');
-              return;
-            }
-            const newChat: Chat = {
-              id: groupData.chatId,
-              type: 'group',
-              name: groupData.name,
-              lastMsg: 'Вы присоединились к лобби',
-              online: false,
-              sharedSecret: groupData.sharedSecret,
-              role: 'member',
-              creatorId: groupData.ownerUserId,
-              inviteCode: normalized,
-              inviteCodeTTL: groupData.inviteCodeTTL,
-              members: [
-                { userId: groupData.ownerUserId || 'owner', nickname: groupData.ownerNickname, role: 'owner', lastSeen: Date.now() },
-                { userId, nickname, role: 'member', lastSeen: Date.now() },
-              ],
-              createdAt: Date.now(),
-              unreadCount: 0,
-              lastReadTimestamp: Date.now(),
-              muted: false,
-              notificationsEnabled: true,
-            };
-            set((state) => ({ chats: [...state.chats, newChat] }));
-            callback(true);
-            return;
-          }
-        } catch {}
-        const pusher = (window as any).__orbitaPusher;
-        if (!pusher) {
-          callback(false, 'Нет соединения. Попробуйте позже');
-          return;
-        }
-        const inviteChannel = pusher.subscribe(`private-group-invite-${normalized}`);
-        let settled = false;
-        const cleanup = () => {
-          if (settled) return;
-          settled = true;
-          pusher.unsubscribe(`private-group-invite-${normalized}`);
-        };
-        const timeoutId = setTimeout(() => {
-          if (!settled) {
-            cleanup();
-            callback(false, 'Группа не найдена или код недействителен');
-          }
-        }, 10000);
-        const handleInviteResponse = (data: any) => {
-          if (settled) return;
-          clearTimeout(timeoutId);
-          cleanup();
-          if (data.error) { callback(false, data.error); return; }
-          if (data.inviteCodeTTL && Date.now() > data.inviteCodeTTL) { callback(false, 'Срок действия кода истёк'); return; }
-          const newChat: Chat = {
-            id: data.chatId,
-            type: 'group',
-            name: data.name,
-            lastMsg: 'E2EE_SECURE_CHANNEL_READY',
-            online: false,
-            sharedSecret: data.sharedSecret,
-            role: 'member',
-            inviteCode: normalized,
-            members: [...(data.members || []), { nickname, role: 'member', lastSeen: Date.now() }],
-            createdAt: Date.now(),
-            unreadCount: 0,
-            lastReadTimestamp: Date.now(),
-            muted: false,
-            notificationsEnabled: true,
-          };
-          set((state) => {
-            const exists = state.chats.find(c => c.id === data.chatId);
-            if (exists) return {};
-            return { chats: [...state.chats, newChat] };
-          });
-          callback(true);
-        };
-        const sendJoinRequest = () => {
-          inviteChannel.trigger('client-join-request', { nickname, inviteCode: normalized });
-        };
-        inviteChannel.bind('client-invite-response', handleInviteResponse);
-        if (inviteChannel.subscribed) sendJoinRequest();
-        else inviteChannel.bind('pusher:subscription_succeeded', sendJoinRequest);
-        inviteChannel.bind('pusher:subscription_error', () => {
-          clearTimeout(timeoutId);
-          cleanup();
-          callback(false, 'Ошибка подключения');
-        });
-      },
       resetChats: () => {
         const defaultTheme: ThemeId = 'system';
         const defaultTint = getThemeTintById(DEFAULT_THEME_TINT_ID);
@@ -1866,9 +1628,6 @@ export const useChatStore = create<ChatState>()(
           activeFolderId: null,
           activeChatId: null,
           activeProfileChatId: null,
-          activeChannelId: null,
-          activeChannelName: null,
-          activeChannelType: null,
           messagesByChatId: {},
           passcode: null,
           currentTheme: defaultTheme,
@@ -2193,7 +1952,7 @@ export const useChatStore = create<ChatState>()(
 
       deleteChat: (chatId) => {
         const state = get();
-        const targetChat = state.chats.find(c => c.id === chatId || (chatId.startsWith('lobby_') ? c.id === chatId.replace(/^lobby_/, '') : c.id === `lobby_${chatId}`));
+        const targetChat = state.chats.find(c => c.id === chatId);
         if (!targetChat) return;
         const actualChatId = targetChat.id;
 
@@ -2229,24 +1988,6 @@ export const useChatStore = create<ChatState>()(
           }
         }
         sqliteStorage.remove(`orbita_reactions_${actualChatId}`).catch(() => {});
-
-        if (actualChatId.startsWith('lobby_')) {
-          sqliteStorage.getJson<any[]>(`orbita_lobby_channels_${actualChatId}`, []).then((channels) => {
-            if (Array.isArray(channels)) {
-              for (const ch of channels) {
-                if (ch && ch.id) {
-                  sqliteStorage.remove(`orbita_reactions_${actualChatId}:${ch.id}`).catch(() => {});
-                  if (typeof window !== 'undefined' && (window as any).orbita?.storageDeleteMessages) {
-                    (window as any).orbita.storageDeleteMessages(`${actualChatId}:${ch.id}`).catch(() => {});
-                  }
-                }
-              }
-            }
-            sqliteStorage.remove(`orbita_lobby_channels_${actualChatId}`).catch(() => {});
-            sqliteStorage.remove(`orbita_lobby_members_${actualChatId}`).catch(() => {});
-            sqliteStorage.remove(`orbita_reactions_${actualChatId}`).catch(() => {});
-          }).catch(() => {});
-        }
         flushStorageSet();
         notifyAccountChatChanged();
       },

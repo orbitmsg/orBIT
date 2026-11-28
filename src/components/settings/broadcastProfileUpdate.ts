@@ -3,7 +3,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { useToastStore } from '../../store/useToastStore';
 import { supabaseService } from '../../services/supabaseService';
 import { ablyService } from '../../services/ablyService';
-import { getPusher, getGroupPusher } from '../../utils/pusher';
+import { getPusher } from '../../utils/pusher';
 import i18n from '../../i18n';
 
 export type ProfileField = 'nickname' | 'avatarUrl' | 'avatars' | 'bannerUrl' | 'bio' | 'username' | 'birthday' | 'profileMusic';
@@ -166,56 +166,6 @@ export const broadcastProfileUpdate = async (updates: ProfileUpdates): Promise<b
           `prof_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
         ).catch(() => {});
       }
-    } else if (chat.type === 'group') {
-      const groupPayload = {
-        type: 'member-profile-updated',
-        groupId: chat.id,
-        chatId: chat.id,
-        userId: currentUserId,
-        userCode: myCode,
-        oldNickname: currentNickname,
-        nickname: finalNickname,
-        avatarUrl: finalAvatar,
-        avatars: finalAvatars,
-        bannerUrl: resolvePayloadField(updates.bannerUrl, 'bannerUrl', finalBanner),
-        bio: resolvePayloadField(updates.bio, 'bio', finalBio),
-        username: resolvePayloadField(updates.username, 'username', finalUsername),
-        birthday: resolvePayloadField(updates.birthday, 'birthday', finalBirthday),
-        sender: finalNickname,
-        senderUserId: currentUserId,
-        senderCode: myCode,
-        senderId: currentUserId || myCode,
-      };
-
-      try {
-        const groupPusher = getGroupPusher();
-        const grpChan = groupPusher.subscribe(`presence-group-${chat.id}`);
-        const sendGrp = () => {
-          try { grpChan.trigger('member-profile-updated', groupPayload); } catch {}
-          try { grpChan.trigger('client-message', groupPayload); } catch {}
-        };
-        if (grpChan.subscribed) sendGrp();
-        else grpChan.bind('pusher:subscription_succeeded', sendGrp);
-      } catch {}
-
-      ablyService.sendMessage(chat.id, groupPayload).catch(() => {});
-
-      const isSelfMember = (m: any) => {
-        const mId = m.userId || m.userCode;
-        if (currentUserId && mId) return mId === currentUserId;
-        if (myCode && mId) return mId === myCode;
-        return m.nickname === currentNickname;
-      };
-      const updatedMembers = (chat.members || []).map((m: any) =>
-        isSelfMember(m)
-          ? { ...m, nickname: finalNickname, avatarUrl: finalAvatar || null }
-          : m
-      );
-      const chatUpdates: any = { members: updatedMembers };
-      if (chat.creatorNickname && currentNickname && chat.creatorNickname === currentNickname) {
-        chatUpdates.creatorNickname = finalNickname;
-      }
-      useChatStore.getState().updateChat(chat.id, chatUpdates);
     }
   });
 

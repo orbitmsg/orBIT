@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback } from 'react';
 import { TDesktopSelectionCheck } from './TDesktopSelectionCheck';
 import { FileMessageIcon } from '../FileMessageIcon';
 import { useTranslation } from 'react-i18next';
@@ -18,9 +18,7 @@ import { MessageReactions } from '../ReactionBadge';
 import { MessageStatus } from '../../MessageStatus';
 import { MessageItem } from '../MessageItem';
 import { ForwardedMessageBlock } from '../ForwardedMessageBlock';
-import { Avatar } from '../../common/Avatar';
 import { CustomPinIcon } from '../ChatIcons';
-import { ChannelMegaphoneIcon } from '../../common/ChannelMegaphoneIcon';
 import { AudioMessageBubble } from '../AudioMessageBubble';
 import { orbitFs } from '../chatUtils';
 import { parseReplyChain, formatTimeOfDay, formatPreviewText, arrayBufferToBase64 } from '../../../utils/messageUtils';
@@ -53,7 +51,6 @@ export interface ChatMessageItemProps {
   editText: string;
   setEditText: (v: string) => void;
   setEditingIndex: (v: number | null) => void;
-  memberAvatars: Record<string, string>;
   isMessagePinned: (msgOrId: any) => boolean;
   getDateLabel: (time: number) => string;
   openMediaViewer: (url: string, msgId?: string, items?: MediaViewerItem[], index?: number, originEl?: HTMLElement | null) => void;
@@ -65,7 +62,6 @@ export interface ChatMessageItemProps {
   handleQuoteClick: (quote: any, index: number) => void;
   handleLinkClick: (url: string) => void;
   handleMessageButtonClick: (btn: any) => void;
-  handleOpenDirectChat: (senderId?: string, senderName?: string, memberObj?: any) => void;
   handleRetryMessage?: (indexOrId: number | string) => void;
 }
 
@@ -90,7 +86,6 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
   editText,
   setEditText,
   setEditingIndex,
-  memberAvatars,
   isMessagePinned,
   getDateLabel,
   openMediaViewer,
@@ -102,7 +97,6 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
   handleQuoteClick,
   handleLinkClick,
   handleMessageButtonClick,
-  handleOpenDirectChat,
   handleRetryMessage,
 }) => {
   const { t } = useTranslation();
@@ -188,72 +182,6 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
     const rBottomLeft = isNextSameSenderGroup ? smallRadius : baseRadius;
     customRadius = `${rTopLeft} ${rTopRight} ${rBottomRight} ${rBottomLeft}`;
   }
-
-  const isGroup = activeChat?.type === 'group';
-  const showGroupAvatar = isGroup && !isOwn && msg.mediaType !== 'system';
-
-  const senderMember = activeChat?.members?.find(
-    (m: any) =>
-      (m.userId && m.userId === msg.senderId) ||
-      (m.userCode && m.userCode === msg.senderId) ||
-      ((m as any).user_code && (m as any).user_code === msg.senderId) ||
-      ((m as any).user_id && (m as any).user_id === msg.senderId) ||
-      (m.userCode && (msg as any).senderCode && m.userCode === (msg as any).senderCode) ||
-      (m.nickname && msg.sender && m.nickname === msg.sender)
-  ) || null;
-
-  const senderCandidateCodes = useMemo(() => {
-    return [
-      msg.senderId,
-      (msg as any).senderCode,
-      (msg as any).senderUserId,
-      senderMember?.userId,
-      senderMember?.userCode,
-      (senderMember as any)?.user_id,
-      (senderMember as any)?.user_code,
-    ].filter((c): c is string => Boolean(c && typeof c === 'string'));
-  }, [msg.senderId, (msg as any).senderCode, (msg as any).senderUserId, senderMember]);
-
-  const senderUserProfile = useMemo(() => {
-    const usersById = useChatStore.getState().usersById || {};
-    for (const c of senderCandidateCodes) {
-      if (usersById[c]) return usersById[c];
-    }
-    return null;
-  }, [senderCandidateCodes]);
-
-  const senderDirectChat = useMemo(() => {
-    const allChats = useChatStore.getState().chats || [];
-    return allChats.find(
-      (c) =>
-        c.type === 'private' &&
-        c.id !== 'notes' &&
-        ((c.peerCode && senderCandidateCodes.includes(c.peerCode)) ||
-          (c.originalPeerCode && senderCandidateCodes.includes(c.originalPeerCode)) ||
-          ((c as any).userId && senderCandidateCodes.includes((c as any).userId)))
-    );
-  }, [senderCandidateCodes]);
-
-  const senderNickname =
-    senderUserProfile?.nickname ||
-    (senderDirectChat?.name && senderDirectChat.name !== senderDirectChat.peerCode ? senderDirectChat.name : undefined) ||
-    senderMember?.nickname ||
-    msg.sender ||
-    '';
-
-  const senderAvatar = (() => {
-    if (senderUserProfile?.avatarUrl) return senderUserProfile.avatarUrl;
-    if (senderDirectChat?.avatarUrl) return senderDirectChat.avatarUrl;
-    for (const c of senderCandidateCodes) {
-      if (memberAvatars[c]) return memberAvatars[c];
-    }
-    if (senderMember?.avatarUrl) return senderMember.avatarUrl;
-    if ((senderMember as any)?.avatar_url) return (senderMember as any).avatar_url;
-    if ((msg as any).senderAvatar) return (msg as any).senderAvatar;
-    if ((msg as any).avatarUrl) return (msg as any).avatarUrl;
-    if ((msg as any).senderAvatarUrl) return (msg as any).senderAvatarUrl;
-    return null;
-  })();
 
   const timeBadge = useCallback((m: Message, isPinned?: boolean, isFloating?: boolean) => {
     const mIsOwn = isMessageOutgoing(m, myCode, myNickname, activeChat, myUserId);
@@ -545,7 +473,6 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
 
     const isShort = !m.text || m.text.length < 35;
     const mIsOwn = isMessageOutgoing(m, myCode, myNickname, activeChat, myUserId);
-    const isChannel = activeChat?.type === 'channel';
     return (
       <div style={{ display: 'flex', width: '100%', justifyContent: mIsOwn ? 'flex-end' : 'flex-start', marginTop: topOffset ? `${topOffset}px` : undefined }}>
         <MessageReactions
@@ -553,56 +480,11 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
           onToggleReaction={(emoji) => triggerReactionMessage(m.id || idx, emoji)}
           isOwn={mIsOwn}
           activeChatId={activeChatId || undefined}
-          isChannel={isChannel}
           isSmallMessage={isShort}
         />
       </div>
     );
   }, [myCode, myNickname, activeChat, activeChatId, myUserId, triggerReactionMessage]);
-
-  const wrapWithGroupAvatar = (content: React.ReactNode) => {
-    if (!showGroupAvatar) {
-      return content;
-    }
-    return (
-      <div style={{ display: 'flex', alignItems: 'flex-end', width: '100%' }}>
-        <div
-          style={{
-            width: 34,
-            height: 34,
-            flexShrink: 0,
-            marginRight: 10,
-            marginBottom: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          {!isNextSameSenderGroup ? (
-            <div
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenDirectChat((msg as any).senderCode || (senderMember as any)?.userCode || (senderMember as any)?.user_code || msg.senderId, senderNickname, senderMember);
-              }}
-              className="cursor-pointer flex-shrink-0"
-            >
-              <Avatar
-                src={senderAvatar}
-                alt={senderNickname}
-                className="w-[34px] h-[34px]"
-                style={{ width: 34, height: 34, borderRadius: '50%', flexShrink: 0 }}
-              />
-            </div>
-          ) : (
-            <div style={{ width: 34, height: 34 }} />
-          )}
-        </div>
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-          {content}
-        </div>
-      </div>
-    );
-  };
 
   const highlightWrapperStyle: React.CSSProperties = {
     width: '100%',
@@ -649,29 +531,10 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
       }
       if (msg.systemType) {
         const act = msg.actorNickname || '';
-        const trg = msg.targetNickname || '';
-        if (msg.systemType === 'create') {
-          displayedText = act ? t('system.group_created', { actor: act, defaultValue: `${act} создал(а) лобби` }) : t('system.group_created_generic', { defaultValue: 'Лобби создано' });
-        } else if (msg.systemType === 'invite' && act) {
-          displayedText = t('system.member_invited', { actor: act, target: trg, defaultValue: `${act} пригласил(а) ${trg} в лобби` });
-        } else if (msg.systemType === 'join') {
-          displayedText = act ? t('system.member_joined', { actor: act, defaultValue: `${act} вступил(а) в лобби` }) : t('system.member_joined_generic', { defaultValue: 'Участник вступил в лобби' });
-        } else if (msg.systemType === 'join_link') {
-          displayedText = act ? t('system.member_joined_link', { actor: act, defaultValue: `${act} вступил(а) в лобби по ссылке-приглашению` }) : t('system.member_joined_link_generic', { defaultValue: 'Участник вступил в лобби по ссылке-приглашению' });
-        } else if (msg.systemType === 'pin') {
+        if (msg.systemType === 'pin') {
           displayedText = act ? t('system.message_pinned', { actor: act, defaultValue: `${act} закрепил(а) сообщение` }) : t('system.message_pinned_generic', { defaultValue: 'Сообщение закреплено' });
         } else if (msg.systemType === 'unpin') {
           displayedText = act ? t('system.message_unpinned', { actor: act, defaultValue: `${act} открепил(а) сообщение` }) : t('system.message_unpinned_generic', { defaultValue: 'Сообщение откреплено' });
-        } else if (msg.systemType === 'title' && act) {
-          displayedText = t('system.title_changed', { actor: act, defaultValue: `${act} изменил(а) имя лобби` });
-        } else if (msg.systemType === 'avatar' && act) {
-          displayedText = t('system.avatar_changed', { actor: act, defaultValue: `${act} изменил(а) аватарку лобби` });
-        } else if (msg.systemType === 'admin' && act) {
-          displayedText = t('system.promoted_admin', { actor: act, target: trg, defaultValue: `${act} назначил(а) ${trg} администратором` });
-        } else if (msg.systemType === 'unadmin' && act) {
-          displayedText = t('system.demoted_admin', { actor: act, target: trg, defaultValue: `${act} снял(а) ${trg} с администратора` });
-        } else if (msg.systemType === 'kick' && act) {
-          displayedText = t('system.member_removed', { actor: act, target: trg, defaultValue: `${act} удалил(а) ${trg} из лобби` });
         }
       }
       if (!displayedText || displayedText === '[ENCRYPTED MESSAGE]') {
@@ -775,7 +638,6 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
         >
           {renderSelectionCircle()}
           <div style={selectionShiftStyle}>
-          {wrapWithGroupAvatar(
             <div style={{ display: 'flex', alignItems: 'flex-end', width: '100%' }}>
               <div
                 data-message="true"
@@ -819,7 +681,6 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                 {renderReactionBadges(msg, index, 5)}
               </div>
             </div>
-          )}
           </div>
         </div>
       );
@@ -847,7 +708,6 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
         >
           {renderSelectionCircle()}
           <div style={selectionShiftStyle}>
-          {wrapWithGroupAvatar(
             <MessageItem
               msg={msg}
               isOwn={isOwn}
@@ -858,15 +718,11 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
               currentUserId={myUserId || myNickname}
               onToggleReaction={(emoji) => triggerReactionMessage(msg.id || index, emoji)}
               onQuoteClick={(q) => handleQuoteClick(q, index)}
-              isGroup={isGroup}
-              isPrevSameSender={isPrevSameSenderGroup}
               onLinkClick={handleLinkClick}
               onButtonClick={handleMessageButtonClick}
-              onSenderClick={(sId, sName) => handleOpenDirectChat((msg as any).senderCode || (senderMember as any)?.userCode || (senderMember as any)?.user_code || sId || msg.senderId, sName || senderNickname, senderMember)}
               activeChat={activeChat}
               onRetry={handleRetryMessage ? () => handleRetryMessage(msg.id || index) : undefined}
             />
-          )}
           </div>
         </div>
       );
@@ -894,7 +750,6 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
         >
           {renderSelectionCircle()}
           <div style={selectionShiftStyle}>
-        {wrapWithGroupAvatar(
           <div style={{ display: 'flex', alignItems: 'flex-end', width: '100%' }}>
           <div
             data-message="true"
@@ -1122,7 +977,6 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                       >
                         <div className="flex-1 min-w-0">
                           <p className="truncate font-semibold flex items-center gap-1" style={{ color: isOwn ? 'var(--bubble-own-text, #ffffff)' : 'var(--accent-text, var(--accent-color))', fontSize: '12.5px', lineHeight: '1.2' }}>
-                            {activeChat?.type === 'channel' && <ChannelMegaphoneIcon size={12} className="flex-shrink-0 select-none" />}
                             <span className="select-text cursor-text" style={{ userSelect: 'text', WebkitUserSelect: 'text' }}>{q.sender}</span>
                           </p>
                           <p className="truncate select-text cursor-text" style={{ color: isOwn ? 'color-mix(in srgb, var(--bubble-own-text, #ffffff) 90%, transparent)' : 'var(--chat-bubble-incoming-text, var(--text-main))', fontSize: '13px', lineHeight: '1.35', marginTop: '2px', userSelect: 'text', WebkitUserSelect: 'text' }}>
@@ -1234,7 +1088,6 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
             {media.type !== 'voice' && media.type !== 'music' && media.type !== 'video_note' && renderReactionBadges(msg, index)}
           </div>
         </div>
-        )}
         </div>
       </div>
     );

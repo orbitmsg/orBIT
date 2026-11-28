@@ -1,9 +1,8 @@
-import React, { useState, useRef, useEffect, useCallback, memo } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { RotateCcw, FlipHorizontal2, Check, X } from 'lucide-react';
+import { RotateCw, Crop, FlipHorizontal } from 'lucide-react';
 import { isAnimatedMedia } from '../../utils/staticImageValidation';
-import './telegramMediaEditor.css';
 
 interface AvatarCropperModalProps {
   isOpen: boolean;
@@ -12,83 +11,14 @@ interface AvatarCropperModalProps {
   onSave: (dataUrl: string) => void;
 }
 
-const MIN_ROTATION = -90;
-const MAX_ROTATION = 90;
-const LABEL_INTERVAL = 15;
-const PIXELS_PER_DEGREE = 5;
-const MIN_CROP_SIZE = 72;
+const CROP_BOX_SIZE = 360;
 
-const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(max, val));
-
-interface RotationSliderProps {
-  value: number;
-  onChange: (value: number) => void;
-}
-
-const RotationSlider: React.FC<RotationSliderProps> = memo(({ value, onChange }) => {
-  const sliderRef = useRef<HTMLDivElement>(null);
-
-  const handlePointerDown = useCallback((e: React.MouseEvent | React.TouchEvent) => {
-    e.preventDefault();
-    const startX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-    const startValue = value;
-
-    const handleMove = (ev: MouseEvent | TouchEvent) => {
-      ev.preventDefault();
-      const clientX = 'touches' in ev ? ev.touches[0].clientX : ev.clientX;
-      const deltaX = clientX - startX;
-      const newValue = clamp(Math.round(startValue - deltaX / PIXELS_PER_DEGREE), MIN_ROTATION, MAX_ROTATION);
-      onChange(newValue);
-    };
-
-    const handleUp = () => {
-      document.removeEventListener('mousemove', handleMove);
-      document.removeEventListener('touchmove', handleMove);
-      document.removeEventListener('mouseup', handleUp);
-      document.removeEventListener('touchend', handleUp);
-      document.removeEventListener('touchcancel', handleUp);
-    };
-
-    document.addEventListener('mousemove', handleMove);
-    document.addEventListener('touchmove', handleMove, { passive: false });
-    document.addEventListener('mouseup', handleUp);
-    document.addEventListener('touchend', handleUp);
-    document.addEventListener('touchcancel', handleUp);
-  }, [value, onChange]);
-
-  const nearestLabel = Math.round(value / LABEL_INTERVAL) * LABEL_INTERVAL;
-  const trackOffset = -value * PIXELS_PER_DEGREE;
-
-  const labels: React.ReactNode[] = [];
-  for (let deg = MIN_ROTATION; deg <= MAX_ROTATION; deg += LABEL_INTERVAL) {
-    labels.push(
-      <span
-        key={deg}
-        className={deg === nearestLabel ? 'tg-rotation-label-active' : 'tg-rotation-label'}
-        style={{ left: `${deg * PIXELS_PER_DEGREE}px` }}
-      >
-        {deg}
-      </span>
-    );
-  }
-
-  return (
-    <div className="tg-rotation-root">
-      <div
-        ref={sliderRef}
-        className="tg-rotation-slider"
-        onMouseDown={handlePointerDown}
-        onTouchStart={handlePointerDown}
-      >
-        <div className="tg-rotation-track" style={{ transform: `translateX(${trackOffset}px)` }}>
-          <div className="tg-rotation-labels">{labels}</div>
-          <div className="tg-rotation-dots" />
-        </div>
-        <div className="tg-rotation-indicator" />
-      </div>
-    </div>
-  );
-});
+const formatVideoTime = (sec: number): string => {
+  if (!Number.isFinite(sec) || sec < 0) return '00:00.0';
+  const mins = Math.floor(sec / 60);
+  const secs = sec % 60;
+  return `${String(mins).padStart(2, '0')}:${secs.toFixed(1).padStart(4, '0')}`;
+};
 
 export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
   isOpen,
@@ -97,17 +27,22 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
   onSave,
 }) => {
   const { t } = useTranslation();
-  const stageRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  const [position, setPosition] = useState({ x: 0, y: 0 });
+  const [rotation, setRotation] = useState(0);
+  const [isFlipped, setIsFlipped] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [imgNatural, setImgNatural] = useState({ width: 1, height: 1 });
+  const [videoDuration, setVideoDuration] = useState(0);
+  const [coverTime, setCoverTime] = useState(0);
+  const [videoFrames, setVideoFrames] = useState<string[]>([]);
+  const [estimatedKb, setEstimatedKb] = useState<number | null>(null);
+
+  const dragStartRef = useRef({ x: 0, y: 0, posX: 0, posY: 0 });
   const imgRef = useRef<HTMLImageElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-
-  const [imgNatural, setImgNatural] = useState({ width: 1, height: 1 });
-  const [stageSize, setStageSize] = useState({ width: 520, height: 520 });
-  const [quarterTurns, setQuarterTurns] = useState(0);
-  const [rotation, setRotation] = useState(0);
-  const [flipH, setFlipH] = useState(false);
-  const [cropRect, setCropRect] = useState({ x: 0, y: 0, size: 280 });
-  const [isProcessing, setIsProcessing] = useState(false);
+  const stripRef = useRef<HTMLDivElement>(null);
 
   const isVideoInput = Boolean(
     imageSrc &&
@@ -116,184 +51,205 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
   );
   const isAnimInput = Boolean(imageSrc && (isVideoInput || isAnimatedMedia(imageSrc)));
 
-  const effW = quarterTurns % 2 === 1 ? imgNatural.height : imgNatural.width;
-  const effH = quarterTurns % 2 === 1 ? imgNatural.width : imgNatural.height;
-  const fitScale = Math.min(
-    Math.max(220, stageSize.width - 24) / Math.max(1, effW),
-    Math.max(220, stageSize.height - 24) / Math.max(1, effH)
-  );
-  const displayW = Math.max(1, Math.round(effW * fitScale));
-  const displayH = Math.max(1, Math.round(effH * fitScale));
+  const isRotated90 = rotation % 180 !== 0;
+  const effectiveNatW = isRotated90 ? imgNatural.height : imgNatural.width;
+  const effectiveNatH = isRotated90 ? imgNatural.width : imgNatural.height;
+  const coverScale = Math.max(CROP_BOX_SIZE / effectiveNatW, CROP_BOX_SIZE / effectiveNatH);
+  const baseWidth = imgNatural.width * coverScale;
+  const baseHeight = imgNatural.height * coverScale;
 
-  const initCenteredCrop = useCallback((w: number, h: number) => {
-    const size = Math.max(MIN_CROP_SIZE, Math.min(w, h));
-    setCropRect({
-      x: (w - size) / 2,
-      y: (h - size) / 2,
-      size,
-    });
-  }, []);
+  const clampPos = useCallback(
+    (x: number, y: number, s: number, rot: number) => {
+      const isRot = rot % 180 !== 0;
+      const effW = (isRot ? baseHeight : baseWidth) * s;
+      const effH = (isRot ? baseWidth : baseHeight) * s;
+      const maxX = Math.max(0, (effW - CROP_BOX_SIZE) / 2);
+      const maxY = Math.max(0, (effH - CROP_BOX_SIZE) / 2);
+      return {
+        x: Math.max(-maxX, Math.min(maxX, x)),
+        y: Math.max(-maxY, Math.min(maxY, y)),
+      };
+    },
+    [baseWidth, baseHeight]
+  );
 
   useEffect(() => {
-    if (!isOpen) return;
-    setQuarterTurns(0);
-    setRotation(0);
-    setFlipH(false);
-    setIsProcessing(false);
+    if (isOpen) {
+      setScale(1);
+      setPosition({ x: 0, y: 0 });
+      setRotation(0);
+      setIsFlipped(false);
+      setVideoFrames([]);
+      setVideoDuration(0);
+      setCoverTime(0);
+      if (imageSrc && imageSrc.startsWith('data:')) {
+        const comma = imageSrc.indexOf(',');
+        const b64 = comma !== -1 ? imageSrc.slice(comma + 1) : imageSrc;
+        setEstimatedKb(Math.round((b64.length * 0.75) / 1024));
+      } else {
+        setEstimatedKb(null);
+      }
+    }
   }, [isOpen, imageSrc]);
 
   useEffect(() => {
-    if (!isOpen) return;
-    const updateMeasure = () => {
-      if (!stageRef.current) return;
-      const rect = stageRef.current.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        setStageSize({ width: rect.width, height: rect.height });
+    if (!isOpen || !isVideoInput || !imageSrc) return;
+    let cancelled = false;
+    const probeVideo = document.createElement('video');
+    probeVideo.muted = true;
+    probeVideo.playsInline = true;
+    probeVideo.src = imageSrc;
+
+    const extractFrames = async () => {
+      await new Promise<void>((resolve) => {
+        probeVideo.onloadedmetadata = () => resolve();
+        probeVideo.onerror = () => resolve();
+      });
+      if (cancelled || !probeVideo.duration || !Number.isFinite(probeVideo.duration)) return;
+      const dur = probeVideo.duration;
+      setVideoDuration(dur);
+      const count = 8;
+      const frames: string[] = [];
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      for (let i = 0; i < count; i++) {
+        if (cancelled) return;
+        const targetT = Math.min(dur - 0.05, (dur * (i + 0.5)) / count);
+        probeVideo.currentTime = Math.max(0, targetT);
+        await new Promise<void>((res) => {
+          const onSeeked = () => {
+            probeVideo.removeEventListener('seeked', onSeeked);
+            res();
+          };
+          probeVideo.addEventListener('seeked', onSeeked);
+          setTimeout(res, 250);
+        });
+        ctx.drawImage(probeVideo, 0, 0, 64, 64);
+        frames.push(canvas.toDataURL('image/jpeg', 0.7));
       }
+      if (!cancelled) setVideoFrames(frames);
     };
-    updateMeasure();
-    const ro = typeof ResizeObserver !== 'undefined' && stageRef.current ? new ResizeObserver(updateMeasure) : null;
-    if (ro && stageRef.current) ro.observe(stageRef.current);
-    return () => ro?.disconnect();
-  }, [isOpen]);
 
-  useEffect(() => {
-    if (displayW > 1 && displayH > 1) {
-      initCenteredCrop(displayW, displayH);
-    }
-  }, [displayW, displayH, quarterTurns, initCenteredCrop]);
+    void extractFrames();
+    return () => {
+      cancelled = true;
+      probeVideo.src = '';
+    };
+  }, [isOpen, isVideoInput, imageSrc]);
 
-  const computeRotationZoom = (w: number, h: number, deg: number) => {
-    const rad = Math.abs((deg * Math.PI) / 180);
-    const sin = Math.sin(rad);
-    const cos = Math.cos(rad);
-    if (w <= 0 || h <= 0) return 1;
-    return Math.max((w * cos + h * sin) / w, (w * sin + h * cos) / h);
+  const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    setImgNatural({
+      width: img.naturalWidth || 1,
+      height: img.naturalHeight || 1,
+    });
+    setPosition({ x: 0, y: 0 });
+    setScale(1);
   };
 
-  const fineZoom = computeRotationZoom(displayW, displayH, rotation);
-  const totalRotationDeg = rotation - quarterTurns * 90;
-
-  const handleCropDragStart = useCallback((e: React.MouseEvent | React.TouchEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const startX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-    const startY = 'touches' in e ? e.touches[0].clientY : e.clientY;
-    const startRect = { ...cropRect };
-
-    const handleMove = (ev: MouseEvent | TouchEvent) => {
-      const cx = 'touches' in ev ? ev.touches[0].clientX : ev.clientX;
-      const cy = 'touches' in ev ? ev.touches[0].clientY : ev.clientY;
-      setCropRect({
-        ...startRect,
-        x: clamp(startRect.x + (cx - startX), 0, Math.max(0, displayW - startRect.size)),
-        y: clamp(startRect.y + (cy - startY), 0, Math.max(0, displayH - startRect.size)),
-      });
-    };
-
-    const handleUp = () => {
-      document.removeEventListener('mousemove', handleMove);
-      document.removeEventListener('touchmove', handleMove);
-      document.removeEventListener('mouseup', handleUp);
-      document.removeEventListener('touchend', handleUp);
-    };
-
-    document.addEventListener('mousemove', handleMove);
-    document.addEventListener('touchmove', handleMove, { passive: false });
-    document.addEventListener('mouseup', handleUp);
-    document.addEventListener('touchend', handleUp);
-  }, [cropRect, displayW, displayH]);
-
-  const handleCornerResizeStart = useCallback((
-    e: React.MouseEvent | React.TouchEvent,
-    corner: 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight'
-  ) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const startX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-    const startY = 'touches' in e ? e.touches[0].clientY : e.clientY;
-    const s = { ...cropRect };
-    const isLeft = corner === 'topLeft' || corner === 'bottomLeft';
-    const isTop = corner === 'topLeft' || corner === 'topRight';
-    const anchorX = isLeft ? s.x + s.size : s.x;
-    const anchorY = isTop ? s.y + s.size : s.y;
-    const maxW = isLeft ? anchorX : displayW - anchorX;
-    const maxH = isTop ? anchorY : displayH - anchorY;
-    const maxSize = Math.max(MIN_CROP_SIZE, Math.min(maxW, maxH));
-
-    const handleMove = (ev: MouseEvent | TouchEvent) => {
-      const cx = 'touches' in ev ? ev.touches[0].clientX : ev.clientX;
-      const cy = 'touches' in ev ? ev.touches[0].clientY : ev.clientY;
-      const dx = isLeft ? -(cx - startX) : (cx - startX);
-      const dy = isTop ? -(cy - startY) : (cy - startY);
-      const nextSize = clamp(Math.max(s.size + dx, s.size + dy), MIN_CROP_SIZE, maxSize);
-      setCropRect({
-        x: isLeft ? anchorX - nextSize : anchorX,
-        y: isTop ? anchorY - nextSize : anchorY,
-        size: nextSize,
-      });
-    };
-
-    const handleUp = () => {
-      document.removeEventListener('mousemove', handleMove);
-      document.removeEventListener('touchmove', handleMove);
-      document.removeEventListener('mouseup', handleUp);
-      document.removeEventListener('touchend', handleUp);
-    };
-
-    document.addEventListener('mousemove', handleMove);
-    document.addEventListener('touchmove', handleMove, { passive: false });
-    document.addEventListener('mouseup', handleUp);
-    document.addEventListener('touchend', handleUp);
-  }, [cropRect, displayW, displayH]);
-
-  const handleWheelZoom = useCallback((e: React.WheelEvent) => {
-    const delta = e.deltaY > 0 ? 18 : -18;
-    const minS = MIN_CROP_SIZE;
-    const maxS = Math.max(minS, Math.min(displayW, displayH));
-    const nextSize = clamp(cropRect.size + delta, minS, maxS);
-    const centerX = cropRect.x + cropRect.size / 2;
-    const centerY = cropRect.y + cropRect.size / 2;
-    setCropRect({
-      x: clamp(centerX - nextSize / 2, 0, Math.max(0, displayW - nextSize)),
-      y: clamp(centerY - nextSize / 2, 0, Math.max(0, displayH - nextSize)),
-      size: nextSize,
+  const handleVideoLoaded = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    const vid = e.currentTarget;
+    setImgNatural({
+      width: vid.videoWidth || 384,
+      height: vid.videoHeight || 384,
     });
-  }, [cropRect, displayW, displayH]);
+    if (vid.duration && Number.isFinite(vid.duration)) {
+      setVideoDuration(vid.duration);
+    }
+    setPosition({ x: 0, y: 0 });
+    setScale(1);
+  };
 
-  const handleQuarterRotate = useCallback(() => {
-    setQuarterTurns((prev) => (prev + 1) % 4);
-    setRotation(0);
+  const handleMouseDown = (e: React.MouseEvent) => {
+    setIsDragging(true);
+    dragStartRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      posX: position.x,
+      posY: position.y,
+    };
+  };
+
+  const handleMouseMove = useCallback(
+    (e: MouseEvent) => {
+      if (!isDragging) return;
+      const dx = e.clientX - dragStartRef.current.x;
+      const dy = e.clientY - dragStartRef.current.y;
+      setPosition(clampPos(dragStartRef.current.posX + dx, dragStartRef.current.posY + dy, scale, rotation));
+    },
+    [isDragging, clampPos, scale, rotation]
+  );
+
+  const handleMouseUp = useCallback(() => {
+    setIsDragging(false);
   }, []);
 
-  const handleFlip = useCallback(() => {
-    setFlipH((prev) => !prev);
-    setRotation((prev) => -prev);
-    setQuarterTurns((prev) => (4 - prev) % 4);
-  }, []);
+  useEffect(() => {
+    if (isDragging) {
+      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mouseup', handleMouseUp);
+    }
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isDragging, handleMouseMove, handleMouseUp]);
 
-  const handleReset = useCallback(() => {
-    setQuarterTurns(0);
+  const handleWheel = (e: React.WheelEvent) => {
+    const delta = e.deltaY > 0 ? -0.1 : 0.1;
+    const nextScale = Math.max(1, Math.min(3.5, scale + delta));
+    setScale(nextScale);
+    setPosition((prev) => clampPos(prev.x, prev.y, nextScale, rotation));
+  };
+
+  const handleRotate = () => {
+    const nextRot = (rotation + 90) % 360;
+    setRotation(nextRot);
+    setPosition((prev) => clampPos(prev.x, prev.y, scale, nextRot));
+  };
+
+  const handleFlip = () => {
+    setIsFlipped((prev) => !prev);
+  };
+
+  const handleReset = () => {
+    setScale(1);
+    setPosition({ x: 0, y: 0 });
     setRotation(0);
-    setFlipH(false);
-    initCenteredCrop(displayW, displayH);
-  }, [displayW, displayH, initCenteredCrop]);
+    setIsFlipped(false);
+  };
 
-  const handleSave = async () => {
-    if (isProcessing || !imageSrc) return;
+  const seekCoverByClientX = (clientX: number) => {
+    if (!stripRef.current || videoDuration <= 0) return;
+    const rect = stripRef.current.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+    const nextT = ratio * videoDuration;
+    setCoverTime(nextT);
+    if (videoRef.current) {
+      videoRef.current.currentTime = nextT;
+    }
+  };
 
-    const wRatio = clamp(cropRect.size / Math.max(1, displayW), 0.05, 1);
-    const hRatio = clamp(cropRect.size / Math.max(1, displayH), 0.05, 1);
-    const xRatio = clamp(cropRect.x / Math.max(1, displayW), 0, 1 - wRatio);
-    const yRatio = clamp(cropRect.y / Math.max(1, displayH), 0, 1 - hRatio);
-
-    if (isAnimInput) {
+  const handleSaveCrop = async () => {
+    if (isProcessing) return;
+    if (imageSrc && isAnimInput) {
       if (typeof window !== 'undefined' && (window as any).orbita?.convertAnimatedAvatar) {
         try {
           setIsProcessing(true);
+          const clamped = clampPos(position.x, position.y, scale, rotation);
+          const effDisplayW = (isRotated90 ? baseHeight : baseWidth) * scale;
+          const effDisplayH = (isRotated90 ? baseWidth : baseHeight) * scale;
+          const wRatio = Math.min(1, CROP_BOX_SIZE / Math.max(1, effDisplayW));
+          const hRatio = Math.min(1, CROP_BOX_SIZE / Math.max(1, effDisplayH));
+          const xRatio = Math.max(0, Math.min(1 - wRatio, (effDisplayW / 2 - clamped.x - CROP_BOX_SIZE / 2) / Math.max(1, effDisplayW)));
+          const yRatio = Math.max(0, Math.min(1 - hRatio, (effDisplayH / 2 - clamped.y - CROP_BOX_SIZE / 2) / Math.max(1, effDisplayH)));
           const convRes = await (window as any).orbita.convertAnimatedAvatar({
             dataUrl: imageSrc,
-            crop: { xRatio, yRatio, wRatio, hRatio, rotation: totalRotationDeg, flipX: flipH },
+            crop: { xRatio, yRatio, wRatio, hRatio, rotation, flipX: isFlipped },
           });
           setIsProcessing(false);
           if (convRes?.success && convRes.dataUrl) {
@@ -310,187 +266,301 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({
       return;
     }
 
+    if (!imgRef.current) return;
     const img = imgRef.current;
-    if (!img) return;
-    const outputSize = 600;
+    const outputSize = 512;
     const canvas = document.createElement('canvas');
     canvas.width = outputSize;
     canvas.height = outputSize;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const ratio = outputSize / Math.max(1, cropRect.size);
-    const cropCenterX = cropRect.x + cropRect.size / 2;
-    const cropCenterY = cropRect.y + cropRect.size / 2;
-    const dx = (displayW / 2 - cropCenterX) * ratio;
-    const dy = (displayH / 2 - cropCenterY) * ratio;
-    const scaleFactor = fitScale * fineZoom * ratio;
+    const ratio = outputSize / CROP_BOX_SIZE;
+    const clamped = clampPos(position.x, position.y, scale, rotation);
+    ctx.translate(outputSize / 2 + clamped.x * ratio, outputSize / 2 + clamped.y * ratio);
+    ctx.rotate((rotation * Math.PI) / 180);
+    ctx.scale(isFlipped ? -1 : 1, 1);
 
-    ctx.save();
-    ctx.translate(outputSize / 2 + dx, outputSize / 2 + dy);
-    ctx.rotate((totalRotationDeg * Math.PI) / 180);
-    ctx.scale(flipH ? -scaleFactor : scaleFactor, scaleFactor);
-    ctx.drawImage(img, -imgNatural.width / 2, -imgNatural.height / 2, imgNatural.width, imgNatural.height);
-    ctx.restore();
+    const drawW = baseWidth * scale * ratio;
+    const drawH = baseHeight * scale * ratio;
+    ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
 
-    const dataUrl = canvas.toDataURL('image/png', 0.94);
-    onSave(dataUrl);
+    onSave(canvas.toDataURL('image/png', 0.95));
     onClose();
   };
 
   if (!isOpen || !imageSrc) return null;
 
-  const corners: Array<'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight'> = [
-    'topLeft',
-    'topRight',
-    'bottomLeft',
-    'bottomRight',
-  ];
-
-  const renderW = Math.max(1, Math.round(imgNatural.width * fitScale));
-  const renderH = Math.max(1, Math.round(imgNatural.height * fitScale));
-
   return createPortal(
-    <div className="tg-media-editor-root" onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
-      <div className="tg-media-editor-canvas-area" onWheel={handleWheelZoom}>
-        <div ref={stageRef} className="tg-media-editor-stage">
-          <div
-            className="tg-media-editor-frame-wrap"
-            style={{ width: `${displayW}px`, height: `${displayH}px` }}
-          >
-            <div style={{ position: 'relative', width: `${displayW}px`, height: `${displayH}px`, overflow: 'hidden', borderRadius: '4px' }}>
+    <div
+      onWheel={handleWheel}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClose();
+      }}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        backgroundColor: 'rgba(18, 18, 22, 0.84)',
+        backdropFilter: 'blur(18px)',
+        WebkitBackdropFilter: 'blur(18px)',
+        zIndex: 999999,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        userSelect: 'none',
+      }}
+    >
+      <div
+        onMouseDown={handleMouseDown}
+        style={{
+          position: 'relative',
+          width: `${CROP_BOX_SIZE}px`,
+          height: `${CROP_BOX_SIZE}px`,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          cursor: isDragging ? 'grabbing' : 'grab',
+          overflow: 'visible',
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            width: `${baseWidth}px`,
+            height: `${baseHeight}px`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            transform: `translate(${position.x}px, ${position.y}px) rotate(${rotation}deg) scaleX(${isFlipped ? -1 : 1}) scale(${scale})`,
+            transformOrigin: 'center center',
+            transition: isDragging ? 'none' : 'transform 0.05s ease-out',
+            pointerEvents: 'none',
+          }}
+        >
+          {isVideoInput ? (
+            <video
+              ref={videoRef}
+              src={imageSrc}
+              onLoadedMetadata={handleVideoLoaded}
+              autoPlay
+              loop
+              muted
+              playsInline
+              style={{ width: '100%', height: '100%', objectFit: 'fill', display: 'block' }}
+            />
+          ) : (
+            <img
+              ref={imgRef}
+              src={imageSrc}
+              onLoad={handleImageLoad}
+              alt=""
+              draggable={false}
+              style={{ width: '100%', height: '100%', objectFit: 'fill', display: 'block' }}
+            />
+          )}
+        </div>
+
+        <svg
+          style={{
+            position: 'absolute',
+            top: '-2000px',
+            left: '-2000px',
+            width: 'calc(100% + 4000px)',
+            height: 'calc(100% + 4000px)',
+            pointerEvents: 'none',
+            zIndex: 10,
+          }}
+          viewBox="-2000 -2000 4360 4360"
+        >
+          <defs>
+            <mask id="avatar-crop-mask-cpp">
+              <rect x="-2000" y="-2000" width="4360" height="4360" fill="#ffffff" />
+              <circle cx="180" cy="180" r="180" fill="#000000" />
+            </mask>
+          </defs>
+          <rect
+            x="-2000"
+            y="-2000"
+            width="4360"
+            height="4360"
+            fill="rgba(0, 0, 0, 0.62)"
+            mask="url(#avatar-crop-mask-cpp)"
+          />
+          <circle
+            cx="180"
+            cy="180"
+            r="180"
+            fill="none"
+            stroke="rgba(255, 255, 255, 0.85)"
+            strokeWidth="1.5"
+            shapeRendering="geometricPrecision"
+          />
+        </svg>
+
+        <div style={{ position: 'absolute', top: '-2px', left: '-2px', width: '24px', height: '24px', borderTop: '3.5px solid #ffffff', borderLeft: '3.5px solid #ffffff', pointerEvents: 'none', zIndex: 11 }} />
+        <div style={{ position: 'absolute', top: '-2px', right: '-2px', width: '24px', height: '24px', borderTop: '3.5px solid #ffffff', borderRight: '3.5px solid #ffffff', pointerEvents: 'none', zIndex: 11 }} />
+        <div style={{ position: 'absolute', bottom: '-2px', left: '-2px', width: '24px', height: '24px', borderBottom: '3.5px solid #ffffff', borderLeft: '3.5px solid #ffffff', pointerEvents: 'none', zIndex: 11 }} />
+        <div style={{ position: 'absolute', bottom: '-2px', right: '-2px', width: '24px', height: '24px', borderBottom: '3.5px solid #ffffff', borderRight: '3.5px solid #ffffff', pointerEvents: 'none', zIndex: 11 }} />
+      </div>
+
+      {isVideoInput && videoDuration > 0 && (
+        <div
+          style={{
+            marginTop: '14px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '6px',
+            zIndex: 12,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '36px', fontSize: '12px', color: 'rgba(255,255,255,0.85)', fontVariantNumeric: 'tabular-nums' }}>
+            <span>{formatVideoTime(videoDuration)}</span>
+            {estimatedKb !== null && <span>~{estimatedKb} KB</span>}
+          </div>
+          {videoFrames.length > 0 && (
+            <div
+              ref={stripRef}
+              onMouseDown={(e) => seekCoverByClientX(e.clientX)}
+              onMouseMove={(e) => {
+                if (e.buttons === 1) seekCoverByClientX(e.clientX);
+              }}
+              style={{
+                position: 'relative',
+                display: 'flex',
+                width: '280px',
+                height: '38px',
+                borderRadius: '6px',
+                overflow: 'hidden',
+                border: '1.5px solid rgba(255,255,255,0.75)',
+                cursor: 'ew-resize',
+              }}
+            >
+              {videoFrames.map((src, idx) => (
+                <img key={idx} src={src} alt="" draggable={false} style={{ flex: 1, height: '100%', objectFit: 'cover' }} />
+              ))}
               <div
                 style={{
                   position: 'absolute',
-                  left: '50%',
-                  top: '50%',
-                  width: `${renderW}px`,
-                  height: `${renderH}px`,
-                  transform: `translate(-50%, -50%) rotate(${totalRotationDeg}deg) scale(${flipH ? -fineZoom : fineZoom}, ${fineZoom})`,
-                  transformOrigin: 'center center',
+                  top: 0,
+                  bottom: 0,
+                  left: `${(coverTime / Math.max(0.01, videoDuration)) * 100}%`,
+                  width: '2px',
+                  backgroundColor: '#ffffff',
+                  boxShadow: '0 0 6px rgba(0,0,0,0.8)',
                 }}
-              >
-                {isVideoInput ? (
-                  <video
-                    ref={videoRef}
-                    src={imageSrc}
-                    onLoadedMetadata={(e) => {
-                      const v = e.currentTarget;
-                      setImgNatural({ width: v.videoWidth || 384, height: v.videoHeight || 384 });
-                    }}
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    style={{ width: '100%', height: '100%', objectFit: 'fill', display: 'block' }}
-                  />
-                ) : (
-                  <img
-                    ref={imgRef}
-                    src={imageSrc}
-                    alt=""
-                    draggable={false}
-                    onLoad={(e) => {
-                      const im = e.currentTarget;
-                      setImgNatural({ width: im.naturalWidth || 1, height: im.naturalHeight || 1 });
-                    }}
-                    style={{ width: '100%', height: '100%', objectFit: 'fill', display: 'block' }}
-                  />
-                )}
-              </div>
+              />
             </div>
-
-            <div
-              className="tg-crop-frame"
-              style={{
-                left: `${cropRect.x}px`,
-                top: `${cropRect.y}px`,
-                width: `${cropRect.size}px`,
-                height: `${cropRect.size}px`,
-              }}
-              onMouseDown={handleCropDragStart}
-              onTouchStart={handleCropDragStart}
-            >
-              <div className="tg-crop-avatar-mask" />
-              <div className="tg-crop-grid" />
-              {corners.map((corner) => (
-                <div
-                  key={corner}
-                  className={`tg-crop-corner ${corner}`}
-                  onMouseDown={(e) => handleCornerResizeStart(e, corner)}
-                  onTouchStart={(e) => handleCornerResizeStart(e, corner)}
-                />
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="tg-canvas-controls">
-          <button
-            type="button"
-            onClick={handleQuarterRotate}
-            aria-label={t('cropper.rotate', 'Повернуть на 90°')}
-            className="w-10 h-10 rounded-full border-none bg-transparent hover:bg-white/10 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
-          >
-            <RotateCcw size={20} />
-          </button>
-
-          <RotationSlider value={rotation} onChange={setRotation} />
-
-          <button
-            type="button"
-            onClick={handleFlip}
-            aria-label={t('cropper.flip', 'Отразить')}
-            className="w-10 h-10 rounded-full border-none bg-transparent hover:bg-white/10 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
-          >
-            <FlipHorizontal2 size={20} />
-          </button>
-        </div>
-      </div>
-
-      <div className="tg-edit-panel">
-        <div className="tg-panel-header">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('common.close', 'Закрыть')}
-            className="w-10 h-10 rounded-full border-none bg-transparent hover:bg-white/10 text-white flex items-center justify-center cursor-pointer transition-colors"
-          >
-            <X size={22} />
-          </button>
-          <span className="tg-panel-title">
-            {t('cropper.edit_photo_title', 'Изменить фото')}
-          </span>
-          {(rotation !== 0 || quarterTurns !== 0 || flipH) && (
-            <button
-              type="button"
-              onClick={handleReset}
-              aria-label={t('cropper.reset', 'Сбросить')}
-              className="px-3 py-1.5 rounded-full border-none bg-transparent hover:bg-white/10 text-[13px] font-medium text-[#8ab4f8] cursor-pointer transition-colors"
-            >
-              {t('cropper.reset', 'Сбросить')}
-            </button>
           )}
+          <span style={{ fontSize: '12.5px', fontWeight: 500, color: 'rgba(255,255,255,0.85)' }}>
+            {t('cropper.choose_thumbnail_frame', 'Выберите кадр для миниатюры')}
+          </span>
         </div>
+      )}
 
-        <div className="tg-panel-note">
-          {isAnimInput
-            ? t('cropper.video_hint', 'Выделите область и дождитесь обработки видеоаватарки')
-            : t('cropper.subtitle', 'Перетаскивайте область и потяните за уголки, чтобы обрезать фото профиля')}
-        </div>
+      <div
+        style={{
+          marginTop: isVideoInput ? '14px' : '28px',
+          backgroundColor: 'rgba(24, 20, 34, 0.95)',
+          borderRadius: '10px',
+          border: '1px solid rgba(255, 255, 255, 0.1)',
+          padding: '8px 20px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '20px',
+          boxShadow: '0 10px 30px rgba(0, 0, 0, 0.6)',
+          zIndex: 12,
+        }}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t('avatar.cancel', 'Отмена')}
+          style={{
+            background: 'none',
+            border: 'none',
+            color: '#fff',
+            fontSize: '14px',
+            fontWeight: 500,
+            cursor: 'pointer',
+            padding: '4px 8px',
+          }}
+        >
+          {t('avatar.cancel', 'Отмена')}
+        </button>
 
         <button
           type="button"
-          onClick={handleSave}
-          disabled={isProcessing}
-          aria-label={t('common.save', 'Готово')}
-          className="tg-editor-fab"
+          onClick={handleReset}
+          aria-label={t('avatar.reset_scale', 'Сбросить масштаб')}
+          style={{
+            background: 'none',
+            border: 'none',
+            color: 'rgba(255, 255, 255, 0.8)',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '4px',
+          }}
         >
-          {isProcessing ? (
-            <span className="w-5 h-5 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-          ) : (
-            <Check size={24} strokeWidth={2.5} />
-          )}
+          <Crop size={18} />
+        </button>
+
+        <button
+          type="button"
+          onClick={handleRotate}
+          aria-label={t('avatar.rotate_90', 'Повернуть на 90°')}
+          style={{
+            background: 'none',
+            border: 'none',
+            color: 'rgba(255, 255, 255, 0.8)',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '4px',
+          }}
+        >
+          <RotateCw size={18} />
+        </button>
+
+        <button
+          type="button"
+          onClick={handleFlip}
+          aria-label={t('avatar.flip_horizontal', 'Отразить')}
+          style={{
+            background: 'none',
+            border: 'none',
+            color: 'rgba(255, 255, 255, 0.8)',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '4px',
+          }}
+        >
+          <FlipHorizontal size={18} />
+        </button>
+
+        <button
+          type="button"
+          onClick={handleSaveCrop}
+          disabled={isProcessing}
+          aria-label={t('avatar.set_photo', 'Добавить')}
+          style={{
+            background: 'none',
+            border: 'none',
+            color: 'var(--accent-color, #7084eb)',
+            fontSize: '14px',
+            fontWeight: 600,
+            cursor: isProcessing ? 'wait' : 'pointer',
+            padding: '4px 8px',
+            opacity: isProcessing ? 0.65 : 1,
+          }}
+        >
+          {isProcessing ? t('avatar.processing', 'Обработка...') : t('avatar.set_photo', 'Добавить')}
         </button>
       </div>
     </div>,

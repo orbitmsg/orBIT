@@ -181,6 +181,15 @@ export const Avatar = ({ src, alt = '', className = '', style, size = 128 }: Ava
     if (className.includes('w-[20px]') || className.includes('w-5')) {
       return '9px';
     }
+    if (className.includes('w-4')) {
+      return '8px';
+    }
+    if (className.includes('w-3.5')) {
+      return '7px';
+    }
+    if (className.includes('w-3')) {
+      return '6px';
+    }
     return '20px';
   }, [className, style?.fontSize]);
 

@@ -1011,7 +1011,7 @@ video {
   justify-content: center;
   width: 100%;
   margin: 10px 0;
-  opacity: 1;
+  opacity: 0;
   transition: opacity 0.3s ease;
 }
 
@@ -1020,13 +1020,9 @@ video {
   top: var(--sticky-date-top, 64px);
 }
 
-.chat-list-scrollbar:not(.is-scrolling-messages) .sticky-date.stuck {
-  opacity: 0;
-}
-
-.sticky-date.is-virtual-sticky:not(.stuck),
-.chat-list-scrollbar:not(.is-scrolling-messages) .sticky-date.is-virtual-sticky {
-  opacity: 0;
+.chat-list-scrollbar.is-scrolling-messages .sticky-date:not(.is-virtual-sticky),
+.chat-list-scrollbar.is-scrolling-messages .sticky-date.stuck {
+  opacity: 1;
 }
 
 .online-status-indicator {

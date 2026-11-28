@@ -1610,13 +1610,27 @@ async function imageKitUploadWithProgress(event: Electron.IpcMainInvokeEvent, fi
   let uploadUrl: string;
 
   try {
+    const cleanPublicId = String(publicId || '').replace(/^\/+/, '').trim();
+    const isAvatarMedia = /^(avatars?\/|avatar_|av_|banner_)/i.test(cleanPublicId);
+    const maxAllowedBytes = isAvatarMedia ? 3 * 1024 * 1024 : 15 * 1024 * 1024;
+    const fileSize = fs.statSync(filePath).size;
+    if (fileSize <= 0 || fileSize > maxAllowedBytes) {
+      return {
+        success: false,
+        error: `File size limit exceeded (${(fileSize / (1024 * 1024)).toFixed(2)} MB > ${isAvatarMedia ? 3 : 15} MB)`,
+      };
+    }
+
     const resp = await fetch(`${VERCEL_URL}/media/sign`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ publicId }),
+      body: JSON.stringify({ publicId, fileSize }),
     });
 
-    if (!resp.ok) throw new Error(`Gateway signing failed: ${resp.statusText}`);
+    if (!resp.ok) {
+      const errBody = await resp.json().catch(() => null);
+      throw new Error(errBody?.error || `Gateway signing failed: ${resp.statusText}`);
+    }
     const signed = await resp.json();
     if (signed.provider !== 'imagekit') {
       throw new Error('ImageKit provider required');
@@ -2534,7 +2548,7 @@ ipcMain.handle('orbita:prepareVideoForUpload', async (_event, filePath: string, 
     const skipForSmallFile = isCompatibleCodec && originalSize <= 180 * 1024;
     const isDirectPlayable =
       skipForSmallFile ||
-      (isCompatibleCodec && originalSize <= 25 * 1024 * 1024 && (isHd || (originalSize <= 4 * 1024 * 1024 && videoWidth <= 1280 && videoHeight <= 720)));
+      (isCompatibleCodec && originalSize <= 15 * 1024 * 1024 && (isHd || (originalSize <= 4 * 1024 * 1024 && videoWidth <= 1280 && videoHeight <= 720)));
 
     if (isDirectPlayable) {
       return { preparedPath: filePath, transcoded: false, mime: ext === '.webm' ? 'video/webm' : 'video/mp4' };
@@ -2563,7 +2577,7 @@ ipcMain.handle('orbita:prepareVideoForUpload', async (_event, filePath: string, 
       try { fs.unlinkSync(outPath); } catch {}
     }
 
-    const maxTargetMb = isHd ? 24.0 : 12.0;
+    const maxTargetMb = isHd ? 14.0 : 10.0;
     const maxW = isHd ? 1920 : 1280;
     const maxH = isHd ? 1080 : 720;
     const maxKbps = isHd ? 4500 : 1800;
@@ -2591,15 +2605,15 @@ ipcMain.handle('orbita:prepareVideoForUpload', async (_event, filePath: string, 
 
     if (conv.code === 0 && fs.existsSync(outPath)) {
       const outSize = fs.statSync(outPath).size;
-      if (outSize > 0 && outSize <= 24.5 * 1024 * 1024) {
-        if (isCompatibleCodec && outSize >= originalSize && originalSize <= 25 * 1024 * 1024) {
+      if (outSize > 0 && outSize <= 14.5 * 1024 * 1024) {
+        if (isCompatibleCodec && outSize >= originalSize && originalSize <= 15 * 1024 * 1024) {
           try { fs.unlinkSync(outPath); } catch {}
           return { preparedPath: filePath, transcoded: false, mime: ext === '.webm' ? 'video/webm' : 'video/mp4' };
         }
         return { preparedPath: outPath, transcoded: true, mime: 'video/mp4' };
       }
       const outPathSmall = path.join(tempDir, `orbita_upload_small_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.mp4`);
-      const fallbackVideoKbps = Math.max(250, Math.min(2200, Math.floor((23.5 * 8 * 1024 * 1024 / Math.max(1, durationSec) - 64000) / 1000)));
+      const fallbackVideoKbps = Math.max(250, Math.min(2200, Math.floor((13.5 * 8 * 1024 * 1024 / Math.max(1, durationSec) - 64000) / 1000)));
       const conv2 = await runProcessCapture('ffmpeg', [
         '-i', outPath,
         '-c:v', 'libx264',

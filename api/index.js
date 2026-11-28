@@ -61,7 +61,11 @@ const PUSHER_CONFIGS = [
 
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_MAX_REQUESTS = 240;
+const MEDIA_SIGN_RATE_LIMIT_MAX = 25;
+const MAX_AVATAR_BANNER_BYTES = 3 * 1024 * 1024;
+const MAX_CHAT_MEDIA_BYTES = 15 * 1024 * 1024;
 const rateLimitMap = new Map();
+const mediaSignRateLimitMap = new Map();
 
 const VALID_PUBLIC_ID_RE = /^[a-zA-Z0-9_\-\/.]{2,128}$/;
 const VALID_SOCKET_ID_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
@@ -229,31 +233,47 @@ function isSameProfileOwner(row, chatId, senderCode) {
   return Boolean(rChat && bChat && rChat === bChat);
 }
 
-function checkRateLimit(req) {
+function getClientIp(req) {
   const forwarded = req.headers['x-forwarded-for'];
-  const clientIp =
+  return (
     (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : '') ||
     req.socket?.remoteAddress ||
-    '127.0.0.1';
-  const userId = req.headers['x-user-id'] || '';
-  const key = `${clientIp}:${userId}`;
-  const now = Date.now();
+    '127.0.0.1'
+  );
+}
 
-  let record = rateLimitMap.get(key);
+function hitRateLimit(map, key, maxRequests) {
+  const now = Date.now();
+  let record = map.get(key);
   if (!record || now - record.resetTime > RATE_LIMIT_WINDOW_MS) {
     record = { count: 1, resetTime: now };
-    rateLimitMap.set(key, record);
-    if (rateLimitMap.size > 5000) {
+    map.set(key, record);
+    if (map.size > 5000) {
       const oldestTime = now - RATE_LIMIT_WINDOW_MS;
-      for (const [k, v] of rateLimitMap.entries()) {
-        if (v.resetTime < oldestTime) rateLimitMap.delete(k);
+      for (const [k, v] of map.entries()) {
+        if (v.resetTime < oldestTime) map.delete(k);
       }
     }
     return true;
   }
 
   record.count += 1;
-  return record.count <= RATE_LIMIT_MAX_REQUESTS;
+  return record.count <= maxRequests;
+}
+
+function checkRateLimit(req) {
+  const clientIp = getClientIp(req);
+  const userId = req.headers['x-user-id'] || '';
+  return hitRateLimit(rateLimitMap, `${clientIp}:${userId}`, RATE_LIMIT_MAX_REQUESTS);
+}
+
+function isAvatarPublicIdOrPath(value) {
+  const clean = String(value || '').replace(/^\/+/, '').trim().toLowerCase();
+  return /^(avatars?\/|avatar_|av_|banner_)/.test(clean);
+}
+
+function getMediaMaxBytes(publicIdOrPath) {
+  return isAvatarPublicIdOrPath(publicIdOrPath) ? MAX_AVATAR_BANNER_BYTES : MAX_CHAT_MEDIA_BYTES;
 }
 
 function verifyEd25519Signature(pubKeyHex, messageStr, signatureHex) {
@@ -334,7 +354,7 @@ function signPusherChannel(pusherKey, pusherSecret, socketId, channelName, chann
 
 function signImageKitUpload() {
   const token = crypto.randomUUID();
-  const expire = Math.floor(Date.now() / 1000) + 1800;
+  const expire = Math.floor(Date.now() / 1000) + 300;
   const signature = crypto
     .createHmac('sha1', ENV.IMAGEKIT_PRIVATE_KEY)
     .update(`${token}${expire}`)
@@ -349,6 +369,20 @@ function signImageKitUpload() {
     urlEndpoint: ENV.IMAGEKIT_URL_ENDPOINT,
     uploadUrl: 'https://upload.imagekit.io/api/v1/files/upload',
   };
+}
+
+async function fetchImageKitFileDetails(fileId) {
+  if (!ENV.IMAGEKIT_PRIVATE_KEY || !fileId) return null;
+  const authHeader = `Basic ${Buffer.from(`${ENV.IMAGEKIT_PRIVATE_KEY}:`).toString('base64')}`;
+  try {
+    const resp = await fetch(`https://api.imagekit.io/v1/files/${encodeURIComponent(String(fileId).trim())}/details`, {
+      headers: { Authorization: authHeader },
+    });
+    if (!resp.ok) return null;
+    return await resp.json();
+  } catch {
+    return null;
+  }
 }
 
 async function destroyImageKitAsset({ fileId, url }) {
@@ -764,9 +798,21 @@ module.exports = async function handler(req, res) {
       if (!ENV.IMAGEKIT_PUBLIC_KEY || !ENV.IMAGEKIT_PRIVATE_KEY || !ENV.IMAGEKIT_URL_ENDPOINT) {
         return sendError(res, 'ImageKit not configured', 500);
       }
+      if (!hitRateLimit(mediaSignRateLimitMap, getClientIp(req), MEDIA_SIGN_RATE_LIMIT_MAX)) {
+        return sendError(res, 'Too many upload signature requests', 429);
+      }
       const publicId = String(query.public_id || query.publicId || body.publicId || body.public_id || '').trim();
-      if (publicId && !VALID_PUBLIC_ID_RE.test(publicId)) {
-        return sendError(res, 'Invalid publicId format', 400);
+      if (!publicId || !VALID_PUBLIC_ID_RE.test(publicId)) {
+        return sendError(res, 'Invalid or missing publicId', 400);
+      }
+      const rawSize = query.fileSize ?? query.file_size ?? body.fileSize ?? body.file_size;
+      const fileSize = Number(rawSize);
+      if (!Number.isFinite(fileSize) || fileSize <= 0) {
+        return sendError(res, 'Missing or invalid fileSize', 400);
+      }
+      const maxBytes = getMediaMaxBytes(publicId);
+      if (fileSize > maxBytes) {
+        return sendError(res, `File exceeds server limit (${Math.round(maxBytes / (1024 * 1024))} MB)`, 413);
       }
       return sendJson(res, signImageKitUpload());
     }
@@ -782,6 +828,40 @@ module.exports = async function handler(req, res) {
       }
       const success = await destroyImageKitAsset({ fileId, url });
       return sendJson(res, { success });
+    }
+
+    if (
+      pathname === '/media/webhook' ||
+      pathname === '/imagekit/webhook'
+    ) {
+      const fileId = String(body?.data?.fileId || body?.fileId || '').trim();
+      if (!fileId) {
+        return sendJson(res, { received: true, enforced: false });
+      }
+      const details = await fetchImageKitFileDetails(fileId);
+      if (!details || !details.fileId) {
+        return sendJson(res, { received: true, enforced: false });
+      }
+      const actualSize = Number(details.size || 0);
+      const maxBytes = getMediaMaxBytes(details.filePath || details.name || '');
+      if (actualSize > maxBytes) {
+        const deleted = await destroyImageKitAsset({ fileId: details.fileId });
+        return sendJson(res, {
+          received: true,
+          enforced: true,
+          deleted,
+          fileId: details.fileId,
+          size: actualSize,
+          limit: maxBytes,
+        });
+      }
+      return sendJson(res, {
+        received: true,
+        enforced: false,
+        fileId: details.fileId,
+        size: actualSize,
+        limit: maxBytes,
+      });
     }
 
     if (pathname === '/relay/message' && req.method === 'POST') {

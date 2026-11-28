@@ -402,15 +402,27 @@ class BrowserOrbitaAdapter {
         return { success: false, secure_url: '', error: 'File data not found in browser store' };
       }
 
+      const fileSize = fileBlob.size;
+      const cleanCheckId = String(publicId || '').replace(/^\/+/, '').trim();
+      const isAvatarMedia = /^(avatars?\/|avatar_|av_|banner_)/i.test(cleanCheckId);
+      const maxAllowedBytes = isAvatarMedia ? 3 * 1024 * 1024 : 15 * 1024 * 1024;
+      if (fileSize <= 0 || fileSize > maxAllowedBytes) {
+        return {
+          success: false,
+          secure_url: '',
+          error: `File size limit exceeded (${(fileSize / (1024 * 1024)).toFixed(2)} MB > ${isAvatarMedia ? 3 : 15} MB)`,
+        };
+      }
 
       const signResp = await fetch(`${WORKER_URL}/media/sign`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ publicId }),
+        body: JSON.stringify({ publicId, fileSize }),
       });
 
       if (!signResp.ok) {
-        throw new Error(`Worker signing failed: ${signResp.statusText}`);
+        const errBody = await signResp.json().catch(() => null);
+        throw new Error(errBody?.error || `Worker signing failed: ${signResp.statusText}`);
       }
 
       const signed = await signResp.json();

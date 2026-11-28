@@ -1,5 +1,5 @@
-export const MAX_AVATAR_BANNER_SIZE = 5 * 1024 * 1024;
-export const MAX_PROFILE_MUSIC_SIZE = 25 * 1024 * 1024;
+export const MAX_AVATAR_BANNER_SIZE = 3 * 1024 * 1024;
+export const MAX_PROFILE_MUSIC_SIZE = 15 * 1024 * 1024;
 export const SUPPORTED_AUDIO_EXTENSIONS = ['mp3', 'm4a', 'aac', 'ogg', 'opus', 'wav', 'flac'];
 
 export const SUPPORTED_MEDIA_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'mp4', 'webm', 'mov'];

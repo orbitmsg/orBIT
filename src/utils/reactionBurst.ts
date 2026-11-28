@@ -634,30 +634,13 @@ export function playTelegramReactionFlight(
   path.style.transformOrigin = '0 0';
 
   const staticSrc = resolveStaticEmojiSource(undefined, undefined, undefined, emoji);
-  if (staticSrc) {
-    const img = document.createElement('img');
-    img.src = staticSrc;
-    img.alt = emoji;
-    img.draggable = false;
-    img.style.width = '100%';
-    img.style.height = '100%';
-    img.style.objectFit = 'contain';
-    img.style.pointerEvents = 'none';
-    img.style.userSelect = 'none';
-    path.appendChild(img);
-  } else {
-    const span = document.createElement('span');
-    span.className = 'emoji-font';
-    span.textContent = emoji;
-    span.style.width = '100%';
-    span.style.height = '100%';
-    span.style.display = 'flex';
-    span.style.alignItems = 'center';
-    span.style.justifyContent = 'center';
-    span.style.fontSize = `${fromSize * 0.75}px`;
-    span.style.lineHeight = '1';
-    path.appendChild(span);
-  }
+  const emojiCanvas = createEmojiBitmapCanvas(emoji, staticSrc, Math.round(fromSize * 2));
+  emojiCanvas.style.width = '100%';
+  emojiCanvas.style.height = '100%';
+  emojiCanvas.style.display = 'block';
+  emojiCanvas.style.pointerEvents = 'none';
+  emojiCanvas.style.userSelect = 'none';
+  path.appendChild(emojiCanvas);
 
   flight.appendChild(path);
   document.body.appendChild(flight);

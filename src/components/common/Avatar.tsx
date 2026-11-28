@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useChatStore } from '../../store/useChatStore';
+import { subscribeSharedVideoAvatar } from '../../utils/sharedVideoAvatar';
 
 export const AVATAR_COLORS = [
   '#5865F2',
@@ -103,42 +104,28 @@ export const Avatar = ({ src, alt = '', className = '', style, size = 128 }: Ava
     return ['mp4', 'mov', 'avi', 'webm', 'mkv', 'm4v'].includes(ext || '');
   }, [cleanSrc, videoError]);
 
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     if (!isVideo || !cleanSrc) return;
-    const el = videoRef.current;
+    const el = canvasRef.current;
     if (!el) return;
 
-    let isVisible = false;
-
-    const handleVisibility = () => {
-      if (document.hidden) {
-        el.pause();
-      } else if (isVisible) {
-        el.play().catch(() => {});
-      }
-    };
+    const handle = subscribeSharedVideoAvatar(cleanSrc, el, () => setVideoError(true));
 
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
-        isVisible = Boolean(entry && entry.isIntersecting);
-        if (isVisible && !document.hidden) {
-          el.play().catch(() => {});
-        } else {
-          el.pause();
-        }
+        handle.setVisible(Boolean(entry && entry.isIntersecting));
       },
       { threshold: 0.05 }
     );
 
     observer.observe(el);
-    document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       observer.disconnect();
-      document.removeEventListener('visibilitychange', handleVisibility);
+      handle.unsubscribe();
     };
   }, [isVideo, cleanSrc]);
 
@@ -277,13 +264,8 @@ export const Avatar = ({ src, alt = '', className = '', style, size = 128 }: Ava
 
   if (isVideo) {
     return (
-      <video
-        ref={videoRef}
-        src={cleanSrc}
-        muted
-        loop
-        playsInline
-        preload="metadata"
+      <canvas
+        ref={canvasRef}
         draggable={false}
         onDragStart={(e) => e.preventDefault()}
         className={`object-cover rounded-full flex-shrink-0 select-none ${className}`}
@@ -293,11 +275,9 @@ export const Avatar = ({ src, alt = '', className = '', style, size = 128 }: Ava
           outline: 'none',
           overflow: 'hidden',
           transform: 'translateZ(0)',
-          willChange: 'transform',
           ...noDragStyle,
           ...style,
         }}
-        onError={() => setVideoError(true)}
       />
     );
   }

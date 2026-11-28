@@ -217,25 +217,18 @@
         <span class="orbita-typing-dot"></span>
         <span class="orbita-typing-dot"></span>
       </span>
-      <span id="status-label">Init</span>
+      <span id="status-label">Initializing data</span>
     </div>
   </div>
 
   <script>
-    var shortLabels = {
-      'Checking for updates': 'Updating',
-      'Loading components': 'Loading',
-      'Preparing interface': 'Preparing',
-      'Initializing data': 'Init',
-      'Loading chats and contacts': 'Chats',
-      'Loading avatars and profiles': 'Profiles',
-      'Starting': 'Starting',
-      'Проверка обновлений': 'Updating',
-      'Загрузка компонентов': 'Loading',
-      'Подготовка интерфейса': 'Preparing',
-      'Инициализация данных': 'Init',
-      'Загрузка чатов и контактов': 'Chats',
-      'Загрузка аватарок и профилей': 'Profiles',
+    var enLabels = {
+      'Проверка обновлений': 'Checking for updates',
+      'Загрузка компонентов': 'Loading components',
+      'Подготовка интерфейса': 'Preparing interface',
+      'Инициализация данных': 'Initializing data',
+      'Загрузка чатов и контактов': 'Loading chats and contacts',
+      'Загрузка аватарок и профилей': 'Loading avatars and profiles',
       'Запуск': 'Starting',
       'Запуск интерфейса': 'Starting'
     };
@@ -247,7 +240,7 @@
       var container = document.getElementById('status');
       if (!label || !text) return;
       var clean = text.replace(/[\.\s]+$/, '');
-      var mapped = shortLabels[clean] || clean;
+      var mapped = enLabels[clean] || clean;
       container.style.opacity = '0';
       setTimeout(function() {
         label.textContent = mapped;

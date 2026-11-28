@@ -139,7 +139,7 @@ function App() {
 
   useEffect(() => {
     if (typeof window !== 'undefined' && (window as any).orbita?.setSplashStatus) {
-      (window as any).orbita.setSplashStatus('Init').catch(() => {});
+      (window as any).orbita.setSplashStatus('Initializing data').catch(() => {});
     }
     if (typeof window !== 'undefined' && window.orbita?.getGhostMode) {
       window.orbita.getGhostMode().then((enabled: boolean) => {
@@ -188,13 +188,13 @@ function App() {
 
         if (!isAppLocked && authState.step === 'main') {
           if (orbita?.setSplashStatus) {
-            orbita.setSplashStatus('Chats').catch(() => {});
+            orbita.setSplashStatus('Loading chats and contacts').catch(() => {});
           }
           gatewayManager.selectFastestGateway(false).catch(() => {});
         }
 
         if (orbita?.setSplashStatus) {
-          orbita.setSplashStatus('Profiles').catch(() => {});
+          orbita.setSplashStatus('Loading avatars and profiles').catch(() => {});
         }
 
         const myAvatar = useAuthStore.getState().avatarUrl;

@@ -2774,7 +2774,7 @@ ipcMain.handle('orbita:convertAnimatedAvatar', async (_event, params: {
     }
 
     const outBuf = fs.readFileSync(tempOut);
-    if (outBuf.length > 4.8 * 1024 * 1024) {
+    if (outBuf.length > 2.8 * 1024 * 1024) {
       const tempOutSmall = path.join(tempDir, `orbita_anim_avatar_small_${stamp}.mp4`);
       const conv2 = await runProcessCapture('ffmpeg', [
         '-y',

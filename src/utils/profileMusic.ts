@@ -250,7 +250,7 @@ export async function pickAndAddTrackToMyProfile(): Promise<{ ok: boolean; reaso
     if (!filePath) return { ok: false, reason: 'cancelled' };
     const sizeBytes = await window.orbita.getFileSize(filePath);
     if (sizeBytes > MAX_PROFILE_MUSIC_SIZE) {
-      alert(i18n.t('profile.music_too_large_10mb', 'Размер трека не должен превышать 25 МБ'));
+      alert(i18n.t('profile.music_too_large_10mb', 'Размер трека не должен превышать 15 МБ'));
       return { ok: false, reason: 'too_large' };
     }
     const meta = await window.orbita.getAudioMetadata(filePath);

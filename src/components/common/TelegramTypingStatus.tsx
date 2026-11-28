@@ -87,6 +87,10 @@ export const TgsStatusIcon: React.FC<TgsStatusIconProps> = memo(({
   );
 });
 
+export const RecordingDotIcon: React.FC<{ className?: string }> = memo(({ className = '' }) => (
+  <span className={`tt-recording-dot ${className}`.trim()} aria-hidden="true" />
+));
+
 export const DotAnimation: React.FC<{ content: string; className?: string }> = memo(({
   content,
   className = '',

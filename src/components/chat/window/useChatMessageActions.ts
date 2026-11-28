@@ -1024,17 +1024,27 @@ export const useChatMessageActions = ({
       }
 
       if (arrayBuffer) {
-        const uint8 = new Uint8Array(arrayBuffer);
+        let finalBuffer = arrayBuffer;
+        let finalName = defaultName;
+        if (media.type === 'video_note') {
+          try {
+            const { renderVideoNoteWithWatermark } = await import('../../../utils/videoNoteWatermark');
+            const wm = await renderVideoNoteWithWatermark(arrayBuffer, media.mime || 'video/mp4');
+            finalBuffer = wm.buffer;
+            finalName = finalName.replace(/\.[^.]+$/, '') + `.${wm.ext}`;
+          } catch {}
+        }
+        const uint8 = new Uint8Array(finalBuffer);
         if (window.orbita && window.orbita.saveFileAs) {
-          await window.orbita.saveFileAs(uint8, defaultName, filters);
+          await window.orbita.saveFileAs(uint8, finalName, filters);
         } else if (window.orbita && window.orbita.downloadsSave) {
-          await window.orbita.downloadsSave(arrayBufferToBase64(arrayBuffer), defaultName);
+          await window.orbita.downloadsSave(arrayBufferToBase64(finalBuffer), finalName);
         } else {
-          const blob = new Blob([arrayBuffer]);
+          const blob = new Blob([finalBuffer]);
           const blobUrl = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = blobUrl;
-          a.download = defaultName;
+          a.download = finalName;
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);

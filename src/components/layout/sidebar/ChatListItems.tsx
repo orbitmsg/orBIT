@@ -239,17 +239,18 @@ export const ChatListItem = React.memo(({
                   {t('settings.masked_message', 'Сообщение скрыто')}
                 </span>
               ) : isChatTyping ? (
-                <span className="inline-flex items-center gap-1.5 min-w-0 truncate font-medium" style={{ color: 'var(--accent-text, var(--accent-color))' }}>
+                <span className="inline-flex items-center gap-1 min-w-0 truncate font-medium" style={{ color: 'var(--accent-text, var(--accent-color))' }}>
+                  <ActionIcon action={chatTypingUsers[0]?.action} />
                   <span className="truncate">
                     {(() => {
                       const first = chatTypingUsers[0];
-                      const act = first?.action || 'typing';
+                      const act = (first?.action || 'typing') as string;
                       if (act === 'sticker') return t('chatWindow.choosing_sticker');
+                      if (act === 'video_note' || act === 'recordRound') return t('chatWindow.recording_video_note', 'записывает видеосообщение');
                       if (act === 'voice') return t('chatWindow.recording_voice');
                       return t('chatWindow.typing');
                     })()}
                   </span>
-                  <ActionIcon action={chatTypingUsers[0]?.action} />
                 </span>
               ) : showDraft ? (
                 <span className="truncate block min-w-0">

@@ -12,7 +12,7 @@ import { DeveloperBadge } from '../ui/DeveloperBadge';
 import { ActiveCallBar } from '../call/ActiveCallBar';
 import { formatLastSeen } from '../../utils/messageUtils';
 import { maskChatTitle } from '../../utils/screenshotMask';
-import { TgsStatusIcon, DotAnimation } from '../common/TelegramTypingStatus';
+import { TgsStatusIcon, RecordingDotIcon } from '../common/TelegramTypingStatus';
 
 interface ChatHeaderProps {
   headerRef: React.RefObject<HTMLDivElement | null>;
@@ -39,14 +39,12 @@ export const StickerMorphIcon: React.FC = React.memo(() => (
 ));
 
 export const VoiceWaveIcon: React.FC = React.memo(() => (
-  <span className="DotAnimation" aria-hidden="true">
-    <span className="ellipsis" />
-  </span>
+  <RecordingDotIcon />
 ));
 
 export const ActionIcon: React.FC<{ action?: ChatAction }> = React.memo(({ action }) => {
   if (action === 'sticker') return <StickerMorphIcon />;
-  if (action === 'voice') return <VoiceWaveIcon />;
+  if (action === 'voice' || (action as string) === 'video_note' || (action as string) === 'recordRound') return <VoiceWaveIcon />;
   return <TypingDots />;
 });
 
@@ -227,19 +225,16 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                       t('profile.deleted_last_seen', 'был(а) очень давно')
                     ) : otherUserTyping && activeChatId !== 'notes' ? (
                       <span className="tt-typing-status text-[12.5px] font-medium">
-                        {otherUserAction === 'sticker' ? (
-                          <>
-                            <StickerMorphIcon />
-                            <span className="tt-typing-content">{t('chatWindow.choosing_sticker')}</span>
-                          </>
-                        ) : otherUserAction === 'voice' ? (
-                          <DotAnimation content={t('chatWindow.recording_voice')} className="tt-typing-content" />
-                        ) : (
-                          <>
-                            <TypingDots />
-                            <span className="tt-typing-content">{t('chatWindow.typing')}</span>
-                          </>
-                        )}
+                        <ActionIcon action={otherUserAction} />
+                        <span className="tt-typing-content">
+                          {otherUserAction === 'sticker'
+                            ? t('chatWindow.choosing_sticker')
+                            : (otherUserAction as string) === 'video_note' || (otherUserAction as string) === 'recordRound'
+                            ? t('chatWindow.recording_video_note', 'записывает видеосообщение')
+                            : otherUserAction === 'voice'
+                            ? t('chatWindow.recording_voice')
+                            : t('chatWindow.typing')}
+                        </span>
                       </span>
                     ) : activeChat?.type === 'group' ? (
                       (() => {

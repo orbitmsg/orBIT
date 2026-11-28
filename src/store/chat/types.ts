@@ -556,6 +556,7 @@ export interface ChatState {
   emojiAutoplayChat: boolean;
   emojiAutoplayReactions: boolean;
   chatAutoPlayVideos: boolean;
+  autoplayVideoAvatars: boolean;
   chatElementAnimations: boolean;
   messageDeleteAnimation: boolean;
   reactionSendAnimation: boolean;
@@ -571,6 +572,7 @@ export interface ChatState {
   setEmojiAutoplayChat: (enabled: boolean) => void;
   setEmojiAutoplayReactions: (enabled: boolean) => void;
   setChatAutoPlayVideos: (enabled: boolean) => void;
+  setAutoplayVideoAvatars: (enabled: boolean) => void;
   setChatElementAnimations: (enabled: boolean) => void;
   setMessageDeleteAnimation: (enabled: boolean) => void;
   setReactionSendAnimation: (enabled: boolean) => void;

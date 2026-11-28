@@ -81,6 +81,9 @@ export function optimizeBannerUrl(url: string | null | undefined, width = 800): 
 
 export const Avatar = ({ src, alt = '', className = '', style, size = 128 }: AvatarProps) => {
   const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
+  const autoplayVideoAvatars = useChatStore((s) => s.autoplayVideoAvatars);
+  const chatElementAnimations = useChatStore((s) => s.chatElementAnimations);
+  const shouldPlayVideoAvatar = Boolean(autoplayVideoAvatars && chatElementAnimations !== false);
   const [videoError, setVideoError] = useState(false);
   const [imageError, setImageError] = useState(false);
 
@@ -105,13 +108,15 @@ export const Avatar = ({ src, alt = '', className = '', style, size = 128 }: Ava
   }, [cleanSrc, videoError]);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const videoHandleRef = useRef<ReturnType<typeof subscribeSharedVideoAvatar> | null>(null);
 
   useEffect(() => {
     if (!isVideo || !cleanSrc) return;
     const el = canvasRef.current;
     if (!el) return;
 
-    const handle = subscribeSharedVideoAvatar(cleanSrc, el, () => setVideoError(true));
+    const handle = subscribeSharedVideoAvatar(cleanSrc, el, () => setVideoError(true), shouldPlayVideoAvatar);
+    videoHandleRef.current = handle;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -126,8 +131,13 @@ export const Avatar = ({ src, alt = '', className = '', style, size = 128 }: Ava
     return () => {
       observer.disconnect();
       handle.unsubscribe();
+      videoHandleRef.current = null;
     };
   }, [isVideo, cleanSrc]);
+
+  useEffect(() => {
+    videoHandleRef.current?.setAutoplay(shouldPlayVideoAvatar);
+  }, [shouldPlayVideoAvatar]);
 
   const gradient = useMemo(() => getAvatarGradient(cleanAlt), [cleanAlt]);
 

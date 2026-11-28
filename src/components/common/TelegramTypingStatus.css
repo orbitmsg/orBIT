@@ -34,6 +34,28 @@
   display: inline;
 }
 
+.tt-recording-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: currentColor;
+  flex-shrink: 0;
+  margin-right: 3px;
+  animation: tt-recording-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes tt-recording-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+}
+
 .DotAnimation {
   display: inline-flex;
   align-items: center;

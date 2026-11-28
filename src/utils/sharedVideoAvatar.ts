@@ -1,6 +1,7 @@
 interface Subscriber {
   canvas: HTMLCanvasElement;
   visible: boolean;
+  autoplay: boolean;
   onError: () => void;
 }
 
@@ -29,7 +30,7 @@ function ensureVisibilityListener() {
 function hasVisibleSubscriber(entry: SharedSource): boolean {
   if (typeof document !== 'undefined' && document.hidden) return false;
   for (const sub of entry.subscribers) {
-    if (sub.visible) return true;
+    if (sub.visible && sub.autoplay) return true;
   }
   return false;
 }
@@ -100,8 +101,9 @@ function syncPlayback(entry: SharedSource, src?: string) {
 export function subscribeSharedVideoAvatar(
   src: string,
   canvas: HTMLCanvasElement,
-  onError: () => void
-): { setVisible: (visible: boolean) => void; unsubscribe: () => void } {
+  onError: () => void,
+  autoplay = true
+): { setVisible: (visible: boolean) => void; setAutoplay: (autoplay: boolean) => void; unsubscribe: () => void } {
   ensureVisibilityListener();
 
   let entry = sources.get(src);
@@ -140,7 +142,7 @@ export function subscribeSharedVideoAvatar(
     entry.cleanupTimer = null;
   }
 
-  const sub: Subscriber = { canvas, visible: false, onError };
+  const sub: Subscriber = { canvas, visible: false, autoplay, onError };
   entry.subscribers.add(sub);
 
   if (entry.hasError) {
@@ -153,6 +155,15 @@ export function subscribeSharedVideoAvatar(
       const current = sources.get(src);
       if (!current) return;
       if (visible) {
+        drawFrameToSubscriber(current.video, sub);
+      }
+      syncPlayback(current, src);
+    },
+    setAutoplay: (nextAutoplay: boolean) => {
+      sub.autoplay = nextAutoplay;
+      const current = sources.get(src);
+      if (!current) return;
+      if (sub.visible) {
         drawFrameToSubscriber(current.video, sub);
       }
       syncPlayback(current, src);

@@ -22,6 +22,8 @@ export const EnergySettingsScreen: React.FC = React.memo(() => {
 
   const chatAutoPlayVideos = useChatStore((s) => s.chatAutoPlayVideos);
   const setChatAutoPlayVideos = useChatStore((s) => s.setChatAutoPlayVideos);
+  const autoplayVideoAvatars = useChatStore((s) => s.autoplayVideoAvatars);
+  const setAutoplayVideoAvatars = useChatStore((s) => s.setAutoplayVideoAvatars);
   const chatElementAnimations = useChatStore((s) => s.chatElementAnimations);
   const setChatElementAnimations = useChatStore((s) => s.setChatElementAnimations);
   const messageDeleteAnimation = useChatStore((s) => s.messageDeleteAnimation);
@@ -509,6 +511,43 @@ export const EnergySettingsScreen: React.FC = React.memo(() => {
                   </div>
                   <span style={{ fontSize: '14px', color: chatAutoPlayVideos ? MD3.onSurface : MD3.onSurfaceVar }}>
                     {t('energy.autoplay_videos', 'Проигрывать видео')}
+                  </span>
+                </div>
+
+                <div
+                  onClick={() => setAutoplayVideoAvatars(!autoplayVideoAvatars)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    padding: '8px 16px 8px 48px',
+                    cursor: 'pointer',
+                    userSelect: 'none',
+                  }}
+                  className="hover:bg-[var(--surface-hover)]"
+                >
+                  <div
+                    style={{
+                      width: '18px',
+                      height: '18px',
+                      borderRadius: '4px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: autoplayVideoAvatars ? 'var(--accent-color, #7C3AED)' : 'transparent',
+                      border: autoplayVideoAvatars ? 'none' : '2px solid var(--border-color)',
+                      transition: 'all 0.15s ease',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {autoplayVideoAvatars && (
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--accent-on-color, #ffffff)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    )}
+                  </div>
+                  <span style={{ fontSize: '14px', color: autoplayVideoAvatars ? MD3.onSurface : MD3.onSurfaceVar }}>
+                    {t('energy.autoplay_video_avatars', 'Проигрывать видеоаватарки')}
                   </span>
                 </div>
 

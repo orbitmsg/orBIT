@@ -139,7 +139,7 @@ function App() {
 
   useEffect(() => {
     if (typeof window !== 'undefined' && (window as any).orbita?.setSplashStatus) {
-      (window as any).orbita.setSplashStatus('Initializing data').catch(() => {});
+      (window as any).orbita.setSplashStatus('Init').catch(() => {});
     }
     if (typeof window !== 'undefined' && window.orbita?.getGhostMode) {
       window.orbita.getGhostMode().then((enabled: boolean) => {
@@ -188,13 +188,13 @@ function App() {
 
         if (!isAppLocked && authState.step === 'main') {
           if (orbita?.setSplashStatus) {
-            orbita.setSplashStatus('Загрузка чатов и контактов').catch(() => {});
+            orbita.setSplashStatus('Chats').catch(() => {});
           }
           gatewayManager.selectFastestGateway(false).catch(() => {});
         }
 
         if (orbita?.setSplashStatus) {
-          orbita.setSplashStatus('Загрузка аватарок и профилей').catch(() => {});
+          orbita.setSplashStatus('Profiles').catch(() => {});
         }
 
         const myAvatar = useAuthStore.getState().avatarUrl;
@@ -242,7 +242,7 @@ function App() {
 
       try {
         if (orbita?.setSplashStatus) {
-          await orbita.setSplashStatus('Запуск').catch(() => {});
+          await orbita.setSplashStatus('Starting').catch(() => {});
         }
       } catch {}
 

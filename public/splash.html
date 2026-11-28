@@ -87,13 +87,13 @@
       -webkit-app-region: no-drag;
     }
     @keyframes orbitaTypingDotPulse {
-      0%, 100% {
-        opacity: 0.25;
-        transform: scale(0.7);
+      0%, 60%, 100% {
+        transform: translateY(0);
+        opacity: 0.45;
       }
-      50% {
+      30% {
+        transform: translateY(-3px);
         opacity: 1;
-        transform: scale(1.15);
       }
     }
     .orbita-typing-dots {
@@ -101,16 +101,16 @@
       align-items: center;
       gap: 3px;
       vertical-align: middle;
-      margin-left: 4px;
+      margin-right: 6px;
     }
     .orbita-typing-dot {
-      width: 3.5px;
-      height: 3.5px;
+      width: 4px;
+      height: 4px;
       border-radius: 50%;
       background-color: currentColor;
       display: inline-block;
       will-change: transform, opacity;
-      animation: orbitaTypingDotPulse 1.2s infinite ease-in-out both;
+      animation: orbitaTypingDotPulse 1.1s infinite ease-in-out both;
     }
     .orbita-typing-dot:nth-child(1) {
       animation-delay: -0.32s;
@@ -212,52 +212,45 @@
     </div>
 
     <div id="status" class="status-text">
-      <span id="status-label">Initializing</span>
       <span class="orbita-typing-dots" aria-hidden="true">
         <span class="orbita-typing-dot"></span>
         <span class="orbita-typing-dot"></span>
         <span class="orbita-typing-dot"></span>
       </span>
+      <span id="status-label">Init</span>
     </div>
   </div>
 
   <script>
-    var currentLang = 'ru';
-    var enToRu = {
-      'Checking for updates': 'Проверка обновлений',
-      'Loading components': 'Загрузка компонентов',
-      'Preparing interface': 'Подготовка интерфейса',
-      'Initializing data': 'Инициализация данных',
-      'Loading chats and contacts': 'Загрузка чатов и контактов',
-      'Loading avatars and profiles': 'Загрузка аватарок и профилей',
-      'Starting': 'Запуск'
-    };
-    var ruToEn = {
-      'Проверка обновлений': 'Checking for updates',
-      'Загрузка компонентов': 'Loading components',
-      'Подготовка интерфейса': 'Preparing interface',
-      'Инициализация данных': 'Initializing data',
-      'Загрузка чатов и контактов': 'Loading chats and contacts',
-      'Загрузка аватарок и профилей': 'Loading avatars and profiles',
+    var shortLabels = {
+      'Checking for updates': 'Updating',
+      'Loading components': 'Loading',
+      'Preparing interface': 'Preparing',
+      'Initializing data': 'Init',
+      'Loading chats and contacts': 'Chats',
+      'Loading avatars and profiles': 'Profiles',
+      'Starting': 'Starting',
+      'Проверка обновлений': 'Updating',
+      'Загрузка компонентов': 'Loading',
+      'Подготовка интерфейса': 'Preparing',
+      'Инициализация данных': 'Init',
+      'Загрузка чатов и контактов': 'Chats',
+      'Загрузка аватарок и профилей': 'Profiles',
       'Запуск': 'Starting',
       'Запуск интерфейса': 'Starting'
     };
 
-    window.setLang = function(lang) {
-      if (lang) currentLang = lang;
-    };
+    window.setLang = function() {};
 
     window.setStatus = function(text) {
       var label = document.getElementById('status-label');
       var container = document.getElementById('status');
       if (!label || !text) return;
       var clean = text.replace(/[\.\s]+$/, '');
-      var translated = currentLang === 'ru'
-        ? (enToRu[clean] || clean)
-        : (ruToEn[clean] || clean);
+      var mapped = shortLabels[clean] || clean;
       container.style.opacity = '0';
       setTimeout(function() {
-        label.textContent = translated;
+        label.textContent = mapped;
         container.style.opacity = '1';
       }, 90);
     };

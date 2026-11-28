@@ -12,7 +12,7 @@ function drawGrayOrbitIcon(
   ctx.scale(scale, scale);
   ctx.translate(-500, -500);
 
-  ctx.fillStyle = '#9ca3af';
+  ctx.fillStyle = '#ffffff';
 
   const p1 = new Path2D('M 678.5 239.0 A 340 340 0 1 0 816.0 376.5 L 780.7 411.8 A 290 290 0 1 1 643.2 274.3 Z');
   ctx.fill(p1);
@@ -25,13 +25,13 @@ function drawGrayOrbitIcon(
   const a2 = 0.55 + 0.45 * Math.sin(angle + 1.2);
   const a3 = 0.55 + 0.45 * Math.sin(angle + 2.4);
 
-  ctx.fillStyle = `rgba(175, 175, 182, ${a1.toFixed(2)})`;
+  ctx.fillStyle = `rgba(255, 255, 255, ${a1.toFixed(2)})`;
   ctx.fillRect(605, 355, 85, 85);
 
-  ctx.fillStyle = `rgba(175, 175, 182, ${a2.toFixed(2)})`;
+  ctx.fillStyle = `rgba(255, 255, 255, ${a2.toFixed(2)})`;
   ctx.fillRect(690, 270, 85, 85);
 
-  ctx.fillStyle = `rgba(175, 175, 182, ${a3.toFixed(2)})`;
+  ctx.fillStyle = `rgba(255, 255, 255, ${a3.toFixed(2)})`;
   ctx.fillRect(775, 185, 85, 85);
 
   ctx.restore();

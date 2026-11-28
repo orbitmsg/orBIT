@@ -135,13 +135,14 @@ export const useChatAudioAndFiles = ({
 
   const handleStartRecording = useCallback(async () => {
     const isBotChat = activeChatId === 'system_support';
-    if (!isBotChat && (!sharedSecret || !isRatchetReady) && !activeChat?.isDraft && !activeChat?.peerCode) return;
+    const isGroupChat = activeChat?.type === 'group';
+    if (!isBotChat && !isGroupChat && (!sharedSecret || !isRatchetReady) && !activeChat?.isDraft && !activeChat?.peerCode) return;
     try {
       await startAudioRecording();
     } catch (err) {
       showToast(t('chatWindow.mic_permission_error'));
     }
-  }, [activeChatId, activeChat?.isDraft, activeChat?.peerCode, sharedSecret, isRatchetReady, startAudioRecording, showToast, t]);
+  }, [activeChatId, activeChat?.type, activeChat?.isDraft, activeChat?.peerCode, sharedSecret, isRatchetReady, startAudioRecording, showToast, t]);
 
   const handleStopRecordingAndSend = useCallback(async () => {
     const recorded = await stopAudioRecording();
@@ -152,7 +153,8 @@ export const useChatAudioAndFiles = ({
     const targetChatId = activeChatId;
 
     const isBotChat = targetChatId === 'system_support';
-    if (!isBotChat && !sharedSecret) return;
+    const isGroupChat = activeChat?.type === 'group' || useChatStore.getState().chats.find((c) => c.id === targetChatId)?.type === 'group';
+    if (!isBotChat && !isGroupChat && !sharedSecret) return;
 
     const voiceFileName = `voice_${Date.now()}.ogg`;
     const localBlobUrl = URL.createObjectURL(blob);
@@ -284,7 +286,8 @@ export const useChatAudioAndFiles = ({
     if (!activeChatId || !circle?.filePath) return;
     const targetChatId = activeChatId;
     const isBotChat = targetChatId === 'system_support';
-    if (!isBotChat && !sharedSecret && targetChatId !== 'notes') return;
+    const isGroupChat = activeChat?.type === 'group' || useChatStore.getState().chats.find((c) => c.id === targetChatId)?.type === 'group';
+    if (!isBotChat && !isGroupChat && !sharedSecret && targetChatId !== 'notes') return;
 
     const circleFileName = `circle_${Date.now()}.mp4`;
     const optimisticMessageId = `msg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -698,7 +701,8 @@ export const useChatAudioAndFiles = ({
     if (!chat) return;
 
     const isBotChat = targetChatId === 'system_support';
-    if (!isBotChat && !sharedSecret && !activeChat?.isDraft && !activeChat?.peerCode) return;
+    const isGroupChat = chat.type === 'group' || activeChat?.type === 'group';
+    if (!isBotChat && !isGroupChat && !sharedSecret && !activeChat?.isDraft && !activeChat?.peerCode) return;
 
     const filesToSend = [...attachedFiles];
     if (draftDebounceTimerRef.current) {

@@ -1,13 +1,18 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { X, Camera, Check, Search, Users, Link2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Camera, Check, Link2, Search, X } from 'lucide-react';
 import { Avatar } from '../common/Avatar';
+import { AvatarCropperModal } from '../settings/AvatarCropperModal';
 import { useChatStore, type Chat } from '../../store/useChatStore';
 import { groupService } from '../../services/groupService';
 import { useToastStore } from '../../store/useToastStore';
-import { buildMediaPublicId } from '../../utils/staticImageValidation';
+import {
+  MAX_AVATAR_BANNER_SIZE,
+  buildMediaPublicId,
+  compressAvatarDataUrl,
+  isStaticImageDataUrl,
+} from '../../utils/staticImageValidation';
+import './telegramNewChat.css';
 
 interface CreateGroupModalProps {
   isOpen: boolean;
@@ -21,18 +26,17 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ isOpen, onCl
   const myCode = useChatStore((s) => s.myCode);
   const setActiveChat = useChatStore((s) => s.setActiveChat);
 
-  const [step, setStep] = useState<'info' | 'members' | 'join'>('info');
+  const [step, setStep] = useState<'members' | 'info' | 'join'>('members');
+  const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
+  const [search, setSearch] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
-  const [search, setSearch] = useState('');
-  const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
+  const [avatarDataUrl, setAvatarDataUrl] = useState<string | null>(null);
+  const [cropperSrc, setCropperSrc] = useState<string | null>(null);
+  const [isCropperOpen, setIsCropperOpen] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
   const [inviteInput, setInviteInput] = useState('');
   const [isJoining, setIsJoining] = useState(false);
-  const [titleFocused, setTitleFocused] = useState(false);
-  const [descFocused, setDescFocused] = useState(false);
-  const [inviteFocused, setInviteFocused] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const contacts = useMemo(() => {
@@ -65,85 +69,102 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ isOpen, onCl
   };
 
   const handleClose = () => {
-    setStep('info');
+    setStep('members');
+    setSelectedCodes([]);
+    setSearch('');
     setTitle('');
     setDescription('');
-    setAvatarUrl(null);
-    setSearch('');
-    setSelectedCodes([]);
+    setAvatarDataUrl(null);
+    setCropperSrc(null);
+    setIsCropperOpen(false);
     setInviteInput('');
     onClose();
   };
 
+  const openCropperWithDataUrl = (dataUrl: string) => {
+    if (!isStaticImageDataUrl(dataUrl)) {
+      useToastStore.getState().showToast(t('settings.static_images_only', 'Поддерживаются только изображения'), 'text');
+      return;
+    }
+    setCropperSrc(dataUrl);
+    setIsCropperOpen(true);
+  };
+
   const handlePickAvatar = async () => {
-    if (isUploadingAvatar) return;
-    if (window.orbita?.pickFile && window.orbita?.uploadMedia) {
+    if (isCreating) return;
+    if (window.orbita?.pickFile && window.orbita?.readFileAsDataURL) {
       try {
         const picked = await window.orbita.pickFile(['png', 'jpg', 'jpeg', 'webp']);
         const filePath = Array.isArray(picked) ? picked[0] : picked;
         if (!filePath) return;
-        setIsUploadingAvatar(true);
-        const publicId = buildMediaPublicId('avatar', `grp_${Date.now()}`);
-        const res = await window.orbita.uploadMedia(filePath, publicId);
-        if (res?.success && res.secure_url) {
-          setAvatarUrl(res.secure_url);
-        } else {
-          useToastStore.getState().showToast(t('group.avatarUploadError', 'Не удалось загрузить фото'), 'text');
+        const sizeBytes = await window.orbita.getFileSize?.(filePath);
+        if (typeof sizeBytes === 'number' && sizeBytes > MAX_AVATAR_BANNER_SIZE) {
+          useToastStore.getState().showToast(t('settings.file_too_large_3mb'), 'text');
+          return;
+        }
+        const dataUrl = await window.orbita.readFileAsDataURL(filePath);
+        if (dataUrl) {
+          openCropperWithDataUrl(dataUrl);
         }
       } catch {
         useToastStore.getState().showToast(t('group.avatarUploadError', 'Не удалось загрузить фото'), 'text');
-      } finally {
-        setIsUploadingAvatar(false);
       }
       return;
     }
     fileInputRef.current?.click();
   };
 
-  const handleWebFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleWebFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
     e.target.value = '';
-    if (!window.orbita?.writeTempFile || !window.orbita?.uploadMedia) return;
-    try {
-      setIsUploadingAvatar(true);
-      const ab = await file.arrayBuffer();
-      const tempPath = await window.orbita.writeTempFile(new Uint8Array(ab), file.name);
-      if (!tempPath) return;
-      const publicId = buildMediaPublicId('avatar', `grp_${Date.now()}`);
-      const res = await window.orbita.uploadMedia(tempPath, publicId);
-      window.orbita.deleteTempFile?.(tempPath);
-      if (res?.success && res.secure_url) {
-        setAvatarUrl(res.secure_url);
-      }
-    } catch {
-      useToastStore.getState().showToast(t('group.avatarUploadError', 'Не удалось загрузить фото'), 'text');
-    } finally {
-      setIsUploadingAvatar(false);
+    if (!file) return;
+    if (file.size > MAX_AVATAR_BANNER_SIZE) {
+      useToastStore.getState().showToast(t('settings.file_too_large_3mb'), 'text');
+      return;
     }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        openCropperWithDataUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
-  const handleNextToMembers = () => {
-    if (!title.trim()) return;
-    setStep('members');
-  };
-
-  const handleCreateInstant = () => {
+  const handleCreateGroup = async () => {
     const cleanTitle = title.trim();
-    if (!cleanTitle) return;
-    const membersCopy = [...selectedCodes];
-    const descCopy = description.trim() || undefined;
-    const avatarCopy = avatarUrl;
-    handleClose();
-    void groupService.createGroup({
-      title: cleanTitle,
-      description: descCopy,
-      avatarUrl: avatarCopy,
-      memberCodes: membersCopy,
-    }).then((group) => {
+    if (!cleanTitle || isCreating) return;
+    setIsCreating(true);
+    let uploadedAvatarUrl: string | null = null;
+    try {
+      if (avatarDataUrl && window.orbita?.writeTempFile && window.orbita?.uploadMedia) {
+        const prepared = await compressAvatarDataUrl(avatarDataUrl);
+        const tempPath = await window.orbita.writeTempFile(prepared.base64, prepared.ext);
+        if (tempPath) {
+          const publicId = buildMediaPublicId('avatar', `grp_${Date.now()}`);
+          const res = await window.orbita.uploadMedia(tempPath, publicId);
+          window.orbita.deleteTempFile?.(tempPath);
+          if (res?.success && res.secure_url) {
+            uploadedAvatarUrl = res.secure_url;
+          }
+        }
+      }
+      const membersCopy = [...selectedCodes];
+      const descCopy = description.trim() || undefined;
+      handleClose();
+      const group = await groupService.createGroup({
+        title: cleanTitle,
+        description: descCopy,
+        avatarUrl: uploadedAvatarUrl,
+        memberCodes: membersCopy,
+      });
       setActiveChat(group.id);
       onCreated?.(group.id);
-    });
+    } catch {
+      useToastStore.getState().showToast(t('group.createError', 'Не удалось создать группу'), 'text');
+    } finally {
+      setIsCreating(false);
+    }
   };
 
   const handleJoinByCode = async () => {
@@ -168,179 +189,41 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ isOpen, onCl
 
   if (!isOpen) return null;
 
-  return createPortal(
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.14 }}
-        onClick={handleClose}
-        className="fixed inset-0 z-[1200] flex items-center justify-center p-4"
-        style={{ backgroundColor: 'rgba(0, 0, 0, 0.52)', backdropFilter: 'blur(3px)' }}
-      >
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96, y: 8 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 8 }}
-          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-          onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-[390px] flex flex-col overflow-hidden select-none"
-          style={{
-            backgroundColor: 'var(--bg-secondary, #212121)',
-            color: 'var(--text-main, #ffffff)',
-            borderRadius: '14px',
-            boxShadow: '0 16px 48px rgba(0, 0, 0, 0.55)',
-            maxHeight: '84vh',
-          }}
-        >
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            className="hidden"
-            onChange={handleWebFileChange}
-          />
+  return (
+    <>
+      <div className="tg-new-chat">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="hidden"
+          onChange={handleWebFileChange}
+        />
 
-          {step === 'info' && (
-            <div className="px-6 pt-5 pb-4 flex flex-col gap-5">
-              <div className="flex items-center gap-4 pt-1">
-                <button
-                  type="button"
-                  onClick={handlePickAvatar}
-                  aria-label={t('group.uploadPhoto', 'Загрузить фото группы')}
-                  className="relative w-[68px] h-[68px] rounded-full flex items-center justify-center border-none cursor-pointer shrink-0 overflow-hidden transition-transform active:scale-95"
-                  style={{
-                    backgroundColor: 'var(--accent-color, #5288c1)',
-                    color: '#ffffff',
-                  }}
-                >
-                  {avatarUrl ? (
-                    <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
-                  ) : (
-                    <Camera size={26} strokeWidth={2} />
-                  )}
-                  {isUploadingAvatar && (
-                    <div className="absolute inset-0 bg-black/55 flex items-center justify-center text-white text-[11px] font-semibold">
-                      ...
-                    </div>
-                  )}
-                </button>
-
-                <div className="flex-1 min-w-0 flex flex-col">
-                  <span
-                    className="text-[12px] font-medium mb-1 transition-colors"
-                    style={{ color: titleFocused ? 'var(--accent-text, var(--accent-color))' : 'var(--text-dim, #8a96a3)' }}
-                  >
-                    {t('group.groupNamePlaceholder', 'Название группы')}
-                  </span>
-                  <input
-                    type="text"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    onFocus={() => setTitleFocused(true)}
-                    onBlur={() => setTitleFocused(false)}
-                    maxLength={128}
-                    autoFocus
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && title.trim()) handleNextToMembers();
-                    }}
-                    className="w-full pb-1.5 bg-transparent border-0 outline-none text-[15px] text-[var(--text-main)]"
-                    style={{
-                      borderBottom: `2px solid ${titleFocused ? 'var(--accent-color, #5288c1)' : 'var(--surface-border, rgba(255,255,255,0.16))'}`,
-                      transition: 'border-color 0.15s ease',
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-col">
-                <span
-                  className="text-[12px] font-medium mb-1 transition-colors"
-                  style={{ color: descFocused ? 'var(--accent-text, var(--accent-color))' : 'var(--text-dim, #8a96a3)' }}
-                >
-                  {t('group.descriptionPlaceholder', 'Описание (необязательно)')}
-                </span>
-                <input
-                  type="text"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  onFocus={() => setDescFocused(true)}
-                  onBlur={() => setDescFocused(false)}
-                  maxLength={512}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && title.trim()) handleNextToMembers();
-                  }}
-                  className="w-full pb-1.5 bg-transparent border-0 outline-none text-[14px] text-[var(--text-main)]"
-                  style={{
-                    borderBottom: `1.5px solid ${descFocused ? 'var(--accent-color, #5288c1)' : 'var(--surface-border, rgba(255,255,255,0.14))'}`,
-                    transition: 'border-color 0.15s ease',
-                  }}
-                />
-              </div>
-
-              <div className="flex items-center justify-between pt-2">
-                <button
-                  type="button"
-                  onClick={() => setStep('join')}
-                  aria-label={t('group.joinByInviteTitle', 'Вступить по ссылке')}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border-none bg-transparent text-[13px] font-medium cursor-pointer transition-colors hover:bg-[var(--surface-container-soft,rgba(255,255,255,0.06))]"
-                  style={{ color: 'var(--text-dim, #8a96a3)' }}
-                >
-                  <Link2 size={15} />
-                  <span>{t('group.joinByInviteTitle', 'По ссылке')}</span>
-                </button>
-
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={handleClose}
-                    aria-label={t('common.cancel', 'Отмена')}
-                    className="px-4 py-2 rounded-[8px] border-none bg-transparent text-[14px] font-semibold cursor-pointer transition-colors hover:bg-[var(--surface-container-soft,rgba(255,255,255,0.07))]"
-                    style={{ color: 'var(--accent-text, var(--accent-color))' }}
-                  >
-                    {t('common.cancel', 'Отмена')}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!title.trim() || isUploadingAvatar}
-                    onClick={handleNextToMembers}
-                    aria-label={t('common.next', 'Далее')}
-                    className="px-4 py-2 rounded-[8px] border-none bg-transparent text-[14px] font-semibold cursor-pointer transition-colors hover:bg-[var(--surface-container-soft,rgba(255,255,255,0.07))] disabled:opacity-40 disabled:pointer-events-none"
-                    style={{ color: 'var(--accent-text, var(--accent-color))' }}
-                  >
-                    {t('common.next', 'Далее')}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {step === 'members' && (
-            <>
-              <div className="px-5 pt-4 pb-2.5 flex items-baseline justify-between">
-                <div className="flex items-baseline gap-2.5 min-w-0">
-                  <h2 className="text-[16px] font-semibold m-0 text-[var(--text-main)]">
-                    {t('group.addMembers', 'Добавить участников')}
-                  </h2>
-                  <span className="text-[13px] font-medium text-[var(--text-dim)] tabular-nums">
-                    {selectedCodes.length} / 200
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  aria-label={t('common.close', 'Закрыть')}
-                  className="tg-btn-icon w-7 h-7 shrink-0"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-
-              <div
-                className="px-4 pb-2.5 border-b flex flex-wrap items-center gap-1.5"
-                style={{ borderColor: 'var(--surface-border, rgba(255,255,255,0.08))' }}
+        {step === 'members' && (
+          <>
+            <div className="tg-left-header">
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label={t('common.back', 'Назад')}
+                className="tg-btn-icon w-10 h-10 shrink-0"
               >
+                <ArrowLeft size={20} />
+              </button>
+              <h3>{t('group.addMembers', 'Добавить участников')}</h3>
+              <button
+                type="button"
+                onClick={() => setStep('join')}
+                aria-label={t('group.joinByInviteTitle', 'Вступить по ссылке')}
+                className="tg-btn-icon w-9 h-9 shrink-0"
+              >
+                <Link2 size={18} />
+              </button>
+            </div>
+
+            <div className="tg-new-chat-inner">
+              <div className="tg-picker-search">
                 {selectedCodes.map((code) => {
                   const c = chats.find((ch) => (ch.peerCode || ch.originalPeerCode || ch.id) === code);
                   return (
@@ -361,26 +244,23 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ isOpen, onCl
                     </button>
                   );
                 })}
-                <div className="flex items-center gap-2 flex-1 min-w-[140px] px-1 h-8">
-                  {selectedCodes.length === 0 && <Search size={15} className="text-[var(--text-dim)] shrink-0" />}
+                <div className="flex items-center gap-2 flex-1 min-w-[140px] h-9">
+                  {selectedCodes.length === 0 && <Search size={16} className="text-[var(--text-dim)] shrink-0" />}
                   <input
                     type="text"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
+                    placeholder={t('group.addPeoplePlaceholder', 'Кого добавить?')}
                     autoFocus
-                    placeholder={t('common.search', 'Поиск')}
-                    className="flex-1 bg-transparent border-none outline-none text-[14px] text-[var(--text-main)] placeholder:text-[var(--text-dim)]"
+                    className="flex-1 bg-transparent border-none outline-none text-[14.5px] text-[var(--text-main)] placeholder:text-[var(--text-dim)]"
                   />
                 </div>
               </div>
 
-              <div className="flex-1 overflow-y-auto py-1.5 px-2 custom-scrollbar" style={{ minHeight: '260px', maxHeight: '360px' }}>
+              <div className="tg-picker-list custom-scrollbar">
                 {contacts.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-12 text-center px-6 text-[var(--text-dim)]">
-                    <Users size={32} className="opacity-45 mb-2" />
-                    <p className="text-[13.5px] m-0">
-                      {t('group.noContactsToAdd', 'Нет контактов для добавления. Можно создать группу и пригласить позже.')}
-                    </p>
+                  <div className="py-12 px-6 text-center text-[13.5px] text-[var(--text-dim)]">
+                    {t('group.noContactsToAdd', 'Нет контактов для добавления. Вы можете перейти дальше и пригласить участников позже.')}
                   </div>
                 ) : (
                   contacts.map((c) => {
@@ -392,30 +272,19 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ isOpen, onCl
                         type="button"
                         onClick={() => toggleMember(code)}
                         aria-label={c.name}
-                        className="w-full flex items-center gap-3 px-3 py-2 rounded-[10px] border-none bg-transparent text-left cursor-pointer transition-colors hover:bg-[var(--surface-container-soft,rgba(255,255,255,0.06))]"
+                        className="tg-peer-row"
                       >
-                        <div className="relative shrink-0">
-                          <Avatar src={c.avatarUrl} alt={c.name} className="w-[42px] h-[42px] rounded-full" />
-                          {checked && (
-                            <span
-                              className="absolute -bottom-0.5 -right-0.5 w-[18px] h-[18px] rounded-full flex items-center justify-center"
-                              style={{
-                                backgroundColor: 'var(--accent-color, #5288c1)',
-                                color: '#ffffff',
-                                border: '2px solid var(--bg-secondary, #212121)',
-                              }}
-                            >
-                              <Check size={10} strokeWidth={3} />
-                            </span>
-                          )}
-                        </div>
+                        <span className={`tg-checkbox-round${checked ? ' checked' : ''}`}>
+                          {checked && <Check size={12} strokeWidth={3} />}
+                        </span>
+                        <Avatar src={c.avatarUrl} alt={c.name} className="w-[44px] h-[44px] rounded-full shrink-0" />
                         <div className="flex-1 min-w-0">
-                          <div className="text-[14px] font-semibold text-[var(--text-main)] truncate">{c.name}</div>
+                          <div className="text-[15px] font-medium text-[var(--text-main)] truncate">{c.name}</div>
                           <div
-                            className="text-[12.5px] truncate"
+                            className="text-[13px] truncate"
                             style={{ color: c.online ? 'var(--accent-text, var(--accent-color))' : 'var(--text-dim)' }}
                           >
-                            {c.online ? t('userStatus.online', 'в сети') : (c.username ? `@${c.username}` : code)}
+                            {c.online ? t('userStatus.online', 'в сети') : (c.username ? `@${c.username}` : t('userStatus.offline', 'был(а) недавно'))}
                           </div>
                         </div>
                       </button>
@@ -424,91 +293,180 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ isOpen, onCl
                 )}
               </div>
 
-              <div className="px-4 py-3 border-t flex items-center justify-between" style={{ borderColor: 'var(--surface-border, rgba(255,255,255,0.08))' }}>
-                <button
-                  type="button"
-                  onClick={() => setStep('info')}
-                  aria-label={t('common.back', 'Назад')}
-                  className="px-4 py-2 rounded-[8px] border-none bg-transparent text-[14px] font-semibold cursor-pointer transition-colors hover:bg-[var(--surface-container-soft,rgba(255,255,255,0.07))]"
-                  style={{ color: 'var(--accent-text, var(--accent-color))' }}
-                >
-                  {t('common.back', 'Назад')}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCreateInstant}
-                  aria-label={selectedCodes.length > 0 ? t('group.createButton', 'Создать') : t('common.skip', 'Пропустить')}
-                  className="px-4 py-2 rounded-[8px] border-none bg-transparent text-[14px] font-semibold cursor-pointer transition-colors hover:bg-[var(--surface-container-soft,rgba(255,255,255,0.07))]"
-                  style={{ color: 'var(--accent-text, var(--accent-color))' }}
-                >
-                  {selectedCodes.length > 0
-                    ? t('group.createButton', 'Создать')
-                    : t('common.skip', 'Пропустить')}
-                </button>
-              </div>
-            </>
-          )}
+              <button
+                type="button"
+                onClick={() => setStep('info')}
+                aria-label={t('common.next', 'Далее')}
+                className="tg-fab revealed"
+              >
+                <ArrowRight size={24} />
+              </button>
+            </div>
+          </>
+        )}
 
-          {step === 'join' && (
-            <div className="px-6 pt-5 pb-4 flex flex-col gap-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-[16px] font-semibold m-0 text-[var(--text-main)]">
-                  {t('group.joinByInviteTitle', 'Вступить по ссылке')}
-                </h2>
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  aria-label={t('common.close', 'Закрыть')}
-                  className="tg-btn-icon w-7 h-7"
+        {step === 'info' && (
+          <>
+            <div className="tg-left-header">
+              <button
+                type="button"
+                onClick={() => setStep('members')}
+                aria-label={t('common.back', 'Назад')}
+                className="tg-btn-icon w-10 h-10 shrink-0"
+              >
+                <ArrowLeft size={20} />
+              </button>
+              <h3>{t('group.newGroupTitle', 'Новая группа')}</h3>
+            </div>
+
+            <div className="tg-new-chat-inner step-2">
+              <div className="tg-avatar-editable">
+                <label
+                  role="button"
+                  tabIndex={0}
+                  onClick={handlePickAvatar}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handlePickAvatar(); } }}
+                  aria-label={t('group.uploadPhoto', 'Добавить фото')}
+                  className={avatarDataUrl ? 'filled' : undefined}
                 >
-                  <X size={16} />
-                </button>
+                  {avatarDataUrl && <img src={avatarDataUrl} draggable={false} alt="" />}
+                  <Camera size={44} strokeWidth={1.75} className="tg-camera-icon" />
+                </label>
               </div>
-              <p className="text-[13px] text-[var(--text-dim)] m-0">
+
+              <div className={`tg-input-group${title ? ' touched' : ''}`}>
+                <input
+                  id="tg-new-group-title"
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value.replace(/^\s+/, ''))}
+                  maxLength={128}
+                  autoFocus
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && title.trim()) void handleCreateGroup();
+                  }}
+                />
+                <label htmlFor="tg-new-group-title">
+                  {t('group.groupNamePlaceholder', 'Название группы')}
+                </label>
+              </div>
+
+              <div className={`tg-input-group${description ? ' touched' : ''}`}>
+                <input
+                  id="tg-new-group-about"
+                  type="text"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  maxLength={255}
+                />
+                <label htmlFor="tg-new-group-about">
+                  {t('group.descriptionPlaceholder', 'Описание (необязательно)')}
+                </label>
+              </div>
+
+              {selectedCodes.length > 0 && (
+                <>
+                  <h3 className="tg-chat-members-heading">
+                    {t('group.membersHeader', { count: selectedCodes.length, defaultValue: `Участники · ${selectedCodes.length}` })}
+                  </h3>
+                  <div className="tg-chat-members-list custom-scrollbar">
+                    {selectedCodes.map((code) => {
+                      const c = chats.find((ch) => (ch.peerCode || ch.originalPeerCode || ch.id) === code);
+                      return (
+                        <div key={code} className="tg-peer-row" style={{ cursor: 'default' }}>
+                          <Avatar src={c?.avatarUrl} alt={c?.name || code} className="w-[42px] h-[42px] rounded-full shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <div className="text-[14.5px] font-medium text-[var(--text-main)] truncate">{c?.name || code}</div>
+                            <div className="text-[12.5px] text-[var(--text-dim)] truncate">
+                              {c?.online ? t('userStatus.online', 'в сети') : (c?.username ? `@${c.username}` : t('userStatus.offline', 'был(а) недавно'))}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+
+              <button
+                type="button"
+                disabled={isCreating || title.trim().length === 0}
+                onClick={() => void handleCreateGroup()}
+                aria-label={t('group.createButton', 'Создать группу')}
+                className={`tg-fab${title.trim().length > 0 ? ' revealed' : ''}`}
+              >
+                {isCreating ? (
+                  <span className="w-5 h-5 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                ) : (
+                  <ArrowRight size={24} />
+                )}
+              </button>
+            </div>
+          </>
+        )}
+
+        {step === 'join' && (
+          <>
+            <div className="tg-left-header">
+              <button
+                type="button"
+                onClick={() => setStep('members')}
+                aria-label={t('common.back', 'Назад')}
+                className="tg-btn-icon w-10 h-10 shrink-0"
+              >
+                <ArrowLeft size={20} />
+              </button>
+              <h3>{t('group.joinByInviteTitle', 'Вступить по ссылке')}</h3>
+            </div>
+
+            <div className="tg-new-chat-inner step-2">
+              <p className="text-[13.5px] text-[var(--text-dim)] mb-5 mt-1">
                 {t('group.joinByInviteHint', 'Вставьте код приглашения или ссылку вида orbita.chat/join/...')}
               </p>
-              <input
-                type="text"
-                value={inviteInput}
-                onChange={(e) => setInviteInput(e.target.value)}
-                onFocus={() => setInviteFocused(true)}
-                onBlur={() => setInviteFocused(false)}
-                placeholder={t('group.inviteInputPlaceholder', 'Код или ссылка приглашения')}
-                autoFocus
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && inviteInput.trim()) handleJoinByCode();
-                }}
-                className="w-full pb-1.5 bg-transparent border-0 outline-none text-[14.5px] text-[var(--text-main)] placeholder:text-[var(--text-dim)]"
-                style={{
-                  borderBottom: `2px solid ${inviteFocused ? 'var(--accent-color, #5288c1)' : 'var(--surface-border, rgba(255,255,255,0.16))'}`,
-                }}
-              />
-              <div className="flex items-center justify-end gap-1 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setStep('info')}
-                  aria-label={t('common.back', 'Назад')}
-                  className="px-4 py-2 rounded-[8px] border-none bg-transparent text-[14px] font-semibold cursor-pointer transition-colors hover:bg-[var(--surface-container-soft,rgba(255,255,255,0.07))]"
-                  style={{ color: 'var(--accent-text, var(--accent-color))' }}
-                >
-                  {t('common.back', 'Назад')}
-                </button>
-                <button
-                  type="button"
-                  disabled={!inviteInput.trim() || isJoining}
-                  onClick={handleJoinByCode}
-                  aria-label={t('group.joinButton', 'Присоединиться')}
-                  className="px-4 py-2 rounded-[8px] border-none bg-transparent text-[14px] font-semibold cursor-pointer transition-colors hover:bg-[var(--surface-container-soft,rgba(255,255,255,0.07))] disabled:opacity-40"
-                  style={{ color: 'var(--accent-text, var(--accent-color))' }}
-                >
-                  {isJoining ? t('common.loading', 'Загрузка...') : t('group.joinButton', 'Присоединиться')}
-                </button>
+              <div className={`tg-input-group${inviteInput ? ' touched' : ''}`}>
+                <input
+                  id="tg-join-group-invite"
+                  type="text"
+                  value={inviteInput}
+                  onChange={(e) => setInviteInput(e.target.value)}
+                  autoFocus
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && inviteInput.trim()) void handleJoinByCode();
+                  }}
+                />
+                <label htmlFor="tg-join-group-invite">
+                  {t('group.inviteInputPlaceholder', 'Код или ссылка приглашения')}
+                </label>
               </div>
+              <button
+                type="button"
+                disabled={isJoining || inviteInput.trim().length === 0}
+                onClick={() => void handleJoinByCode()}
+                aria-label={t('group.joinButton', 'Присоединиться')}
+                className={`tg-fab${inviteInput.trim().length > 0 ? ' revealed' : ''}`}
+              >
+                {isJoining ? (
+                  <span className="w-5 h-5 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                ) : (
+                  <ArrowRight size={24} />
+                )}
+              </button>
             </div>
-          )}
-        </motion.div>
-      </motion.div>
-    </AnimatePresence>,
-    document.body
+          </>
+        )}
+      </div>
+
+      <AvatarCropperModal
+        isOpen={isCropperOpen}
+        imageSrc={cropperSrc}
+        onClose={() => {
+          setIsCropperOpen(false);
+          setCropperSrc(null);
+        }}
+        onSave={(cropped) => {
+          setAvatarDataUrl(cropped);
+        }}
+      />
+    </>
   );
 };

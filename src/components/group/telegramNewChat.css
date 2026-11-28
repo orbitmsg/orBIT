@@ -1,0 +1,257 @@
+.tg-new-chat {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background-color: var(--bg-secondary, #212121);
+  color: var(--text-main, #ffffff);
+  user-select: none;
+}
+
+.tg-left-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: 3.5rem;
+  padding: 0 0.8125rem;
+  flex-shrink: 0;
+}
+
+.tg-left-header h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--text-main, #ffffff);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tg-new-chat-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tg-new-chat-inner.step-2 {
+  padding: 0.75rem 1.25rem 0;
+}
+
+.tg-avatar-editable {
+  display: flex;
+  justify-content: center;
+}
+
+.tg-avatar-editable label {
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 7.5rem;
+  height: 7.5rem;
+  margin: 0 auto 2rem;
+  border-radius: 50%;
+  font-size: 3rem;
+  color: #ffffff;
+  background-color: var(--accent-color, #3390ec);
+  outline: none;
+  transition: transform 0.15s ease;
+}
+
+.tg-avatar-editable label.filled {
+  background-color: var(--bg-primary, #181818);
+}
+
+.tg-avatar-editable label.filled::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.4);
+}
+
+.tg-avatar-editable label img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tg-avatar-editable label .tg-camera-icon {
+  position: relative;
+  z-index: 2;
+  transition: transform 0.15s linear;
+}
+
+.tg-avatar-editable label:hover .tg-camera-icon {
+  transform: scale(1.2);
+}
+
+.tg-input-group {
+  position: relative;
+  margin-bottom: 1.25rem;
+}
+
+.tg-input-group input {
+  display: block;
+  width: 100%;
+  height: 3.375rem;
+  padding: calc(0.6875rem - 1px) calc(0.8125rem - 1px);
+  border: 1px solid var(--surface-border, rgba(255, 255, 255, 0.18));
+  border-radius: 0.625rem;
+  background-color: transparent;
+  color: var(--text-main, #ffffff);
+  font-size: 1rem;
+  line-height: 1.25rem;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease;
+}
+
+.tg-input-group input:hover {
+  border-color: var(--accent-color, #3390ec);
+}
+
+.tg-input-group input:focus {
+  border-color: var(--accent-color, #3390ec);
+  box-shadow: inset 0 0 0 1px var(--accent-color, #3390ec);
+}
+
+.tg-input-group label {
+  position: absolute;
+  top: 0.9375rem;
+  left: 0.625rem;
+  padding: 0 0.25rem;
+  font-size: 1rem;
+  line-height: 1.25rem;
+  color: var(--text-dim, #8a96a3);
+  background-color: var(--bg-secondary, #212121);
+  pointer-events: none;
+  transform-origin: left center;
+  transition: transform 0.15s ease-out, color 0.15s ease-out;
+}
+
+.tg-input-group.touched label,
+.tg-input-group input:focus + label {
+  transform: scale(0.75) translate(-0.25rem, -1.95rem);
+}
+
+.tg-input-group input:focus + label {
+  color: var(--accent-color, #3390ec);
+}
+
+.tg-picker-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 1rem 0.625rem;
+  border-bottom: 1px solid var(--surface-border, rgba(255, 255, 255, 0.08));
+}
+
+.tg-picker-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0.375rem 0.5rem 5rem;
+}
+
+.tg-peer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.12s ease;
+}
+
+.tg-peer-row:hover {
+  background-color: var(--surface-container-soft, rgba(255, 255, 255, 0.06));
+}
+
+.tg-checkbox-round {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  border: 2px solid var(--text-dim, rgba(255, 255, 255, 0.38));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.tg-checkbox-round.checked {
+  border-color: var(--accent-color, #3390ec);
+  background-color: var(--accent-color, #3390ec);
+  color: #ffffff;
+}
+
+.tg-chat-members-heading {
+  margin: 0.5rem 0.25rem 0.75rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--text-dim, #8a96a3);
+}
+
+.tg-chat-members-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  margin: 0 -1.25rem;
+  padding: 0 1rem 5rem;
+}
+
+.tg-fab {
+  position: absolute;
+  z-index: 5;
+  right: 1rem;
+  bottom: 1rem;
+  width: 3.375rem;
+  height: 3.375rem;
+  border-radius: 50%;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--accent-color, #3390ec);
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+  transform: translateY(5rem);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.tg-fab.revealed {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.tg-fab:hover {
+  filter: brightness(1.06);
+}
+
+.tg-fab:active {
+  transform: scale(0.95);
+}

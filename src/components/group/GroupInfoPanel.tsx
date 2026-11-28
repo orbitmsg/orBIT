@@ -18,12 +18,19 @@ import {
 } from 'lucide-react';
 import { Avatar } from '../common/Avatar';
 import { PillToggle } from '../common/PillToggle';
+import { AvatarCropperModal } from '../settings/AvatarCropperModal';
 import { useChatStore, type Chat, type GroupMember } from '../../store/useChatStore';
-import { useAuthStore } from '../../store/useAuthStore';
+import { useAuthStore, getInitialNumericId } from '../../store/useAuthStore';
 import { groupService } from '../../services/groupService';
 import { useToastStore } from '../../store/useToastStore';
 import { writeClipboardTextSafe } from '../../utils/clipboardToast';
-import { buildMediaPublicId } from '../../utils/staticImageValidation';
+import { generateKeyPair, getDirectChatId } from '../../lib/crypto';
+import {
+  MAX_AVATAR_BANNER_SIZE,
+  buildMediaPublicId,
+  compressAvatarDataUrl,
+  isStaticImageDataUrl,
+} from '../../utils/staticImageValidation';
 
 interface GroupInfoPanelProps {
   chat: Chat;
@@ -36,7 +43,7 @@ export const GroupInfoPanel: React.FC<GroupInfoPanelProps> = ({ chat, onStartCal
   const chats = useChatStore((s) => s.chats);
   const myCode = useChatStore((s) => s.myCode) || useAuthStore.getState().numericId || useAuthStore.getState().userId;
   const toggleChatMuted = useChatStore((s) => s.toggleChatMuted);
-  const setActiveChat = useChatStore((s) => s.setActiveChat);
+  const setActiveProfileChatId = useChatStore((s) => s.setActiveProfileChatId);
 
   const members: GroupMember[] = chat.members || [];
   const myMember = members.find((m) => m.userCode === myCode);
@@ -50,6 +57,8 @@ export const GroupInfoPanel: React.FC<GroupInfoPanelProps> = ({ chat, onStartCal
   const [showAddPicker, setShowAddPicker] = useState(false);
   const [isUpdatingRole, setIsUpdatingRole] = useState<string | null>(null);
   const [isConfirmDelete, setIsConfirmDelete] = useState(false);
+  const [cropperSrc, setCropperSrc] = useState<string | null>(null);
+  const [isCropperOpen, setIsCropperOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const addableContacts = useMemo(() => {
@@ -74,17 +83,46 @@ export const GroupInfoPanel: React.FC<GroupInfoPanelProps> = ({ chat, onStartCal
     });
   };
 
+  const openCropperWithDataUrl = (dataUrl: string) => {
+    if (!isStaticImageDataUrl(dataUrl)) {
+      useToastStore.getState().showToast(t('settings.static_images_only', 'Поддерживаются только изображения'), 'text');
+      return;
+    }
+    setCropperSrc(dataUrl);
+    setIsCropperOpen(true);
+  };
+
+  const handleSaveCroppedAvatar = async (croppedDataUrl: string) => {
+    if (!window.orbita?.writeTempFile || !window.orbita?.uploadMedia) return;
+    try {
+      const prepared = await compressAvatarDataUrl(croppedDataUrl);
+      const tempPath = await window.orbita.writeTempFile(prepared.base64, prepared.ext);
+      if (!tempPath) return;
+      const res = await window.orbita.uploadMedia(tempPath, buildMediaPublicId('avatar', `grp_${Date.now()}`));
+      window.orbita.deleteTempFile?.(tempPath);
+      if (res?.success && res.secure_url) {
+        await groupService.updateGroupInfo(chat.id, { avatarUrl: res.secure_url });
+      }
+    } catch {
+      useToastStore.getState().showToast(t('group.avatarUploadError', 'Не удалось загрузить фото'), 'text');
+    }
+  };
+
   const handleChangeAvatar = async () => {
     if (!canManage) return;
-    if (window.orbita?.pickFile && window.orbita?.uploadMedia) {
+    if (window.orbita?.pickFile && window.orbita?.readFileAsDataURL) {
       try {
         const picked = await window.orbita.pickFile(['png', 'jpg', 'jpeg', 'webp']);
         const filePath = Array.isArray(picked) ? picked[0] : picked;
         if (!filePath) return;
-        const publicId = buildMediaPublicId('avatar', `grp_${Date.now()}`);
-        const res = await window.orbita.uploadMedia(filePath, publicId);
-        if (res?.success && res.secure_url) {
-          await groupService.updateGroupInfo(chat.id, { avatarUrl: res.secure_url });
+        const sizeBytes = await window.orbita.getFileSize?.(filePath);
+        if (typeof sizeBytes === 'number' && sizeBytes > MAX_AVATAR_BANNER_SIZE) {
+          useToastStore.getState().showToast(t('settings.file_too_large_3mb'), 'text');
+          return;
+        }
+        const dataUrl = await window.orbita.readFileAsDataURL(filePath);
+        if (dataUrl) {
+          openCropperWithDataUrl(dataUrl);
         }
       } catch {
         useToastStore.getState().showToast(t('group.avatarUploadError', 'Не удалось загрузить фото'), 'text');
@@ -143,12 +181,29 @@ export const GroupInfoPanel: React.FC<GroupInfoPanelProps> = ({ chat, onStartCal
   };
 
   const handleOpenMemberChat = (m: GroupMember) => {
-    if (m.userCode === myCode) return;
+    if (!m.userCode || m.userCode === myCode) return;
     const direct = chats.find((c) => c.type === 'private' && (c.peerCode === m.userCode || c.originalPeerCode === m.userCode || c.id === m.userCode));
     if (direct) {
-      setActiveChat(direct.id);
-      onCloseProfile?.();
+      setActiveProfileChatId(direct.id);
+      return;
     }
+    const myKeys = generateKeyPair();
+    const newChatId = myCode ? getDirectChatId(myCode, m.userCode) : m.userCode;
+    useChatStore.getState().addChat({
+      id: newChatId,
+      type: 'private',
+      name: m.nickname || m.userCode,
+      lastMsg: '',
+      online: Boolean(m.isOnline),
+      isChatInitiator: true,
+      sharedSecret: myKeys.privateKey,
+      avatarUrl: m.avatarUrl || undefined,
+      username: m.username || undefined,
+      numericId: getInitialNumericId(m.userCode),
+      peerCode: m.userCode,
+      originalPeerCode: m.userCode,
+    });
+    setActiveProfileChatId(newChatId);
   };
 
   return (
@@ -158,18 +213,32 @@ export const GroupInfoPanel: React.FC<GroupInfoPanelProps> = ({ chat, onStartCal
         type="file"
         accept="image/png,image/jpeg,image/webp"
         className="hidden"
-        onChange={async (e) => {
+        onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = '';
-          if (!f || !window.orbita?.writeTempFile || !window.orbita?.uploadMedia) return;
-          const ab = await f.arrayBuffer();
-          const tmp = await window.orbita.writeTempFile(new Uint8Array(ab), f.name);
-          if (!tmp) return;
-          const res = await window.orbita.uploadMedia(tmp, buildMediaPublicId('avatar', `grp_${Date.now()}`));
-          window.orbita.deleteTempFile?.(tmp);
-          if (res?.success && res.secure_url) {
-            await groupService.updateGroupInfo(chat.id, { avatarUrl: res.secure_url });
+          if (!f) return;
+          if (f.size > MAX_AVATAR_BANNER_SIZE) {
+            useToastStore.getState().showToast(t('settings.file_too_large_3mb'), 'text');
+            return;
           }
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (typeof reader.result === 'string') {
+              openCropperWithDataUrl(reader.result);
+            }
+          };
+          reader.readAsDataURL(f);
+        }}
+      />
+      <AvatarCropperModal
+        isOpen={isCropperOpen}
+        imageSrc={cropperSrc}
+        onClose={() => {
+          setIsCropperOpen(false);
+          setCropperSrc(null);
+        }}
+        onSave={(cropped) => {
+          void handleSaveCroppedAvatar(cropped);
         }}
       />
 

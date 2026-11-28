@@ -1355,6 +1355,8 @@
       "ringMembers": "Invite",
       "ringSent": "Notification sent to members",
       "addMembers": "Add Members",
+      "addPeoplePlaceholder": "Add people...",
+      "newGroupTitle": "New Group",
       "addShort": "Add",
       "allContactsAdded": "All contacts are already in this group",
       "inviteLinkLabel": "Invite Link",

@@ -10,6 +10,8 @@ import {
   type MessageReadReceipt,
 } from '../store/useChatStore';
 import { showNotification } from '../utils/notification';
+import { getPusher } from '../utils/pusher';
+import { ablyService } from './ablyService';
 import i18n from '../i18n';
 
 export interface GroupDto {
@@ -32,6 +34,8 @@ export interface GroupMessagePlaintextPayload {
   v: 'gm1';
   text: string;
   sender?: string;
+  senderCode?: string;
+  senderId?: string;
   senderAvatarUrl?: string | null;
   mediaType?: Message['mediaType'];
   mediaUrl?: string;
@@ -76,6 +80,34 @@ class GroupService {
   private groupSyncInFlight: Map<string, Promise<void>> = new Map();
   private ringListeners: Set<GroupRingListener> = new Set();
   private readBatchTimers: Map<string, { ids: Set<string>; timer: ReturnType<typeof setTimeout> }> = new Map();
+  private keyRequestThrottle: Map<string, number> = new Map();
+  private keyResendThrottle: Map<string, number> = new Map();
+  private realtimeSentIds: Set<string> = new Set();
+
+  private emitGroupRealtime(groupId: string, payload: any): void {
+    if (!groupId || !payload) return;
+    try {
+      ablyService.sendMessage(groupId, payload).catch(() => {});
+    } catch {}
+    try {
+      const jsonLen = JSON.stringify(payload).length;
+      if (jsonLen >= 9600) return;
+      const pusher = getPusher();
+      const chanName = `private-chat-${groupId}`;
+      const channel = pusher.channel(chanName) || pusher.subscribe(chanName);
+      if (channel.subscribed) {
+        channel.trigger('client-message', payload);
+      } else {
+        const send = () => {
+          try {
+            channel.trigger('client-message', payload);
+          } catch {}
+          channel.unbind('pusher:subscription_succeeded', send);
+        };
+        channel.bind('pusher:subscription_succeeded', send);
+      }
+    } catch {}
+  }
 
   getMyCode(): string {
     const chatState = useChatStore.getState();
@@ -595,20 +627,53 @@ class GroupService {
     payload: GroupMessagePlaintextPayload,
     existingId?: string,
     msgKind: 'chat' | 'system' = 'chat',
-    replyToId?: string
+    replyToId?: string,
+    onRealtimeSent?: () => void
   ): Promise<any> {
     const myCode = this.getMyCode();
     if (!myCode) throw new Error('Not authenticated');
+    const auth = useAuthStore.getState();
 
     await this.distributeOwnSenderKey(groupId, { forceRotate: false });
+
+    const enrichedPayload: GroupMessagePlaintextPayload = {
+      ...payload,
+      senderCode: payload.senderCode || myCode,
+      senderId: payload.senderId || auth.userId || ensureValidUuid(myCode),
+      sender: payload.sender || auth.nickname || myCode,
+      senderAvatarUrl: payload.senderAvatarUrl ?? auth.avatarUrl ?? null,
+    };
 
     const { ciphertext, keyId, iteration } = await signalSenderKeyManager.encryptMessage(
       groupId,
       myCode,
-      JSON.stringify(payload)
+      JSON.stringify(enrichedPayload)
     );
 
     const msgId = existingId || `gmsg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+    const nowMs = Date.now();
+    this.realtimeSentIds.add(msgId);
+    this.emitGroupRealtime(groupId, {
+      type: 'group-message',
+      groupId,
+      message: {
+        id: msgId,
+        groupId,
+        senderCode: myCode,
+        senderNickname: enrichedPayload.sender,
+        senderAvatarUrl: enrichedPayload.senderAvatarUrl || null,
+        keyId,
+        iteration,
+        ciphertext,
+        replyToId: replyToId || null,
+        msgKind,
+        createdAt: nowMs,
+        readBy: [],
+        reactions: {},
+      },
+    });
+    onRealtimeSent?.();
+
     const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -640,8 +705,18 @@ class GroupService {
     const { ciphertext, keyId, iteration } = await signalSenderKeyManager.encryptMessage(
       groupId,
       myCode,
-      JSON.stringify(payload)
+      JSON.stringify({ ...payload, senderCode: payload.senderCode || myCode })
     );
+    this.emitGroupRealtime(groupId, {
+      type: 'group-message-edited',
+      groupId,
+      messageId,
+      senderCode: myCode,
+      ciphertext,
+      keyId,
+      iteration,
+      editedAt: Date.now(),
+    });
     const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/messages/edit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -659,6 +734,12 @@ class GroupService {
   async deleteGroupMessages(groupId: string, messageIds: string[]): Promise<boolean> {
     const myCode = this.getMyCode();
     if (!myCode || !messageIds.length) return false;
+    this.emitGroupRealtime(groupId, {
+      type: 'group-message-deleted',
+      groupId,
+      messageIds,
+      senderCode: myCode,
+    });
     const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/messages/delete`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -670,6 +751,13 @@ class GroupService {
   async pinGroupMessage(groupId: string, messageId: string | null, pinned: boolean): Promise<boolean> {
     const myCode = this.getMyCode();
     if (!myCode) return false;
+    this.emitGroupRealtime(groupId, {
+      type: 'group-message-pinned',
+      groupId,
+      messageId,
+      pinned,
+      senderCode: myCode,
+    });
     const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/messages/pin`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -749,17 +837,26 @@ class GroupService {
       parsed = { v: 'gm1', text: plaintext };
     }
 
-    const ensuredSender = ensureValidUuid(row.senderCode);
+    const effectiveSenderCode = parsed?.senderCode || row.senderCode;
+    const ensuredSender = parsed?.senderId || ensureValidUuid(effectiveSenderCode);
     const items = Array.isArray(parsed?.mediaItems)
       ? parsed!.mediaItems.map((it) => ({ ...it, senderId: it.senderId || ensuredSender }))
       : undefined;
 
+    if (effectiveSenderCode && effectiveSenderCode !== myCode) {
+      useChatStore.getState().setUserProfile(effectiveSenderCode, {
+        id: effectiveSenderCode,
+        nickname: row.senderNickname || parsed?.sender || effectiveSenderCode,
+        avatarUrl: row.senderAvatarUrl || parsed?.senderAvatarUrl || null,
+      });
+    }
+
     return {
       id: row.id,
       chatId: groupId,
-      sender: isOutgoing ? myNick : (row.senderNickname || parsed?.sender || row.senderCode),
+      sender: isOutgoing ? myNick : (row.senderNickname || parsed?.sender || effectiveSenderCode),
       senderId: ensuredSender,
-      senderCode: row.senderCode,
+      senderCode: effectiveSenderCode,
       senderAvatarUrl: row.senderAvatarUrl || parsed?.senderAvatarUrl || null,
       isOutgoing,
       text: parsed?.text || '',
@@ -1047,6 +1144,23 @@ class GroupService {
       return;
     }
 
+    if (data.type === 'group-request-sender-key' && data.groupId) {
+      if (data.requesterCode === myCode) return;
+      if (data.targetSenderCode && data.targetSenderCode !== myCode) return;
+      const throttleKey = `${data.groupId}:${data.requesterCode || 'all'}`;
+      const lastSent = this.keyResendThrottle.get(throttleKey) || 0;
+      if (Date.now() - lastSent < 2000) return;
+      this.keyResendThrottle.set(throttleKey, Date.now());
+      this.distributedEpochs.delete(data.groupId);
+      await this.distributeOwnSenderKey(data.groupId, { forceRotate: false }).catch(() => {});
+      this.emitGroupRealtime(data.groupId, {
+        type: 'group-sender-key-available',
+        groupId: data.groupId,
+        senderCode: myCode,
+      });
+      return;
+    }
+
     if (data.type === 'group-sender-key-available' && data.groupId) {
       if (data.senderCode === myCode) return;
       await this.pullAndProcessSenderKeys(data.groupId).catch(() => {});
@@ -1057,7 +1171,9 @@ class GroupService {
     if ((data.type === 'group-message' || data.type === 'group-message-notify') && data.groupId && data.message) {
       const msgRow = data.message;
       if (msgRow.senderCode === myCode) {
-        store.updateMessageStatus(data.groupId, msgRow.id, 'sent');
+        if (!this.realtimeSentIds.has(msgRow.id)) {
+          store.updateMessageStatus(data.groupId, msgRow.id, 'sent');
+        }
         return;
       }
       if (!store.chats.some((c) => c.id === data.groupId)) {
@@ -1065,6 +1181,21 @@ class GroupService {
       }
       const decrypted = await this.decryptGroupMessageRow(data.groupId, msgRow, true);
       if (!decrypted) return;
+
+      const waitingPlaceholder = i18n.t('group.waitingForKey', 'Waiting for sender encryption key...');
+      if (decrypted.text === waitingPlaceholder && msgRow.senderCode) {
+        const reqKey = `${data.groupId}:${msgRow.senderCode}`;
+        const lastReq = this.keyRequestThrottle.get(reqKey) || 0;
+        if (Date.now() - lastReq > 2000) {
+          this.keyRequestThrottle.set(reqKey, Date.now());
+          this.emitGroupRealtime(data.groupId, {
+            type: 'group-request-sender-key',
+            groupId: data.groupId,
+            targetSenderCode: msgRow.senderCode,
+            requesterCode: myCode,
+          });
+        }
+      }
 
       const existing = (useChatStore.getState().messagesByChatId[data.groupId] || []).some((m) => m.id === decrypted.id);
       if (!existing) {
@@ -1075,15 +1206,43 @@ class GroupService {
       const targetGroup = currentStore.chats.find((c) => c.id === data.groupId);
       const isFocused = typeof document !== 'undefined' && document.hasFocus() && document.visibilityState === 'visible';
       const isViewingGroup = currentStore.activeChatId === data.groupId && isFocused;
+      const myAuth = useAuthStore.getState();
 
-      if (isViewingGroup) {
-        if (decrypted.id) {
+      if (decrypted.id) {
+        if (isViewingGroup) {
+          this.emitGroupRealtime(data.groupId, {
+            type: 'group-read',
+            groupId: data.groupId,
+            messageIds: [decrypted.id],
+            readerCode: myCode,
+            readerNickname: myAuth.nickname || myCode,
+            readerAvatarUrl: myAuth.avatarUrl || null,
+            readAt: Date.now(),
+          });
           this.queueMarkMessagesRead(data.groupId, [decrypted.id]);
+        } else {
+          this.emitGroupRealtime(data.groupId, {
+            type: 'group-delivered',
+            groupId: data.groupId,
+            messageIds: [decrypted.id],
+            recipientCode: myCode,
+            deliveredAt: Date.now(),
+          });
         }
-      } else if (targetGroup && !targetGroup.muted) {
+      }
+
+      if (!isViewingGroup && targetGroup && !targetGroup.muted) {
         const senderTitle = decrypted.sender || targetGroup.name;
         const previewBody = decrypted.text || (decrypted.mediaType ? `[${decrypted.mediaType}]` : i18n.t('chat.newMessage', 'New message'));
         showNotification(`${targetGroup.name} · ${senderTitle}`, previewBody, data.groupId, targetGroup.avatarUrl || decrypted.senderAvatarUrl || null);
+      }
+      return;
+    }
+
+    if (data.type === 'group-delivered' && data.groupId && Array.isArray(data.messageIds)) {
+      if (data.recipientCode === myCode) return;
+      for (const mid of data.messageIds) {
+        store.updateMessageStatus(data.groupId, mid, 'delivered');
       }
       return;
     }

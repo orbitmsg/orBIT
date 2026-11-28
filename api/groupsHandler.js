@@ -840,7 +840,10 @@ async function handleGroupsRoute({ req, res, pathname, query, body, db, triggerP
     }
 
     const createdAtMs = row?.created_at ? new Date(row.created_at).getTime() : Date.now();
-    const profiles = await getProfilesMap(db, [senderCode]);
+    const [profiles, memberCodes] = await Promise.all([
+      getProfilesMap(db, [senderCode]),
+      getGroupMemberCodes(groupId),
+    ]);
     const senderProfile = profiles.get(senderCode);
 
     const msgPayload = {
@@ -863,13 +866,14 @@ async function handleGroupsRoute({ req, res, pathname, query, body, db, triggerP
       },
     };
 
-    const memberCodes = await getGroupMemberCodes(groupId);
-    await broadcastToGroup(groupId, msgPayload);
-    await fanoutToMembers(memberCodes, {
-      type: 'group-message-notify',
-      groupId,
-      message: msgPayload.message,
-    }, senderCode);
+    await Promise.allSettled([
+      broadcastToGroup(groupId, msgPayload),
+      fanoutToMembers(memberCodes, {
+        type: 'group-message-notify',
+        groupId,
+        message: msgPayload.message,
+      }, senderCode),
+    ]);
 
     return sendJson(res, { status: 'ok', message: msgPayload.message });
   }

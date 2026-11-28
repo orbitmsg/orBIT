@@ -42,6 +42,7 @@ const lazyRetry = <T,>(fn: () => Promise<T>, retries = 2, interval = 500): Promi
 const SettingsScreen = lazy(() => lazyRetry(() => import('../chat/SettingsScreen')).then(m => ({ default: m.SettingsScreen })));
 const ProfileScreen = lazy(() => lazyRetry(() => import('../chat/ProfileScreen')).then(m => ({ default: m.ProfileScreen })));
 const InChatSidebarSearch = lazy(() => lazyRetry(() => import('./InChatSidebarSearch')).then(m => ({ default: m.InChatSidebarSearch })));
+const CreateGroupPanel = lazy(() => lazyRetry(() => import('../group/CreateGroupModal')).then(m => ({ default: m.CreateGroupModal })));
 import { MainLayoutModals } from './MainLayoutModals';
 import { useAccountStore } from '../../services/accountManager';
 import { ChatListItem } from './sidebar/ChatListItems';
@@ -1231,6 +1232,22 @@ export const MainLayout = () => {
                         <SettingsScreen isInsideSidebar={true} />
                       </motion.div>
                     )}
+                    {showCreateGroupModal && (
+                      <motion.div
+                        key="sidebar-new-group-panel"
+                        initial={{ x: '100%' }}
+                        animate={{ x: 0 }}
+                        exit={{ x: '100%' }}
+                        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                        className="absolute inset-0 z-30 flex flex-col overflow-hidden"
+                        style={{ willChange: 'transform', backgroundColor: 'var(--bg-secondary, #212121)' }}
+                      >
+                        <CreateGroupPanel
+                          isOpen={showCreateGroupModal}
+                          onClose={() => setShowCreateGroupModal(false)}
+                        />
+                      </motion.div>
+                    )}
                   </AnimatePresence>
                 </Suspense>
               </div>
@@ -1397,8 +1414,6 @@ export const MainLayout = () => {
           pendingSwitchChatId={pendingSwitchChatId}
           setPendingSwitchChatId={setPendingSwitchChatId}
           showCallModalsInWindow={showCallModalsInWindow}
-          showCreateGroupModal={showCreateGroupModal}
-          setShowCreateGroupModal={setShowCreateGroupModal}
         />
 
       <GlobalAudioEngine />

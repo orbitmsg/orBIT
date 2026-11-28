@@ -65,6 +65,7 @@ export interface ChatMessageItemProps {
   handleLinkClick: (url: string) => void;
   handleMessageButtonClick: (btn: any) => void;
   handleRetryMessage?: (indexOrId: number | string) => void;
+  onSenderClick?: (senderCode?: string, senderName?: string, senderAvatar?: string | null) => void;
 }
 
 export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
@@ -100,6 +101,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
   handleLinkClick,
   handleMessageButtonClick,
   handleRetryMessage,
+  onSenderClick,
 }) => {
   const { t } = useTranslation();
   const stickersAutoplayChat = useChatStore((s) => s.stickersAutoplayChat);
@@ -176,12 +178,24 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
     : null;
   const senderAvatarUrl = msg.senderAvatarUrl || msg.senderAvatar || groupMemberMatch?.avatarUrl || null;
 
+  const senderAccountId = (msg as any).senderCode || groupMemberMatch?.userCode || msg.senderId;
+
   const renderGroupAvatarSlot = () => {
     if (!showGroupAvatarCol) return null;
     return (
       <div style={{ width: '32px', marginRight: '6px', flexShrink: 0, alignSelf: 'flex-end', display: 'flex', justifyContent: 'center' }}>
         {showGroupAvatar ? (
-          <Avatar src={senderAvatarUrl} alt={msg.sender} className="w-8 h-8 rounded-full" />
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSenderClick?.(senderAccountId, msg.sender, senderAvatarUrl);
+            }}
+            aria-label={msg.sender}
+            className="w-8 h-8 rounded-full p-0 border-none bg-transparent cursor-pointer overflow-hidden transition-opacity hover:opacity-85"
+          >
+            <Avatar src={senderAvatarUrl} alt={msg.sender} className="w-8 h-8 rounded-full" />
+          </button>
         ) : (
           <span className="w-8 h-8 block" aria-hidden="true" />
         )}
@@ -696,6 +710,24 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                     boxSizing: 'border-box',
                   })}
                 >
+                  {showGroupSenderName && !isPhotoGroup && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSenderClick?.(senderAccountId, msg.sender, senderAvatarUrl);
+                      }}
+                      aria-label={msg.sender}
+                      className="text-left font-semibold truncate border-none bg-transparent px-2.5 pt-1.5 pb-0.5 cursor-pointer hover:underline select-none"
+                      style={{
+                        color: groupSenderColor || 'var(--accent-text, var(--accent-color, #65AADD))',
+                        fontSize: '12.5px',
+                        lineHeight: '1.2',
+                      }}
+                    >
+                      {msg.sender}
+                    </button>
+                  )}
                   {msg.forwardedFrom && (
                     <div className="p-2 pb-1">
                       <ForwardedMessageBlock forwarded={msg.forwardedFrom} isOwn={isOwn} themeColor={themeColor} />
@@ -752,6 +784,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                   groupSenderColor={groupSenderColor}
                   activeChat={activeChat}
                   onRetry={handleRetryMessage ? () => handleRetryMessage(msg.id || index) : undefined}
+                  onSenderClick={(sid, sname) => onSenderClick?.(senderAccountId || sid, sname || msg.sender, senderAvatarUrl)}
                 />
               </div>
             </div>
@@ -800,12 +833,18 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
             onContextMenu={(e) => handleContextMenu(e, msg, isOwn)}
           >
             {showGroupSenderName && media.type !== 'call' && (
-              <div
-                className="text-[12.5px] font-semibold mb-0.5 px-1 truncate max-w-[260px]"
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSenderClick?.(senderAccountId, msg.sender, senderAvatarUrl);
+                }}
+                aria-label={msg.sender}
+                className="text-left text-[12.5px] font-semibold mb-0.5 px-1 truncate max-w-[260px] border-none bg-transparent cursor-pointer hover:underline select-none"
                 style={{ color: groupSenderColor || 'var(--accent-text, var(--accent-color))' }}
               >
                 {msg.sender}
-              </div>
+              </button>
             )}
             {msg.forwardedFrom && (
               <div className="mb-1" style={{ maxWidth: 'min(440px, 75%)' }}>

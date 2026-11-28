@@ -1353,6 +1353,8 @@
       "ringMembers": "Позвать",
       "ringSent": "Уведомление отправлено участникам",
       "addMembers": "Добавить участников",
+      "addPeoplePlaceholder": "Кого добавить?",
+      "newGroupTitle": "Новая группа",
       "addShort": "Добавить",
       "allContactsAdded": "Все ваши контакты уже в группе",
       "inviteLinkLabel": "Пригласительная ссылка",

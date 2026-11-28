@@ -977,6 +977,7 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
 
   const {
     handleLinkClick,
+    handleOpenSenderProfile,
     handleAudioCallPress,
     handleCallPress,
     handleMediaGoToMessage,
@@ -1086,9 +1087,10 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
         handleLinkClick={handleLinkClick}
         handleMessageButtonClick={handleMessageButtonClick}
         handleRetryMessage={handleRetryMessage}
+        onSenderClick={handleOpenSenderProfile}
       />
     );
-  }, [myCode, myNickname, myUserId, activeChat, activeChatId, sharedSecret, bubbleRadius, themeColor, highlightedIndex, editingIndex, editText, isMessagePinned, getDateLabel, openMediaViewer, triggerReactionMessage, triggerEditMessage, handleMessageClick, handleContextMenu, handleCallPress, handleQuoteClick, handleLinkClick, handleMessageButtonClick, handleRetryMessage]);
+  }, [myCode, myNickname, myUserId, activeChat, activeChatId, sharedSecret, bubbleRadius, themeColor, highlightedIndex, editingIndex, editText, isMessagePinned, getDateLabel, openMediaViewer, triggerReactionMessage, triggerEditMessage, handleMessageClick, handleContextMenu, handleCallPress, handleQuoteClick, handleLinkClick, handleMessageButtonClick, handleRetryMessage, handleOpenSenderProfile]);
 
 
 

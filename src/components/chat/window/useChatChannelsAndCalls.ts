@@ -31,6 +31,7 @@ export interface UseChatChannelsAndCallsProps {
 export interface UseChatChannelsAndCallsReturn {
   handleLinkClick: (url: string) => void;
   handleOpenDirectChat: (senderId?: string, senderName?: string, memberObj?: any) => void;
+  handleOpenSenderProfile: (senderId?: string, senderName?: string, senderAvatar?: string | null) => void;
   handleAudioCallPress: () => Promise<void>;
   handleCallPress: () => Promise<void>;
   handleMediaGoToMessage: (msgId: string) => void;
@@ -182,7 +183,7 @@ export const useChatChannelsAndCalls = ({
     setUnsafeLinkData({ isOpen: true, url: cleanUrl });
   }, [setUnsafeLinkData, openUserByUsername]);
 
-  const handleOpenDirectChat = useCallback((senderId?: string, senderName?: string, memberObj?: any) => {
+  const resolveOrCreateDirectChat = useCallback((senderId?: string, senderName?: string, memberObj?: any): string | null => {
     const chatStore = useChatStore.getState();
     const storeMyCode = chatStore.myCode;
     const myUid = useAuthStore.getState().userId;
@@ -196,8 +197,12 @@ export const useChatChannelsAndCalls = ({
     if (memberObj?.user_id) candidateCodes.add(memberObj.user_id);
     const targetAvatar = memberObj?.avatarUrl || memberObj?.avatar_url || null;
 
+    if (senderId && myIds.includes(senderId)) {
+      return 'notes';
+    }
+
     myIds.forEach((myId) => candidateCodes.delete(myId));
-    if (candidateCodes.size === 0) return;
+    if (candidateCodes.size === 0) return null;
 
     for (const code of Array.from(candidateCodes)) {
       for (const c of chatStore.chats) {
@@ -228,7 +233,7 @@ export const useChatChannelsAndCalls = ({
     const candidateArray = Array.from(candidateCodes);
     const nonUuid = candidateArray.find((c) => !isHyphenatedUuid(c) && c.length !== 64);
     const targetCode = nonUuid || candidateArray.find((c) => c.length !== 64) || candidateArray[0];
-    if (!targetCode) return;
+    if (!targetCode) return null;
 
     const directChatIds = new Set<string>();
     for (const mId of myIds) {
@@ -255,28 +260,51 @@ export const useChatChannelsAndCalls = ({
           chatStore.deleteChat(c.id);
         }
       });
-      chatStore.setActiveChat(existing.id);
-    } else {
-      const myKeys = generateKeyPair();
-      const preferredMyId = storeMyCode || myIds.find((id) => /^\d{8}$/.test(id)) || myIds[0];
-      const newChatId = (preferredMyId && targetCode) ? getDirectChatId(preferredMyId, targetCode) : generateChatId();
-      const targetName = memberObj?.nickname || senderName || 'User';
-      const targetAv = memberObj?.avatarUrl || memberObj?.avatar_url || null;
-      chatStore.addChat({
-        id: newChatId,
-        type: 'private',
-        name: targetName,
-        lastMsg: '',
-        online: false,
-        isChatInitiator: true,
-        sharedSecret: myKeys.privateKey,
-        avatarUrl: targetAv || undefined,
-        peerCode: targetCode,
-        originalPeerCode: targetCode,
-      });
-      chatStore.setActiveChat(newChatId);
+      return existing.id;
     }
+
+    const myKeys = generateKeyPair();
+    const preferredMyId = storeMyCode || myIds.find((id) => /^\d{8}$/.test(id)) || myIds[0];
+    const newChatId = (preferredMyId && targetCode) ? getDirectChatId(preferredMyId, targetCode) : generateChatId();
+    const cachedUser = chatStore.usersById?.[targetCode];
+    const targetName = memberObj?.nickname || cachedUser?.nickname || senderName || targetCode;
+    const targetAv = targetAvatar || cachedUser?.avatarUrl || null;
+    chatStore.addChat({
+      id: newChatId,
+      type: 'private',
+      name: targetName,
+      lastMsg: '',
+      online: false,
+      isChatInitiator: true,
+      sharedSecret: myKeys.privateKey,
+      avatarUrl: targetAv || undefined,
+      username: memberObj?.username || cachedUser?.username || undefined,
+      numericId: getInitialNumericId(targetCode),
+      peerCode: targetCode,
+      originalPeerCode: targetCode,
+    });
+    return newChatId;
   }, []);
+
+  const handleOpenDirectChat = useCallback((senderId?: string, senderName?: string, memberObj?: any) => {
+    const resolvedId = resolveOrCreateDirectChat(senderId, senderName, memberObj);
+    if (resolvedId) {
+      useChatStore.getState().setActiveChat(resolvedId);
+    }
+  }, [resolveOrCreateDirectChat]);
+
+  const handleOpenSenderProfile = useCallback((senderId?: string, senderName?: string, senderAvatar?: string | null) => {
+    const groupMember = Array.isArray(activeChat?.members)
+      ? activeChat.members.find((m: any) => (
+          (senderId && (m.userCode === senderId || m.userCode === senderId.trim())) ||
+          (senderName && m.nickname === senderName)
+        ))
+      : undefined;
+    const resolvedId = resolveOrCreateDirectChat(senderId, senderName, groupMember || (senderAvatar ? { avatarUrl: senderAvatar } : undefined));
+    if (resolvedId) {
+      useChatStore.getState().setActiveProfileChatId(resolvedId);
+    }
+  }, [activeChat?.members, resolveOrCreateDirectChat]);
 
   const handleAudioCallPress = useCallback(async () => {
     if (!activeChatId) return;
@@ -438,6 +466,7 @@ export const useChatChannelsAndCalls = ({
   return {
     handleLinkClick,
     handleOpenDirectChat,
+    handleOpenSenderProfile,
     handleAudioCallPress,
     handleCallPress,
     handleMediaGoToMessage,

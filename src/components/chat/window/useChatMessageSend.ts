@@ -459,6 +459,8 @@ export const useChatMessageSend = ({
               v: 'gm1',
               text: messageData.text,
               sender: myNickname,
+              senderCode: myCode,
+              senderId: effectiveSenderUuid,
               senderAvatarUrl: myAvatarUrl || null,
               mediaType: messageData.mediaType as any,
               mediaUrl: messageData.mediaUrl || undefined,
@@ -478,7 +480,12 @@ export const useChatMessageSend = ({
               forwardedFrom: messageData.forwardedFrom || undefined,
             },
             messageId,
-            'chat'
+            'chat',
+            undefined,
+            () => {
+              useChatStore.getState().updateMessageStatus(targetChatId, messageId, 'sent');
+              networkManager.removeOutboxItem(messageId).catch(() => {});
+            }
           );
           useChatStore.getState().updateMessageStatus(targetChatId, messageId, 'sent');
           networkManager.removeOutboxItem(messageId).catch(() => {});

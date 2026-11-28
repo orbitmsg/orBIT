@@ -155,6 +155,26 @@ export async function createVideoNoteOverlayPng(size = 720): Promise<Uint8Array>
   return new Uint8Array(await blob.arrayBuffer());
 }
 
+export async function createCircleAlphaPng(size = 720): Promise<Uint8Array> {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D unavailable');
+
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, size * 0.49, 0, Math.PI * 2);
+  ctx.fill();
+
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png');
+  });
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
 export async function createAnimatedLogoFrames(logoSize = 80, frameCount = 24): Promise<Uint8Array[]> {
   const canvas = document.createElement('canvas');
   canvas.width = logoSize;
@@ -182,14 +202,16 @@ export async function renderVideoNoteWithWatermark(
 ): Promise<{ buffer: ArrayBuffer; ext: string }> {
   if (typeof window !== 'undefined' && (window as any).orbita?.watermarkVideoNote) {
     try {
-      const [overlayPng, logoFrames] = await Promise.all([
+      const [overlayPng, logoFrames, alphaMaskPng] = await Promise.all([
         createVideoNoteOverlayPng(720),
         createAnimatedLogoFrames(80, 24),
+        createCircleAlphaPng(720),
       ]);
       const res = await (window as any).orbita.watermarkVideoNote({
         videoData: new Uint8Array(inputBuffer),
         overlayPng,
         logoFrames,
+        alphaMaskPng,
       });
       if (res?.success && res.buffer) {
         const u8 = res.buffer instanceof Uint8Array ? res.buffer : new Uint8Array(res.buffer);

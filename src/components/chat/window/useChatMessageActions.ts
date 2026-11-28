@@ -1029,16 +1029,18 @@ export const useChatMessageActions = ({
         if (media.type === 'video_note') {
           if (window.orbita && (window.orbita as any).watermarkVideoNote) {
             try {
-              const { createVideoNoteOverlayPng, createAnimatedLogoFrames } = await import('../../../utils/videoNoteWatermark');
-              const [overlayPng, logoFrames] = await Promise.all([
+              const { createVideoNoteOverlayPng, createAnimatedLogoFrames, createCircleAlphaPng } = await import('../../../utils/videoNoteWatermark');
+              const [overlayPng, logoFrames, alphaMaskPng] = await Promise.all([
                 createVideoNoteOverlayPng(720),
                 createAnimatedLogoFrames(80, 24),
+                createCircleAlphaPng(720),
               ]);
               const mp4Name = finalName.replace(/\.[^.]+$/, '') + '.mp4';
               const wmRes = await (window.orbita as any).watermarkVideoNote({
                 videoData: new Uint8Array(arrayBuffer),
                 overlayPng,
                 logoFrames,
+                alphaMaskPng,
                 defaultName: mp4Name,
                 filters,
               });

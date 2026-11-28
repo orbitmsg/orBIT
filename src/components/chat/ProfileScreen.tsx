@@ -39,6 +39,8 @@ import { getProfileAvatarsList } from '../../utils/profileAvatars';
 import { maskChatTitle } from '../../utils/screenshotMask';
 import { useToastStore } from '../../store/useToastStore';
 import { writeClipboardTextSafe } from '../../utils/clipboardToast';
+import { GroupInfoPanel } from '../group/GroupInfoPanel';
+import { useCallStore } from '../../store/useCallStore';
 
 type ProfileMediaCapsuleTab = 'media' | 'files' | 'links' | 'audio' | 'gif' | 'voice';
 
@@ -530,6 +532,14 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
 
   const statusText = (chatId === 'notes' || chat.type === 'bot')
     ? ''
+    : chat.type === 'group'
+      ? (() => {
+          const total = chat.memberCount || chat.members?.length || 1;
+          const onlineCount = (chat.members || []).filter((m) => m.isOnline).length;
+          return onlineCount > 0
+            ? t('group.membersOnlineHeader', { total, online: onlineCount, defaultValue: `${total} участников, ${onlineCount} в сети` })
+            : t('group.membersCountHeader', { total, defaultValue: `${total} участников` });
+        })()
     : isDeletedPeer
       ? t('profile.deleted_last_seen', 'был(а) очень давно')
       : chat.online
@@ -774,24 +784,37 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
         </div>
       )}
 
-      {!isDeletedPeer && chat.type === 'private' && chat.profileMusic && (
-        <ProfileMusicBar
-          music={chat.profileMusic}
-          chatId={chat.id}
-          ownerName={chat.name}
-          variant="screen"
+      {chat.type === 'group' ? (
+        <GroupInfoPanel
+          chat={chat}
+          onStartCall={(callType = 'audio') => {
+            const nick = useAuthStore.getState().nickname || 'User';
+            useCallStore.getState().startCall(chat.id, callType, nick);
+          }}
+          onCloseProfile={onClose}
         />
-      )}
+      ) : (
+        <>
+          {!isDeletedPeer && chat.type === 'private' && chat.profileMusic && (
+            <ProfileMusicBar
+              music={chat.profileMusic}
+              chatId={chat.id}
+              ownerName={chat.name}
+              variant="screen"
+            />
+          )}
 
-      <ProfileInfoCard
-        chat={chat}
-        profileId={profileId}
-        formattedProfileId={formattedProfileId}
-        onCopyKey={(text) => handleCopyKey(text)}
-        notificationsMuted={Boolean(chat.muted)}
-        onToggleNotifications={chatId !== 'notes' ? handleSoundClick : undefined}
-        i18nLang={i18n.language}
-      />
+          <ProfileInfoCard
+            chat={chat}
+            profileId={profileId}
+            formattedProfileId={formattedProfileId}
+            onCopyKey={(text) => handleCopyKey(text)}
+            notificationsMuted={Boolean(chat.muted)}
+            onToggleNotifications={chatId !== 'notes' ? handleSoundClick : undefined}
+            i18nLang={i18n.language}
+          />
+        </>
+      )}
 
       {mediaTabs.length > 0 && (
         <div

@@ -20,6 +20,7 @@ const DeleteAccountModal = lazy(() => lazyRetry(() => import('../common/DeleteAc
 const IncomingCallModal = lazy(() => lazyRetry(() => import('../call/IncomingCallModal')).then(m => ({ default: m.IncomingCallModal })));
 const CallWindow = lazy(() => lazyRetry(() => import('../call/CallWindow')).then(m => ({ default: m.CallWindow })));
 const DevicePermissionModal = lazy(() => lazyRetry(() => import('../common/DevicePermissionModal')).then(m => ({ default: m.DevicePermissionModal })));
+const CreateGroupModal = lazy(() => lazyRetry(() => import('../group/CreateGroupModal')).then(m => ({ default: m.CreateGroupModal })));
 
 export interface MainLayoutModalsProps {
   connectModalConfig: { isOpen: boolean; type: 'friend' };
@@ -63,6 +64,8 @@ export interface MainLayoutModalsProps {
   pendingSwitchChatId: string | null;
   setPendingSwitchChatId: (id: string | null) => void;
   showCallModalsInWindow: boolean;
+  showCreateGroupModal?: boolean;
+  setShowCreateGroupModal?: (open: boolean) => void;
 }
 
 export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
@@ -93,6 +96,8 @@ export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
   pendingSwitchChatId,
   setPendingSwitchChatId,
   showCallModalsInWindow,
+  showCreateGroupModal,
+  setShowCreateGroupModal,
 }) => {
   return (
     <Suspense fallback={null}>
@@ -203,6 +208,12 @@ export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
       {showCallModalsInWindow && <IncomingCallModal />}
       {showCallModalsInWindow && <CallWindow />}
       <DevicePermissionModal />
+      {showCreateGroupModal && setShowCreateGroupModal && (
+        <CreateGroupModal
+          isOpen={showCreateGroupModal}
+          onClose={() => setShowCreateGroupModal(false)}
+        />
+      )}
     </Suspense>
   );
 };

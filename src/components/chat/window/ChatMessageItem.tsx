@@ -1,5 +1,7 @@
 import React, { useCallback } from 'react';
 import { TDesktopSelectionCheck } from './TDesktopSelectionCheck';
+import { Avatar } from '../../common/Avatar';
+import { getGroupSenderColor } from '../../../utils/groupColors';
 import { FileMessageIcon } from '../FileMessageIcon';
 import { useTranslation } from 'react-i18next';
 import { useChatStore, type Message, type MediaItem, isMessageOutgoing } from '../../../store/useChatStore';
@@ -164,6 +166,28 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
   );
 
   const topGap = (index === 0 || !prevMsg) ? '4px' : (isPrevSameSenderGroup ? '2px' : '6px');
+  const isGroupChat = activeChat?.type === 'group';
+  const showGroupAvatarCol = isGroupChat && !isOwn;
+  const showGroupAvatar = showGroupAvatarCol && !isNextSameSenderGroup;
+  const showGroupSenderName = showGroupAvatarCol && !isPrevSameSenderGroup;
+  const groupSenderColor = isGroupChat ? getGroupSenderColor((msg as any).senderCode || msg.senderId || msg.sender) : undefined;
+  const groupMemberMatch = isGroupChat && Array.isArray(activeChat?.members)
+    ? activeChat.members.find((m: any) => m.userCode === ((msg as any).senderCode || msg.senderId))
+    : null;
+  const senderAvatarUrl = msg.senderAvatarUrl || msg.senderAvatar || groupMemberMatch?.avatarUrl || null;
+
+  const renderGroupAvatarSlot = () => {
+    if (!showGroupAvatarCol) return null;
+    return (
+      <div style={{ width: '32px', marginRight: '6px', flexShrink: 0, alignSelf: 'flex-end', display: 'flex', justifyContent: 'center' }}>
+        {showGroupAvatar ? (
+          <Avatar src={senderAvatarUrl} alt={msg.sender} className="w-8 h-8 rounded-full" />
+        ) : (
+          <span className="w-8 h-8 block" aria-hidden="true" />
+        )}
+      </div>
+    );
+  };
 
   const baseRadius = typeof bubbleRadius === 'number' ? `${bubbleRadius}px` : bubbleRadius;
   const smallRadius = '8px';
@@ -639,6 +663,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
           {renderSelectionCircle()}
           <div style={selectionShiftStyle}>
             <div style={{ display: 'flex', alignItems: 'flex-end', width: '100%' }}>
+              {renderGroupAvatarSlot()}
               <div
                 data-message="true"
                 data-message-id={msg.id}
@@ -708,21 +733,28 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
         >
           {renderSelectionCircle()}
           <div style={selectionShiftStyle}>
-            <MessageItem
-              msg={msg}
-              isOwn={isOwn}
-              isPinned={isPinned}
-              onContextMenu={(e) => handleContextMenu(e, msg, isOwn)}
-              themeColor={themeColor}
-              bubbleRadius={customRadius}
-              currentUserId={myUserId || myNickname}
-              onToggleReaction={(emoji) => triggerReactionMessage(msg.id || index, emoji)}
-              onQuoteClick={(q) => handleQuoteClick(q, index)}
-              onLinkClick={handleLinkClick}
-              onButtonClick={handleMessageButtonClick}
-              activeChat={activeChat}
-              onRetry={handleRetryMessage ? () => handleRetryMessage(msg.id || index) : undefined}
-            />
+            <div style={{ display: 'flex', alignItems: 'flex-end', width: '100%' }}>
+              {renderGroupAvatarSlot()}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <MessageItem
+                  msg={msg}
+                  isOwn={isOwn}
+                  isPinned={isPinned}
+                  onContextMenu={(e) => handleContextMenu(e, msg, isOwn)}
+                  themeColor={themeColor}
+                  bubbleRadius={customRadius}
+                  currentUserId={myUserId || myNickname}
+                  onToggleReaction={(emoji) => triggerReactionMessage(msg.id || index, emoji)}
+                  onQuoteClick={(q) => handleQuoteClick(q, index)}
+                  onLinkClick={handleLinkClick}
+                  onButtonClick={handleMessageButtonClick}
+                  showGroupSenderName={showGroupSenderName}
+                  groupSenderColor={groupSenderColor}
+                  activeChat={activeChat}
+                  onRetry={handleRetryMessage ? () => handleRetryMessage(msg.id || index) : undefined}
+                />
+              </div>
+            </div>
           </div>
         </div>
       );
@@ -751,6 +783,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
           {renderSelectionCircle()}
           <div style={selectionShiftStyle}>
           <div style={{ display: 'flex', alignItems: 'flex-end', width: '100%' }}>
+          {renderGroupAvatarSlot()}
           <div
             data-message="true"
             data-message-id={msg.id}
@@ -766,6 +799,14 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
             }}
             onContextMenu={(e) => handleContextMenu(e, msg, isOwn)}
           >
+            {showGroupSenderName && media.type !== 'call' && (
+              <div
+                className="text-[12.5px] font-semibold mb-0.5 px-1 truncate max-w-[260px]"
+                style={{ color: groupSenderColor || 'var(--accent-text, var(--accent-color))' }}
+              >
+                {msg.sender}
+              </div>
+            )}
             {msg.forwardedFrom && (
               <div className="mb-1" style={{ maxWidth: 'min(440px, 75%)' }}>
                 <ForwardedMessageBlock forwarded={msg.forwardedFrom} isOwn={isOwn} themeColor={themeColor} />

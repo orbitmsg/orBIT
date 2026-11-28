@@ -35,6 +35,9 @@ export type {
   IconOption,
   ChatAction,
   ChatTypingUser,
+  MessageReadReceipt,
+  GroupMember,
+  GroupActiveCallInfo,
   MediaItem,
   AudioMetadata,
   ProfileMusic,
@@ -393,9 +396,9 @@ export const useChatStore = create<ChatState>()(
         console.log('[ChatStore] addChat called with:', newChat.id, newChat.name);
         const chatEntry: Chat = {
           id: newChat.id || genChatId(),
-          type: newChat.type === 'bot' ? 'bot' : 'private',
+          type: newChat.type === 'group' ? 'group' : (newChat.type === 'bot' ? 'bot' : 'private'),
           name: newChat.name || 'Unknown',
-          lastMsg: newChat.lastMsg || 'E2EE_SECURE_CHANNEL_READY',
+          lastMsg: newChat.lastMsg || (newChat.type === 'group' ? 'E2EE_SECURE_CHANNEL_READY' : 'E2EE_SECURE_CHANNEL_READY'),
           online: newChat.online ?? false,
           sharedSecret: newChat.sharedSecret,
           ratchetState: newChat.ratchetState,
@@ -406,15 +409,22 @@ export const useChatStore = create<ChatState>()(
           lastReadTimestamp: newChat.lastReadTimestamp || Date.now(),
           isChatInitiator: newChat.isChatInitiator ?? false,
           avatarUrl: newChat.avatarUrl,
+          avatars: newChat.avatars,
           muted: newChat.muted ?? false,
           notificationsEnabled: newChat.notificationsEnabled ?? true,
-          peerCode: (newChat.peerCode && newChat.peerCode !== get().myCode) ? newChat.peerCode : undefined,
+          peerCode: newChat.type === 'group' ? undefined : ((newChat.peerCode && newChat.peerCode !== get().myCode) ? newChat.peerCode : undefined),
           description: newChat.description,
           username: newChat.username,
           numericId: newChat.numericId,
           birthday: newChat.birthday,
           isDraft: newChat.isDraft ?? false,
           peerPublicKey: newChat.peerPublicKey || null,
+          members: newChat.members,
+          memberCount: newChat.memberCount,
+          inviteCode: newChat.inviteCode,
+          creatorCode: newChat.creatorCode,
+          keyEpoch: newChat.keyEpoch,
+          activeCall: newChat.activeCall ?? null,
         };
         set((state) => {
           if (chatEntry.type === 'private' && chatEntry.peerCode && chatEntry.peerCode.length === 64) {
@@ -715,6 +725,7 @@ export const useChatStore = create<ChatState>()(
         const enrichedMessage: Message = {
           ...message,
           senderId: ensuredSenderId,
+          senderCode: message.senderCode,
           ttlSeconds: ttl,
           expiresAt: ttl ? Date.now() + ttl * 1000 : undefined,
           status: message.status || 'sent',
@@ -737,6 +748,8 @@ export const useChatStore = create<ChatState>()(
           fileSize: message.fileSize || (message as any).size,
           waveform: message.waveform,
           linkPreview: message.linkPreview,
+          readBy: message.readBy,
+          replyToId: message.replyToId,
         };
 
         const currentMessages = state.messagesByChatId[chatId] || [];
@@ -1097,7 +1110,75 @@ export const useChatStore = create<ChatState>()(
           }, 0);
         }
         if (status === 'read') {
-          supabaseService.purgeServerMessages(chatId, [messageId]);
+          const targetChat = state.chats.find((c) => c.id === chatId);
+          if (targetChat?.type !== 'group') {
+            supabaseService.purgeServerMessages(chatId, [messageId]);
+          }
+        }
+      },
+      applyGroupReadReceipts: (groupId, messageIds, reader) => {
+        if (!groupId || !Array.isArray(messageIds) || messageIds.length === 0 || !reader?.userId) return;
+        const idSet = new Set(messageIds);
+        const state = get();
+        const messages = state.messagesByChatId[groupId] || [];
+        if (messages.length === 0) return;
+
+        let changedAny = false;
+        const changedMsgs: Message[] = [];
+        const updated = messages.map((m) => {
+          if (!m.id || !idSet.has(m.id)) return m;
+          const isSameAsSender = Boolean(
+            (m.senderCode && (m.senderCode === reader.userId || m.senderCode === reader.userCode)) ||
+            (m.senderId && (m.senderId === reader.userId || m.senderId === reader.userCode))
+          );
+          if (isSameAsSender) return m;
+
+          const existingReadBy = Array.isArray(m.readBy) ? m.readBy : [];
+          const alreadyIdx = existingReadBy.findIndex(
+            (r) => r.userId === reader.userId || (reader.userCode && r.userCode === reader.userCode)
+          );
+          if (alreadyIdx !== -1) {
+            const cur = existingReadBy[alreadyIdx];
+            if (cur.nickname === reader.nickname && cur.avatarUrl === reader.avatarUrl && m.status === 'read') {
+              return m;
+            }
+          }
+
+          changedAny = true;
+          const nextReadBy =
+            alreadyIdx !== -1
+              ? existingReadBy.map((r, i) => (i === alreadyIdx ? { ...r, ...reader, readAt: r.readAt || reader.readAt } : r))
+              : [reader, ...existingReadBy];
+
+          const isOwnMsg = isMessageOutgoing(m, state.myCode, getAuthStoreState()?.nickname, state.chats.find((c) => c.id === groupId), getAuthStoreState()?.userId);
+          const nextMsg: Message = {
+            ...m,
+            readBy: nextReadBy,
+            ...(isOwnMsg ? {
+              read: true,
+              status: 'read' as const,
+              readAt: m.readAt ? Math.min(m.readAt, reader.readAt) : reader.readAt,
+            } : {}),
+          };
+          changedMsgs.push(nextMsg);
+          return nextMsg;
+        });
+
+        if (!changedAny) return;
+        set((s) => ({
+          messagesByChatId: {
+            ...s.messagesByChatId,
+            [groupId]: updated,
+          },
+        }));
+        if (typeof window !== 'undefined' && (window as any).orbita?.storageAddMessage) {
+          setTimeout(() => {
+            for (const cm of changedMsgs) {
+              if (cm.id) {
+                (window as any).orbita?.storageAddMessage?.(groupId, cm.id, cm)?.catch?.(() => {});
+              }
+            }
+          }, 0);
         }
       },
       updateMessageMediaDimensions: (chatId, messageId, width, height, itemIdx = 0) => {

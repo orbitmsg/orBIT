@@ -16,6 +16,7 @@ import { receiptQueue } from '../../../services/receiptService';
 import { p2pDataService } from '../../../services/p2pDataService';
 import { recordPinStateSystemMessage } from '../../../utils/pinSystemMessage';
 import { stripReplyPrefix } from '../../../utils/messageUtils';
+import { groupService } from '../../../services/groupService';
 
 const isValidProfileString = (val: unknown): val is string =>
   typeof val === 'string' && val.trim().length > 0 && val.trim() !== 'undefined' && val.trim() !== 'null';
@@ -96,6 +97,11 @@ export const usePrivateChatSubscriptions = ({
       );
 
       if (isSelf) return;
+
+      if (typeof data?.type === 'string' && data.type.startsWith('group-')) {
+        groupService.handleRealtimeEvent(data).catch(() => {});
+        return;
+      }
 
       if (data.type === 'p2p-signal') {
         p2pDataService.handleSignal(chatId, data);
@@ -907,6 +913,9 @@ export const usePrivateChatSubscriptions = ({
         if (chat.type === 'private' && chat.sharedSecret) {
           subscribeToChat(chat.id, chat.sharedSecret);
           subscribeToDeliveryUpdates(chat.id);
+        } else if (chat.type === 'group') {
+          subscribeToChat(chat.id, '');
+          subscribeToTypingUpdates(chat.id);
         }
       }
     }

@@ -29,7 +29,7 @@ interface CallStatePayload {
     url?: string;
     verificationSecret?: string;
     verificationSalt?: string;
-    chatType?: 'private' | 'bot';
+    chatType?: 'private' | 'bot' | 'group';
   } | null;
   incomingCall: {
     from: string;
@@ -39,6 +39,9 @@ interface CallStatePayload {
     timestamp: number;
     otherName?: string;
     otherAvatar?: string | null;
+    isGroup?: boolean;
+    groupTitle?: string;
+    groupAvatar?: string | null;
   } | null;
   callState: 'idle' | 'preparing' | 'ringing' | 'connecting' | 'connected' | 'ended';
   isMicEnabled: boolean;
@@ -56,6 +59,7 @@ interface CallStatePayload {
 
 import { CallDualStreamView } from './CallDualStreamView';
 import { CallWindowControls } from './CallWindowControls';
+import { GroupCallParticipantsGrid } from './GroupCallParticipantsGrid';
 
 export const CallWindowView = () => {
   const { t, i18n } = useTranslation();
@@ -1198,7 +1202,13 @@ export const CallWindowView = () => {
       )}
 
       <div className="flex flex-col items-center justify-center flex-1 py-2 z-10 w-full relative min-h-0 overflow-hidden">
-            {isDualStream ? (
+            {callData?.activeCall?.chatType === 'group' ? (
+              <GroupCallParticipantsGrid
+                chat={null}
+                groupTitle={otherName}
+                durationStr={formatDuration(localDuration > 0 ? localDuration : duration)}
+              />
+            ) : isDualStream ? (
               <CallDualStreamView
                 expandedShare={expandedShare}
                 setExpandedShare={setExpandedShare}
@@ -1305,7 +1315,7 @@ export const CallWindowView = () => {
           </div>
         )}
 
-        {!hasAnyActiveStream && (
+        {callData?.activeCall?.chatType !== 'group' && !hasAnyActiveStream && (
           <>
             <div className="w-[150px] h-[150px] rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center select-none shadow-lg pointer-events-none">
               {otherName ? (

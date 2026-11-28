@@ -29,6 +29,8 @@ class AblyService {
   private presenceCallbacks: Map<string, Set<UserStatusCallback>> = new Map();
   private presenceSubscribersCount: Map<string, number> = new Map();
   private handshakeCallbacks: Map<string, HandshakeCallback> = new Map();
+  private groupEventCallbacks: Map<string, Set<(data: any) => void>> = new Map();
+  private groupEventHandlers: Map<string, (message: Ably.Message) => void> = new Map();
   private chatMessageCallbacks: Map<string, Set<(data: any) => void>> = new Map();
 
   private chatMessageSubscriptions: Map<string, Ably.RealtimeChannel> = new Map();
@@ -861,17 +863,61 @@ class AblyService {
     const confirmHandler = (msg: Ably.Message) => {
       if (msg.data && callbacks.onConfirm) callbacks.onConfirm(msg.data);
     };
+    const groupHandler = (msg: Ably.Message) => {
+      if (!msg.data) return;
+      const set = this.groupEventCallbacks.get(code);
+      if (set) {
+        set.forEach((cb) => {
+          try { cb(msg.data); } catch {}
+        });
+      }
+    };
 
     const oldReq = this.handshakeReqHandlers.get(code);
     const oldConf = this.handshakeConfHandlers.get(code);
+    const oldGroup = this.groupEventHandlers.get(code);
     if (oldReq) channel.unsubscribe('request-identity', oldReq);
     if (oldConf) channel.unsubscribe('identity-confirmed', oldConf);
+    if (oldGroup) channel.unsubscribe('group-event', oldGroup);
 
     this.handshakeReqHandlers.set(code, reqHandler);
     this.handshakeConfHandlers.set(code, confirmHandler);
+    this.groupEventHandlers.set(code, groupHandler);
 
     channel.subscribe('request-identity', reqHandler);
     channel.subscribe('identity-confirmed', confirmHandler);
+    channel.subscribe('group-event', groupHandler);
+  }
+
+  subscribeToGroupEvents(myCode: string, onEvent: (data: any) => void): () => void {
+    if (!myCode || typeof myCode !== 'string' || !myCode.trim()) return () => {};
+    const cleanCode = myCode.trim();
+    if (!this.groupEventCallbacks.has(cleanCode)) {
+      this.groupEventCallbacks.set(cleanCode, new Set());
+    }
+    this.groupEventCallbacks.get(cleanCode)!.add(onEvent);
+
+    const existingChan = this.handshakeSubscriptions.get(cleanCode);
+    if (existingChan && !this.groupEventHandlers.has(cleanCode)) {
+      const handler = (msg: Ably.Message) => {
+        if (!msg.data) return;
+        this.groupEventCallbacks.get(cleanCode)?.forEach((cb) => {
+          try { cb(msg.data); } catch {}
+        });
+      };
+      this.groupEventHandlers.set(cleanCode, handler);
+      existingChan.subscribe('group-event', handler);
+    }
+
+    return () => {
+      const set = this.groupEventCallbacks.get(cleanCode);
+      if (set) {
+        set.delete(onEvent);
+        if (set.size === 0) {
+          this.groupEventCallbacks.delete(cleanCode);
+        }
+      }
+    };
   }
 
   subscribeToHandshake(myCode: string, onRequest: (data: any) => void, onConfirm?: (data: any) => void): () => void {

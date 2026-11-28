@@ -9,6 +9,7 @@ import { generateKeyPair, derivePublicKey, deriveSharedSecret, deriveRootKey } f
 import { DoubleRatchet } from '../../../lib/double-ratchet';
 import { revalidateDevelopersOnConnection } from '../../ui/DeveloperBadge';
 import { recordPinStateSystemMessage } from '../../../utils/pinSystemMessage';
+import { groupService } from '../../../services/groupService';
 
 const isValidProfileString = (val: unknown): val is string =>
   typeof val === 'string' && val.trim().length > 0 && val.trim() !== 'undefined' && val.trim() !== 'null';
@@ -694,17 +695,28 @@ export const useHandshakeListeners = ({
 
     keysToListen.forEach((key) => {
       const unsubAbly = ablyService.subscribeToHandshake(key, handleRequest, handleConfirm);
+      const unsubAblyGroup = ablyService.subscribeToGroupEvents(key, (d) => {
+        groupService.handleRealtimeEvent(d).catch(() => {});
+      });
       if (!isValidPusherKey(key)) {
-        unsubscribes.push(unsubAbly);
+        unsubscribes.push(() => {
+          unsubAbly();
+          unsubAblyGroup();
+        });
         return;
       }
       const channel = pusher.subscribe(`private-handshake-${key}`);
+      const handleGroupEvt = (d: any) => {
+        groupService.handleRealtimeEvent(d).catch(() => {});
+      };
       channel.bind('client-request-identity', handleRequest);
       channel.bind('client-identity-confirmed', handleConfirm);
       channel.bind('client-message', handleDirectMessage);
+      channel.bind('group-event', handleGroupEvt);
 
       unsubscribes.push(() => {
         unsubAbly();
+        unsubAblyGroup();
         channel.unbind_all();
         pusher.unsubscribe(`private-handshake-${key}`);
       });

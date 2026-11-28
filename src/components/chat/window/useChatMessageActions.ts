@@ -12,6 +12,7 @@ import { parseMedia, decryptedUrlCache, encryptFile, generateEphemeralKey } from
 import { arrayBufferToBase64, buildReplyQuoteText, stripReplyPrefix } from '../../../utils/messageUtils';
 import { playTelegramReactionFlight } from '../../../utils/reactionBurst';
 import { recordReactionUsage } from '../../../services/reactionHistory';
+import { groupService } from '../../../services/groupService';
 
 export interface UseChatMessageActionsProps {
   activeChatId: string | null;
@@ -100,7 +101,8 @@ export const useChatMessageActions = ({
   t,
 }: UseChatMessageActionsProps): UseChatMessageActionsReturn => {
   const triggerEditMessage = async (index: number, newText: string) => {
-    if (!activeChatId || !sharedSecret) return;
+    const isGroupChat = useChatStore.getState().chats.find((c) => c.id === activeChatId)?.type === 'group';
+    if (!activeChatId || (!sharedSecret && !isGroupChat)) return;
 
     setEditingIndex(null);
     setEditText('');
@@ -128,6 +130,31 @@ export const useChatMessageActions = ({
     try {
       const chat = useChatStore.getState().chats.find((c) => c.id === activeChatId);
       const targetId = updatedMessages[index]?.id;
+      if (chat?.type === 'group' && targetId) {
+        const curMsg = updatedMessages[index];
+        await groupService.editEncryptedMessage(activeChatId, targetId, {
+          v: 'gm1',
+          text: newText,
+          sender: myNickname,
+          mediaType: curMsg?.mediaType,
+          mediaUrl: curMsg?.mediaUrl,
+          mediaName: curMsg?.mediaName,
+          mediaKey: curMsg?.mediaKey,
+          mime: curMsg?.mime,
+          fileSize: curMsg?.fileSize,
+          mediaItems: curMsg?.mediaItems,
+          audioMetadata: curMsg?.audioMetadata,
+          thumbnail: curMsg?.thumbnail,
+          blurPreview: curMsg?.blurPreview,
+          width: curMsg?.width,
+          height: curMsg?.height,
+          duration: curMsg?.duration,
+          waveform: curMsg?.waveform,
+          linkPreview: curMsg?.linkPreview,
+          forwardedFrom: curMsg?.forwardedFrom,
+        });
+        return;
+      }
       const recipientTargets = Array.from(new Set([
         activeChat?.peerCode,
         chat?.peerCode,
@@ -289,6 +316,11 @@ export const useChatMessageActions = ({
     if (channel.subscribed) send(); else channel.bind('pusher:subscription_succeeded', send);
 
     if (targetMsgId) {
+      if (useChatStore.getState().chats.find((c) => c.id === activeChatId)?.type === 'group') {
+        groupService.deleteGroupMessages(activeChatId, [targetMsgId]).catch(() => {});
+        setContextMenu((prev) => ({ ...prev, visible: false }));
+        return;
+      }
       const recipientTargets = Array.from(new Set([
         activeChat?.peerCode,
         activeChat?.originalPeerCode,
@@ -305,7 +337,8 @@ export const useChatMessageActions = ({
   };
 
   const triggerPinMessage = (indexOrId?: number | string) => {
-    if (!activeChatId || !sharedSecret) return;
+    const isGroupChat = useChatStore.getState().chats.find((c) => c.id === activeChatId)?.type === 'group';
+    if (!activeChatId || (!sharedSecret && !isGroupChat)) return;
     const targetMsg = (typeof indexOrId === 'string' ? messages.find((m) => m.id === indexOrId) : null)
       || (typeof indexOrId === 'number' && indexOrId >= 0 ? messages[indexOrId] : null)
       || (contextMenu.messageId ? messages.find((m) => m.id === contextMenu.messageId) : null);
@@ -341,6 +374,12 @@ export const useChatMessageActions = ({
     } catch {}
 
     if (activeChatId === 'notes') {
+      setContextMenu((prev) => ({ ...prev, visible: false }));
+      return;
+    }
+
+    if (useChatStore.getState().chats.find((c) => c.id === activeChatId)?.type === 'group') {
+      groupService.pinGroupMessage(activeChatId, pinnedMsg.id || null, true).catch(() => {});
       setContextMenu((prev) => ({ ...prev, visible: false }));
       return;
     }
@@ -387,6 +426,12 @@ export const useChatMessageActions = ({
     } catch {}
 
     if (activeChatId === 'notes') {
+      setContextMenu((prev) => ({ ...prev, visible: false }));
+      return;
+    }
+
+    if (useChatStore.getState().chats.find((c) => c.id === activeChatId)?.type === 'group') {
+      groupService.pinGroupMessage(activeChatId, null, false).catch(() => {});
       setContextMenu((prev) => ({ ...prev, visible: false }));
       return;
     }
@@ -484,6 +529,9 @@ export const useChatMessageActions = ({
           useChatStore.getState().deleteMessages(activeChatId, ids);
 
           if (activeChatId !== 'notes') {
+            if (useChatStore.getState().chats.find((c) => c.id === activeChatId)?.type === 'group') {
+              groupService.deleteGroupMessages(activeChatId, ids).catch(() => {});
+            } else {
             supabaseService.purgeServerMessages(activeChatId, ids).catch(() => {});
             const recipientTargets = Array.from(new Set([
               activeChat?.peerCode,
@@ -521,6 +569,7 @@ export const useChatMessageActions = ({
               };
               if (channel.subscribed) sendPusherChunk();
               else channel.bind('pusher:subscription_succeeded', sendPusherChunk);
+            }
             }
           }
         }
@@ -725,6 +774,9 @@ export const useChatMessageActions = ({
       isRead,
       readAt: msg.readAt,
       msgTime: msg.time,
+      chatId: activeChatId,
+      chatType: activeChat?.type,
+      readBy: msg.readBy,
     });
   };
 

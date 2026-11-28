@@ -242,6 +242,14 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                         </span>
                         <ActionIcon action={otherUserAction} />
                       </span>
+                    ) : activeChat?.type === 'group' ? (
+                      (() => {
+                        const total = activeChat.memberCount || activeChat.members?.length || 1;
+                        const onlineCount = (activeChat.members || []).filter((m) => m.isOnline).length;
+                        return onlineCount > 0
+                          ? t('group.membersOnlineHeader', { total, online: onlineCount, defaultValue: `${total} участников, ${onlineCount} в сети` })
+                          : t('group.membersCountHeader', { total, defaultValue: `${total} участников` });
+                      })()
                     ) : (
                       isOnline ? t('chatWindow.online') : (activeChat?.lastSeen ? formatLastSeen(activeChat.lastSeen, t) : t('chatWindow.offline'))
                     )}

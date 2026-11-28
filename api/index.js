@@ -1,6 +1,7 @@
 const { AccessToken, RoomServiceClient } = require('livekit-server-sdk');
 const crypto = require('crypto');
 const db = require('./db');
+const { handleGroupsRoute } = require('./groupsHandler');
 
 const ENV = {
   LIVEKIT_API_KEY: process.env.LIVEKIT_API_KEY || '',
@@ -527,6 +528,21 @@ module.exports = async function handler(req, res) {
       return sendError(res, 'Rate limit exceeded. Please wait a minute.', 429);
     }
 
+    if (pathname.startsWith('/groups')) {
+      return await handleGroupsRoute({
+        req,
+        res,
+        pathname,
+        query,
+        body,
+        db,
+        triggerPusherEvent,
+        triggerAblyEvent,
+        destroyImageKitAsset,
+        ENV,
+      });
+    }
+
     if (pathname === '/relay/register-id' && req.method === 'POST') {
       const authUserId = String(body.authUserId || body.userId || '').trim();
       const signingPublicKey = body.signingPublicKey ? String(body.signingPublicKey).trim() : null;
@@ -673,7 +689,11 @@ module.exports = async function handler(req, res) {
 
       try {
         const rsClient = new RoomServiceClient(ENV.LIVEKIT_URL, ENV.LIVEKIT_API_KEY, ENV.LIVEKIT_API_SECRET);
-        await rsClient.createRoom({ name: room, emptyTimeout: 300, departureTimeout: 20, maxParticipants: 2 });
+        const requestedMax = Number(body.maxParticipants);
+        const maxParticipants = Number.isFinite(requestedMax) && requestedMax >= 2 && requestedMax <= 100
+          ? requestedMax
+          : (String(room).startsWith('group-') ? 50 : 2);
+        await rsClient.createRoom({ name: room, emptyTimeout: 300, departureTimeout: 20, maxParticipants });
       } catch {}
 
       const token = await at.toJwt();

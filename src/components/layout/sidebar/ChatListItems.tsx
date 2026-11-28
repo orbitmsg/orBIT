@@ -188,6 +188,17 @@ export const ChatListItem = React.memo(({
               )}
             </div>
             <div className="ml-auto flex items-center flex-shrink-0" style={{ marginRight: '0px' }}>
+              {chat.type === 'group' && chat.activeCall && (
+                <span
+                  className="inline-flex items-center justify-center rounded-full mr-1.5"
+                  style={{
+                    width: '8px',
+                    height: '8px',
+                    backgroundColor: '#22c55e',
+                    boxShadow: '0 0 6px rgba(34, 197, 94, 0.7)',
+                  }}
+                />
+              )}
               {status && (
                 <div style={{ display: 'flex', alignItems: 'center', marginRight: '2px', transform: 'translateY(-1.5px)' }}>
                   <MessageStatus
@@ -288,6 +299,8 @@ export const ChatListItem = React.memo(({
     prev.chat.lastMsg === next.chat.lastMsg &&
     prev.chat.online === next.chat.online &&
     prev.chat.muted === next.chat.muted &&
+    prev.chat.memberCount === next.chat.memberCount &&
+    prev.chat.activeCall === next.chat.activeCall &&
     prev.isActive === next.isActive &&
     prev.isPinned === next.isPinned &&
     prev.nickname === next.nickname &&

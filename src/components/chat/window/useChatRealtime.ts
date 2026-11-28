@@ -5,6 +5,7 @@ import { useAuthStore } from '../../../store/useAuthStore';
 import { ablyService } from '../../../services/ablyService';
 import { supabaseService } from '../../../services/supabaseService';
 import { p2pDataService } from '../../../services/p2pDataService';
+import { groupService } from '../../../services/groupService';
 
 import { getPusher, CLIENT_SESSION_ID } from '../../../utils/pusher';
 import { ensureValidUuid } from '../../../lib/crypto';
@@ -40,6 +41,9 @@ export const useChatRealtime = ({
       p2pTimer = setTimeout(() => {
         p2pDataService.initiate(activeChatId);
       }, 1200);
+    } else if (activeChat?.type === 'group') {
+      groupService.refreshGroup(activeChatId).catch(() => {});
+      groupService.syncGroupMessagesAndKeys(activeChatId).catch(() => {});
     }
 
     const targetChatId = activeChatId;
@@ -142,6 +146,10 @@ export const useChatRealtime = ({
     } catch {}
 
     const unsubAbly = ablyService.subscribeToChatMessages(activeChatId, async (data: any) => {
+      if (typeof data?.type === 'string' && data.type.startsWith('group-')) {
+        groupService.handleRealtimeEvent(data).catch(() => {});
+        return;
+      }
       if (data?.type === 'reaction' && data?.emoji && data?.sender) {
         const isSelf = Boolean(
           (myUserId && (data.senderUserId === myUserId || data.userId === myUserId || data.senderId === myUserId)) ||
@@ -239,6 +247,11 @@ export const useChatRealtime = ({
 
     function handleClientMessage(data: any) {
       if (!activeChatId) return;
+
+      if (typeof data?.type === 'string' && data.type.startsWith('group-')) {
+        groupService.handleRealtimeEvent(data).catch(() => {});
+        return;
+      }
 
       if (data.type === 'read') {
         const isSelf = Boolean(

@@ -13,6 +13,9 @@ export interface IncomingCall {
   timestamp: number;
   verificationSalt?: string;
   ephemeralPublicKey?: string;
+  isGroup?: boolean;
+  groupTitle?: string;
+  groupAvatar?: string | null;
 }
 
 export interface ActiveCall {
@@ -35,7 +38,7 @@ export interface ActiveCall {
   peerEphemeralPublicKey?: string;
   token?: string;
   url?: string;
-  chatType?: 'private';
+  chatType?: 'private' | 'group';
 }
 
 export interface CallStore {

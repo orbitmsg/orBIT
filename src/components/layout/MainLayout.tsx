@@ -13,6 +13,7 @@ import { isUserPublicId } from '../../lib/codes';
 import { ChatPlaceholder } from '../chat/ChatPlaceholder';
 import { ChatWindow } from '../chat/ChatWindow';
 import { ablyService } from '../../services/ablyService';
+import { groupService } from '../../services/groupService';
 import { handleScrollbarThumbMouseDown, handleScrollbarTrackMouseDown } from '../../utils/scrollbarDrag';
 import { DoubleRatchet } from '../../lib/double-ratchet';
 import { useTranslation } from 'react-i18next';
@@ -202,6 +203,7 @@ export const MainLayout = () => {
   const [pendingSwitchChatId, setPendingSwitchChatId] = useState<string | null>(null);
   const [showVoiceDiscardModal, setShowVoiceDiscardModal] = useState(false);
   const [showUploadDiscardModal, setShowUploadDiscardModal] = useState(false);
+  const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
 
   useEffect(() => {
     const handleExitVoice = () => {
@@ -596,6 +598,11 @@ export const MainLayout = () => {
   const handleDeleteChat = (chatId: string) => {
     const chat = chats.find(c => c.id === chatId);
     if (!chat) return;
+    if (chat.type === 'group') {
+      groupService.leaveGroup(chatId).catch(() => {});
+      setChatContextMenu(prev => ({ ...prev, visible: false }));
+      return;
+    }
     if (chat.id !== 'notes') {
         const deletePayload = {
           type: 'system',
@@ -1204,6 +1211,7 @@ export const MainLayout = () => {
                   handleSelectFoundUser={handleSelectFoundUser}
                   isLightTheme={isLightTheme}
                   onOpenAddFriend={() => setConnectModalConfig({ isOpen: true, type: 'friend' })}
+                  onOpenCreateGroup={() => setShowCreateGroupModal(true)}
                   onOpenSettings={handleOpenSettings}
                   onOpenProfile={() => setIsMyProfileOpen(true)}
                 />
@@ -1389,6 +1397,8 @@ export const MainLayout = () => {
           pendingSwitchChatId={pendingSwitchChatId}
           setPendingSwitchChatId={setPendingSwitchChatId}
           showCallModalsInWindow={showCallModalsInWindow}
+          showCreateGroupModal={showCreateGroupModal}
+          setShowCreateGroupModal={setShowCreateGroupModal}
         />
 
       <GlobalAudioEngine />

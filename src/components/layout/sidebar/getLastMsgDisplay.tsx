@@ -227,6 +227,17 @@ export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, _
   }
 
   const renderWithPrefix = (content: React.ReactNode, isAccent = false) => {
+    const senderPrefix = chat.type === 'group' && lastMsg?.sender
+      ? (_isOwn ? t('common.youPrefix', 'Вы') : lastMsg.sender)
+      : null;
+    if (senderPrefix) {
+      return (
+        <span className="truncate block w-full" style={isAccent ? accentStyle : undefined}>
+          <span style={{ color: 'var(--text-main)', fontWeight: 500 }}>{senderPrefix}: </span>
+          {content}
+        </span>
+      );
+    }
     return isAccent ? (
       <span className="truncate block w-full" style={accentStyle}>{content}</span>
     ) : (

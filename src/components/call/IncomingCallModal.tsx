@@ -32,8 +32,8 @@ export const IncomingCallModal = () => {
   const chat = useChatStore((state) =>
     incomingCall ? state.chats.find((c) => c.id === incomingCall.chatId) : null
   );
-  const from = chat?.name || incomingCall?.from || '';
-  const avatarUrl = chat?.avatarUrl || null;
+  const from = (incomingCall?.isGroup ? (incomingCall.groupTitle || chat?.name) : chat?.name) || incomingCall?.from || '';
+  const avatarUrl = (incomingCall?.isGroup ? (incomingCall.groupAvatar || chat?.avatarUrl) : chat?.avatarUrl) || null;
 
   if (!incomingCall) return null;
 
@@ -69,11 +69,18 @@ export const IncomingCallModal = () => {
             <Avatar src={avatarUrl} alt={from} className="w-full h-full object-cover pointer-events-none" style={{ fontSize: '48px' }} />
           </div>
 
-          <div className="mt-4 flex items-center justify-center gap-1.5">
-            <h2 className="text-xl font-bold tracking-tight" style={{ color: 'var(--text-main)' }}>
-              {from}
-            </h2>
-            <DeveloperBadge userId={from} nickname={from} size={22} />
+          <div className="mt-4 flex flex-col items-center justify-center gap-1">
+            <div className="flex items-center justify-center gap-1.5">
+              <h2 className="text-xl font-bold tracking-tight" style={{ color: 'var(--text-main)' }}>
+                {from}
+              </h2>
+              {!incomingCall.isGroup && <DeveloperBadge userId={from} nickname={from} size={22} />}
+            </div>
+            {incomingCall.isGroup && incomingCall.from && (
+              <p className="text-sm m-0" style={{ color: 'var(--text-dim)' }}>
+                {t('group.callingMember', { name: incomingCall.from, defaultValue: `Зовёт ${incomingCall.from}` })}
+              </p>
+            )}
           </div>
         </div>
 

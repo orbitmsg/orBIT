@@ -5,10 +5,12 @@ import { resolveStaticEmojiSource } from './AnimatedEmoji';
 import { EmojiSpriteCanvasGrid, SpriteEmojiCanvasIcon, type SpriteEmojiItem, type SpriteGridEntry } from './EmojiSpriteCanvasGrid';
 import { getAnimatedEmojis, getAnimatedEmojiByChar, searchAnimatedEmojis } from '../../lib/animated-emojis';
 import { prewarmSpriteAndWebp } from '../../services/tgsSpriteCache';
-import { useChatStore } from '../../store/useChatStore';
+import { useChatStore, type MessageReadReceipt } from '../../store/useChatStore';
 export { DEFAULT_QUICK_REACTIONS, QUICK_REACTIONS } from '../../services/reactionHistory';
 import { formatTimeOfDay } from '../../utils/messageUtils';
-import { ListMusic } from 'lucide-react';
+import { ArrowLeft, Eye, ListMusic } from 'lucide-react';
+import { Avatar } from '../common/Avatar';
+import { groupService } from '../../services/groupService';
 import {
   DEFAULT_QUICK_REACTIONS,
   normalizeReactionChar,
@@ -48,6 +50,9 @@ export interface ContextMenuState {
   isRead?: boolean;
   readAt?: number;
   msgTime?: number;
+  chatId?: string | null;
+  chatType?: 'private' | 'bot' | 'group';
+  readBy?: MessageReadReceipt[];
 }
 
 export const clampMenuPosition = (
@@ -490,6 +495,26 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const { t } = useTranslation();
   const menuRef = useRef<HTMLDivElement>(null);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [menuView, setMenuView] = useState<'main' | 'seenBy'>('main');
+  const [liveReaders, setLiveReaders] = useState<MessageReadReceipt[]>(menu.readBy || []);
+  const [isLoadingReaders, setIsLoadingReaders] = useState(false);
+
+  useEffect(() => {
+    setMenuView('main');
+    setLiveReaders(menu.readBy || []);
+    if (menu.visible && menu.chatType === 'group' && menu.chatId && menu.messageId) {
+      setIsLoadingReaders(true);
+      groupService
+        .fetchMessageReaders(menu.chatId, menu.messageId)
+        .then((readers) => {
+          if (Array.isArray(readers)) {
+            setLiveReaders(readers);
+          }
+        })
+        .catch(() => {})
+        .finally(() => setIsLoadingReaders(false));
+    }
+  }, [menu.visible, menu.chatType, menu.chatId, menu.messageId, menu.readBy]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -662,8 +687,8 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
         style={{
           left: menu.isOwn ? 0 : 'auto',
           right: menu.isOwn ? 'auto' : 0,
-          minWidth: '180px',
-          width: 'max-content',
+          minWidth: menuView === 'seenBy' ? '248px' : '180px',
+          width: menuView === 'seenBy' ? '264px' : 'max-content',
           backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
           backdropFilter: 'blur(50px) saturate(1.4)',
           WebkitBackdropFilter: 'blur(50px) saturate(1.4)',
@@ -675,6 +700,55 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
           flexDirection: 'column',
         }}
       >
+        {menuView === 'seenBy' ? (
+          <div className="flex flex-col w-full">
+            <button
+              type="button"
+              onClick={() => setMenuView('main')}
+              aria-label={t('common.back', 'Назад')}
+              className="flex items-center gap-2 px-3 py-2 border-none bg-transparent text-left cursor-pointer text-[var(--text-main)] hover:bg-[var(--tg-menu-item-hover,rgba(255,255,255,0.08))]"
+              style={{ borderBottom: '1px solid var(--surface-border, rgba(255,255,255,0.08))' }}
+            >
+              <ArrowLeft size={16} className="shrink-0" />
+              <span className="text-[13.5px] font-semibold truncate">
+                {t('group.seenByHeader', { count: liveReaders.length, defaultValue: `Прочитали (${liveReaders.length})` })}
+              </span>
+            </button>
+            <div className="max-h-[250px] overflow-y-auto py-1 custom-scrollbar">
+              {isLoadingReaders && liveReaders.length === 0 ? (
+                <div className="px-4 py-3 text-[12.5px] text-[var(--text-dim)]">{t('common.loading', 'Загрузка...')}</div>
+              ) : liveReaders.length === 0 ? (
+                <div className="px-4 py-3 text-[12.5px] text-[var(--text-dim)]">{t('group.noReadersYet', 'Пока никто не прочитал')}</div>
+              ) : (
+                liveReaders.map((r) => {
+                  const rDate = new Date(r.readAt);
+                  const nowDate = new Date();
+                  const timePart = formatTimeOfDay(r.readAt, timeFormat);
+                  const readTimeText = rDate.toDateString() === nowDate.toDateString()
+                    ? timePart
+                    : `${rDate.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${timePart}`;
+                  return (
+                    <div
+                      key={`${r.userId}_${r.readAt}`}
+                      className="flex items-center gap-2.5 px-3 py-1.5"
+                    >
+                      <Avatar src={r.avatarUrl} alt={r.nickname || r.userId} className="w-7 h-7 rounded-full shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-[13px] font-medium text-[var(--text-main)] truncate">
+                          {r.nickname || r.userCode || r.userId}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-dim)]">
+                          {readTimeText}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        ) : (
+        <>
         {items.map((item, idx) => (
           <button
             key={idx}
@@ -722,7 +796,41 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
             </span>
           </button>
         ))}
-        {readLabel && (
+        {menu.chatType === 'group' && menu.isOwn && !menu.isFailed ? (
+          <button
+            type="button"
+            onClick={() => {
+              if (liveReaders.length > 0) setMenuView('seenBy');
+            }}
+            aria-label={t('group.seenByCount', { count: liveReaders.length, defaultValue: `Прочитали: ${liveReaders.length}` })}
+            className="flex items-center justify-between w-full border-none bg-transparent text-left select-none cursor-pointer hover:bg-[var(--tg-menu-item-hover,rgba(255,255,255,0.08))]"
+            style={{
+              marginTop: '4px',
+              padding: '6px 12px',
+              borderTop: '1px solid var(--surface-border, rgba(255, 255, 255, 0.08))',
+              color: 'var(--text-dim, #9e9ea6)',
+              fontSize: '12px',
+              fontWeight: 500,
+              gap: '8px',
+            }}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Eye size={15} style={{ color: liveReaders.length > 0 ? 'var(--accent-text, var(--accent-color, #8774E1))' : 'currentColor' }} className="shrink-0" />
+              <span className="truncate whitespace-nowrap">
+                {liveReaders.length > 0
+                  ? t('group.seenByCount', { count: liveReaders.length, defaultValue: `Прочитали: ${liveReaders.length}` })
+                  : t('group.noReadersYet', 'Пока никто не прочитал')}
+              </span>
+            </div>
+            {liveReaders.length > 0 && (
+              <div className="flex items-center -space-x-1.5 shrink-0">
+                {liveReaders.slice(0, 3).map((r) => (
+                  <Avatar key={r.userId} src={r.avatarUrl} alt={r.nickname || r.userId} className="w-4 h-4 rounded-full ring-1 ring-[var(--bg-secondary,#212121)]" />
+                ))}
+              </div>
+            )}
+          </button>
+        ) : readLabel && (
           <div
             className="flex items-center select-none"
             style={{
@@ -741,6 +849,8 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
             </svg>
             <span className="truncate whitespace-nowrap">{readLabel}</span>
           </div>
+        )}
+        </>
         )}
       </motion.div>
     </motion.div>

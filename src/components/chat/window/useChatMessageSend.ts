@@ -12,6 +12,7 @@ import { DoubleRatchet } from '../../../lib/double-ratchet';
 import { truncateText, formatTime, generateEphemeralKey, encryptFile } from './chatWindowHelpers';
 import { buildReplyQuoteText } from '../../../utils/messageUtils';
 import { mediaManager } from '../../../services/mediaManager';
+import { groupService } from '../../../services/groupService';
 import { type AttachedFile } from '../FileAttachmentModal';
 
 export interface UseChatMessageSendProps {
@@ -451,6 +452,38 @@ export const useChatMessageSend = ({
         };
 
         let freshChat = useChatStore.getState().chats.find(c => c.id === targetChatId);
+        if (freshChat?.type === 'group') {
+          await groupService.sendEncryptedMessage(
+            targetChatId,
+            {
+              v: 'gm1',
+              text: messageData.text,
+              sender: myNickname,
+              senderAvatarUrl: myAvatarUrl || null,
+              mediaType: messageData.mediaType as any,
+              mediaUrl: messageData.mediaUrl || undefined,
+              mediaName: messageData.mediaName || undefined,
+              mediaKey: messageData.mediaKey || undefined,
+              mime: messageData.mime || undefined,
+              fileSize: messageData.fileSize || undefined,
+              mediaItems: (messageData.mediaItems || undefined) as any,
+              audioMetadata: (messageData.audioMetadata || undefined) as any,
+              thumbnail: messageData.thumbnail || undefined,
+              blurPreview: messageData.blurPreview || undefined,
+              duration: messageData.duration || undefined,
+              waveform: messageData.waveform || undefined,
+              width: messageData.width || undefined,
+              height: messageData.height || undefined,
+              linkPreview: messageData.linkPreview || undefined,
+              forwardedFrom: messageData.forwardedFrom || undefined,
+            },
+            messageId,
+            'chat'
+          );
+          useChatStore.getState().updateMessageStatus(targetChatId, messageId, 'sent');
+          networkManager.removeOutboxItem(messageId).catch(() => {});
+          return;
+        }
         const wasDraft = Boolean(freshChat?.isDraft || targetChat?.isDraft);
 
         if (freshChat?.isDraft) {
@@ -795,6 +828,8 @@ export const useChatMessageSend = ({
     const targetChatObj = useChatStore.getState().chats.find((c) => c.id === targetChatId) || null;
     const granteeTargets: string[] = targetChatId === 'notes'
       ? []
+      : targetChatObj?.type === 'group'
+      ? (targetChatObj.members || []).map((m) => m.userCode).filter((x): x is string => Boolean(x))
       : [targetChatObj?.peerCode, targetChatObj?.originalPeerCode, targetChatObj?.numericId, targetChatId].filter((x): x is string => Boolean(x));
 
     for (const msg of fwdMsgs) {

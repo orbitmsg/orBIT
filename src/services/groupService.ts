@@ -1,0 +1,1051 @@
+import { gatewayManager } from './gatewayManager';
+import { signalSenderKeyManager } from '../lib/senderKeys';
+import { ensureValidUuid } from '../lib/crypto';
+import { useAuthStore } from '../store/useAuthStore';
+import {
+  useChatStore,
+  type Message,
+  type GroupMember,
+  type GroupActiveCallInfo,
+  type MessageReadReceipt,
+} from '../store/useChatStore';
+import { showNotification } from '../utils/notification';
+import i18n from '../i18n';
+
+export interface GroupDto {
+  id: string;
+  title: string;
+  description?: string;
+  avatarUrl?: string | null;
+  avatars?: string[];
+  creatorCode: string;
+  inviteCode?: string | null;
+  keyEpoch: number;
+  createdAt: number;
+  updatedAt: number;
+  memberCount: number;
+  members: GroupMember[];
+  activeCall?: GroupActiveCallInfo | null;
+}
+
+export interface GroupMessagePlaintextPayload {
+  v: 'gm1';
+  text: string;
+  sender?: string;
+  senderAvatarUrl?: string | null;
+  mediaType?: Message['mediaType'];
+  mediaUrl?: string;
+  mediaName?: string;
+  mediaKey?: string;
+  mime?: string;
+  fileSize?: number;
+  mediaItems?: Message['mediaItems'];
+  audioMetadata?: Message['audioMetadata'];
+  thumbnail?: string;
+  blurPreview?: string;
+  preview?: string | null;
+  width?: number;
+  height?: number;
+  duration?: number;
+  waveform?: number[];
+  linkPreview?: Message['linkPreview'];
+  forwardedFrom?: Message['forwardedFrom'];
+  systemType?: Message['systemType'];
+  actorNickname?: string;
+  targetNickname?: string;
+  roomName?: string;
+  callType?: 'audio' | 'video';
+}
+
+export interface IncomingGroupCallRing {
+  groupId: string;
+  groupTitle: string;
+  groupAvatar?: string | null;
+  call: GroupActiveCallInfo;
+  callerCode: string;
+  callerName: string;
+  callerAvatar?: string | null;
+  timestamp: number;
+}
+
+type GroupRingListener = (ring: IncomingGroupCallRing) => void;
+
+class GroupService {
+  private distributedEpochs: Map<string, string> = new Map();
+  private groupSyncInFlight: Map<string, Promise<void>> = new Map();
+  private ringListeners: Set<GroupRingListener> = new Set();
+  private readBatchTimers: Map<string, { ids: Set<string>; timer: ReturnType<typeof setTimeout> }> = new Map();
+
+  getMyCode(): string {
+    const chatState = useChatStore.getState();
+    const authState = useAuthStore.getState();
+    return (chatState.myCode || authState.numericId || authState.userId || '').trim();
+  }
+
+  onIncomingGroupCallRing(listener: GroupRingListener): () => void {
+    this.ringListeners.add(listener);
+    return () => {
+      this.ringListeners.delete(listener);
+    };
+  }
+
+  private emitRing(ring: IncomingGroupCallRing): void {
+    this.ringListeners.forEach((cb) => {
+      try { cb(ring); } catch {}
+    });
+  }
+
+  syncGroupDtoToStore(group: GroupDto): void {
+    if (!group || !group.id) return;
+    const chatStore = useChatStore.getState();
+    const existing = chatStore.chats.find((c) => c.id === group.id);
+    const myCode = this.getMyCode();
+
+    for (const m of group.members || []) {
+      if (m.userCode && m.userCode !== myCode) {
+        chatStore.setUserProfile(m.userCode, {
+          id: m.userCode,
+          nickname: m.nickname || m.userCode,
+          avatarUrl: m.avatarUrl || null,
+          username: m.username || null,
+        });
+      }
+    }
+
+    if (existing) {
+      chatStore.updateChat(group.id, {
+        type: 'group',
+        name: group.title,
+        description: group.description || undefined,
+        avatarUrl: group.avatarUrl || undefined,
+        avatars: group.avatars,
+        creatorCode: group.creatorCode,
+        inviteCode: group.inviteCode,
+        keyEpoch: group.keyEpoch,
+        members: group.members,
+        memberCount: group.memberCount,
+        activeCall: group.activeCall ?? null,
+        updatedAt: group.updatedAt,
+      });
+    } else {
+      chatStore.addChat({
+        id: group.id,
+        type: 'group',
+        name: group.title,
+        description: group.description || undefined,
+        avatarUrl: group.avatarUrl || undefined,
+        avatars: group.avatars,
+        creatorCode: group.creatorCode,
+        inviteCode: group.inviteCode,
+        keyEpoch: group.keyEpoch,
+        members: group.members,
+        memberCount: group.memberCount,
+        activeCall: group.activeCall ?? null,
+        lastMsg: i18n.t('group.createdLastMsg', 'Group created'),
+        online: false,
+        unreadCount: 0,
+        createdAt: group.createdAt,
+        updatedAt: group.updatedAt,
+      });
+    }
+  }
+
+  async fetchMyGroups(): Promise<GroupDto[]> {
+    const myCode = this.getMyCode();
+    if (!myCode) return [];
+    const res = await gatewayManager.fetch(`/groups/my?userCode=${encodeURIComponent(myCode)}`);
+    if (!res.ok) return [];
+    const data = await res.json();
+    const groups: GroupDto[] = Array.isArray(data?.groups) ? data.groups : [];
+    for (const g of groups) {
+      this.syncGroupDtoToStore(g);
+    }
+    return groups;
+  }
+
+  async refreshGroup(groupId: string): Promise<GroupDto | null> {
+    const myCode = this.getMyCode();
+    if (!myCode || !groupId) return null;
+    const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}?userCode=${encodeURIComponent(myCode)}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data?.group) {
+      this.syncGroupDtoToStore(data.group);
+      return data.group;
+    }
+    return null;
+  }
+
+  async createGroup(params: {
+    title: string;
+    description?: string;
+    avatarUrl?: string | null;
+    memberCodes: string[];
+  }): Promise<GroupDto> {
+    const myCode = this.getMyCode();
+    if (!myCode) throw new Error('Not authenticated');
+    const res = await gatewayManager.fetch('/groups/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: params.title,
+        description: params.description || '',
+        avatarUrl: params.avatarUrl || null,
+        creatorCode: myCode,
+        memberCodes: params.memberCodes,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Create failed' }));
+      throw new Error(err?.error || 'Failed to create group');
+    }
+    const data = await res.json();
+    const group: GroupDto = data.group;
+    this.syncGroupDtoToStore(group);
+    await this.distributeOwnSenderKey(group.id, { forceRotate: false }).catch(() => {});
+
+    const myNick = useAuthStore.getState().nickname || myCode;
+    await this.sendEncryptedMessage(
+      group.id,
+      {
+        v: 'gm1',
+        text: i18n.t('group.systemCreated', { name: myNick, title: group.title }),
+        systemType: 'create',
+        actorNickname: myNick,
+        mediaType: 'system',
+      },
+      undefined,
+      'system'
+    ).catch(() => {});
+
+    return group;
+  }
+
+  async updateGroupInfo(
+    groupId: string,
+    updates: { title?: string; description?: string; avatarUrl?: string | null }
+  ): Promise<GroupDto | null> {
+    const myCode = this.getMyCode();
+    const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/update`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userCode: myCode, ...updates }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Update failed' }));
+      throw new Error(err?.error || 'Failed to update group');
+    }
+    const data = await res.json();
+    if (data?.group) {
+      this.syncGroupDtoToStore(data.group);
+      return data.group;
+    }
+    return null;
+  }
+
+  async resetInviteLink(groupId: string): Promise<string | null> {
+    const myCode = this.getMyCode();
+    const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/invite/reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userCode: myCode }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data?.group) this.syncGroupDtoToStore(data.group);
+    return data?.inviteCode || null;
+  }
+
+  async joinGroupByInviteCode(inviteCode: string): Promise<GroupDto | null> {
+    const myCode = this.getMyCode();
+    if (!myCode || !inviteCode) return null;
+    const res = await gatewayManager.fetch('/groups/join-by-code', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ inviteCode: inviteCode.trim(), userCode: myCode }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Invalid invite link' }));
+      throw new Error(err?.error || 'Invalid invite link');
+    }
+    const data = await res.json();
+    const group: GroupDto = data.group;
+    this.syncGroupDtoToStore(group);
+    await this.distributeOwnSenderKey(group.id, { forceRotate: false }).catch(() => {});
+    await this.syncGroupMessagesAndKeys(group.id).catch(() => {});
+    return group;
+  }
+
+  async addMembers(groupId: string, memberCodes: string[]): Promise<GroupDto | null> {
+    const myCode = this.getMyCode();
+    const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/members/add`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userCode: myCode, memberCodes }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Failed to add members' }));
+      throw new Error(err?.error || 'Failed to add members');
+    }
+    const data = await res.json();
+    if (data?.group) {
+      this.syncGroupDtoToStore(data.group);
+      this.distributedEpochs.delete(groupId);
+      await this.distributeOwnSenderKey(groupId, { forceRotate: false }).catch(() => {});
+      return data.group;
+    }
+    return null;
+  }
+
+  async removeMember(groupId: string, targetCode: string): Promise<GroupDto | null> {
+    const myCode = this.getMyCode();
+    const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/members/remove`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userCode: myCode, targetCode }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Failed to remove member' }));
+      throw new Error(err?.error || 'Failed to remove member');
+    }
+    const data = await res.json();
+    if (data?.group) {
+      this.syncGroupDtoToStore(data.group);
+      this.distributedEpochs.delete(groupId);
+      await this.distributeOwnSenderKey(groupId, { forceRotate: true }).catch(() => {});
+      return data.group;
+    }
+    return null;
+  }
+
+  async changeMemberRole(groupId: string, targetCode: string, role: 'admin' | 'member'): Promise<GroupDto | null> {
+    const myCode = this.getMyCode();
+    const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/members/role`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userCode: myCode, targetCode, role }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Failed to change role' }));
+      throw new Error(err?.error || 'Failed to change role');
+    }
+    const data = await res.json();
+    if (data?.group) {
+      this.syncGroupDtoToStore(data.group);
+      return data.group;
+    }
+    return null;
+  }
+
+  async leaveGroup(groupId: string): Promise<void> {
+    const myCode = this.getMyCode();
+    await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/leave`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userCode: myCode }),
+    }).catch(() => {});
+    await signalSenderKeyManager.clearGroup(groupId, myCode).catch(() => {});
+    this.distributedEpochs.delete(groupId);
+    useChatStore.getState().deleteChat(groupId);
+  }
+
+  async deleteGroup(groupId: string): Promise<void> {
+    const myCode = this.getMyCode();
+    const msgs = useChatStore.getState().messagesByChatId[groupId] || [];
+    const mediaUrls = new Set<string>();
+    for (const m of msgs) {
+      if (m.mediaUrl && m.mediaUrl.startsWith('http')) mediaUrls.add(m.mediaUrl);
+      if (Array.isArray(m.mediaItems)) {
+        for (const it of m.mediaItems) {
+          if (it?.url && it.url.startsWith('http')) mediaUrls.add(it.url);
+        }
+      }
+    }
+    const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/delete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userCode: myCode, mediaUrls: Array.from(mediaUrls) }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Failed to delete group' }));
+      throw new Error(err?.error || 'Failed to delete group');
+    }
+    await signalSenderKeyManager.clearGroup(groupId, myCode).catch(() => {});
+    this.distributedEpochs.delete(groupId);
+    useChatStore.getState().deleteChat(groupId);
+  }
+
+  async distributeOwnSenderKey(
+    groupId: string,
+    opts?: { forceRotate?: boolean }
+  ): Promise<void> {
+    const myCode = this.getMyCode();
+    if (!myCode || !groupId) return;
+    const chat = useChatStore.getState().chats.find((c) => c.id === groupId);
+    const epoch = chat?.keyEpoch || 1;
+    const distCacheKey = `${epoch}_${(chat?.members || []).length}`;
+    if (!opts?.forceRotate && this.distributedEpochs.get(groupId) === distCacheKey) {
+      return;
+    }
+
+    const dist = await signalSenderKeyManager.getOrCreateOwnSenderKey(
+      groupId,
+      myCode,
+      Boolean(opts?.forceRotate)
+    );
+
+    const keysRes = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/keys?userCode=${encodeURIComponent(myCode)}`);
+    if (!keysRes.ok) return;
+    const keysData = await keysRes.json();
+    const keysMap: Record<string, { identityKey?: string }> = keysData?.keys || {};
+    const myIdentityPub = useAuthStore.getState().identityKeyPair?.publicKey;
+
+    const envelopes: Array<{
+      recipientCode: string;
+      keyId: number;
+      epoch: number;
+      envelope: string;
+    }> = [];
+
+    for (const [memberCode, keyInfo] of Object.entries(keysMap)) {
+      const pub = keyInfo?.identityKey;
+      if (!pub) continue;
+      const sealed = await signalSenderKeyManager.sealDistributionForRecipient(dist, pub);
+      envelopes.push({
+        recipientCode: memberCode,
+        keyId: dist.keyId,
+        epoch,
+        envelope: sealed,
+      });
+    }
+
+    if (myIdentityPub && !keysMap[myCode]) {
+      const sealedSelf = await signalSenderKeyManager.sealDistributionForRecipient(dist, myIdentityPub);
+      envelopes.push({
+        recipientCode: myCode,
+        keyId: dist.keyId,
+        epoch,
+        envelope: sealedSelf,
+      });
+    }
+
+    if (envelopes.length === 0) return;
+
+    const postRes = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/sender-keys`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ senderCode: myCode, envelopes }),
+    });
+    if (postRes.ok) {
+      this.distributedEpochs.set(groupId, distCacheKey);
+    }
+  }
+
+  async pullAndProcessSenderKeys(groupId: string): Promise<void> {
+    const myCode = this.getMyCode();
+    const myPriv = useAuthStore.getState().identityKeyPair?.privateKey;
+    if (!myCode || !myPriv || !groupId) return;
+
+    const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/sender-keys?userCode=${encodeURIComponent(myCode)}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    const envs = Array.isArray(data?.envelopes) ? data.envelopes : [];
+
+    for (const item of envs) {
+      if (!item?.envelope) continue;
+      const opened = await signalSenderKeyManager.openSealedDistribution(item.envelope, myPriv);
+      if (opened) {
+        await signalSenderKeyManager.processDistributionMessage(opened, myCode);
+      }
+    }
+  }
+
+  async sendEncryptedMessage(
+    groupId: string,
+    payload: GroupMessagePlaintextPayload,
+    existingId?: string,
+    msgKind: 'chat' | 'system' = 'chat',
+    replyToId?: string
+  ): Promise<any> {
+    const myCode = this.getMyCode();
+    if (!myCode) throw new Error('Not authenticated');
+
+    await this.distributeOwnSenderKey(groupId, { forceRotate: false });
+
+    const { ciphertext, keyId, iteration } = await signalSenderKeyManager.encryptMessage(
+      groupId,
+      myCode,
+      JSON.stringify(payload)
+    );
+
+    const msgId = existingId || `gmsg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+    const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: msgId,
+        senderCode: myCode,
+        ciphertext,
+        keyId,
+        iteration,
+        replyToId: replyToId || null,
+        msgKind,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Send failed' }));
+      throw new Error(err?.error || 'Failed to send group message');
+    }
+    return await res.json();
+  }
+
+  async editEncryptedMessage(
+    groupId: string,
+    messageId: string,
+    payload: GroupMessagePlaintextPayload
+  ): Promise<boolean> {
+    const myCode = this.getMyCode();
+    if (!myCode) return false;
+    await this.distributeOwnSenderKey(groupId, { forceRotate: false });
+    const { ciphertext, keyId, iteration } = await signalSenderKeyManager.encryptMessage(
+      groupId,
+      myCode,
+      JSON.stringify(payload)
+    );
+    const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/messages/edit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userCode: myCode,
+        messageId,
+        ciphertext,
+        keyId,
+        iteration,
+      }),
+    });
+    return res.ok;
+  }
+
+  async deleteGroupMessages(groupId: string, messageIds: string[]): Promise<boolean> {
+    const myCode = this.getMyCode();
+    if (!myCode || !messageIds.length) return false;
+    const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/messages/delete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userCode: myCode, messageIds }),
+    });
+    return res.ok;
+  }
+
+  async pinGroupMessage(groupId: string, messageId: string | null, pinned: boolean): Promise<boolean> {
+    const myCode = this.getMyCode();
+    if (!myCode) return false;
+    const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/messages/pin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userCode: myCode, messageId, pinned }),
+    });
+    return res.ok;
+  }
+
+  async decryptGroupMessageRow(groupId: string, row: any, allowKeyPull = true): Promise<Message | null> {
+    if (!row || !row.id) return null;
+    const myCode = this.getMyCode();
+    const myNick = useAuthStore.getState().nickname || 'User';
+    const myUserId = useAuthStore.getState().userId || '';
+    const isOutgoing = Boolean(
+      (myCode && row.senderCode === myCode) ||
+      (myUserId && row.senderCode === myUserId)
+    );
+
+    const readBy: MessageReadReceipt[] = Array.isArray(row.readBy)
+      ? row.readBy.filter((r: any) => r && r.userCode !== row.senderCode)
+      : [];
+    const hasPeerRead = readBy.some((r) => r.userCode !== myCode && r.userId !== myCode);
+
+    const existingList = useChatStore.getState().messagesByChatId[groupId] || [];
+    const existingMsg = existingList.find((m) => m.id === row.id);
+    if (existingMsg && existingMsg.text !== '[ENCRYPTED_GROUP_MSG]' && !row.editedAt) {
+      return {
+        ...existingMsg,
+        readBy: readBy.length > 0 ? readBy : existingMsg.readBy,
+        reactions: row.reactions && Object.keys(row.reactions).length > 0 ? row.reactions : existingMsg.reactions,
+        read: isOutgoing ? (hasPeerRead || existingMsg.read) : existingMsg.read,
+        status: isOutgoing && hasPeerRead ? 'read' : existingMsg.status,
+        readAt: isOutgoing && hasPeerRead ? (existingMsg.readAt || readBy[0]?.readAt) : existingMsg.readAt,
+      };
+    }
+
+    let plaintext = await signalSenderKeyManager.decryptMessage(
+      groupId,
+      row.senderCode,
+      row.ciphertext,
+      myCode
+    );
+
+    if (plaintext === null && allowKeyPull) {
+      await this.pullAndProcessSenderKeys(groupId);
+      plaintext = await signalSenderKeyManager.decryptMessage(
+        groupId,
+        row.senderCode,
+        row.ciphertext,
+        myCode
+      );
+    }
+
+    if (plaintext === null) {
+      return {
+        id: row.id,
+        chatId: groupId,
+        sender: row.senderNickname || row.senderCode || 'Member',
+        senderId: ensureValidUuid(row.senderCode),
+        senderCode: row.senderCode,
+        senderAvatarUrl: row.senderAvatarUrl || null,
+        isOutgoing,
+        text: i18n.t('group.waitingForKey', 'Waiting for sender encryption key...'),
+        encryptedText: row.ciphertext,
+        time: row.createdAt || Date.now(),
+        status: isOutgoing ? (hasPeerRead ? 'read' : 'sent') : 'sent',
+        read: isOutgoing ? hasPeerRead : undefined,
+        readBy,
+        reactions: row.reactions || {},
+      };
+    }
+
+    let parsed: GroupMessagePlaintextPayload | null = null;
+    try {
+      parsed = JSON.parse(plaintext);
+    } catch {
+      parsed = { v: 'gm1', text: plaintext };
+    }
+
+    const ensuredSender = ensureValidUuid(row.senderCode);
+    const items = Array.isArray(parsed?.mediaItems)
+      ? parsed!.mediaItems.map((it) => ({ ...it, senderId: it.senderId || ensuredSender }))
+      : undefined;
+
+    return {
+      id: row.id,
+      chatId: groupId,
+      sender: isOutgoing ? myNick : (row.senderNickname || parsed?.sender || row.senderCode),
+      senderId: ensuredSender,
+      senderCode: row.senderCode,
+      senderAvatarUrl: row.senderAvatarUrl || parsed?.senderAvatarUrl || null,
+      isOutgoing,
+      text: parsed?.text || '',
+      time: row.createdAt || Date.now(),
+      read: isOutgoing ? hasPeerRead : false,
+      readAt: isOutgoing && hasPeerRead ? readBy[0]?.readAt : undefined,
+      readBy,
+      status: isOutgoing ? (hasPeerRead ? 'read' : 'sent') : 'sent',
+      mediaType: parsed?.mediaType || (row.msgKind === 'system' ? 'system' : undefined),
+      systemType: parsed?.systemType,
+      actorNickname: parsed?.actorNickname,
+      targetNickname: parsed?.targetNickname,
+      roomName: parsed?.roomName,
+      mediaUrl: parsed?.mediaUrl,
+      mediaName: parsed?.mediaName,
+      mediaKey: parsed?.mediaKey,
+      mime: parsed?.mime,
+      fileSize: parsed?.fileSize,
+      mediaItems: items,
+      audioMetadata: parsed?.audioMetadata,
+      thumbnail: parsed?.thumbnail,
+      blurPreview: parsed?.blurPreview,
+      preview: parsed?.preview,
+      width: parsed?.width,
+      height: parsed?.height,
+      duration: parsed?.duration,
+      waveform: parsed?.waveform,
+      linkPreview: parsed?.linkPreview,
+      forwardedFrom: parsed?.forwardedFrom,
+      reactions: row.reactions || {},
+      replyToId: row.replyToId || undefined,
+      isEdited: Boolean(row.editedAt),
+      editedAt: row.editedAt || undefined,
+    };
+  }
+
+  async syncGroupMessagesAndKeys(groupId: string): Promise<void> {
+    if (!groupId) return;
+    if (this.groupSyncInFlight.has(groupId)) {
+      return this.groupSyncInFlight.get(groupId)!;
+    }
+    const task = (async () => {
+      const myCode = this.getMyCode();
+      if (!myCode) return;
+      await this.pullAndProcessSenderKeys(groupId).catch(() => {});
+      const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/messages?userCode=${encodeURIComponent(myCode)}&limit=80`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const rows = Array.isArray(data?.messages) ? data.messages : [];
+      if (rows.length === 0) return;
+
+      const store = useChatStore.getState();
+      const existingMsgs = store.messagesByChatId[groupId] || [];
+      const existingById = new Map(existingMsgs.map((m) => [m.id, m]));
+
+      const decodedList: Message[] = [];
+      for (const row of rows) {
+        const msg = await this.decryptGroupMessageRow(groupId, row, false);
+        if (msg) {
+          const prev = existingById.get(msg.id);
+          if (prev && prev.text !== i18n.t('group.waitingForKey', 'Waiting for sender encryption key...') && !row.editedAt) {
+            decodedList.push({
+              ...prev,
+              readBy: msg.readBy && msg.readBy.length > 0 ? msg.readBy : prev.readBy,
+              read: msg.isOutgoing ? Boolean(msg.read || prev.read) : prev.read,
+              status: msg.isOutgoing && (msg.status === 'read' || prev.status === 'read') ? 'read' : prev.status,
+              readAt: prev.readAt || msg.readAt,
+              reactions: msg.reactions && Object.keys(msg.reactions).length > 0 ? msg.reactions : prev.reactions,
+            });
+          } else {
+            decodedList.push(msg);
+          }
+        }
+      }
+
+      if (decodedList.length > 0) {
+        const existingExtra = existingMsgs.filter((m) => m.id && !rows.some((r: any) => r.id === m.id));
+        const merged = [...existingExtra, ...decodedList].sort((a, b) => (a.time || 0) - (b.time || 0));
+        useChatStore.setState((s) => ({
+          messagesByChatId: {
+            ...s.messagesByChatId,
+            [groupId]: merged,
+          },
+        }));
+        const lastReal = decodedList[decodedList.length - 1];
+        if (lastReal) {
+          const preview = lastReal.text || (lastReal.mediaType ? `[${lastReal.mediaType}]` : '');
+          if (preview) {
+            store.updateLastMsg(groupId, preview);
+          }
+        }
+        const pinnedRow = rows.find((r: any) => r.pinned);
+        if (pinnedRow) {
+          const pinnedDec = decodedList.find((m) => m.id === pinnedRow.id);
+          if (pinnedDec) {
+            store.updateChat(groupId, {
+              pinnedMessage: {
+                id: pinnedDec.id,
+                messageId: pinnedDec.id,
+                sender: pinnedDec.sender,
+                text: pinnedDec.text || (pinnedDec.mediaType ? `[${pinnedDec.mediaType}]` : ''),
+                time: pinnedDec.time,
+              },
+            });
+          }
+        }
+      }
+    })().finally(() => {
+      this.groupSyncInFlight.delete(groupId);
+    });
+    this.groupSyncInFlight.set(groupId, task);
+    return task;
+  }
+
+  queueMarkMessagesRead(groupId: string, messageIds: string[]): void {
+    const state = useChatStore.getState();
+    if (!groupId || messageIds.length === 0 || state.ghostModeEnabled || !state.readReceiptsEnabled) return;
+    let entry = this.readBatchTimers.get(groupId);
+    if (!entry) {
+      entry = {
+        ids: new Set(),
+        timer: setTimeout(() => {
+          const current = this.readBatchTimers.get(groupId);
+          this.readBatchTimers.delete(groupId);
+          if (current && current.ids.size > 0) {
+            this.flushMarkMessagesRead(groupId, Array.from(current.ids)).catch(() => {});
+          }
+        }, 350),
+      };
+      this.readBatchTimers.set(groupId, entry);
+    }
+    for (const id of messageIds) {
+      if (id) entry.ids.add(id);
+    }
+  }
+
+  async flushMarkMessagesRead(groupId: string, messageIds: string[]): Promise<void> {
+    const myCode = this.getMyCode();
+    if (!myCode || !messageIds.length) return;
+    await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/read`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userCode: myCode, messageIds }),
+    });
+  }
+
+  async fetchMessageReaders(groupId: string, messageId: string): Promise<MessageReadReceipt[]> {
+    const myCode = this.getMyCode();
+    if (!myCode || !groupId || !messageId) return [];
+    const res = await gatewayManager.fetch(
+      `/groups/${encodeURIComponent(groupId)}/messages/${encodeURIComponent(messageId)}/reads?userCode=${encodeURIComponent(myCode)}`
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    const readers: MessageReadReceipt[] = Array.isArray(data?.readers) ? data.readers : [];
+    for (const r of readers) {
+      useChatStore.getState().applyGroupReadReceipts(groupId, [messageId], r);
+    }
+    return readers;
+  }
+
+  async startOrJoinGroupCall(groupId: string, callType: 'audio' | 'video'): Promise<{
+    call: GroupActiveCallInfo;
+    token: string;
+    url: string;
+    identity: string;
+  }> {
+    const myCode = this.getMyCode();
+    const auth = useAuthStore.getState();
+    const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/call/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userCode: myCode,
+        nickname: auth.nickname || myCode,
+        avatarUrl: auth.avatarUrl || null,
+        callType,
+        ringMembers: true,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Call start failed' }));
+      throw new Error(err?.error || 'Failed to start group call');
+    }
+    const data = await res.json();
+    if (data?.call) {
+      useChatStore.getState().updateChat(groupId, { activeCall: data.call });
+    }
+    return data;
+  }
+
+  async joinGroupCall(groupId: string, callType: 'audio' | 'video' = 'audio'): Promise<{
+    call: GroupActiveCallInfo;
+    token: string;
+    url: string;
+    identity: string;
+  }> {
+    const myCode = this.getMyCode();
+    const auth = useAuthStore.getState();
+    const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/call/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userCode: myCode,
+        nickname: auth.nickname || myCode,
+        avatarUrl: auth.avatarUrl || null,
+        callType,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Call join failed' }));
+      throw new Error(err?.error || 'Failed to join group call');
+    }
+    const data = await res.json();
+    if (data?.call) {
+      useChatStore.getState().updateChat(groupId, { activeCall: data.call });
+    }
+    return data;
+  }
+
+  async ringGroupCallMembers(groupId: string, targetCodes?: string[]): Promise<void> {
+    const myCode = this.getMyCode();
+    await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/call/ring`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userCode: myCode, targetCodes }),
+    }).catch(() => {});
+  }
+
+  async leaveGroupCall(groupId: string): Promise<void> {
+    const myCode = this.getMyCode();
+    const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/call/leave`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userCode: myCode }),
+    }).catch(() => null);
+    if (res && res.ok) {
+      const data = await res.json().catch(() => ({}));
+      useChatStore.getState().updateChat(groupId, { activeCall: data?.active ? data.call : null });
+    }
+  }
+
+  async endGroupCall(groupId: string): Promise<void> {
+    const myCode = this.getMyCode();
+    await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/call/end`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userCode: myCode }),
+    }).catch(() => {});
+    useChatStore.getState().updateChat(groupId, { activeCall: null });
+  }
+
+  async handleRealtimeEvent(data: any): Promise<void> {
+    if (!data || !data.type) return;
+    const myCode = this.getMyCode();
+    const store = useChatStore.getState();
+
+    if (data.type === 'group-created' && data.group) {
+      this.syncGroupDtoToStore(data.group);
+      await this.distributeOwnSenderKey(data.group.id, { forceRotate: false }).catch(() => {});
+      await this.syncGroupMessagesAndKeys(data.group.id).catch(() => {});
+      return;
+    }
+
+    if (data.type === 'group-updated' && data.group) {
+      this.syncGroupDtoToStore(data.group);
+      return;
+    }
+
+    if (data.type === 'group-members-changed' && data.group) {
+      this.syncGroupDtoToStore(data.group);
+      if (data.rotateKeys) {
+        this.distributedEpochs.delete(data.group.id);
+        await this.distributeOwnSenderKey(data.group.id, { forceRotate: true }).catch(() => {});
+      } else {
+        await this.distributeOwnSenderKey(data.group.id, { forceRotate: false }).catch(() => {});
+      }
+      return;
+    }
+
+    if ((data.type === 'group-kicked' || data.type === 'group-deleted') && data.groupId) {
+      await signalSenderKeyManager.clearGroup(data.groupId, myCode).catch(() => {});
+      this.distributedEpochs.delete(data.groupId);
+      store.deleteChat(data.groupId);
+      return;
+    }
+
+    if (data.type === 'group-sender-key-available' && data.groupId) {
+      if (data.senderCode === myCode) return;
+      await this.pullAndProcessSenderKeys(data.groupId).catch(() => {});
+      await this.syncGroupMessagesAndKeys(data.groupId).catch(() => {});
+      return;
+    }
+
+    if ((data.type === 'group-message' || data.type === 'group-message-notify') && data.groupId && data.message) {
+      const msgRow = data.message;
+      if (msgRow.senderCode === myCode) {
+        store.updateMessageStatus(data.groupId, msgRow.id, 'sent');
+        return;
+      }
+      if (!store.chats.some((c) => c.id === data.groupId)) {
+        await this.refreshGroup(data.groupId).catch(() => {});
+      }
+      const decrypted = await this.decryptGroupMessageRow(data.groupId, msgRow, true);
+      if (!decrypted) return;
+
+      const existing = (useChatStore.getState().messagesByChatId[data.groupId] || []).some((m) => m.id === decrypted.id);
+      if (!existing) {
+        useChatStore.getState().addMessage(data.groupId, decrypted);
+      }
+
+      const currentStore = useChatStore.getState();
+      const targetGroup = currentStore.chats.find((c) => c.id === data.groupId);
+      const isFocused = typeof document !== 'undefined' && document.hasFocus() && document.visibilityState === 'visible';
+      const isViewingGroup = currentStore.activeChatId === data.groupId && isFocused;
+
+      if (isViewingGroup) {
+        if (decrypted.id) {
+          this.queueMarkMessagesRead(data.groupId, [decrypted.id]);
+        }
+      } else if (targetGroup && !targetGroup.muted) {
+        const senderTitle = decrypted.sender || targetGroup.name;
+        const previewBody = decrypted.text || (decrypted.mediaType ? `[${decrypted.mediaType}]` : i18n.t('chat.newMessage', 'New message'));
+        showNotification(`${targetGroup.name} · ${senderTitle}`, previewBody, data.groupId, targetGroup.avatarUrl || decrypted.senderAvatarUrl || null);
+      }
+      return;
+    }
+
+    if (data.type === 'group-message-edited' && data.groupId && data.messageId) {
+      if (data.senderCode === myCode) return;
+      const msgRow = {
+        id: data.messageId,
+        senderCode: data.senderCode,
+        ciphertext: data.ciphertext,
+        keyId: data.keyId,
+        iteration: data.iteration,
+        editedAt: data.editedAt || Date.now(),
+      };
+      const dec = await this.decryptGroupMessageRow(data.groupId, msgRow, true);
+      if (dec) {
+        store.editMessage(data.groupId, data.messageId, dec.text);
+      }
+      return;
+    }
+
+    if (data.type === 'group-message-deleted' && data.groupId && Array.isArray(data.messageIds)) {
+      if (data.messageIds.length === 1) {
+        store.deleteMessage(data.groupId, data.messageIds[0], true);
+      } else {
+        store.deleteMessages(data.groupId, data.messageIds);
+      }
+      return;
+    }
+
+    if (data.type === 'group-message-pinned' && data.groupId) {
+      if (data.pinned && data.messageId) {
+        const msg = (store.messagesByChatId[data.groupId] || []).find((m) => m.id === data.messageId);
+        store.updateChat(data.groupId, {
+          pinnedMessage: msg
+            ? { id: msg.id, messageId: msg.id, sender: msg.sender, text: msg.text || (msg.mediaType ? `[${msg.mediaType}]` : ''), time: msg.time }
+            : null,
+        });
+      } else {
+        store.updateChat(data.groupId, { pinnedMessage: null });
+      }
+      return;
+    }
+
+    if (data.type === 'group-read' && data.groupId && Array.isArray(data.messageIds) && data.readerCode) {
+      if (data.readerCode === myCode) return;
+      store.applyGroupReadReceipts(data.groupId, data.messageIds, {
+        userId: data.readerCode,
+        userCode: data.readerCode,
+        nickname: data.readerNickname || data.readerCode,
+        avatarUrl: data.readerAvatarUrl || null,
+        readAt: data.readAt || Date.now(),
+      });
+      return;
+    }
+
+    if ((data.type === 'group-call-started' || data.type === 'group-call-updated') && data.groupId && data.call) {
+      store.updateChat(data.groupId, { activeCall: data.call });
+      return;
+    }
+
+    if (data.type === 'group-call-ended' && data.groupId) {
+      store.updateChat(data.groupId, { activeCall: null });
+      return;
+    }
+
+    if (data.type === 'group-call-ring' && data.groupId && data.call) {
+      if (data.callerCode === myCode) return;
+      store.updateChat(data.groupId, { activeCall: data.call });
+      const targetGroup = store.chats.find((c) => c.id === data.groupId);
+      const groupTitle = data.groupTitle || targetGroup?.name || i18n.t('group.groupLabel', 'Group');
+      const callerName = data.callerName || data.callerCode;
+      if (!targetGroup?.muted) {
+        showNotification(
+          groupTitle,
+          i18n.t('group.callPushStarted', { name: callerName, defaultValue: `${callerName} started a call` }),
+          data.groupId,
+          data.groupAvatar || targetGroup?.avatarUrl || data.callerAvatar || null
+        );
+      }
+      this.emitRing({
+        groupId: data.groupId,
+        groupTitle,
+        groupAvatar: data.groupAvatar || targetGroup?.avatarUrl || null,
+        call: data.call,
+        callerCode: data.callerCode,
+        callerName,
+        callerAvatar: data.callerAvatar || null,
+        timestamp: Date.now(),
+      });
+    }
+  }
+}
+
+export const groupService = new GroupService();

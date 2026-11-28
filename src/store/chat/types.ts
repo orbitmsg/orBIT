@@ -88,6 +88,41 @@ export interface ChatTypingUser {
   action: ChatAction;
 }
 
+export interface MessageReadReceipt {
+  userId: string;
+  userCode?: string;
+  nickname?: string;
+  avatarUrl?: string | null;
+  readAt: number;
+}
+
+export interface GroupMember {
+  userCode: string;
+  role: 'owner' | 'admin' | 'member';
+  addedBy?: string | null;
+  joinedAt?: number;
+  nickname?: string;
+  avatarUrl?: string | null;
+  username?: string | null;
+  isOnline?: boolean;
+  lastSeen?: number;
+}
+
+export interface GroupActiveCallInfo {
+  id: string;
+  groupId: string;
+  roomName: string;
+  callType: 'audio' | 'video';
+  startedBy: string;
+  startedAt: number;
+  participants: Array<{
+    userCode: string;
+    nickname?: string;
+    avatarUrl?: string | null;
+    joinedAt?: number;
+  }>;
+}
+
 export interface MediaItem {
   type: 'photo' | 'video' | 'audio' | 'file' | 'gif';
   url: string;
@@ -210,6 +245,8 @@ export interface Message {
   isEdited?: boolean;
   editedAt?: number;
   isListened?: boolean;
+  readBy?: MessageReadReceipt[];
+  replyToId?: string;
 }
 
 export interface UserProfile {
@@ -282,7 +319,7 @@ export function isMessageOutgoing(
 
 export interface Chat {
   id: string;
-  type: 'private' | 'bot';
+  type: 'private' | 'bot' | 'group';
   name: string;
   lastMsg: string;
   online: boolean;
@@ -314,6 +351,12 @@ export interface Chat {
   isDraft?: boolean;
   peerPublicKey?: string | null;
   updatedAt?: number;
+  members?: GroupMember[];
+  memberCount?: number;
+  inviteCode?: string | null;
+  creatorCode?: string;
+  keyEpoch?: number;
+  activeCall?: GroupActiveCallInfo | null;
 }
 
 export interface IncomingFriendRequest {
@@ -583,6 +626,7 @@ export interface ChatState {
   deleteMessages: (chatId: string, messageIds: string[]) => void;
   markVoiceListened: (chatId: string, messageId: string) => void;
   updateMessageStatus: (chatId: string, messageId: string, status: Message['status']) => void;
+  applyGroupReadReceipts: (groupId: string, messageIds: string[], reader: MessageReadReceipt) => void;
   updateMessageMediaDimensions: (chatId: string, messageId: string, width: number, height: number, itemIdx?: number) => void;
   editMessage: (chatId: string, messageId: string, newText: string, encryptedText?: string, index?: number) => void;
   toggleReaction: (chatId: string, messageIndexOrId: number | string, emoji: string, user: string) => void;

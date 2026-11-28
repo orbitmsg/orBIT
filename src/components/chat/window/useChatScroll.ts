@@ -6,6 +6,7 @@ import { ablyService } from '../../../services/ablyService';
 import { supabaseService } from '../../../services/supabaseService';
 
 import { sendEncryptedReadReceipt } from '../../../services/receiptService';
+import { groupService } from '../../../services/groupService';
 import { parseReplyChain, formatTimeOfDay } from '../../../utils/messageUtils';
 import { saveChatScroll } from './chatWindowHelpers';
 
@@ -328,6 +329,12 @@ export const useChatScroll = ({
   const notifyPeerReadBatch = useCallback((lastMsgId: string, lastTime: number, readIds?: string[]) => {
     if (!readReceiptsEnabled || useChatStore.getState().ghostModeEnabled || !activeChatId || activeChatId === 'notes') return;
     const allIds = readIds && readIds.length > 0 ? readIds : (lastMsgId ? [lastMsgId] : []);
+    if (useChatStore.getState().chats.find((c) => c.id === activeChatId)?.type === 'group') {
+      if (allIds.length > 0) {
+        groupService.queueMarkMessagesRead(activeChatId, allIds);
+      }
+      return;
+    }
 
     try {
       const pusher = getPusher();

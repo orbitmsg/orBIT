@@ -4,7 +4,7 @@ import { useCallStore } from '../../store/useCallStore';
 import { useChatStore } from '../../store/useChatStore';
 import { liveKitService } from '../../services/livekitService';
 import { useTranslation } from 'react-i18next';
-import { VideoOff, X, Maximize2, Minimize2 } from 'lucide-react';
+import { VideoOff, X, Maximize2, Minimize2, Bell } from 'lucide-react';
 import type { RemoteTrack } from 'livekit-client';
 import { Avatar } from '../common/Avatar';
 import { CallVerificationBadge } from './CallVerificationBadge';
@@ -13,6 +13,9 @@ import { SignalStrengthIcon } from './SignalStrengthIcon';
 import { accentButtonStyle, rejectButtonStyle, neutralButtonStyle, StaticBackground } from './callButtonStyles';
 import { CallDualStreamView } from './CallDualStreamView';
 import { CallAvatarVoiceWave } from './CallAvatarVoiceWave';
+import { GroupCallParticipantsGrid } from './GroupCallParticipantsGrid';
+import { groupService } from '../../services/groupService';
+import { useToastStore } from '../../store/useToastStore';
 
 export const CallWindow = () => {
   const { t } = useTranslation();
@@ -716,7 +719,13 @@ export const CallWindow = () => {
       </AnimatePresence>
 
       <div className="flex-1 flex flex-col items-center justify-center relative z-10 w-full px-4 min-h-0 overflow-hidden">
-            {isDualStream ? (
+            {activeCall?.chatType === 'group' ? (
+              <GroupCallParticipantsGrid
+                chat={chat}
+                groupTitle={otherName}
+                durationStr={formatDuration(localDuration > 0 ? localDuration : duration)}
+              />
+            ) : isDualStream ? (
               <CallDualStreamView
                 expandedShare={expandedShare}
                 setExpandedShare={setExpandedShare}
@@ -820,7 +829,7 @@ export const CallWindow = () => {
           </div>
         )}
 
-        {!hasAnyActiveStream && (
+        {activeCall?.chatType !== 'group' && !hasAnyActiveStream && (
           <>
             <div className="relative w-[150px] h-[150px] flex items-center justify-center select-none">
               {isConnected && (
@@ -1018,6 +1027,28 @@ export const CallWindow = () => {
                 </div>
                 <span className="text-center truncate w-full" style={{ color: 'var(--text-dim)', fontSize: '11px', fontWeight: 500 }}>
                   {t('call.screen_share')}
+                </span>
+              </button>
+            )}
+
+            {isConnected && activeCall?.chatType === 'group' && (
+              <button
+                type="button"
+                onClick={() => {
+                  groupService.ringGroupCallMembers(activeCall.chatId).catch(() => {});
+                  useToastStore.getState().showToast(t('group.ringSent', 'Уведомление отправлено участникам'), 'text');
+                }}
+                aria-label={t('group.ringMembers', 'Позвать')}
+                className="w-16 flex flex-col items-center gap-2 select-none bg-transparent border-0 p-0 outline-none cursor-pointer"
+              >
+                <div
+                  className="w-12 h-12 rounded-full flex items-center justify-center shadow-lg backdrop-blur-md transition-transform active:scale-95 flex-shrink-0"
+                  style={neutralButtonStyle(false)}
+                >
+                  <Bell size={22} className="text-current" />
+                </div>
+                <span className="text-center truncate w-full" style={{ color: 'var(--text-dim)', fontSize: '11px', fontWeight: 500 }}>
+                  {t('group.ringMembers', 'Позвать')}
                 </span>
               </button>
             )}

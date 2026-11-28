@@ -10,6 +10,7 @@ import { gatewayManager } from '../services/gatewayManager';
 import { ablyService } from '../services/ablyService';
 import { generateKeyPair, generateChatId, getDirectChatId, deriveSharedSecret } from '../lib/crypto';
 import { sqliteStorage } from '../services/sqliteStorage';
+import { groupService } from '../services/groupService';
 import i18n from '../i18n';
 
 import type {
@@ -326,7 +327,7 @@ export const useCallStore = create<CallStore>((set, get) => {
       console.log(`${LOG_PREFIX} LiveKit disconnected event`);
       const state = get();
       if (state.isEnding) return;
-      if (state.activeCall?.chatType !== 'private') return;
+      if (state.activeCall?.chatType !== 'private' && state.activeCall?.chatType !== 'group') return;
       if (liveKitService.isCurrentlyConnecting || liveKitService.status === 'reconnecting') return;
       if (state.activeCall && state.callState === 'connected') {
         get().endCall();
@@ -336,7 +337,7 @@ export const useCallStore = create<CallStore>((set, get) => {
     liveKitService.on('reconnecting', () => {
       console.log(`${LOG_PREFIX} LiveKit reconnecting event`);
       const state = get();
-      if (state.activeCall?.chatType !== 'private') return;
+      if (state.activeCall?.chatType !== 'private' && state.activeCall?.chatType !== 'group') return;
       if (state.activeCall && state.callState === 'connected') {
         set({ callState: 'connecting', statusMessage: i18n.t('call.reconnecting') || 'Reconnecting...' });
       }
@@ -345,7 +346,7 @@ export const useCallStore = create<CallStore>((set, get) => {
     liveKitService.on('reconnected', () => {
       console.log(`${LOG_PREFIX} LiveKit reconnected event`);
       const state = get();
-      if (state.activeCall?.chatType !== 'private') return;
+      if (state.activeCall?.chatType !== 'private' && state.activeCall?.chatType !== 'group') return;
       if (peerLeftGraceTimer) {
         clearTimeout(peerLeftGraceTimer);
         peerLeftGraceTimer = null;
@@ -358,7 +359,7 @@ export const useCallStore = create<CallStore>((set, get) => {
     liveKitService.on('reconnectFailed', () => {
       console.error(`${LOG_PREFIX} LiveKit reconnect failed`);
       const state = get();
-      if (state.activeCall?.chatType !== 'private') return;
+      if (state.activeCall?.chatType !== 'private' && state.activeCall?.chatType !== 'group') return;
       if (state.activeCall) {
         set({ activeCall: { ...state.activeCall, endedStatus: 'failed' }, callState: 'ended', statusMessage: '' });
         get().endCall();
@@ -367,6 +368,17 @@ export const useCallStore = create<CallStore>((set, get) => {
 
     liveKitService.on('connected', () => {
       const state = get();
+      if (state.activeCall?.chatType === 'group') {
+        const startTs = state.activeCall.startTime > 0 ? state.activeCall.startTime : Date.now();
+        set({
+          callState: 'connected',
+          statusMessage: '',
+          activeCall: { ...state.activeCall, startTime: startTs, participants: liveKitService.remoteParticipants },
+        });
+        get().updateParticipants(liveKitService.allParticipants);
+        startDurationTimer();
+        return;
+      }
       if (state.activeCall?.chatType !== 'private') return;
       const act = state.activeCall;
       if (act) {
@@ -420,6 +432,10 @@ export const useCallStore = create<CallStore>((set, get) => {
       console.log(`${LOG_PREFIX} participantLeft:`, identity);
       const act = get().activeCall;
       if (!act) return;
+      if (act.chatType === 'group') {
+        get().updateParticipants(liveKitService.allParticipants);
+        return;
+      }
       if (peerLeftGraceTimer) {
         clearTimeout(peerLeftGraceTimer);
       }
@@ -584,7 +600,7 @@ export const useCallStore = create<CallStore>((set, get) => {
       try { useAudioStore.getState().pause(); } catch {}
       callSoundService.play('incoming');
         const myNick = get().myNickname || useAuthStore.getState().nickname;
-        if (myNick) {
+        if (myNick && !call.isGroup) {
           const { identity: myLivekitIdentity, name: myLivekitName } = getLivekitParticipantIdentity(myNick);
           fetchLivekitToken(call.roomName, myLivekitIdentity, myLivekitName)
             .then((res) => {
@@ -612,6 +628,59 @@ export const useCallStore = create<CallStore>((set, get) => {
       try { await liveKitService.stopScreenShare(); } catch {}
       try { sessionStorage.removeItem('orbita_active_call_state'); } catch {}
       const chat = useChatStore.getState().chats.find((c) => c.id === chatId || c.peerCode === chatId);
+      if (chat?.type === 'group') {
+        const isVideo = callType === 'video';
+        set({
+          myNickname,
+          callState: 'connecting',
+          statusMessage: i18n.t('call.connecting'),
+          isMicEnabled: true,
+          isVideoEnabled: isVideo,
+          isScreenSharing: false,
+          isScreenPickerOpen: false,
+          remoteScreenShareTrack: null,
+          remoteScreenShareIdentity: null,
+          connectionQuality: 'unknown',
+          duration: 0,
+          isEnding: false,
+        });
+        try {
+          const joined = await groupService.startOrJoinGroupCall(chatId, callType);
+          const startTs = joined.call.startedAt || Date.now();
+          set({
+            activeCall: {
+              chatId,
+              roomName: joined.call.roomName,
+              direction: 'outgoing',
+              callType: joined.call.callType || callType,
+              chatType: 'group',
+              startTime: startTs,
+              participants: [],
+              isMuted: false,
+              isVideoEnabled: isVideo,
+              isScreenSharing: false,
+              connectionQuality: 'unknown',
+              endedStatus: null,
+              token: joined.token,
+              url: joined.url,
+            },
+          });
+          if (!isSeparateCallWindowMode()) {
+            await liveKitService.connect(joined.call.roomName, joined.token, joined.url);
+            liveKitService.enableMicrophone().catch(() => {});
+            if (isVideo) liveKitService.enableCamera().catch(() => {});
+            callSoundService.play('user_join');
+            set({ callState: 'connected', statusMessage: '', duration: Math.max(0, Math.floor((Date.now() - startTs) / 1000)) });
+            get().updateParticipants(liveKitService.allParticipants);
+            startDurationTimer();
+          }
+        } catch (err) {
+          console.error(`${LOG_PREFIX} Group call start failed:`, err);
+          set({ activeCall: null, callState: 'idle', statusMessage: '' });
+          throw err;
+        }
+        return;
+      }
       const roomName = customRoomName || `call-${chatId}-${Date.now()}`;
       const callerEph = generateKeyPair();
       const verificationSecret = computeCallSessionSecret(chat, chatId, roomName);
@@ -699,8 +768,62 @@ export const useCallStore = create<CallStore>((set, get) => {
       if (!state.incomingCall) return;
       if (state.activeCall) return;
       try { useAudioStore.getState().pause(); } catch {}
-      const { chatId, roomName, verificationSalt, callType, ephemeralPublicKey: peerEphemeralPublicKey } = state.incomingCall;
+      const { chatId, roomName, verificationSalt, callType, ephemeralPublicKey: peerEphemeralPublicKey, isGroup } = state.incomingCall;
       if (incomingAutoRejectTimer) { clearTimeout(incomingAutoRejectTimer); incomingAutoRejectTimer = null; }
+      if (isGroup) {
+        const isVideo = callType === 'video';
+        callSoundService.stop();
+        set({
+          myNickname,
+          incomingCall: null,
+          callState: 'connecting',
+          statusMessage: i18n.t('call.connecting'),
+          isMicEnabled: true,
+          isVideoEnabled: isVideo,
+          isScreenSharing: false,
+          isScreenPickerOpen: false,
+          remoteScreenShareTrack: null,
+          remoteScreenShareIdentity: null,
+          duration: 0,
+          isEnding: false,
+        });
+        try {
+          const joined = await groupService.joinGroupCall(chatId, callType || 'audio');
+          const startTs = joined.call.startedAt || Date.now();
+          set({
+            activeCall: {
+              chatId,
+              roomName: joined.call.roomName,
+              direction: 'incoming',
+              callType: joined.call.callType || callType || 'audio',
+              chatType: 'group',
+              startTime: startTs,
+              participants: [],
+              isMuted: false,
+              isVideoEnabled: isVideo,
+              isScreenSharing: false,
+              connectionQuality: 'unknown',
+              endedStatus: null,
+              token: joined.token,
+              url: joined.url,
+            },
+          });
+          if (!isSeparateCallWindowMode()) {
+            await liveKitService.connect(joined.call.roomName, joined.token, joined.url);
+            liveKitService.enableMicrophone().catch(() => {});
+            if (isVideo) liveKitService.enableCamera().catch(() => {});
+            callSoundService.play('user_join');
+            set({ callState: 'connected', statusMessage: '', duration: Math.max(0, Math.floor((Date.now() - startTs) / 1000)) });
+            get().updateParticipants(liveKitService.allParticipants);
+            startDurationTimer();
+          }
+        } catch (err) {
+          console.error(`${LOG_PREFIX} Group call join failed:`, err);
+          callSoundService.play('end');
+          get().endCall();
+        }
+        return;
+      }
       const chat = useChatStore.getState().chats.find((c) => c.id === chatId || c.peerCode === chatId);
       const calleeEph = generateKeyPair();
       const verificationSecret = computeCallSessionSecret(
@@ -819,12 +942,15 @@ export const useCallStore = create<CallStore>((set, get) => {
       callSoundService.play('end');
       set({ isEnding: true });
       const activeCall = state.activeCall;
-      const { chatId, direction, startTime, roomName } = activeCall;
+      const { chatId, direction, startTime, roomName, chatType } = activeCall;
+      if (chatType === 'group') {
+        void groupService.leaveGroupCall(chatId);
+      }
       if (roomName) get().addProcessedRoomName(roomName);
       const duration = startTime > 0 ? Math.max(0, Math.floor((Date.now() - startTime) / 1000)) : 0;
       let endedStatus: CallEndedStatus = activeCall.endedStatus;
       let signalType: string | null = null;
-      if (state.callState !== 'ended') {
+      if (chatType !== 'group' && state.callState !== 'ended') {
         switch (state.callState) {
           case 'preparing':
             endedStatus = null;
@@ -843,7 +969,7 @@ export const useCallStore = create<CallStore>((set, get) => {
       liveKitService.disconnect().catch((err) => console.error(`${LOG_PREFIX} disconnect error:`, err));
       clearAllTimers();
       activationInProgress = false;
-      if (endedStatus !== null && state.myNickname) createCallMessage(chatId, direction, duration, endedStatus);
+      if (chatType !== 'group' && endedStatus !== null && state.myNickname) createCallMessage(chatId, direction, duration, endedStatus);
       console.log(`${LOG_PREFIX} Call ended. status=${endedStatus} duration=${duration}s`);
       try { sessionStorage.removeItem('orbita_active_call_state'); } catch {}
       set({ activeCall: null, incomingCall: null, callState: 'idle', duration: 0, isMicEnabled: false, isVideoEnabled: false, isScreenSharing: false, isScreenPickerOpen: false, remoteScreenShareTrack: null, remoteScreenShareIdentity: null, statusMessage: '', isEnding: false, isMinimized: false });
@@ -1332,5 +1458,19 @@ if (typeof window !== 'undefined') {
         }
       };
     } catch {}
+    groupService.onIncomingGroupCallRing((ring) => {
+      const store = useCallStore.getState();
+      if (!useChatStore.getState().voiceCallsEnabled || store.isBusy()) return;
+      store.setIncomingCall({
+        from: ring.callerName,
+        chatId: ring.groupId,
+        callType: ring.call.callType || 'audio',
+        roomName: ring.call.roomName,
+        timestamp: ring.timestamp,
+        isGroup: true,
+        groupTitle: ring.groupTitle,
+        groupAvatar: ring.groupAvatar,
+      });
+    });
   }
 }

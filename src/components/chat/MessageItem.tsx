@@ -33,12 +33,14 @@ interface MessageItemProps {
   onLinkClick?: (url: string) => void;
   onButtonClick?: (button: { text: string; action: string; url?: string; data?: string; icon?: 'backup' | 'help' | 'link' }) => void;
   onSenderClick?: (senderId?: string, senderName?: string) => void;
+  showGroupSenderName?: boolean;
+  groupSenderColor?: string;
   activeChat?: Chat;
   onRetry?: (messageId: string) => void;
 }
 
 export const MessageItem: React.FC<MessageItemProps> = React.memo(
-  ({ msg, isOwn, isPinned, onContextMenu, themeColor, bubbleRadius, currentUserId, onToggleReaction, onQuoteClick, onLinkClick, onButtonClick, activeChat: activeChatProp, onRetry }) => {
+  ({ msg, isOwn, isPinned, onContextMenu, themeColor, bubbleRadius, currentUserId, onToggleReaction, onQuoteClick, onLinkClick, onButtonClick, onSenderClick, showGroupSenderName, groupSenderColor, activeChat: activeChatProp, onRetry }) => {
     const { t } = useTranslation();
     const myCode = useChatStore((s) => s.myCode);
     const myNickname = useAuthStore((s) => s.nickname);
@@ -189,6 +191,25 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
               overflow: 'visible',
             }}
           >
+            {showGroupSenderName && !isStickerEmoji && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSenderClick?.(msg.senderCode || msg.senderId, msg.sender);
+                }}
+                aria-label={msg.sender}
+                className="text-left font-semibold truncate border-none bg-transparent p-0 mb-0.5 cursor-pointer hover:underline select-none"
+                style={{
+                  color: groupSenderColor || 'var(--accent-text, var(--accent-color, #65AADD))',
+                  fontSize: '12.5px',
+                  lineHeight: '1.2',
+                }}
+              >
+                {isScreenshotMaskActive ? maskPersonName(msg.sender, t('settings.masked_user', 'Пользователь')) : msg.sender}
+              </button>
+            )}
+
             {msg.forwardedFrom && (
               <div className="mb-1">
                 <ForwardedMessageBlock forwarded={msg.forwardedFrom} isOwn={isOwn} themeColor={themeColor} />
@@ -527,5 +548,6 @@ export const MessageItem: React.FC<MessageItemProps> = React.memo(
     prev.isPinned === next.isPinned &&
     prev.bubbleRadius === next.bubbleRadius &&
     prev.currentUserId === next.currentUserId &&
+    prev.showGroupSenderName === next.showGroupSenderName &&
     prev.onButtonClick === next.onButtonClick
 );

@@ -17,6 +17,7 @@ import { isAppInFocusAndVisible } from './layoutSyncUtils';
 import { useProfileSync, isValidProfileString } from './useProfileSync';
 import { recordPinStateSystemMessage } from '../../../utils/pinSystemMessage';
 import { stripReplyPrefix } from '../../../utils/messageUtils';
+import { groupService } from '../../../services/groupService';
 
 export interface UseMainLayoutSyncParams {
   nickname: string | null;
@@ -1244,6 +1245,11 @@ export const useMainLayoutSync = ({
         await Promise.allSettled([
           loadPendingHandshakesRef.current(),
           loadPendingMessagesRef.current(),
+          groupService.fetchMyGroups().then(async (groups) => {
+            await Promise.allSettled(
+              groups.slice(0, 12).map((g) => groupService.syncGroupMessagesAndKeys(g.id))
+            );
+          }).catch(() => {}),
           gatewayPromise,
         ]);
 

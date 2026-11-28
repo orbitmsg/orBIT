@@ -32,6 +32,7 @@ export {
 import { type ContextMenuState } from './MessageContextMenu';
 import { ChatPinnedBar } from './ChatPinnedBar';
 import { ChatHeader } from './ChatHeader';
+import { GroupCallTopBanner } from '../group/GroupCallTopBanner';
 import { ChatWindowModals } from './window/ChatWindowModals';
 import { ChatScrollToBottomButton } from './window/ChatScrollToBottomButton';
 import { ChatMessageItem } from './window/ChatMessageItem';
@@ -1139,6 +1140,16 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
           onUnpin={requestUnpinMessage}
           onLinkClick={handleLinkClick}
         />
+
+        {activeChat?.type === 'group' && activeChat.activeCall && useCallStore.getState().activeCall?.chatId !== activeChat.id && (
+          <GroupCallTopBanner
+            chat={activeChat}
+            isMobileView={isMobileView}
+            onJoinCall={(callType) => {
+              startCall(activeChat.id, callType, myNickname).catch(() => {});
+            }}
+          />
+        )}
       </div>
 
         <>

@@ -2889,8 +2889,10 @@ ipcMain.handle('orbita:watermarkVideoNote', async (event, params: {
 
     args.push(
       '-c:v', 'libx264',
-      '-preset', 'ultrafast',
-      '-crf', '17',
+      '-preset', 'veryfast',
+      '-crf', '23',
+      '-maxrate', '1200k',
+      '-bufsize', '2400k',
       '-threads', '0',
       '-pix_fmt', 'yuv420p',
       '-c:a', 'copy',

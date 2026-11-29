@@ -323,6 +323,7 @@ export interface Chat {
   name: string;
   lastMsg: string;
   online: boolean;
+  registeredAt?: string;
   sharedSecret?: string;
   ratchetState?: RatchetState;
   pinnedMessage?: { id?: string; messageId?: string; sender: string; text: string; time: number } | null;
@@ -371,6 +372,7 @@ export interface IncomingFriendRequest {
   numericId?: string | null;
   bio?: string | null;
   birthday?: string | null;
+  registeredAt?: string;
   createdAt: number;
 }
 

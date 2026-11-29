@@ -59,6 +59,7 @@ export interface UserDirectoryRecord {
   birthday?: string | null;
   profile_music?: ProfileMusic | null;
   public_key?: string | null;
+  created_at?: string;
   updated_at?: string;
 }
 

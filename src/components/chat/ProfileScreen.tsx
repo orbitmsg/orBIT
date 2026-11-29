@@ -46,7 +46,26 @@ type ProfileMediaCapsuleTab = 'media' | 'files' | 'links' | 'audio' | 'gif' | 'v
 
 export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDocked = false, onLinkClick }: ProfileScreenProps) => {
   const { t, i18n } = useTranslation();
-  const [activeMediaTab, setActiveMediaTab] = useState<ProfileMediaCapsuleTab>('media');
+  const [activeMediaTab, setActiveMediaTab] = useState<ProfileMediaCapsuleTab>(() => {
+    const pending = (window as any).__ORBITA_PENDING_PROFILE_TAB__;
+    if (pending) {
+      delete (window as any).__ORBITA_PENDING_PROFILE_TAB__;
+      return pending;
+    }
+    return 'media';
+  });
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const tab = (e as CustomEvent)?.detail?.tab;
+      if (tab) {
+        delete (window as any).__ORBITA_PENDING_PROFILE_TAB__;
+        setActiveMediaTab(tab);
+      }
+    };
+    window.addEventListener('orbita:open-chat-profile', handler);
+    return () => window.removeEventListener('orbita:open-chat-profile', handler);
+  }, []);
   const [viewerState, setViewerState] = useState<{
     isOpen: boolean;
     items: MediaViewerItem[];
@@ -260,6 +279,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
         let hasMusicResult = false;
         let bestMusicTs = -1;
         let pubNumericId: string | null | undefined = undefined;
+        let pubCreatedAt: string | undefined = undefined;
         let pubByUnameUserCode: string | undefined = undefined;
 
         const considerMusic = (musicVal: any, updatedAt?: string | null) => {
@@ -318,6 +338,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           if (pub?.birthday && !updateBirthday) updateBirthday = pub.birthday;
           if (pub?.bio && !updateBio) updateBio = pub.bio;
           if (pub?.numeric_id) pubNumericId = pub.numeric_id;
+          if (pub?.created_at) pubCreatedAt = pub.created_at;
           if (pub) considerMusic(pub.profile_music, pub.updated_at);
         }
 
@@ -330,6 +351,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           if (pubByUname?.birthday && !updateBirthday) updateBirthday = pubByUname.birthday;
           if (pubByUname?.bio && !updateBio) updateBio = pubByUname.bio;
           if (pubByUname?.numeric_id && !pubNumericId) pubNumericId = pubByUname.numeric_id;
+          if (pubByUname?.created_at && !pubCreatedAt) pubCreatedAt = pubByUname.created_at;
           if (pubByUname?.user_code && pubByUname.user_code !== myCode) pubByUnameUserCode = pubByUname.user_code;
           if (pubByUname) considerMusic(pubByUname.profile_music, pubByUname.updated_at);
         }
@@ -351,6 +373,9 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
         }
         if (pubNumericId && pubNumericId !== chat.numericId) {
           chatUpdates.numericId = pubNumericId;
+        }
+        if (pubCreatedAt && pubCreatedAt !== chat.registeredAt) {
+          chatUpdates.registeredAt = pubCreatedAt;
         }
         if (updateNick && updateNick !== chat.name) {
           chatUpdates.name = updateNick;

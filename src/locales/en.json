@@ -1518,6 +1518,8 @@
       "last_name": "Last name",
       "last_name_optional": "Last name (optional)",
       "account_id": "Account ID",
+      "registration_date": "Registration date",
+      "account_created_toast": "{{name}} created their account on {{date}}",
       "username": "Username",
       "username_label": "Username",
       "birthday": "Birthday",

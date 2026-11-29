@@ -572,7 +572,7 @@ export const ProfileVoiceListItem = memo(({ msg, sharedSecret, i18nLang, chatId 
             backgroundColor: '#111111',
             boxShadow: isPlaying
               ? '0 0 0 2px var(--accent-color, #8774E1)'
-              : '0 0 0 1px rgba(255, 255, 255, 0.14)',
+              : 'none',
           }}
         >
           {posterSrc ? (
@@ -625,12 +625,38 @@ export const ProfileVoiceListItem = memo(({ msg, sharedSecret, i18nLang, chatId 
           </div>
         </div>
       ) : (
-        <AudioCoverWithPlay
-          cover={null}
-          isPlayingTrack={isPlaying}
-          size={40}
-          onClick={handlePlayClick}
-        />
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            handlePlayClick();
+          }}
+          aria-label={isPlaying ? t('common.pause', 'Пауза') : t('common.play', 'Воспроизвести')}
+          style={{
+            width: '42px',
+            height: '42px',
+            borderRadius: '50%',
+            border: 'none',
+            backgroundColor: 'var(--accent-color, #8774E1)',
+            color: '#ffffff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+            cursor: 'pointer',
+          }}
+        >
+          {isPlaying ? (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="6" y="5" width="4" height="14" rx="1" />
+              <rect x="14" y="5" width="4" height="14" rx="1" />
+            </svg>
+          ) : (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ marginLeft: '2px' }}>
+              <polygon points="6,4 20,12 6,20" />
+            </svg>
+          )}
+        </button>
       )}
 
       <div className="flex-1 min-w-0 flex flex-col justify-center">

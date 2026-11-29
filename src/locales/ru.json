@@ -1510,6 +1510,8 @@
       "last_name": "Фамилия",
       "last_name_optional": "Фамилия (необязательно)",
       "account_id": "ID аккаунта",
+      "registration_date": "Дата регистрации",
+      "account_created_toast": "{{name}} создал свой аккаунт {{date}}",
       "username": "Короткое имя",
       "username_label": "Имя пользователя",
       "birthday": "День рождения",

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useAudioStore } from '../../store/useAudioStore';
+import { useChatStore } from '../../store/useChatStore';
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { AudioQueueMenu } from './AudioQueueMenu';
@@ -317,7 +318,7 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
     return false;
   };
 
-  const handleOpenMenu = (e: React.MouseEvent<HTMLDivElement>) => {
+  const _unused = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
     if (isInteractiveElement(target)) {
       return;
@@ -332,6 +333,7 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
     setIsVolumeOpen(false);
     setIsOrderOpen(false);
   };
+  void _unused;
 
   const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
@@ -348,6 +350,7 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
     setIsVolumeOpen(false);
     setIsOrderOpen(false);
   };
+  void _unused;
 
   const isOrderActive = isReverseOrder || shuffle || repeat !== 'none';
 
@@ -393,7 +396,19 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
       <div
         ref={playerRef}
         className="global-audio-player flex items-center w-full select-none pointer-events-auto relative"
-        onClick={handleOpenMenu}
+        onClick={() => {
+          const targetTab = (isVoice || isVideoNote) ? 'voice' : 'music';
+          const targetChatId = currentTrack?.chatId || useChatStore.getState().activeChatId;
+          (window as any).__ORBITA_PENDING_PROFILE_TAB__ = targetTab;
+          if (targetChatId) {
+            useChatStore.getState().setActiveProfileChatId(targetChatId);
+          }
+          window.dispatchEvent(
+            new CustomEvent('orbita:open-chat-profile', {
+              detail: { chatId: targetChatId, tab: targetTab },
+            })
+          );
+        }}
         onContextMenu={handleContextMenu}
         style={{
           maxWidth: isMobileView ? '100%' : '720px',

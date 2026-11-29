@@ -1,7 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bell } from 'lucide-react';
+import { Bell, Calendar } from 'lucide-react';
 import { type Chat } from '../../../store/useChatStore';
+import { useToastStore } from '../../../store/useToastStore';
 import { formatBirthday } from '../../../utils/birthday';
 import { hasActiveSelection, triggerCopyMarkerFlash } from '../../../utils/clipboardToast';
 
@@ -141,6 +142,43 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                   {t('profile.account_id', 'ID аккаунта')}
                 </span>
               </div>
+              {chat.type === 'private' && (
+                <button
+                  type="button"
+                  aria-label={t('profile.registration_date', 'Дата регистрации')}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const rawDate = chat.registeredAt || chat.createdAt;
+                    const dateObj = rawDate ? new Date(rawDate) : new Date();
+                    const valid = Number.isNaN(dateObj.getTime()) ? new Date() : dateObj;
+                    const formatted = new Intl.DateTimeFormat(i18nLang === 'en' ? 'en-US' : 'ru-RU', {
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                    }).format(valid);
+                    const msg = t('profile.account_created_toast', {
+                      name: chat.name,
+                      date: formatted,
+                      defaultValue: `${chat.name} создал свой аккаунт ${formatted}`,
+                    });
+                    useToastStore.getState().showToast(msg, 'text', undefined, 3200);
+                  }}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: 'var(--accent-color, #9b7dd4)',
+                    cursor: 'pointer',
+                    padding: '6px',
+                    borderRadius: '8px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Calendar size={18} />
+                </button>
+              )}
             </div>
           ) : null}
 

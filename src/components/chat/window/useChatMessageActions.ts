@@ -971,28 +971,9 @@ export const useChatMessageActions = ({
         ? `video_${stamp}.mp4`
         : media.type === 'image'
         ? `photo_${stamp}.jpg`
+        : media.type === 'music' || media.type === 'audio'
+        ? media.fileName || msg.mediaName || 'audio.mp3'
         : media.fileName || msg.mediaName || `file_${stamp}`;
-
-    if (media.type === 'music' && msg.text && msg.text.startsWith('[Audio]')) {
-      const titleMatch = msg.text.match(/^\[Audio\]\s+(.*?)\s+(https?:\/\/\S+)\s*$/i);
-      if (titleMatch && titleMatch[1]) {
-        const rawName = titleMatch[1].trim();
-        if (rawName && !rawName.match(/^voice_/i) && !rawName.endsWith('.ogg')) {
-          let cleanTitle = rawName;
-          let artist = '';
-          if (cleanTitle.includes(' — ')) {
-            const parts = cleanTitle.split(' — ');
-            artist = parts[0].trim();
-            cleanTitle = parts.slice(1).join(' — ').trim();
-          } else if (cleanTitle.includes(' - ')) {
-            const parts = cleanTitle.split(' - ');
-            artist = parts[0].trim();
-            cleanTitle = parts.slice(1).join(' - ').trim();
-          }
-          defaultName = artist ? `${artist} — ${cleanTitle}.mp3` : `${cleanTitle}.mp3`;
-        }
-      }
-    }
 
     setContextMenu((prev) => ({ ...prev, visible: false }));
 

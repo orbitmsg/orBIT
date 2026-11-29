@@ -155,7 +155,9 @@ export const ProfileInfoCard: React.FC<ProfileInfoCardProps> = ({
                       day: 'numeric',
                       month: 'long',
                       year: 'numeric',
-                    }).format(valid);
+                    })
+                      .format(valid)
+                      .replace(/\s*г\.?$/i, '');
                     const msg = t('profile.account_created_toast', {
                       name: chat.name,
                       date: formatted,

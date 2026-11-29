@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useDecryptedMedia } from '../../../lib/media-utils';
 import { arrayBufferToBase64 } from '../../../utils/messageUtils';
 import { useAudioStore } from '../../../store/useAudioStore';
+import { SmoothPlayPauseIcon } from '../../audio/SmoothPlayPauseIcon';
 import { AudioCoverWithPlay } from '../../audio/AudioCoverWithPlay';
 import { getDomainHost } from '../../../utils/linkPreviewUtils';
 import { getAvatarGradient } from '../../common/Avatar';
@@ -612,16 +613,7 @@ export const ProfileVoiceListItem = memo(({ msg, sharedSecret, i18nLang, chatId 
               color: '#ffffff',
             }}
           >
-            {isPlaying ? (
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <rect x="6" y="5" width="4" height="14" rx="1" />
-                <rect x="14" y="5" width="4" height="14" rx="1" />
-              </svg>
-            ) : (
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ marginLeft: '2px' }}>
-                <polygon points="6,4 20,12 6,20" />
-              </svg>
-            )}
+            <SmoothPlayPauseIcon isPlaying={isPlaying} size={18} />
           </div>
         </div>
       ) : (
@@ -646,16 +638,7 @@ export const ProfileVoiceListItem = memo(({ msg, sharedSecret, i18nLang, chatId 
             cursor: 'pointer',
           }}
         >
-          {isPlaying ? (
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <rect x="6" y="5" width="4" height="14" rx="1" />
-              <rect x="14" y="5" width="4" height="14" rx="1" />
-            </svg>
-          ) : (
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ marginLeft: '2px' }}>
-              <polygon points="6,4 20,12 6,20" />
-            </svg>
-          )}
+          <SmoothPlayPauseIcon isPlaying={isPlaying} size={20} />
         </button>
       )}
 

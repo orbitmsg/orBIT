@@ -397,7 +397,7 @@ export const GlobalAudioPlayer = ({ isMobileView = false }: GlobalAudioPlayerPro
         ref={playerRef}
         className="global-audio-player flex items-center w-full select-none pointer-events-auto relative"
         onClick={() => {
-          const targetTab = (isVoice || isVideoNote) ? 'voice' : 'music';
+          const targetTab = (isVoice || isVideoNote) ? 'voice' : 'audio';
           const targetChatId = currentTrack?.chatId || useChatStore.getState().activeChatId;
           (window as any).__ORBITA_PENDING_PROFILE_TAB__ = targetTab;
           if (targetChatId) {

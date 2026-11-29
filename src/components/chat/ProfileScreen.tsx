@@ -47,15 +47,15 @@ type ProfileMediaCapsuleTab = 'media' | 'files' | 'links' | 'audio' | 'gif' | 'v
 export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDocked = false, onLinkClick }: ProfileScreenProps) => {
   const { t, i18n } = useTranslation();
   const [activeMediaTab, setActiveMediaTab] = useState<ProfileMediaCapsuleTab>(() => {
-    const pending = (window as any).__ORBITA_PENDING_PROFILE_TAB__;
-    if (pending) {
-      delete (window as any).__ORBITA_PENDING_PROFILE_TAB__;
-      return pending;
-    }
-    return 'media';
+    return (window as any).__ORBITA_PENDING_PROFILE_TAB__ || 'media';
   });
 
   useEffect(() => {
+    const pending = (window as any).__ORBITA_PENDING_PROFILE_TAB__;
+    if (pending) {
+      delete (window as any).__ORBITA_PENDING_PROFILE_TAB__;
+      setActiveMediaTab(pending);
+    }
     const handler = (e: Event) => {
       const tab = (e as CustomEvent)?.detail?.tab;
       if (tab) {

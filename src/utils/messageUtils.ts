@@ -194,6 +194,13 @@ export function formatTimeOfDay(timestamp: number, timeFormat?: 'h12' | 'h23'): 
   return `${hours}:${minutes}`;
 }
 
+export function formatTelegramFileDate(dateInput?: number | string | Date): string {
+  const d = dateInput ? new Date(dateInput) : new Date();
+  const valid = Number.isNaN(d.getTime()) ? new Date() : d;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${valid.getFullYear()}-${pad(valid.getMonth() + 1)}-${pad(valid.getDate())}_${pad(valid.getHours())}-${pad(valid.getMinutes())}-${pad(valid.getSeconds())}`;
+}
+
 export function formatLastSeen(
   timestamp: number | null | undefined,
   t: (key: string, options?: any) => string

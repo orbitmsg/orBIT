@@ -922,8 +922,10 @@ export const TelegramMediaViewer: React.FC<TelegramMediaViewerProps> = ({
   const handleDownload = useCallback(async () => {
     if (!displaySrc || !currentItem) return;
     const isAnimation = isGif || Boolean(currentItem.name && (currentItem.name.endsWith('.mp4') || currentItem.name.includes('animation') || currentItem.name.endsWith('.gif')));
-    const rawName = currentItem.name || (isVideo || isAnimation ? `video_${Date.now()}.mp4` : `photo_${Date.now()}.jpg`);
-    const defaultName = isAnimation ? rawName.replace(/\.gif$/i, '.mp4') : rawName;
+    const { formatTelegramFileDate } = await import('../../utils/messageUtils');
+    const itemDate = (currentItem as any)?.date || (currentItem as any)?.time;
+    const stamp = formatTelegramFileDate(itemDate);
+    const defaultName = isAnimation ? `doc_${stamp}.mp4` : isVideo ? `video_${stamp}.mp4` : `photo_${stamp}.jpg`;
 
     const filters = (isVideo || isAnimation)
       ? [{ name: 'video/mp4 (*.mp4 *.mp4v *.mpg4)', extensions: ['mp4', 'mp4v', 'mpg4'] }, { name: 'All Files', extensions: ['*'] }]

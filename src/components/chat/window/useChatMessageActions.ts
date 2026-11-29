@@ -959,7 +959,19 @@ export const useChatMessageActions = ({
       (msg.text && /^\[GIF\]/i.test(msg.text.trim()))
     );
 
-    let defaultName = media.fileName || msg.mediaName || (isGif ? 'animation.gif' : (media.type === 'video' ? 'video.mp4' : (media.type === 'voice' ? 'voice.ogg' : (media.type === 'music' ? 'audio.mp3' : 'image.jpg'))));
+    const stamp = (await import('../../../utils/messageUtils')).formatTelegramFileDate();
+    let defaultName =
+      media.type === 'video_note'
+        ? `circle_${stamp}.mp4`
+        : media.type === 'voice'
+        ? `voice_${stamp}.ogg`
+        : isGif
+        ? `doc_${stamp}.mp4`
+        : media.type === 'video'
+        ? `video_${stamp}.mp4`
+        : media.type === 'image'
+        ? `photo_${stamp}.jpg`
+        : media.fileName || msg.mediaName || `file_${stamp}`;
 
     if (media.type === 'music' && msg.text && msg.text.startsWith('[Audio]')) {
       const titleMatch = msg.text.match(/^\[Audio\]\s+(.*?)\s+(https?:\/\/\S+)\s*$/i);

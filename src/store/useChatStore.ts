@@ -312,6 +312,8 @@ export const useChatStore = create<ChatState>()(
       f11FullscreenEnabled: false,
       maskDataOnScreenshot: false,
       isScreenshotMaskActive: false,
+      performanceProfileSet: false,
+      lowPerfMode: false,
 
       draftsByChatId: {},
       setDraft: (chatId, text) =>
@@ -2001,6 +2003,8 @@ export const useChatStore = create<ChatState>()(
       setF11FullscreenEnabled: (enabled) => set({ f11FullscreenEnabled: enabled }),
       setMaskDataOnScreenshot: (enabled) => set({ maskDataOnScreenshot: enabled }),
       setScreenshotMaskActive: (active) => set({ isScreenshotMaskActive: active }),
+      setPerformanceProfileSet: (v) => set({ performanceProfileSet: v }),
+      setLowPerfMode: (enabled) => set({ lowPerfMode: enabled }),
 
       shouldAutoLoadMedia: (type, sizeBytes, isOwn) => {
         if (isOwn) return true;

@@ -567,6 +567,8 @@ export interface ChatState {
   f11FullscreenEnabled: boolean;
   maskDataOnScreenshot: boolean;
   isScreenshotMaskActive: boolean;
+  performanceProfileSet: boolean;
+  lowPerfMode: boolean;
 
   setStickersAutoplayPanel: (enabled: boolean) => void;
   setStickersAutoplayChat: (enabled: boolean) => void;
@@ -583,6 +585,8 @@ export interface ChatState {
   setF11FullscreenEnabled: (enabled: boolean) => void;
   setMaskDataOnScreenshot: (enabled: boolean) => void;
   setScreenshotMaskActive: (active: boolean) => void;
+  setPerformanceProfileSet: (set: boolean) => void;
+  setLowPerfMode: (enabled: boolean) => void;
 
   setAutoLoadMedia: (enabled: boolean) => void;
   setAutoLoadPhotos: (enabled: boolean) => void;

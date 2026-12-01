@@ -1,4 +1,4 @@
-{
+﻿{
   "translation": {
     "audio": {
       "seek": "Seek",
@@ -2206,6 +2206,9 @@
       "converting": "Converting...",
       "convert_failed": "Failed to convert video to circle",
       "pick_failed": "Failed to open video file"
-    }
+    },
+  "performance": {
+    "weak_hardware_toast": "Low-performance hardware detected. Animations disabled for smoother experience."
+  }
   }
 }

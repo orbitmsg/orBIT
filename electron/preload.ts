@@ -672,6 +672,7 @@ contextBridge.exposeInMainWorld('orbita', {
   verifyWindowsHello: (message?: string) => ipcRenderer.invoke('orbita:verify-windows-hello', message),
   setSplashStatus: (text: string) => ipcRenderer.invoke('orbita:set-splash-status', text),
   notifyAppReady: () => ipcRenderer.send('orbita:app-ready'),
+  getHardwareScore: () => ipcRenderer.invoke('orbita:get-hardware-score'),
 });
 
 contextBridge.exposeInMainWorld('orbitaNotif', {

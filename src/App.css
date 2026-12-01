@@ -1894,3 +1894,10 @@ body.tg-resizing-sidebar .chat-list-scrollbar * {
 .tg-connection-status-overlay:hover {
   background-color: #f5cd5e;
 }
+
+.low-perf *,
+.low-perf *::before,
+.low-perf *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}

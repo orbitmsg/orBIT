@@ -115,7 +115,10 @@ app.commandLine.appendSwitch('enable-smooth-scrolling');
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('enable-accelerated-video-decode');
 app.commandLine.appendSwitch('enable-accelerated-video-encode');
-app.commandLine.appendSwitch('enable-features', 'PurgeAndSuspend,CanvasOopRasterization,WebRtcD3D11VideoDecoder,WebRtcHardwareVideoEncoding,WebRtcD3d11DesktopCapturer,PlatformHEVCDecoderSupport');
+app.commandLine.appendSwitch('enable-features', 'PurgeAndSuspend,CanvasOopRasterization,WebRtcHardwareVideoEncoding,WebRtcD3d11DesktopCapturer,PlatformHEVCDecoderSupport');
+if (process.platform === 'win32') {
+  app.commandLine.appendSwitch('disable-features', 'D3D11VideoDecoder,WebRtcD3D11VideoDecoder');
+}
 
 // Load optional native module
 let nativeModule: any = null;
@@ -5916,6 +5919,29 @@ function resolveStickerDiskPath(rawPath: string): string {
       updateSplashStatus(text);
     }
     return true;
+  });
+
+  ipcMain.handle('orbita:get-hardware-score', async () => {
+    const cores = os.cpus().length;
+    const ramGB = os.totalmem() / (1024 ** 3);
+    let gpuVendor = '';
+    try {
+      const gpuInfo = await app.getGPUInfo('basic') as any;
+      const gpuList: any[] = gpuInfo?.gpuDevice ?? [];
+      gpuVendor = gpuList.map((g: any) => g.vendorId?.toString(16) ?? '').join(',');
+      const descList = gpuList.map((g: any) => (g.driverVendor ?? g.description ?? '')).join(' ').toLowerCase();
+      if (descList) gpuVendor = descList;
+    } catch {}
+    const isIntegrated = /intel|microsoft basic|llvmpipe|swiftshader/i.test(gpuVendor);
+    let score: 'weak' | 'medium' | 'strong';
+    if (cores < 4 || ramGB < 4 || isIntegrated) {
+      score = 'weak';
+    } else if (cores >= 8 && ramGB >= 8 && !isIntegrated) {
+      score = 'strong';
+    } else {
+      score = 'medium';
+    }
+    return { score, cores, ramGB: Math.round(ramGB * 10) / 10, gpuVendor };
   });
 
   ipcMain.once('orbita:app-ready', finishStartup);

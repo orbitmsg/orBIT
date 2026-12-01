@@ -5922,21 +5922,40 @@ function resolveStickerDiskPath(rawPath: string): string {
   });
 
   ipcMain.handle('orbita:get-hardware-score', async () => {
-    const cores = os.cpus().length;
+    const cpus = os.cpus();
+    const cores = cpus.length;
+    const cpuModel = (cpus[0]?.model ?? '').toLowerCase();
     const ramGB = os.totalmem() / (1024 ** 3);
     let gpuVendor = '';
+    let gpuCount = 0;
+    let hasVmVendorId = false;
+    let hasIntelVendorId = false;
     try {
       const gpuInfo = await app.getGPUInfo('basic') as any;
       const gpuList: any[] = gpuInfo?.gpuDevice ?? [];
-      gpuVendor = gpuList.map((g: any) => g.vendorId?.toString(16) ?? '').join(',');
-      const descList = gpuList.map((g: any) => (g.driverVendor ?? g.description ?? '')).join(' ').toLowerCase();
-      if (descList) gpuVendor = descList;
+      gpuCount = gpuList.length;
+      const vendorIds = gpuList.map((g: any) => Number(g.vendorId));
+      hasVmVendorId = vendorIds.some((id) => [0x15ad, 0x80ee, 0x1af4, 0x1414, 0x1234, 0x1ab8].includes(id));
+      hasIntelVendorId = vendorIds.every((id) => id === 0x8086 || id === 0x1414);
+      const descList = gpuList
+        .map((g: any) => `${g.driverVendor ?? ''} ${g.description ?? ''} ${g.deviceString ?? ''}`)
+        .join(' ')
+        .toLowerCase()
+        .trim();
+      gpuVendor = descList || vendorIds.map((id) => id.toString(16)).join(',');
     } catch {}
-    const isIntegrated = /intel|microsoft basic|llvmpipe|swiftshader/i.test(gpuVendor);
+    const noGpu = gpuCount === 0 || !gpuVendor;
+    const isVm =
+      hasVmVendorId ||
+      /vmware|virtualbox|vbox|qemu|kvm|hyper-v|parallels|xen|bochs|virtio|red hat|virtual/i.test(gpuVendor) ||
+      /qemu|kvm|virtual|vmware|vbox|hyper-v|xen|bochs/i.test(cpuModel);
+    const isIntegrated =
+      hasIntelVendorId ||
+      /intel|microsoft basic|llvmpipe|swiftshader|uhd graphics|iris|hd graphics|radeon\(tm\) graphics|vega/i.test(gpuVendor);
     let score: 'weak' | 'medium' | 'strong';
-    if (cores < 4 || ramGB < 4 || isIntegrated) {
+    if (cores <= 4 || ramGB <= 8 || noGpu || isIntegrated || isVm) {
       score = 'weak';
-    } else if (cores >= 8 && ramGB >= 8 && !isIntegrated) {
+    } else if (cores >= 8 && ramGB > 8 && !isIntegrated) {
       score = 'strong';
     } else {
       score = 'medium';

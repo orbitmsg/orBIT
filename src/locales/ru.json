@@ -1404,6 +1404,8 @@
       "autoplay_videos": "Проигрывать видео",
       "autoplay_video_avatars": "Проигрывать видеоаватарки",
       "element_animations": "Анимации элементов",
+      "low_perf_mode": "Режим слабого ПК",
+      "low_perf_mode_desc": "Отключает размытие, видеоаватарки и тяжёлые анимации",
       "message_delete_animation": "Анимация удаления сообщений",
       "reaction_send_animation": "Эффект при отправке реакции",
       "call_animations": "Анимации звонков",

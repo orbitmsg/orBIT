@@ -1406,6 +1406,8 @@
       "autoplay_videos": "Play videos",
       "autoplay_video_avatars": "Play video avatars",
       "element_animations": "Element animations",
+      "low_perf_mode": "Low-end PC mode",
+      "low_perf_mode_desc": "Disables blur, video avatars, and heavy animations",
       "message_delete_animation": "Message deletion animation",
       "reaction_send_animation": "Reaction send animation",
       "call_animations": "Call animations",

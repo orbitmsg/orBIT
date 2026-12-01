@@ -247,6 +247,7 @@ export interface Message {
   isListened?: boolean;
   readBy?: MessageReadReceipt[];
   replyToId?: string;
+  isWaitingForKey?: boolean;
 }
 
 export interface UserProfile {

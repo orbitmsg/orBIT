@@ -229,6 +229,10 @@ export const getLastMsgDisplay = (chat: Chat, lastMsg: Message | null, t: any, _
     return <span className="truncate block w-full">{lastMsg.text}</span>;
   }
 
+  if ((lastMsg as any).isWaitingForKey) {
+    return <span className="truncate block w-full italic opacity-80">{t('group.encryptedMessage', 'Зашифрованное сообщение')}</span>;
+  }
+
   const renderWithPrefix = (content: React.ReactNode, isAccent = false) => {
     const senderPrefix = chat.type === 'group' && lastMsg?.sender
       ? (_isOwn ? t('common.youPrefix', 'Вы') : lastMsg.sender)

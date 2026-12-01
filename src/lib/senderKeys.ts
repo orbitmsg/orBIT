@@ -370,16 +370,27 @@ class SignalSenderKeyManager {
         return null;
       }
       if (!packet || packet.v !== 'sk1') return null;
+      if (
+        !Number.isInteger(packet.keyId) ||
+        !Number.isInteger(packet.iter) ||
+        packet.iter < 0 ||
+        !packet.nonce ||
+        !packet.ct ||
+        !packet.tag ||
+        !packet.sig
+      ) {
+        return null;
+      }
 
       const mk = this.recordMapKey(groupId, senderId);
       const record = this.records.get(mk);
       if (!record) return null;
 
       const state = record.states.find((s) => s.keyId === packet.keyId);
-      if (!state) return null;
+      if (!state || !state.sigPub) return null;
+      if (packet.sigPub && packet.sigPub !== state.sigPub) return null;
 
-      const sigPubHex = state.sigPub || packet.sigPub;
-      if (!sigPubHex) return null;
+      const sigPubHex = state.sigPub;
 
       const sigPayload = buildSignaturePayload(
         groupId,
@@ -399,11 +410,13 @@ class SignalSenderKeyManager {
       if (!sigValid) return null;
 
       let msgKeyBytes: Uint8Array | null = null;
+      let nextChainHex: string | null = null;
+      let nextIteration: number | null = null;
+      const pendingMessageKeys: Record<string, string> = {};
       const cachedHex = state.messageKeys[String(packet.iter)];
 
       if (cachedHex) {
         msgKeyBytes = hexDecode(cachedHex);
-        delete state.messageKeys[String(packet.iter)];
       } else {
         if (packet.iter < state.iteration) {
           return null;
@@ -419,7 +432,7 @@ class SignalSenderKeyManager {
         while (currentIter < packet.iter) {
           const step = computeChainStep(currentChain);
           const skippedMsgKey = deriveAesKey(step.messageKeySeed, groupId, senderId, state.keyId, currentIter);
-          state.messageKeys[String(currentIter)] = hexEncode(skippedMsgKey);
+          pendingMessageKeys[String(currentIter)] = hexEncode(skippedMsgKey);
           skippedMsgKey.fill(0);
           step.messageKeySeed.fill(0);
           currentChain = step.nextChainKey;
@@ -428,10 +441,10 @@ class SignalSenderKeyManager {
 
         const targetStep = computeChainStep(currentChain);
         msgKeyBytes = deriveAesKey(targetStep.messageKeySeed, groupId, senderId, state.keyId, packet.iter);
+        pendingMessageKeys[String(packet.iter)] = hexEncode(msgKeyBytes);
         targetStep.messageKeySeed.fill(0);
-        state.chainKey = hexEncode(targetStep.nextChainKey);
-        state.iteration = packet.iter + 1;
-        pruneMessageKeys(state.messageKeys);
+        nextChainHex = hexEncode(targetStep.nextChainKey);
+        nextIteration = packet.iter + 1;
       }
 
       if (!msgKeyBytes) {
@@ -449,7 +462,15 @@ class SignalSenderKeyManager {
       msgKeyBytes.fill(0);
       if (!plainBytes) return null;
 
-      await this.persist();
+      if (nextChainHex !== null && nextIteration !== null) {
+        for (const [k, v] of Object.entries(pendingMessageKeys)) {
+          state.messageKeys[k] = v;
+        }
+        state.chainKey = nextChainHex;
+        state.iteration = nextIteration;
+        pruneMessageKeys(state.messageKeys);
+        await this.persist();
+      }
       return textDecoder.decode(plainBytes);
     });
   }

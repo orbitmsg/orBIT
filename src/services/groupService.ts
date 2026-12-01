@@ -83,6 +83,31 @@ class GroupService {
   private keyRequestThrottle: Map<string, number> = new Map();
   private keyResendThrottle: Map<string, number> = new Map();
   private realtimeSentIds: Set<string> = new Set();
+  private pendingNotifyIds: Map<string, Set<string>> = new Map();
+  private inflightRealtimeMsgs: Map<string, Promise<void>> = new Map();
+  private keyRetryTimers: Map<string, ReturnType<typeof setTimeout>> = new Map();
+
+  private isUnreadableMessage(msg: Message | undefined | null): boolean {
+    if (!msg) return false;
+    if (msg.isWaitingForKey) return true;
+    return (
+      msg.text === '[ENCRYPTED_GROUP_MSG]' ||
+      msg.text === 'Waiting for sender encryption key...' ||
+      msg.text === 'Ожидание ключа шифрования отправителя...' ||
+      msg.text === i18n.t('group.waitingForKey', 'Waiting for sender encryption key...')
+    );
+  }
+
+  private scheduleKeyRetrySync(groupId: string): void {
+    if (!groupId || this.keyRetryTimers.has(groupId)) return;
+    const timer = setTimeout(() => {
+      this.keyRetryTimers.delete(groupId);
+      this.pullAndProcessSenderKeys(groupId)
+        .then(() => this.syncGroupMessagesAndKeys(groupId))
+        .catch(() => {});
+    }, 900);
+    this.keyRetryTimers.set(groupId, timer);
+  }
 
   private emitGroupRealtime(groupId: string, payload: any): void {
     if (!groupId || !payload) return;
@@ -193,6 +218,9 @@ class GroupService {
     for (const g of groups) {
       this.syncGroupDtoToStore(g);
     }
+    void Promise.allSettled(
+      groups.slice(0, 12).map((g) => this.distributeOwnSenderKey(g.id, { forceRotate: false }))
+    );
     return groups;
   }
 
@@ -367,6 +395,27 @@ class GroupService {
     const data = await res.json();
     if (data?.group) {
       this.syncGroupDtoToStore(data.group);
+      if (updates.title && prevChat && updates.title !== prevChat.name) {
+        const myNick = useAuthStore.getState().nickname || myCode;
+        const sysText = i18n.t('group.systemRenamed', {
+          name: myNick,
+          title: updates.title,
+          defaultValue: `${myNick} изменил(а) название группы на «${updates.title}»`,
+        });
+        void this.sendEncryptedMessage(
+          groupId,
+          {
+            v: 'gm1',
+            text: sysText,
+            systemType: 'title',
+            actorNickname: myNick,
+            targetNickname: updates.title,
+            mediaType: 'system',
+          },
+          undefined,
+          'system'
+        ).catch(() => {});
+      }
       return data.group;
     }
     return null;
@@ -421,7 +470,36 @@ class GroupService {
     if (data?.group) {
       this.syncGroupDtoToStore(data.group);
       this.distributedEpochs.delete(groupId);
-      void this.distributeOwnSenderKey(groupId, { forceRotate: false }).catch(() => {});
+      await this.distributeOwnSenderKey(groupId, { forceRotate: false }).catch(() => {});
+      const auth = useAuthStore.getState();
+      const myNick = auth.nickname || myCode;
+      const addedNames = memberCodes
+        .map((code) => {
+          const member = (data.group.members || []).find((m: any) => m.userCode === code);
+          const profile = useChatStore.getState().usersById?.[code];
+          return member?.nickname || profile?.nickname || code;
+        })
+        .join(', ');
+      if (addedNames) {
+        const sysText = i18n.t('group.systemAdded', {
+          name: myNick,
+          target: addedNames,
+          defaultValue: `${myNick} добавил(а) ${addedNames}`,
+        });
+        void this.sendEncryptedMessage(
+          groupId,
+          {
+            v: 'gm1',
+            text: sysText,
+            systemType: 'join',
+            actorNickname: myNick,
+            targetNickname: addedNames,
+            mediaType: 'system',
+          },
+          undefined,
+          'system'
+        ).catch(() => {});
+      }
       return data.group;
     }
     return null;
@@ -439,11 +517,33 @@ class GroupService {
       const err = await res.json().catch(() => ({ error: 'Failed to remove member' }));
       throw new Error(err?.error || 'Failed to remove member');
     }
+    const prevGroup = useChatStore.getState().chats.find((c) => c.id === groupId);
+    const removedMember = prevGroup?.members?.find((m) => m.userCode === targetCode);
     const data = await res.json();
     if (data?.group) {
       this.syncGroupDtoToStore(data.group);
       this.distributedEpochs.delete(groupId);
-      void this.distributeOwnSenderKey(groupId, { forceRotate: true }).catch(() => {});
+      await this.distributeOwnSenderKey(groupId, { forceRotate: true }).catch(() => {});
+      const myNick = useAuthStore.getState().nickname || myCode;
+      const targetName = removedMember?.nickname || useChatStore.getState().usersById?.[targetCode]?.nickname || targetCode;
+      const sysText = i18n.t('group.systemKicked', {
+        name: myNick,
+        target: targetName,
+        defaultValue: `${myNick} исключил(а) ${targetName}`,
+      });
+      void this.sendEncryptedMessage(
+        groupId,
+        {
+          v: 'gm1',
+          text: sysText,
+          systemType: 'kick',
+          actorNickname: myNick,
+          targetNickname: targetName,
+          mediaType: 'system',
+        },
+        undefined,
+        'system'
+      ).catch(() => {});
       return data.group;
     }
     return null;
@@ -470,6 +570,23 @@ class GroupService {
 
   async leaveGroup(groupId: string): Promise<void> {
     const myCode = this.getMyCode();
+    const myNick = useAuthStore.getState().nickname || myCode;
+    const sysText = i18n.t('group.systemLeft', {
+      name: myNick,
+      defaultValue: `${myNick} покинул(а) группу`,
+    });
+    await this.sendEncryptedMessage(
+      groupId,
+      {
+        v: 'gm1',
+        text: sysText,
+        systemType: 'leave',
+        actorNickname: myNick,
+        mediaType: 'system',
+      },
+      undefined,
+      'system'
+    ).catch(() => {});
     this.distributedEpochs.delete(groupId);
     this.keysCache.delete(groupId);
     useChatStore.getState().deleteChat(groupId);
@@ -525,9 +642,9 @@ class GroupService {
     const expectedMemberCodes = Array.from(
       new Set([myCode, ...(chat?.members || []).map((m) => m.userCode).filter(Boolean)])
     ).sort();
-    const expectedCacheKey = `${epoch}:${expectedMemberCodes.join(',')}`;
-    if (!opts?.forceRotate && this.distributedEpochs.get(groupId) === expectedCacheKey) {
-      return;
+
+    if (opts?.forceRotate) {
+      this.keysCache.delete(groupId);
     }
 
     const dist = await signalSenderKeyManager.getOrCreateOwnSenderKey(
@@ -549,6 +666,13 @@ class GroupService {
       const keysData = await keysRes.json();
       keysMap = (keysData?.keys || {}) as Record<string, { identityKey?: string }>;
       this.keysCache.set(groupId, { fetchedAt: Date.now(), keys: keysMap });
+    }
+
+    const expectedCacheKey = `${epoch}:${dist.keyId}:${expectedMemberCodes
+      .map((code) => `${code}:${(keysMap[code]?.identityKey || '').slice(0, 12)}`)
+      .join(',')}`;
+    if (!opts?.forceRotate && this.distributedEpochs.get(groupId) === expectedCacheKey) {
+      return;
     }
     const myIdentityPub = useAuthStore.getState().identityKeyPair?.publicKey;
 
@@ -783,9 +907,10 @@ class GroupService {
 
     const existingList = useChatStore.getState().messagesByChatId[groupId] || [];
     const existingMsg = existingList.find((m) => m.id === row.id);
-    if (existingMsg && existingMsg.text !== '[ENCRYPTED_GROUP_MSG]' && !row.editedAt) {
+    if (existingMsg && !this.isUnreadableMessage(existingMsg) && !row.editedAt) {
       return {
         ...existingMsg,
+        isWaitingForKey: false,
         readBy: readBy.length > 0 ? readBy : existingMsg.readBy,
         reactions: row.reactions && Object.keys(row.reactions).length > 0 ? row.reactions : existingMsg.reactions,
         read: isOutgoing ? (hasPeerRead || existingMsg.read) : existingMsg.read,
@@ -821,6 +946,7 @@ class GroupService {
         senderAvatarUrl: row.senderAvatarUrl || null,
         isOutgoing,
         text: i18n.t('group.waitingForKey', 'Waiting for sender encryption key...'),
+        isWaitingForKey: true,
         encryptedText: row.ciphertext,
         time: row.createdAt || Date.now(),
         status: isOutgoing ? (hasPeerRead ? 'read' : 'sent') : 'sent',
@@ -890,6 +1016,7 @@ class GroupService {
       replyToId: row.replyToId || undefined,
       isEdited: Boolean(row.editedAt),
       editedAt: row.editedAt || undefined,
+      isWaitingForKey: false,
     };
   }
 
@@ -911,15 +1038,18 @@ class GroupService {
       const store = useChatStore.getState();
       const existingMsgs = store.messagesByChatId[groupId] || [];
       const existingById = new Map(existingMsgs.map((m) => [m.id, m]));
+      const pendingNotify = this.pendingNotifyIds.get(groupId);
+      const newlyDecryptedForNotify: Message[] = [];
 
       const decodedList: Message[] = [];
       for (const row of rows) {
         const msg = await this.decryptGroupMessageRow(groupId, row, false);
         if (msg) {
           const prev = existingById.get(msg.id);
-          if (prev && prev.text !== i18n.t('group.waitingForKey', 'Waiting for sender encryption key...') && !row.editedAt) {
+          if (prev && !this.isUnreadableMessage(prev) && !row.editedAt) {
             decodedList.push({
               ...prev,
+              isWaitingForKey: false,
               readBy: msg.readBy && msg.readBy.length > 0 ? msg.readBy : prev.readBy,
               read: msg.isOutgoing ? Boolean(msg.read || prev.read) : prev.read,
               status: msg.isOutgoing && (msg.status === 'read' || prev.status === 'read') ? 'read' : prev.status,
@@ -928,6 +1058,17 @@ class GroupService {
             });
           } else {
             decodedList.push(msg);
+            if (!msg.isWaitingForKey) {
+              if (prev && this.isUnreadableMessage(prev) && typeof window !== 'undefined' && (window as any).orbita?.storageAddMessage) {
+                (window as any).orbita.storageAddMessage(groupId, msg.id, msg).catch(() => {});
+              }
+              if (msg.id && pendingNotify?.has(msg.id)) {
+                pendingNotify.delete(msg.id);
+                if (!msg.isOutgoing) {
+                  newlyDecryptedForNotify.push(msg);
+                }
+              }
+            }
           }
         }
       }
@@ -941,11 +1082,23 @@ class GroupService {
             [groupId]: merged,
           },
         }));
-        const lastReal = decodedList[decodedList.length - 1];
-        if (lastReal) {
-          const preview = lastReal.text || (lastReal.mediaType ? `[${lastReal.mediaType}]` : '');
+        const lastReadable = [...decodedList].reverse().find((m) => !m.isWaitingForKey);
+        if (lastReadable) {
+          const preview = lastReadable.text || (lastReadable.mediaType ? `[${lastReadable.mediaType}]` : '');
           if (preview) {
             store.updateLastMsg(groupId, preview);
+          }
+        }
+        if (newlyDecryptedForNotify.length > 0) {
+          const currentStore = useChatStore.getState();
+          const targetGroup = currentStore.chats.find((c) => c.id === groupId);
+          const isFocused = typeof document !== 'undefined' && document.hasFocus() && document.visibilityState === 'visible';
+          const isViewingGroup = currentStore.activeChatId === groupId && isFocused;
+          if (!isViewingGroup && targetGroup && !targetGroup.muted) {
+            const latest = newlyDecryptedForNotify[newlyDecryptedForNotify.length - 1];
+            const senderTitle = latest.sender || targetGroup.name;
+            const previewBody = latest.text || (latest.mediaType ? `[${latest.mediaType}]` : i18n.t('chat.newMessage', 'New message'));
+            showNotification(`${targetGroup.name} · ${senderTitle}`, previewBody, groupId, targetGroup.avatarUrl || latest.senderAvatarUrl || null);
           }
         }
         const pinnedRow = rows.find((r: any) => r.pinned);
@@ -1128,10 +1281,12 @@ class GroupService {
 
     if (data.type === 'group-members-changed' && data.group) {
       this.syncGroupDtoToStore(data.group);
+      this.keysCache.delete(data.group.id);
       if (data.rotateKeys) {
         this.distributedEpochs.delete(data.group.id);
         await this.distributeOwnSenderKey(data.group.id, { forceRotate: true }).catch(() => {});
       } else {
+        this.distributedEpochs.delete(data.group.id);
         await this.distributeOwnSenderKey(data.group.id, { forceRotate: false }).catch(() => {});
       }
       return;
@@ -1140,6 +1295,8 @@ class GroupService {
     if ((data.type === 'group-kicked' || data.type === 'group-deleted') && data.groupId) {
       await signalSenderKeyManager.clearGroup(data.groupId, myCode).catch(() => {});
       this.distributedEpochs.delete(data.groupId);
+      this.keysCache.delete(data.groupId);
+      this.pendingNotifyIds.delete(data.groupId);
       store.deleteChat(data.groupId);
       return;
     }
@@ -1152,6 +1309,7 @@ class GroupService {
       if (Date.now() - lastSent < 2000) return;
       this.keyResendThrottle.set(throttleKey, Date.now());
       this.distributedEpochs.delete(data.groupId);
+      this.keysCache.delete(data.groupId);
       await this.distributeOwnSenderKey(data.groupId, { forceRotate: false }).catch(() => {});
       this.emitGroupRealtime(data.groupId, {
         type: 'group-sender-key-available',
@@ -1176,65 +1334,102 @@ class GroupService {
         }
         return;
       }
-      if (!store.chats.some((c) => c.id === data.groupId)) {
-        await this.refreshGroup(data.groupId).catch(() => {});
-      }
-      const decrypted = await this.decryptGroupMessageRow(data.groupId, msgRow, true);
-      if (!decrypted) return;
 
-      const waitingPlaceholder = i18n.t('group.waitingForKey', 'Waiting for sender encryption key...');
-      if (decrypted.text === waitingPlaceholder && msgRow.senderCode) {
-        const reqKey = `${data.groupId}:${msgRow.senderCode}`;
-        const lastReq = this.keyRequestThrottle.get(reqKey) || 0;
-        if (Date.now() - lastReq > 2000) {
-          this.keyRequestThrottle.set(reqKey, Date.now());
-          this.emitGroupRealtime(data.groupId, {
-            type: 'group-request-sender-key',
-            groupId: data.groupId,
-            targetSenderCode: msgRow.senderCode,
-            requesterCode: myCode,
-          });
+      const dedupKey = msgRow.id ? `${data.groupId}:${msgRow.id}` : '';
+      if (dedupKey && this.inflightRealtimeMsgs.has(dedupKey)) {
+        await this.inflightRealtimeMsgs.get(dedupKey);
+        return;
+      }
+
+      const processTask = (async () => {
+        const currentExisting = (useChatStore.getState().messagesByChatId[data.groupId] || []).find((m) => m.id === msgRow.id);
+        if (currentExisting && !this.isUnreadableMessage(currentExisting)) {
+          return;
         }
-      }
 
-      const existing = (useChatStore.getState().messagesByChatId[data.groupId] || []).some((m) => m.id === decrypted.id);
-      if (!existing) {
-        useChatStore.getState().addMessage(data.groupId, decrypted);
-      }
-
-      const currentStore = useChatStore.getState();
-      const targetGroup = currentStore.chats.find((c) => c.id === data.groupId);
-      const isFocused = typeof document !== 'undefined' && document.hasFocus() && document.visibilityState === 'visible';
-      const isViewingGroup = currentStore.activeChatId === data.groupId && isFocused;
-      const myAuth = useAuthStore.getState();
-
-      if (decrypted.id) {
-        if (isViewingGroup) {
-          this.emitGroupRealtime(data.groupId, {
-            type: 'group-read',
-            groupId: data.groupId,
-            messageIds: [decrypted.id],
-            readerCode: myCode,
-            readerNickname: myAuth.nickname || myCode,
-            readerAvatarUrl: myAuth.avatarUrl || null,
-            readAt: Date.now(),
-          });
-          this.queueMarkMessagesRead(data.groupId, [decrypted.id]);
-        } else {
-          this.emitGroupRealtime(data.groupId, {
-            type: 'group-delivered',
-            groupId: data.groupId,
-            messageIds: [decrypted.id],
-            recipientCode: myCode,
-            deliveredAt: Date.now(),
-          });
+        if (!useChatStore.getState().chats.some((c) => c.id === data.groupId)) {
+          await this.refreshGroup(data.groupId).catch(() => {});
         }
-      }
+        const decrypted = await this.decryptGroupMessageRow(data.groupId, msgRow, true);
+        if (!decrypted) return;
 
-      if (!isViewingGroup && targetGroup && !targetGroup.muted) {
-        const senderTitle = decrypted.sender || targetGroup.name;
-        const previewBody = decrypted.text || (decrypted.mediaType ? `[${decrypted.mediaType}]` : i18n.t('chat.newMessage', 'New message'));
-        showNotification(`${targetGroup.name} · ${senderTitle}`, previewBody, data.groupId, targetGroup.avatarUrl || decrypted.senderAvatarUrl || null);
+        if (decrypted.isWaitingForKey) {
+          if (decrypted.id) {
+            let set = this.pendingNotifyIds.get(data.groupId);
+            if (!set) {
+              set = new Set();
+              this.pendingNotifyIds.set(data.groupId, set);
+            }
+            set.add(decrypted.id);
+          }
+          if (msgRow.senderCode) {
+            const reqKey = `${data.groupId}:${msgRow.senderCode}`;
+            const lastReq = this.keyRequestThrottle.get(reqKey) || 0;
+            if (Date.now() - lastReq > 2000) {
+              this.keyRequestThrottle.set(reqKey, Date.now());
+              this.emitGroupRealtime(data.groupId, {
+                type: 'group-request-sender-key',
+                groupId: data.groupId,
+                targetSenderCode: msgRow.senderCode,
+                requesterCode: myCode,
+              });
+            }
+          }
+          this.scheduleKeyRetrySync(data.groupId);
+        } else if (decrypted.id) {
+          this.pendingNotifyIds.get(data.groupId)?.delete(decrypted.id);
+        }
+
+        const existingMsg = (useChatStore.getState().messagesByChatId[data.groupId] || []).find((m) => m.id === decrypted.id);
+        if (!existingMsg || (this.isUnreadableMessage(existingMsg) && !decrypted.isWaitingForKey)) {
+          useChatStore.getState().addMessage(data.groupId, decrypted);
+        }
+
+        const currentStore = useChatStore.getState();
+        const targetGroup = currentStore.chats.find((c) => c.id === data.groupId);
+        const isFocused = typeof document !== 'undefined' && document.hasFocus() && document.visibilityState === 'visible';
+        const isViewingGroup = currentStore.activeChatId === data.groupId && isFocused;
+        const myAuth = useAuthStore.getState();
+
+        if (decrypted.id) {
+          if (isViewingGroup) {
+            this.emitGroupRealtime(data.groupId, {
+              type: 'group-read',
+              groupId: data.groupId,
+              messageIds: [decrypted.id],
+              readerCode: myCode,
+              readerNickname: myAuth.nickname || myCode,
+              readerAvatarUrl: myAuth.avatarUrl || null,
+              readAt: Date.now(),
+            });
+            this.queueMarkMessagesRead(data.groupId, [decrypted.id]);
+          } else {
+            this.emitGroupRealtime(data.groupId, {
+              type: 'group-delivered',
+              groupId: data.groupId,
+              messageIds: [decrypted.id],
+              recipientCode: myCode,
+              deliveredAt: Date.now(),
+            });
+          }
+        }
+
+        if (!decrypted.isWaitingForKey && !isViewingGroup && targetGroup && !targetGroup.muted) {
+          const senderTitle = decrypted.sender || targetGroup.name;
+          const previewBody = decrypted.text || (decrypted.mediaType ? `[${decrypted.mediaType}]` : i18n.t('chat.newMessage', 'New message'));
+          showNotification(`${targetGroup.name} · ${senderTitle}`, previewBody, data.groupId, targetGroup.avatarUrl || decrypted.senderAvatarUrl || null);
+        }
+      })();
+
+      if (dedupKey) {
+        this.inflightRealtimeMsgs.set(dedupKey, processTask);
+        try {
+          await processTask;
+        } finally {
+          this.inflightRealtimeMsgs.delete(dedupKey);
+        }
+      } else {
+        await processTask;
       }
       return;
     }

@@ -690,7 +690,8 @@ export const useChatStore = create<ChatState>()(
         }
         if (!chat) return;
 
-        if (message.id && state.messagesByChatId[chatId]?.some(m => m.id === message.id)) {
+        const existingForId = message.id ? state.messagesByChatId[chatId]?.find(m => m.id === message.id) : undefined;
+        if (existingForId && (!existingForId.isWaitingForKey || message.isWaitingForKey)) {
           console.warn('[ChatStore] Duplicate message id ignored:', message.id);
           return;
         }
@@ -799,7 +800,9 @@ export const useChatStore = create<ChatState>()(
               ? {
                   ...c,
                   isArchived: c.muted ? c.isArchived : false,
-                  lastMsg: message.text || (message.mediaItems && message.mediaItems.length > 0 ? '[MediaGroup]' : (message.mediaType ? `[${message.mediaType}]` : '')),
+                  lastMsg: message.isWaitingForKey
+                    ? c.lastMsg
+                    : (message.text || (message.mediaItems && message.mediaItems.length > 0 ? '[MediaGroup]' : (message.mediaType ? `[${message.mediaType}]` : ''))),
                   unreadCount: newUnreadCount,
                   lastReadTimestamp: nextLastReadTimestamp,
                   lastReadMessageId: nextLastReadMessageId,
@@ -887,7 +890,9 @@ export const useChatStore = create<ChatState>()(
           };
 
           currentChatUpdate.unreadDelta += 1;
-          currentChatUpdate.lastMsg = message.text || (message.mediaItems && message.mediaItems.length > 0 ? '[MediaGroup]' : (message.mediaType ? `[${message.mediaType}]` : ''));
+          if (!message.isWaitingForKey) {
+            currentChatUpdate.lastMsg = message.text || (message.mediaItems && message.mediaItems.length > 0 ? '[MediaGroup]' : (message.mediaType ? `[${message.mediaType}]` : ''));
+          }
           chatUpdates.set(chatId, currentChatUpdate);
         }
 

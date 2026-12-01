@@ -176,7 +176,8 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
   const groupMemberMatch = isGroupChat && Array.isArray(activeChat?.members)
     ? activeChat.members.find((m: any) => m.userCode === ((msg as any).senderCode || msg.senderId))
     : null;
-  const senderAvatarUrl = msg.senderAvatarUrl || msg.senderAvatar || groupMemberMatch?.avatarUrl || null;
+  const resolvedSenderName = (isGroupChat && groupMemberMatch?.nickname) ? groupMemberMatch.nickname : msg.sender;
+  const senderAvatarUrl = (isGroupChat && groupMemberMatch?.avatarUrl) || msg.senderAvatarUrl || msg.senderAvatar || null;
 
   const senderAccountId = (msg as any).senderCode || groupMemberMatch?.userCode || msg.senderId;
 
@@ -189,12 +190,12 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              onSenderClick?.(senderAccountId, msg.sender, senderAvatarUrl);
+              onSenderClick?.(senderAccountId, resolvedSenderName, senderAvatarUrl);
             }}
-            aria-label={msg.sender}
+            aria-label={resolvedSenderName}
             className="w-8 h-8 rounded-full p-0 border-none bg-transparent cursor-pointer overflow-hidden transition-opacity hover:opacity-85"
           >
-            <Avatar src={senderAvatarUrl} alt={msg.sender} className="w-8 h-8 rounded-full" />
+            <Avatar src={senderAvatarUrl} alt={resolvedSenderName} className="w-8 h-8 rounded-full" />
           </button>
         ) : (
           <span className="w-8 h-8 block" aria-hidden="true" />
@@ -715,9 +716,9 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        onSenderClick?.(senderAccountId, msg.sender, senderAvatarUrl);
+                        onSenderClick?.(senderAccountId, resolvedSenderName, senderAvatarUrl);
                       }}
-                      aria-label={msg.sender}
+                      aria-label={resolvedSenderName}
                       className="text-left font-semibold truncate border-none bg-transparent px-2.5 pt-1.5 pb-0.5 cursor-pointer hover:underline select-none"
                       style={{
                         color: groupSenderColor || 'var(--accent-text, var(--accent-color, #65AADD))',
@@ -725,7 +726,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                         lineHeight: '1.2',
                       }}
                     >
-                      {msg.sender}
+                      {resolvedSenderName}
                     </button>
                   )}
                   {msg.forwardedFrom && (
@@ -837,13 +838,13 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onSenderClick?.(senderAccountId, msg.sender, senderAvatarUrl);
+                  onSenderClick?.(senderAccountId, resolvedSenderName, senderAvatarUrl);
                 }}
-                aria-label={msg.sender}
+                aria-label={resolvedSenderName}
                 className="text-left text-[12.5px] font-semibold mb-0.5 px-1 truncate max-w-[260px] border-none bg-transparent cursor-pointer hover:underline select-none"
                 style={{ color: groupSenderColor || 'var(--accent-text, var(--accent-color))' }}
               >
-                {msg.sender}
+                {resolvedSenderName}
               </button>
             )}
             {msg.forwardedFrom && (

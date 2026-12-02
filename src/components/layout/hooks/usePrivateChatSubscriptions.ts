@@ -119,15 +119,6 @@ export const usePrivateChatSubscriptions = ({
             const isViewing = store.activeChatId === targetChatId && isAppInFocusAndVisible();
             if (targetMsg?.isOutgoing && !isViewing) {
               store.incrementChatReaction(targetChatId);
-              const chatObj = store.chats.find((c) => c.id === targetChatId);
-              const senderLabel = data.senderNickname || data.sender || chatObj?.name || 'User';
-              showNotification(
-                chatObj?.name || senderLabel,
-                `${senderLabel}: ${data.emoji}`,
-                targetChatId,
-                chatObj?.avatarUrl || null,
-                { isReaction: true }
-              );
             }
           }
         }
@@ -871,15 +862,6 @@ export const usePrivateChatSubscriptions = ({
           const isViewing = store.activeChatId === chatId && isAppInFocusAndVisible();
           if (targetMsg?.isOutgoing && !isViewing) {
             store.incrementChatReaction(chatId);
-            const chatObj = store.chats.find((c) => c.id === chatId);
-            const senderLabel = data.senderNickname || data.sender || chatObj?.name || 'User';
-            showNotification(
-              chatObj?.name || senderLabel,
-              `${senderLabel}: ${data.emoji}`,
-              chatId,
-              chatObj?.avatarUrl || null,
-              { isReaction: true }
-            );
           }
         }
       }

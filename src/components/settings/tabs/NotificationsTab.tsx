@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Volume2, Bell, MessageSquare, Users, Heart, AtSign, Pin } from 'lucide-react';
+import { Volume2, Bell, MessageSquare, Users, AtSign, Pin } from 'lucide-react';
 import { NotificationMonitor, NotificationCountSelector } from '../NotificationPreview';
 import {
   Block,
@@ -76,8 +76,6 @@ export const NotificationsTab = React.memo(({
   const setNotificationGroupsPreview = useChatStore((s) => s.setNotificationGroupsPreview);
   const notificationMentionsEnabled = useChatStore((s) => s.notificationMentionsEnabled);
   const setNotificationMentionsEnabled = useChatStore((s) => s.setNotificationMentionsEnabled);
-  const notificationReactionsEnabled = useChatStore((s) => s.notificationReactionsEnabled);
-  const setNotificationReactionsEnabled = useChatStore((s) => s.setNotificationReactionsEnabled);
   const notificationPinnedEnabled = useChatStore((s) => s.notificationPinnedEnabled);
   const setNotificationPinnedEnabled = useChatStore((s) => s.setNotificationPinnedEnabled);
   return (
@@ -222,16 +220,6 @@ export const NotificationsTab = React.memo(({
 
             <SectionHeader title={t('settings.notify_events', 'Что присылать в уведомлениях')} style={{ marginTop: 12 }} />
             <Block style={{ marginBottom: 8 }}>
-              <SettingsRow
-                label={t('settings.notify_reactions', 'Реакции')}
-                icon={<Heart size={18} />}
-                right={
-                  <M3Switch
-                    checked={notificationReactionsEnabled}
-                    onChange={() => setNotificationReactionsEnabled(!notificationReactionsEnabled)}
-                  />
-                }
-              />
               <SettingsRow
                 label={t('settings.notify_mentions', 'Упоминания (@) и ответы')}
                 icon={<AtSign size={18} />}

@@ -154,8 +154,7 @@ export const FontFamilyModal: React.FC<FontFamilyModalProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: 'rgba(0, 0, 0, 0.56)',
-        backdropFilter: 'blur(2px)',
+        backgroundColor: 'rgba(0, 0, 0, 0.52)',
         padding: 12,
       }}
     >
@@ -188,21 +187,28 @@ export const FontFamilyModal: React.FC<FontFamilyModalProps> = ({
           </div>
         </div>
 
-        <div style={{ padding: '2px 18px 12px' }}>
+        <div style={{ padding: '2px 18px 10px' }}>
           <div
-            data-bubble="true"
-            className="w-full relative flex flex-col font-picker-item"
             style={{
-              ['--item-font' as any]: previewFontCss,
-              fontFamily: previewFontCss,
-              padding: '6.5px 12px 6.5px 11px',
-              borderRadius: `${bubbleRadius ?? 16}px`,
-              boxSizing: 'border-box',
-              background: 'var(--chat-bubble-incoming-bg, var(--surface-container))',
-              color: 'var(--chat-bubble-incoming-text, var(--text-main))',
-              fontSize: '14px',
+              backgroundColor: 'var(--bg-primary, #100e17)',
+              borderRadius: 12,
+              padding: '12px 12px',
             }}
           >
+            <div
+              data-bubble="true"
+              className="w-full relative flex flex-col font-picker-item"
+              style={{
+                ['--item-font' as any]: previewFontCss,
+                fontFamily: previewFontCss,
+                padding: '6.5px 12px 6.5px 11px',
+                borderRadius: `${bubbleRadius ?? 16}px`,
+                boxSizing: 'border-box',
+                background: 'var(--chat-bubble-incoming-bg, var(--surface-container, #252330))',
+                color: 'var(--chat-bubble-incoming-text, var(--text-main))',
+                fontSize: '14px',
+              }}
+            >
             <div className="flex flex-col min-w-0 mb-1" style={{ gap: '4px' }}>
               <div
                 className="flex w-full items-start gap-2"
@@ -257,6 +263,7 @@ export const FontFamilyModal: React.FC<FontFamilyModalProps> = ({
             >
               {t('settings.font_preview_text', 'Чем ворон похож на письменный стол?')}
             </div>
+          </div>
           </div>
         </div>
 

@@ -6138,45 +6138,40 @@ ipcMain.handle('orbita:verifyProxyConnection', async (_event, config?: ProxyConf
 
 let cachedSystemFonts: string[] | null = null;
 
-const cleanRegistryFontName = (raw: string): string[] => {
-  const withoutType = raw.replace(/\s*\([^)]*\)\s*$/g, '').trim();
-  if (!withoutType || withoutType.startsWith('@')) return [];
-  return withoutType
-    .split(/\s*&\s*/)
-    .map((part) =>
-      part
-        .replace(/\s+(Bold|Italic|Oblique|Light|Medium|SemiBold|DemiBold|ExtraBold|UltraBold|Thin|Hairline|Regular)(\s+(Italic|Oblique))?$/i, '')
-        .trim()
-    )
-    .filter((part) => part.length > 0 && !part.startsWith('@'));
-};
-
-const queryWindowsRegistryFonts = (regKey: string): Promise<string[]> =>
+const queryWindowsInstalledFonts = (): Promise<string[]> =>
   new Promise((resolve) => {
-    execFile('reg', ['query', regKey], { windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {
-      if (err || !stdout) {
-        resolve([]);
-        return;
+    execFile(
+      'powershell',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Add-Type -AssemblyName System.Drawing; (New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object { $_.Name }',
+      ],
+      { windowsHide: true, maxBuffer: 4 * 1024 * 1024 },
+      (err, stdout) => {
+        if (err || !stdout) {
+          resolve([]);
+          return;
+        }
+        const names: string[] = [];
+        for (const line of stdout.split(/\r?\n/)) {
+          const trimmed = line.trim();
+          if (trimmed && !trimmed.startsWith('@')) {
+            names.push(trimmed);
+          }
+        }
+        resolve(names);
       }
-      const names: string[] = [];
-      for (const line of stdout.split(/\r?\n/)) {
-        const match = line.match(/^\s*(.+?)\s+REG_SZ\s+/i);
-        if (!match) continue;
-        names.push(...cleanRegistryFontName(match[1]));
-      }
-      resolve(names);
-    });
+    );
   });
 
 ipcMain.handle('orbita:get-system-fonts', async () => {
   if (cachedSystemFonts) return cachedSystemFonts;
   const fontSet = new Set<string>();
   if (process.platform === 'win32') {
-    const [hklm, hkcu] = await Promise.all([
-      queryWindowsRegistryFonts('HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts'),
-      queryWindowsRegistryFonts('HKCU\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts'),
-    ]);
-    for (const f of [...hklm, ...hkcu]) fontSet.add(f);
+    const winFonts = await queryWindowsInstalledFonts();
+    for (const f of winFonts) fontSet.add(f);
   } else {
     await new Promise<void>((resolve) => {
       execFile('fc-list', [':', 'family'], { maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {

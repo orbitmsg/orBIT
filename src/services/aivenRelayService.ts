@@ -1162,6 +1162,7 @@ class AivenRelayService {
     timestamp?: number;
     avatarUrl?: string | null;
     bannerUrl?: string | null;
+    avatars?: string[];
   }): Promise<boolean> {
     const key = params.myCode || params.numericId || params.userId || '';
     for (const relay of this.getOrderedRelays(key)) {

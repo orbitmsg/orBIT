@@ -1574,8 +1574,8 @@ module.exports = async function handler(req, res) {
       const signature = String(body.signature || '').trim();
       const timestamp = Number(body.timestamp || 0);
 
-      const codes = Array.from(new Set([userId, myCode, numericId].filter(Boolean)));
-      if (codes.length === 0) {
+      const initialCodes = Array.from(new Set([userId, myCode, numericId].filter(Boolean)));
+      if (initialCodes.length === 0) {
         return sendError(res, 'Missing account identifiers', 400);
       }
 
@@ -1588,16 +1588,33 @@ module.exports = async function handler(req, res) {
         }
       }
 
+      const codeSet = new Set(initialCodes);
+      try {
+        const accRows = await db.query(
+          'SELECT auth_user_id, public_id FROM public.user_accounts WHERE auth_user_id = ANY($1) OR public_id = ANY($1)',
+          [initialCodes]
+        );
+        for (const a of accRows.rows) {
+          if (a.auth_user_id) codeSet.add(String(a.auth_user_id));
+          if (a.public_id) codeSet.add(String(a.public_id));
+        }
+      } catch {}
+
+      const codes = Array.from(codeSet);
       const lowerCodes = codes.map((c) => c.toLowerCase());
       const allCodes = Array.from(new Set([...codes, ...lowerCodes]));
       const mediaUrls = new Set();
       if (body.avatarUrl && String(body.avatarUrl).includes('ik.imagekit.io')) mediaUrls.add(String(body.avatarUrl));
       if (body.bannerUrl && String(body.bannerUrl).includes('ik.imagekit.io')) mediaUrls.add(String(body.bannerUrl));
+      if (Array.isArray(body.avatars)) {
+        for (const av of body.avatars) {
+          if (av && String(av).includes('ik.imagekit.io')) mediaUrls.add(String(av));
+        }
+      }
 
-      const musicCandidates = new Set();
       try {
         const existingProfiles = await db.query(
-          'SELECT avatar_url, bio, profile_music FROM public.profile_updates WHERE LOWER(sender_code) = ANY($1) OR LOWER(chat_id) = ANY($1) OR LOWER(numeric_id) = ANY($1)',
+          'SELECT avatar_url, bio FROM public.profile_updates WHERE LOWER(sender_code) = ANY($1) OR LOWER(chat_id) = ANY($1) OR LOWER(numeric_id) = ANY($1)',
           [lowerCodes]
         );
         for (const r of existingProfiles.rows) {
@@ -1608,27 +1625,12 @@ module.exports = async function handler(req, res) {
               if (av && av.includes('ik.imagekit.io')) mediaUrls.add(av);
             }
           }
-          if (r.profile_music && typeof r.profile_music === 'object') {
-            if (r.profile_music.url && String(r.profile_music.url).includes('ik.imagekit.io')) {
-              musicCandidates.add(String(r.profile_music.url));
-            }
-            if (r.profile_music.cover && String(r.profile_music.cover).includes('ik.imagekit.io')) {
-              musicCandidates.add(String(r.profile_music.cover));
-            }
-            if (r.profile_music.coverUrl && String(r.profile_music.coverUrl).includes('ik.imagekit.io')) {
-              musicCandidates.add(String(r.profile_music.coverUrl));
-            }
-            if (Array.isArray(r.profile_music.tracks)) {
-              for (const tr of r.profile_music.tracks) {
-                if (tr?.url && String(tr.url).includes('ik.imagekit.io')) musicCandidates.add(String(tr.url));
-                if (tr?.cover && String(tr.cover).includes('ik.imagekit.io')) musicCandidates.add(String(tr.cover));
-              }
-            }
+          if (parsedRow?.bannerUrl && String(parsedRow.bannerUrl).includes('ik.imagekit.io')) {
+            mediaUrls.add(String(parsedRow.bannerUrl));
           }
         }
       } catch {}
 
-      const canonicalCode = myCode || numericId || userId;
       await db.withTx(async (client) => {
         await client.query('DELETE FROM public.user_public_keys WHERE user_code = ANY($1)', [allCodes]);
         await client.query('DELETE FROM public.user_configs WHERE user_id = ANY($1)', [allCodes]);
@@ -1638,49 +1640,13 @@ module.exports = async function handler(req, res) {
         await client.query('DELETE FROM public.message_reactions WHERE user_id = ANY($1)', [allCodes]);
         await client.query('DELETE FROM public.forwarded_message_grants WHERE grantee_code = ANY($1) OR granted_by = ANY($1)', [allCodes]);
         await client.query('DELETE FROM public.forwarded_message_refs WHERE creator_code = ANY($1)', [allCodes]);
+        await client.query('DELETE FROM public.group_message_reads WHERE reader_code = ANY($1)', [allCodes]).catch(() => {});
+        await client.query('DELETE FROM public.group_sender_key_envelopes WHERE sender_code = ANY($1) OR recipient_code = ANY($1)', [allCodes]).catch(() => {});
+        await client.query('DELETE FROM public.group_members WHERE user_code = ANY($1)', [allCodes]).catch(() => {});
         await client.query('DELETE FROM public.profile_updates WHERE LOWER(sender_code) = ANY($1) OR LOWER(chat_id) = ANY($1) OR LOWER(numeric_id) = ANY($1)', [lowerCodes]);
         await client.query('DELETE FROM public.developers WHERE LOWER(code) = ANY($1)', [lowerCodes]);
         await client.query('DELETE FROM public.user_accounts WHERE auth_user_id = ANY($1) OR public_id = ANY($1)', [allCodes]);
-        if (canonicalCode) {
-          await client.query(
-            `INSERT INTO public.profile_updates (chat_id, sender_code, numeric_id, nickname, username, bio, birthday, avatar_url, profile_music, hide_profile_id, is_online, last_seen_ms, updated_at)
-             VALUES ($1, $2, $3, '__ORBITA_DELETED__', NULL, NULL, NULL, NULL, NULL, true, false, 0, NOW())`,
-            [userId || canonicalCode, myCode || canonicalCode, numericId || canonicalCode]
-          );
-        }
       });
-
-      if (musicCandidates.size > 0) {
-        try {
-          const protectedUrls = new Set();
-          const refRes = await db.query(
-            'SELECT media_url FROM public.forwarded_message_refs WHERE media_url = ANY($1)',
-            [Array.from(musicCandidates)]
-          );
-          for (const row of refRes.rows) {
-            if (row.media_url) protectedUrls.add(row.media_url);
-          }
-          const musicRes = await db.query(
-            'SELECT profile_music FROM public.profile_updates WHERE profile_music IS NOT NULL'
-          );
-          for (const row of musicRes.rows) {
-            const pm = row.profile_music;
-            if (pm && typeof pm === 'object') {
-              if (pm.url) protectedUrls.add(String(pm.url));
-              if (pm.cover) protectedUrls.add(String(pm.cover));
-              if (Array.isArray(pm.tracks)) {
-                for (const tr of pm.tracks) {
-                  if (tr?.url) protectedUrls.add(String(tr.url));
-                  if (tr?.cover) protectedUrls.add(String(tr.cover));
-                }
-              }
-            }
-          }
-          for (const u of musicCandidates) {
-            if (!protectedUrls.has(u)) mediaUrls.add(u);
-          }
-        } catch {}
-      }
 
       if (mediaUrls.size > 0) {
         await Promise.allSettled(Array.from(mediaUrls).map((u) => destroyImageKitAsset({ url: u })));

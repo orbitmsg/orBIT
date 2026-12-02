@@ -747,6 +747,7 @@ export const useAccountStore = create<AccountStoreState>((set, get) => ({
           timestamp,
           avatarUrl: auth.avatarUrl || null,
           bannerUrl: auth.bannerUrl || null,
+          avatars: Array.isArray(auth.avatars) ? auth.avatars : [],
         }).catch(() => {});
       }
     } catch {}

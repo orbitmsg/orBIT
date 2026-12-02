@@ -36,6 +36,16 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
   const [liveResults, setLiveResults] = useState<UserDirectoryRecord[]>([]);
   const [copiedContactField, setCopiedContactField] = useState<'username' | 'id' | null>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0, gx: 50, gy: 50, active: false });
+  const [dragRotation, setDragRotation] = useState({ x: 0, y: 0 });
+  const [isDraggingCard, setIsDraggingCard] = useState(false);
+  const dragStateRef = useRef<{
+    dragging: boolean;
+    moved: boolean;
+    startX: number;
+    startY: number;
+    baseRotX: number;
+    baseRotY: number;
+  }>({ dragging: false, moved: false, startX: 0, startY: 0, baseRotX: 0, baseRotY: 0 });
   const tempWarningTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copyContactTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -75,12 +85,41 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
   const cleanMyUsername = myUsername.replace(/^@+/, '').trim();
   const displayPassportName = myNickname.trim() || cleanMyUsername || myCode || 'User';
 
-  const handleCardMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+  const handleCardPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    dragStateRef.current = {
+      dragging: true,
+      moved: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      baseRotX: dragRotation.x,
+      baseRotY: dragRotation.y,
+    };
+    setIsDraggingCard(true);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+  }, [dragRotation.x, dragRotation.y]);
+
+  const handleCardPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-    const rotateY = (px - 0.5) * 20;
-    const rotateX = (0.5 - py) * 16;
+    if (dragStateRef.current.dragging) {
+      const dx = e.clientX - dragStateRef.current.startX;
+      const dy = e.clientY - dragStateRef.current.startY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+        dragStateRef.current.moved = true;
+      }
+      setDragRotation({
+        x: dragStateRef.current.baseRotX - dy * 0.45,
+        y: dragStateRef.current.baseRotY + dx * 0.55,
+      });
+      setTilt((prev) => ({ ...prev, gx: Math.round(px * 100), gy: Math.round(py * 100), active: true }));
+      return;
+    }
+    const rotateY = (px - 0.5) * 16;
+    const rotateX = (0.5 - py) * 12;
     setTilt({
       x: rotateX,
       y: rotateY,
@@ -90,7 +129,17 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
     });
   }, []);
 
+  const handleCardPointerUp = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragStateRef.current.dragging) return;
+    dragStateRef.current.dragging = false;
+    setIsDraggingCard(false);
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {}
+  }, []);
+
   const handleCardMouseLeave = useCallback(() => {
+    if (dragStateRef.current.dragging) return;
     setTilt({ x: 0, y: 0, gx: 50, gy: 50, active: false });
   }, []);
 
@@ -463,238 +512,338 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                   </div>
 
                   <div
-                    onMouseMove={handleCardMouseMove}
+                    onPointerDown={handleCardPointerDown}
+                    onPointerMove={handleCardPointerMove}
+                    onPointerUp={handleCardPointerUp}
+                    onPointerCancel={handleCardPointerUp}
                     onMouseLeave={handleCardMouseLeave}
+                    onDoubleClick={() => setDragRotation({ x: 0, y: 0 })}
                     style={{
-                      perspective: '1000px',
+                      perspective: '1100px',
                       width: '100%',
+                      cursor: isDraggingCard ? 'grabbing' : 'grab',
+                      touchAction: 'none',
                     }}
                   >
                     <div
                       style={{
                         position: 'relative',
-                        borderRadius: '20px',
-                        padding: '18px 20px 16px',
-                        background:
-                          'linear-gradient(135deg, color-mix(in srgb, var(--accent-color, #7C3AED) 90%, #1c1830) 0%, color-mix(in srgb, var(--accent-color, #7C3AED) 48%, #151224) 55%, #12101d 100%)',
-                        color: '#ffffff',
-                        boxShadow: tilt.active
-                          ? '0 24px 48px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28)'
-                          : '0 14px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.22)',
-                        transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) scale(${tilt.active ? 1.015 : 1})`,
-                        transition: tilt.active
-                          ? 'transform 0.08s ease-out, box-shadow 0.2s ease'
-                          : 'transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease',
+                        minHeight: '214px',
+                        transform: `rotateX(${dragRotation.x + (isDraggingCard ? 0 : tilt.x)}deg) rotateY(${dragRotation.y + (isDraggingCard ? 0 : tilt.y)}deg) scale(${tilt.active ? 1.015 : 1})`,
+                        transition: isDraggingCard
+                          ? 'none'
+                          : tilt.active
+                            ? 'transform 0.08s ease-out'
+                            : 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
                         transformStyle: 'preserve-3d',
-                        overflow: 'hidden',
                         boxSizing: 'border-box',
                       }}
                     >
                       <div
-                        aria-hidden="true"
                         style={{
-                          position: 'absolute',
-                          inset: 0,
-                          pointerEvents: 'none',
-                          background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.06) 34%, transparent 62%)`,
-                          transition: tilt.active ? 'none' : 'background 0.4s ease',
+                          position: 'relative',
+                          borderRadius: '20px',
+                          padding: '18px 20px 16px',
+                          background:
+                            'linear-gradient(135deg, color-mix(in srgb, var(--accent-color, #7C3AED) 90%, #1c1830) 0%, color-mix(in srgb, var(--accent-color, #7C3AED) 48%, #151224) 55%, #12101d 100%)',
+                          color: '#ffffff',
+                          boxShadow: tilt.active
+                            ? '0 24px 48px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28)'
+                            : '0 14px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.22)',
+                          backfaceVisibility: 'hidden',
+                          WebkitBackfaceVisibility: 'hidden',
+                          overflow: 'hidden',
+                          boxSizing: 'border-box',
                         }}
-                      />
-                      <div
-                        aria-hidden="true"
-                        style={{
-                          position: 'absolute',
-                          right: '-30px',
-                          top: '-40px',
-                          width: '180px',
-                          height: '180px',
-                          borderRadius: '50%',
-                          background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)',
-                          pointerEvents: 'none',
-                        }}
-                      />
-
-                      <div
-                        className="relative flex items-center justify-between mb-3.5"
-                        style={{ transform: 'translateZ(14px)' }}
                       >
-                        <div className="flex items-center gap-2">
-                          <span
-                            style={{
-                              fontSize: '10.5px',
-                              fontWeight: 700,
-                              letterSpacing: '0.16em',
-                              textTransform: 'uppercase',
-                              color: 'rgba(255, 255, 255, 0.84)',
-                            }}
-                          >
-                            ORBITA PASSPORT
-                          </span>
-                        </div>
                         <div
                           aria-hidden="true"
                           style={{
-                            width: '34px',
-                            height: '24px',
-                            borderRadius: '6px',
-                            background: 'linear-gradient(135deg, #f3d78a 0%, #d4a64a 55%, #f7e3a8 100%)',
-                            boxShadow: 'inset 0 0 0 1px rgba(0, 0, 0, 0.22)',
-                            position: 'relative',
-                            overflow: 'hidden',
+                            position: 'absolute',
+                            inset: 0,
+                            pointerEvents: 'none',
+                            background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.06) 34%, transparent 62%)`,
+                          }}
+                        />
+                        <svg
+                          aria-hidden="true"
+                          viewBox="140 140 720 720"
+                          style={{
+                            position: 'absolute',
+                            right: '-24px',
+                            bottom: '-24px',
+                            width: '170px',
+                            height: '170px',
+                            opacity: 0.09,
+                            color: '#ffffff',
+                            pointerEvents: 'none',
+                          }}
+                          fill="currentColor"
+                        >
+                          <path d="M 678.5 239.0 A 340 340 0 1 0 816.0 376.5 L 780.7 411.8 A 290 290 0 1 1 643.2 274.3 Z" />
+                          <path d="M 603.7 313.8 A 240 240 0 1 0 741.2 451.3 L 705.2 487.3 A 190 190 0 1 1 567.7 349.8 Z" />
+                          <rect x="605" y="355" width="85" height="85" />
+                          <rect x="690" y="270" width="85" height="85" />
+                          <rect x="775" y="185" width="85" height="85" />
+                        </svg>
+
+                        <div
+                          className="relative flex items-center justify-between mb-3.5"
+                          style={{ transform: 'translateZ(12px)' }}
+                        >
+                          <div className="flex items-center gap-2">
+                            <span
+                              style={{
+                                fontSize: '11px',
+                                fontWeight: 700,
+                                letterSpacing: '0.14em',
+                                color: 'rgba(255, 255, 255, 0.88)',
+                              }}
+                            >
+                              orBIT PASSPORT
+                            </span>
+                          </div>
+                          <div
+                            aria-hidden="true"
+                            style={{
+                              width: '34px',
+                              height: '24px',
+                              borderRadius: '6px',
+                              background: 'linear-gradient(135deg, #f3d78a 0%, #d4a64a 55%, #f7e3a8 100%)',
+                              boxShadow: 'inset 0 0 0 1px rgba(0, 0, 0, 0.22)',
+                              position: 'relative',
+                              overflow: 'hidden',
+                            }}
+                          >
+                            <div
+                              style={{
+                                position: 'absolute',
+                                inset: '5px 7px',
+                                border: '1px solid rgba(90, 62, 14, 0.45)',
+                                borderRadius: '3px',
+                              }}
+                            />
+                          </div>
+                        </div>
+
+                        <div
+                          className="relative flex items-center gap-4"
+                          style={{ transform: 'translateZ(18px)' }}
+                        >
+                          <div className="shrink-0 flex items-center justify-center">
+                            <Avatar
+                              alt={displayPassportName}
+                              src={myAvatar}
+                              size={64}
+                              className="w-16 h-16 rounded-full"
+                            />
+                          </div>
+
+                          <div className="min-w-0 flex-1 flex flex-col gap-2">
+                            <div>
+                              <div
+                                style={{
+                                  fontSize: '10px',
+                                  fontWeight: 600,
+                                  letterSpacing: '0.08em',
+                                  textTransform: 'uppercase',
+                                  color: 'rgba(255, 255, 255, 0.64)',
+                                }}
+                              >
+                                {t('createModal.passport_name', 'Имя')}
+                              </div>
+                              <div
+                                className="truncate"
+                                style={{
+                                  fontSize: '16px',
+                                  fontWeight: 700,
+                                  color: '#ffffff',
+                                  lineHeight: 1.2,
+                                }}
+                              >
+                                {displayPassportName}
+                              </div>
+                            </div>
+
+                            {myCode && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (dragStateRef.current.moved) return;
+                                  handleCopyContact(myCode, 'id');
+                                }}
+                                aria-label={t('createModal.passport_mailbox', 'Почтовый ящик')}
+                                className="text-left bg-transparent border-none outline-none p-0 cursor-pointer group flex items-center gap-2"
+                              >
+                                <div className="min-w-0">
+                                  <div
+                                    style={{
+                                      fontSize: '10px',
+                                      fontWeight: 600,
+                                      letterSpacing: '0.08em',
+                                      textTransform: 'uppercase',
+                                      color: 'rgba(255, 255, 255, 0.64)',
+                                    }}
+                                  >
+                                    {t('createModal.passport_mailbox', 'Почтовый ящик')}
+                                  </div>
+                                  <div
+                                    className="flex items-center gap-1.5"
+                                    style={{
+                                      fontSize: '14px',
+                                      fontWeight: 600,
+                                      letterSpacing: '0.06em',
+                                      color: '#ffffff',
+                                      fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
+                                    }}
+                                  >
+                                    <span>{myCode}</span>
+                                    <span style={{ opacity: 0.78, display: 'inline-flex' }}>
+                                      {copiedContactField === 'id' ? <Check size={13} /> : <Copy size={13} />}
+                                    </span>
+                                  </div>
+                                </div>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div
+                          className="relative flex items-end justify-between gap-3 mt-4 pt-2.5"
+                          style={{
+                            transform: 'translateZ(14px)',
+                            borderTop: '1px solid rgba(255, 255, 255, 0.14)',
                           }}
                         >
                           <div
+                            className="truncate"
                             style={{
-                              position: 'absolute',
-                              inset: '5px 7px',
-                              border: '1px solid rgba(90, 62, 14, 0.45)',
-                              borderRadius: '3px',
+                              fontSize: '10px',
+                              letterSpacing: '0.14em',
+                              color: 'rgba(255, 255, 255, 0.45)',
+                              fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
                             }}
-                          />
-                        </div>
-                      </div>
+                          >
+                            {`orBIT<<${(cleanMyUsername || myCode || 'USER').toUpperCase()}<<`}
+                          </div>
 
-                      <div
-                        className="relative flex items-center gap-4"
-                        style={{ transform: 'translateZ(20px)' }}
-                      >
-                        <div
-                          className="shrink-0 flex items-center justify-center"
-                          style={{
-                            padding: '2px',
-                            borderRadius: '18px',
-                            background: 'linear-gradient(135deg, rgba(255,255,255,0.55), rgba(255,255,255,0.15))',
-                            boxShadow: '0 8px 20px rgba(0, 0, 0, 0.28)',
-                          }}
-                        >
-                          <Avatar
-                            alt={displayPassportName}
-                            src={myAvatar}
-                            size={64}
-                            className="w-16 h-16 rounded-[16px]"
-                          />
-                        </div>
-
-                        <div className="min-w-0 flex-1 flex flex-col gap-2">
-                          <div>
+                          <button
+                            type="button"
+                            disabled={!cleanMyUsername}
+                            onClick={() => {
+                              if (dragStateRef.current.moved) return;
+                              if (cleanMyUsername) handleCopyContact(`@${cleanMyUsername}`, 'username');
+                            }}
+                            aria-label={t('createModal.passport_signature', 'Подпись')}
+                            className="text-right bg-transparent border-none outline-none p-0 shrink-0 disabled:opacity-60 disabled:cursor-default cursor-pointer"
+                          >
                             <div
                               style={{
-                                fontSize: '10px',
+                                fontSize: '9.5px',
                                 fontWeight: 600,
                                 letterSpacing: '0.08em',
                                 textTransform: 'uppercase',
-                                color: 'rgba(255, 255, 255, 0.64)',
+                                color: 'rgba(255, 255, 255, 0.62)',
                               }}
                             >
-                              {t('createModal.passport_name', 'Имя')}
+                              {t('createModal.passport_signature', 'Подпись')}
                             </div>
                             <div
-                              className="truncate"
+                              className="flex items-center justify-end gap-1.5"
                               style={{
-                                fontSize: '16px',
-                                fontWeight: 700,
+                                fontSize: '14px',
+                                fontWeight: 600,
+                                fontStyle: cleanMyUsername ? 'italic' : 'normal',
                                 color: '#ffffff',
-                                lineHeight: 1.2,
                               }}
                             >
-                              {displayPassportName}
+                              <span>{cleanMyUsername ? `@${cleanMyUsername}` : t('createModal.not_set', 'Не указан')}</span>
+                              {cleanMyUsername && (
+                                <span style={{ opacity: 0.78, display: 'inline-flex' }}>
+                                  {copiedContactField === 'username' ? <Check size={12} /> : <Copy size={12} />}
+                                </span>
+                              )}
                             </div>
-                          </div>
-
-                          {myCode && (
-                            <button
-                              type="button"
-                              onClick={() => handleCopyContact(myCode, 'id')}
-                              aria-label={t('createModal.passport_mailbox', 'Почтовый ящик')}
-                              className="text-left bg-transparent border-none outline-none p-0 cursor-pointer group flex items-center gap-2"
-                            >
-                              <div className="min-w-0">
-                                <div
-                                  style={{
-                                    fontSize: '10px',
-                                    fontWeight: 600,
-                                    letterSpacing: '0.08em',
-                                    textTransform: 'uppercase',
-                                    color: 'rgba(255, 255, 255, 0.64)',
-                                  }}
-                                >
-                                  {t('createModal.passport_mailbox', 'Почтовый ящик')}
-                                </div>
-                                <div
-                                  className="flex items-center gap-1.5"
-                                  style={{
-                                    fontSize: '14px',
-                                    fontWeight: 600,
-                                    letterSpacing: '0.06em',
-                                    color: '#ffffff',
-                                    fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
-                                  }}
-                                >
-                                  <span>{myCode}</span>
-                                  <span style={{ opacity: 0.78, display: 'inline-flex' }}>
-                                    {copiedContactField === 'id' ? <Check size={13} /> : <Copy size={13} />}
-                                  </span>
-                                </div>
-                              </div>
-                            </button>
-                          )}
+                          </button>
                         </div>
                       </div>
 
                       <div
-                        className="relative flex items-end justify-between gap-3 mt-4 pt-2.5"
                         style={{
-                          transform: 'translateZ(16px)',
-                          borderTop: '1px solid rgba(255, 255, 255, 0.14)',
+                          position: 'absolute',
+                          inset: 0,
+                          borderRadius: '20px',
+                          background:
+                            'linear-gradient(135deg, #161325 0%, color-mix(in srgb, var(--accent-color, #7C3AED) 38%, #141122) 52%, #0e0c18 100%)',
+                          color: '#ffffff',
+                          boxShadow: '0 18px 40px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.2)',
+                          backfaceVisibility: 'hidden',
+                          WebkitBackfaceVisibility: 'hidden',
+                          transform: 'rotateY(180deg)',
+                          overflow: 'hidden',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                          boxSizing: 'border-box',
                         }}
                       >
                         <div
-                          className="truncate"
+                          style={{
+                            width: '100%',
+                            height: '36px',
+                            marginTop: '18px',
+                            background: 'linear-gradient(180deg, rgba(0,0,0,0.72) 0%, rgba(18,16,28,0.85) 100%)',
+                          }}
+                        />
+
+                        <div
+                          className="flex flex-col items-center justify-center gap-1.5"
+                          style={{
+                            transform: 'translateZ(12px)',
+                          }}
+                        >
+                          <svg
+                            aria-hidden="true"
+                            viewBox="140 140 720 720"
+                            style={{
+                              width: '74px',
+                              height: '74px',
+                              color: 'rgba(255, 255, 255, 0.24)',
+                              filter: 'drop-shadow(0 1px 0 rgba(255,255,255,0.22)) drop-shadow(0 -1px 1px rgba(0,0,0,0.55))',
+                            }}
+                            fill="currentColor"
+                          >
+                            <path d="M 678.5 239.0 A 340 340 0 1 0 816.0 376.5 L 780.7 411.8 A 290 290 0 1 1 643.2 274.3 Z" />
+                            <path d="M 603.7 313.8 A 240 240 0 1 0 741.2 451.3 L 705.2 487.3 A 190 190 0 1 1 567.7 349.8 Z" />
+                            <rect x="605" y="355" width="85" height="85" />
+                            <rect x="690" y="270" width="85" height="85" />
+                            <rect x="775" y="185" width="85" height="85" />
+                          </svg>
+                          <span
+                            style={{
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              letterSpacing: '0.24em',
+                              color: 'rgba(255, 255, 255, 0.32)',
+                              textShadow: '0 1px 0 rgba(255,255,255,0.16), 0 -1px 1px rgba(0,0,0,0.6)',
+                            }}
+                          >
+                            orBIT
+                          </span>
+                        </div>
+
+                        <div
+                          className="flex items-center justify-between px-5 pb-3.5"
                           style={{
                             fontSize: '10px',
                             letterSpacing: '0.14em',
-                            color: 'rgba(255, 255, 255, 0.45)',
+                            color: 'rgba(255, 255, 255, 0.4)',
                             fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
                           }}
                         >
-                          {`ID<<${(cleanMyUsername || myCode || 'ORBITA').toUpperCase()}<<`}
+                          <span>{`orBIT<<${myCode || '00000000'}`}</span>
+                          <span>{cleanMyUsername ? `@${cleanMyUsername}` : 'PASSPORT'}</span>
                         </div>
-
-                        <button
-                          type="button"
-                          disabled={!cleanMyUsername}
-                          onClick={() => cleanMyUsername && handleCopyContact(`@${cleanMyUsername}`, 'username')}
-                          aria-label={t('createModal.passport_signature', 'Подпись')}
-                          className="text-right bg-transparent border-none outline-none p-0 shrink-0 disabled:opacity-60 disabled:cursor-default cursor-pointer"
-                        >
-                          <div
-                            style={{
-                              fontSize: '9.5px',
-                              fontWeight: 600,
-                              letterSpacing: '0.08em',
-                              textTransform: 'uppercase',
-                              color: 'rgba(255, 255, 255, 0.62)',
-                            }}
-                          >
-                            {t('createModal.passport_signature', 'Подпись')}
-                          </div>
-                          <div
-                            className="flex items-center justify-end gap-1.5"
-                            style={{
-                              fontSize: '14px',
-                              fontWeight: 600,
-                              fontStyle: cleanMyUsername ? 'italic' : 'normal',
-                              color: '#ffffff',
-                            }}
-                          >
-                            <span>{cleanMyUsername ? `@${cleanMyUsername}` : t('createModal.not_set', 'Не указан')}</span>
-                            {cleanMyUsername && (
-                              <span style={{ opacity: 0.78, display: 'inline-flex' }}>
-                                {copiedContactField === 'username' ? <Check size={12} /> : <Copy size={12} />}
-                              </span>
-                            )}
-                          </div>
-                        </button>
                       </div>
                     </div>
                   </div>

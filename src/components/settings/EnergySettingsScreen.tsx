@@ -30,9 +30,6 @@ export const EnergySettingsScreen: React.FC = React.memo(() => {
   const setMessageDeleteAnimation = useChatStore((s) => s.setMessageDeleteAnimation);
   const reactionSendAnimation = useChatStore((s) => s.reactionSendAnimation);
   const setReactionSendAnimation = useChatStore((s) => s.setReactionSendAnimation);
-  const lowPerfMode = useChatStore((s) => s.lowPerfMode);
-  const setLowPerfMode = useChatStore((s) => s.setLowPerfMode);
-  const setPerformanceProfileSet = useChatStore((s) => s.setPerformanceProfileSet);
 
   const [isStickersOpen, setIsStickersOpen] = useState(false);
   const [isEmojiOpen, setIsEmojiOpen] = useState(false);
@@ -63,56 +60,8 @@ export const EnergySettingsScreen: React.FC = React.memo(() => {
     setReactionSendAnimation(next);
   };
 
-  const handleToggleLowPerfMode = () => {
-    const next = !lowPerfMode;
-    setPerformanceProfileSet(true);
-    setLowPerfMode(next);
-    const enabled = !next;
-    setStickersAutoplayPanel(enabled);
-    setStickersAutoplayChat(enabled);
-    setEmojiAutoplayPicker(enabled);
-    setEmojiAutoplayChat(enabled);
-    setEmojiAutoplayReactions(enabled);
-    setAutoplayVideoAvatars(enabled);
-    setChatElementAnimations(enabled);
-    setMessageDeleteAnimation(enabled);
-    setReactionSendAnimation(enabled);
-    if (next) {
-      setChatAutoPlayVideos(false);
-    }
-  };
-
   return (
     <div style={{ padding: '0 0 32px' }}>
-      <Block style={{ marginBottom: 12 }}>
-        <div
-          onClick={handleToggleLowPerfMode}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '12px 16px',
-            minHeight: '56px',
-            boxSizing: 'border-box',
-            cursor: 'pointer',
-            userSelect: 'none',
-            gap: '12px',
-          }}
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1 }}>
-            <span style={{ fontSize: '15px', fontWeight: 500, color: MD3.onSurface }}>
-              {t('energy.low_perf_mode', 'Режим слабого ПК')}
-            </span>
-            <span style={{ fontSize: '13px', color: MD3.onSurfaceVar }}>
-              {t('energy.low_perf_mode_desc', 'Отключает размытие, видеоаватарки и тяжёлые анимации')}
-            </span>
-          </div>
-          <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center' }}>
-            <M3Switch checked={lowPerfMode} onChange={handleToggleLowPerfMode} />
-          </div>
-        </div>
-      </Block>
-
       <Block style={{ marginBottom: 12 }}>
         <div>
           <div

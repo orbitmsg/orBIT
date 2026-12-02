@@ -175,48 +175,9 @@ function App() {
     };
   }, [isHydrated]);
 
-  const lowPerfMode = useChatStore((s) => s.lowPerfMode);
   useEffect(() => {
-    document.body.classList.toggle('low-perf', lowPerfMode);
-  }, [lowPerfMode]);
-
-  useEffect(() => {
-    if (!isHydrated) return;
-    let cancelled = false;
-    const applyHardwareProfile = async () => {
-      if (!window.orbita?.getHardwareScore) return;
-      const store = useChatStore.getState();
-      if (store.performanceProfileSet) return;
-      try {
-        const result = await window.orbita.getHardwareScore();
-        if (cancelled) return;
-        store.setPerformanceProfileSet(true);
-        if (result.score === 'weak') {
-          store.setLowPerfMode(true);
-          store.setAutoplayVideoAvatars(false);
-          store.setChatElementAnimations(false);
-          store.setEmojiAutoplayChat(false);
-          store.setEmojiAutoplayReactions(false);
-          store.setEmojiAutoplayPicker(false);
-          store.setStickersAutoplayChat(false);
-          store.setStickersAutoplayPanel(false);
-          store.setChatAutoPlayVideos(false);
-          useToastStore
-            .getState()
-            .showToast(
-              t('performance.weak_hardware_toast', 'Обнаружено слабое железо. Анимации отключены для плавной работы.'),
-              'text',
-              undefined,
-              4000
-            );
-        }
-      } catch {}
-    };
-    applyHardwareProfile();
-    return () => {
-      cancelled = true;
-    };
-  }, [isHydrated, t]);
+    document.body.classList.remove('low-perf');
+  }, []);
 
   const appReadyNotifiedRef = useRef(false);
   useEffect(() => {

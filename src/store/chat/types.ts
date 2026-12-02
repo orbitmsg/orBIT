@@ -4,39 +4,10 @@ import type { NoiseSuppressionMode } from '../../services/neuralAudioProcessor';
 
 export type RotationSpeed = 600 | 3600 | 10800 | 18000 | 36000 | 0;
 
-export type FontFamily =
-  | 'system'
-  | 'Segoe UI'
-  | 'Segoe UI Black'
-  | 'Inter'
-  | 'Roboto'
-  | 'Open Sans'
-  | 'Lato'
-  | 'Montserrat'
-  | 'Poppins'
-  | 'Nunito'
-  | 'Rubik'
-  | 'Fira Sans'
-  | 'Ubuntu'
-  | 'Manrope'
-  | 'Arial'
-  | 'Arial Black'
-  | 'Trebuchet MS'
-  | 'Verdana'
-  | 'Tahoma'
-  | 'Georgia'
-  | 'Times New Roman'
-  | 'Merriweather'
-  | 'Playfair Display'
-  | 'Fira Code'
-  | 'JetBrains Mono'
-  | 'Consolas'
-  | 'Courier New'
-  | 'Comic Sans MS'
-  | 'Caveat'
-  | 'Pacifico';
+export type FontFamily = string;
 
-export const FONT_MAP: Record<FontFamily, string> = {
+export const FONT_MAP: Record<string, string> = {
+  'default': "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', Roboto, sans-serif",
   'system': "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', Roboto, sans-serif",
   'Segoe UI': "'Segoe UI', 'Segoe', system-ui, sans-serif",
   'Segoe UI Black': "'Segoe UI Black', 'Segoe UI', system-ui, sans-serif",
@@ -67,6 +38,18 @@ export const FONT_MAP: Record<FontFamily, string> = {
   'Comic Sans MS': "'Comic Sans MS', 'Comic Sans', cursive",
   'Caveat': "'Caveat', cursive",
   'Pacifico': "'Pacifico', cursive",
+};
+
+export const resolveFontFamilyCss = (fontName?: string | null): string => {
+  const trimmed = (fontName || '').trim();
+  if (!trimmed || trimmed === 'default' || trimmed === 'system') {
+    return FONT_MAP['system'];
+  }
+  if (FONT_MAP[trimmed]) {
+    return FONT_MAP[trimmed];
+  }
+  const escaped = trimmed.replace(/'/g, "\\'");
+  return `'${escaped}', ${FONT_MAP['system']}`;
 };
 
 export type Language =

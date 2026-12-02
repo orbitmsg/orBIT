@@ -673,6 +673,7 @@ contextBridge.exposeInMainWorld('orbita', {
   setSplashStatus: (text: string) => ipcRenderer.invoke('orbita:set-splash-status', text),
   notifyAppReady: () => ipcRenderer.send('orbita:app-ready'),
   getHardwareScore: () => ipcRenderer.invoke('orbita:get-hardware-score'),
+  getSystemFonts: () => ipcRenderer.invoke('orbita:get-system-fonts'),
 });
 
 contextBridge.exposeInMainWorld('orbitaNotif', {

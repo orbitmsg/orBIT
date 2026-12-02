@@ -18,7 +18,7 @@ import { ablyService } from './services/ablyService';
 import './App.css';
 import './i18n';
 import { useTranslation } from 'react-i18next';
-import { FONT_MAP } from './store/useChatStore';
+import { resolveFontFamilyCss } from './store/useChatStore';
 import { useConnectionStore } from './store/useConnectionStore';
 import { gatewayManager } from './services/gatewayManager';
 import { requestNotificationPermission } from './utils/notification';
@@ -755,7 +755,7 @@ function App() {
     const applyFont = (fontName: string) => {
       if (!fontName) return;
       const root = document.documentElement;
-      const fontVal = (FONT_MAP as Record<string, string>)[fontName] || FONT_MAP['system'];
+      const fontVal = resolveFontFamilyCss(fontName);
       root.style.setProperty('--main-font', fontVal);
       root.style.fontFamily = fontVal;
       document.body.style.fontFamily = fontVal;

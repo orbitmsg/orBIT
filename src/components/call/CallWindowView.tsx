@@ -10,7 +10,7 @@ import { liveKitService } from '../../services/livekitService';
 import { gatewayManager } from '../../services/gatewayManager';
 import { callSoundService } from '../../services/callSoundService';
 import { generateCallVerificationEmojis } from '../../lib/call-verification';
-import { useChatStore, FONT_MAP, type FontFamily } from '../../store/useChatStore';
+import { useChatStore, resolveFontFamilyCss } from '../../store/useChatStore';
 import { SignalStrengthIcon } from './SignalStrengthIcon';
 
 interface CallStatePayload {
@@ -152,7 +152,7 @@ export const CallWindowView = () => {
     };
 
     const applyFont = (fontName: string) => {
-      const fontVal = FONT_MAP[fontName as FontFamily] || FONT_MAP['system'];
+      const fontVal = resolveFontFamilyCss(fontName);
       document.documentElement.style.setProperty('--main-font', fontVal);
       document.body.style.setProperty('--main-font', fontVal);
     };

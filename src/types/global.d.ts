@@ -300,6 +300,7 @@ declare global {
       checkWindowsHello?: () => Promise<{ available: boolean; status?: string; reason?: string }>;
       verifyWindowsHello?: (message?: string) => Promise<{ verified: boolean; status?: string }>;
       getHardwareScore?: () => Promise<{ score: 'weak' | 'medium' | 'strong'; cores: number; ramGB: number; gpuVendor: string }>;
+      getSystemFonts?: () => Promise<string[]>;
     };
   }
 

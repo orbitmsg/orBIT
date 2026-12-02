@@ -11,6 +11,7 @@ import { getAuthStoreState } from './authStoreRef';
 
 import {
   FONT_MAP,
+  resolveFontFamilyCss,
   ChatFolder,
   Message,
   UserProfile,
@@ -58,6 +59,7 @@ export type {
 } from './chat/types';
 export {
   FONT_MAP,
+  resolveFontFamilyCss,
   isMessageOutgoing,
   TEXT_SCALE_MIN,
   TEXT_SCALE_MAX,

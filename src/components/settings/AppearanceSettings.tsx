@@ -1,15 +1,11 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo, memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, ChevronRight, Contrast, Image as ImageIcon, Palette, ToggleRight, X, Zap } from 'lucide-react';
+import { Check, ChevronRight, Contrast, Image as ImageIcon, Palette, ToggleRight, Type, X, Zap } from 'lucide-react';
 import { AnimatedEmoji } from '../chat/AnimatedEmoji';
 import { emojiSyncManager } from '../../services/emojiSyncManager';
 import { useHorizontalScroll } from '../../utils/horizontalScroll';
 import { useShallow } from 'zustand/react/shallow';
-import {
-  useChatStore,
-  FONT_MAP,
-  type FontFamily,
-} from '../../store/useChatStore';
+import { useChatStore } from '../../store/useChatStore';
 import {
   CHAT_COLOR_PRESETS,
   DEFAULT_CHAT_COLOR,
@@ -22,7 +18,8 @@ import {
 } from '../../themes/tgWebKPresets';
 import { MD3, Block, SectionHeader, M3Switch } from './SettingsShared';
 import { MessageStatus } from '../MessageStatus';
-import { ChatBubblePreview, FontTab } from './tabs/LanguageFontTabs';
+import { ChatBubblePreview } from './tabs/LanguageFontTabs';
+import { FontFamilyModal } from './FontFamilyModal';
 
 export const SignalThemePicker: React.FC<{
   activeTheme?: ThemeId;
@@ -782,11 +779,11 @@ const buildPresetTileGradient = (colors?: string[]) => {
 };
 
 export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = memo(({
-  fontOptions,
   onOpenBackground,
   onOpenEnergy,
 }) => {
   const { t, i18n } = useTranslation();
+  const [isFontModalOpen, setIsFontModalOpen] = useState(false);
   const {
     currentTheme,
     setTheme,
@@ -892,15 +889,15 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = memo(({
     !isDefaultAccent &&
     !accentPresets.some((p) => p.accentColor.toLowerCase() === chatColor.toLowerCase());
 
-  const resolvedFontOptions = useMemo(() => {
-    if (fontOptions && fontOptions.length > 0) {
-      return fontOptions;
+  const currentFontLabel = useMemo(() => {
+    if (!fontFamily || fontFamily === 'default') {
+      return t('settings.font_default', 'По умолчанию');
     }
-    return (Object.keys(FONT_MAP) as FontFamily[]).map((key) => ({
-      value: key,
-      label: key === 'system' ? t('settings.default', 'По умолчанию') : key,
-    }));
-  }, [fontOptions, t]);
+    if (fontFamily === 'system') {
+      return t('settings.font_system', 'Системный шрифт');
+    }
+    return fontFamily;
+  }, [fontFamily, t]);
 
   const handleCustomColorChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -1579,14 +1576,31 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = memo(({
 
       <div>
         <SectionHeader title={t('settings.fonts_title', 'Шрифт сообщений')} />
-        <FontTab
-          fontFamily={fontFamily}
-          setFontFamily={setFontFamily}
-          fontOptions={resolvedFontOptions}
-          hidePreview={true}
-          embedded={true}
-        />
+        <Block style={{ padding: '4px 0' }}>
+          <TgOptionRow
+            icon={<Type size={20} style={{ color: MD3.onSurface, opacity: 0.78 }} />}
+            label={t('settings.font_family', 'Семейство шрифтов')}
+            onClick={() => setIsFontModalOpen(true)}
+            right={
+              <span
+                style={{
+                  fontSize: 13.5,
+                  fontWeight: 500,
+                  color: 'var(--accent-text, var(--accent-color, #8774E1))',
+                }}
+              >
+                {currentFontLabel}
+              </span>
+            }
+          />
+        </Block>
       </div>
+      <FontFamilyModal
+        isOpen={isFontModalOpen}
+        currentFont={fontFamily}
+        onClose={() => setIsFontModalOpen(false)}
+        onSave={(nextFont) => setFontFamily(nextFont)}
+      />
     </div>
   );
 });

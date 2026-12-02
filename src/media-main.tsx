@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { TelegramMediaViewer, MediaViewerItem } from './components/chat/TelegramMediaViewer';
 import { TitleBar } from './components/layout/TitleBar';
-import { useChatStore, FONT_MAP, FontFamily } from './store/useChatStore';
+import { useChatStore, resolveFontFamilyCss } from './store/useChatStore';
 import { useAuthStore } from './store/useAuthStore';
 import { sqliteStorage } from './services/sqliteStorage';
 import './App.css';
@@ -31,7 +31,7 @@ export const MediaWindowView: React.FC = () => {
     };
 
     const applyFont = (fontKey: string) => {
-      const fontVal = FONT_MAP[fontKey as FontFamily] || fontKey || FONT_MAP['system'];
+      const fontVal = resolveFontFamilyCss(fontKey);
       document.documentElement.style.setProperty('--main-font', fontVal);
       document.body.style.fontFamily = fontVal;
     };

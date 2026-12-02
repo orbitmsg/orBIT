@@ -78,9 +78,11 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
 
   const myUsername = useAuthStore((s) => s.username) || '';
   const myNickname = useAuthStore((s) => s.nickname) || '';
-  const myAvatar = useAuthStore((s) => s.avatarUrl) || null;
+  const myAvatarUrl = useAuthStore((s) => s.avatarUrl);
+  const myAvatars = useAuthStore((s) => s.avatars);
   const myUserId = useAuthStore((s) => s.userId);
   const myCode = useChatStore((s) => s.myCode);
+  const myAvatar = myAvatarUrl || (Array.isArray(myAvatars) ? myAvatars[0] : null) || null;
 
   const cleanMyUsername = myUsername.replace(/^@+/, '').trim();
   const displayPassportName = myNickname.trim() || cleanMyUsername || myCode || 'User';
@@ -545,11 +547,11 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                           borderRadius: '20px',
                           padding: '18px 20px 16px',
                           background:
-                            'linear-gradient(135deg, color-mix(in srgb, var(--accent-color, #7C3AED) 90%, #1c1830) 0%, color-mix(in srgb, var(--accent-color, #7C3AED) 48%, #151224) 55%, #12101d 100%)',
+                            'linear-gradient(135deg, color-mix(in srgb, var(--accent-color, #7C3AED) 82%, #191628) 0%, color-mix(in srgb, var(--accent-color, #7C3AED) 42%, #131020) 52%, #0e0c18 100%)',
                           color: '#ffffff',
                           boxShadow: tilt.active
-                            ? '0 24px 48px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28)'
-                            : '0 14px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.22)',
+                            ? '0 24px 48px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.34)'
+                            : '0 14px 32px rgba(0, 0, 0, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.26)',
                           backfaceVisibility: 'hidden',
                           WebkitBackfaceVisibility: 'hidden',
                           overflow: 'hidden',
@@ -562,7 +564,49 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                             position: 'absolute',
                             inset: 0,
                             pointerEvents: 'none',
-                            background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.06) 34%, transparent 62%)`,
+                            backgroundImage:
+                              'repeating-linear-gradient(115deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 3px)',
+                          }}
+                        />
+                        <svg
+                          aria-hidden="true"
+                          width="100%"
+                          height="100%"
+                          style={{
+                            position: 'absolute',
+                            inset: 0,
+                            pointerEvents: 'none',
+                          }}
+                        >
+                          <defs>
+                            <pattern
+                              id="orbit-passport-engraving-front"
+                              width="52"
+                              height="52"
+                              patternUnits="userSpaceOnUse"
+                              patternTransform="rotate(-18)"
+                            >
+                              <g transform="translate(8, 8) scale(0.034)" fill="rgba(255, 255, 255, 0.11)">
+                                <path d="M 678.5 239.0 A 340 340 0 1 0 816.0 376.5 L 780.7 411.8 A 290 290 0 1 1 643.2 274.3 Z" />
+                                <path d="M 603.7 313.8 A 240 240 0 1 0 741.2 451.3 L 705.2 487.3 A 190 190 0 1 1 567.7 349.8 Z" />
+                                <rect x="605" y="355" width="85" height="85" />
+                                <rect x="690" y="270" width="85" height="85" />
+                                <rect x="775" y="185" width="85" height="85" />
+                              </g>
+                            </pattern>
+                          </defs>
+                          <rect width="100%" height="100%" fill="url(#orbit-passport-engraving-front)" />
+                          <circle cx="84%" cy="54%" r="92" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
+                          <circle cx="84%" cy="54%" r="118" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="1" strokeDasharray="4 4" />
+                          <circle cx="84%" cy="54%" r="146" fill="none" stroke="rgba(255,255,255,0.045)" strokeWidth="1" />
+                        </svg>
+                        <div
+                          aria-hidden="true"
+                          style={{
+                            position: 'absolute',
+                            inset: 0,
+                            pointerEvents: 'none',
+                            background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.08) 32%, transparent 64%)`,
                           }}
                         />
                         <svg
@@ -570,12 +614,13 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                           viewBox="140 140 720 720"
                           style={{
                             position: 'absolute',
-                            right: '-24px',
+                            right: '-22px',
                             bottom: '-24px',
-                            width: '170px',
-                            height: '170px',
-                            opacity: 0.09,
+                            width: '176px',
+                            height: '176px',
+                            opacity: 0.14,
                             color: '#ffffff',
+                            filter: 'drop-shadow(0 1px 0 rgba(255,255,255,0.22)) drop-shadow(0 -1px 1px rgba(0,0,0,0.45))',
                             pointerEvents: 'none',
                           }}
                           fill="currentColor"
@@ -597,7 +642,8 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                                 fontSize: '11px',
                                 fontWeight: 700,
                                 letterSpacing: '0.14em',
-                                color: 'rgba(255, 255, 255, 0.88)',
+                                color: 'rgba(255, 255, 255, 0.9)',
+                                textShadow: '0 1px 2px rgba(0,0,0,0.55), 0 -0.5px 0 rgba(255,255,255,0.25)',
                               }}
                             >
                               orBIT PASSPORT
@@ -634,7 +680,6 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                             <Avatar
                               alt={displayPassportName}
                               src={myAvatar}
-                              size={64}
                               className="w-16 h-16 rounded-full"
                             />
                           </div>
@@ -776,7 +821,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                           background:
                             'linear-gradient(135deg, #161325 0%, color-mix(in srgb, var(--accent-color, #7C3AED) 38%, #141122) 52%, #0e0c18 100%)',
                           color: '#ffffff',
-                          boxShadow: '0 18px 40px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.2)',
+                          boxShadow: '0 18px 40px rgba(0, 0, 0, 0.38), inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.24)',
                           backfaceVisibility: 'hidden',
                           WebkitBackfaceVisibility: 'hidden',
                           transform: 'rotateY(180deg)',
@@ -788,11 +833,62 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                         }}
                       >
                         <div
+                          aria-hidden="true"
+                          style={{
+                            position: 'absolute',
+                            inset: 0,
+                            pointerEvents: 'none',
+                            backgroundImage:
+                              'repeating-linear-gradient(115deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 3px)',
+                          }}
+                        />
+                        <svg
+                          aria-hidden="true"
+                          width="100%"
+                          height="100%"
+                          style={{
+                            position: 'absolute',
+                            inset: 0,
+                            pointerEvents: 'none',
+                          }}
+                        >
+                          <defs>
+                            <pattern
+                              id="orbit-passport-engraving-back"
+                              width="52"
+                              height="52"
+                              patternUnits="userSpaceOnUse"
+                              patternTransform="rotate(-18)"
+                            >
+                              <g transform="translate(8, 8) scale(0.034)" fill="rgba(255, 255, 255, 0.09)">
+                                <path d="M 678.5 239.0 A 340 340 0 1 0 816.0 376.5 L 780.7 411.8 A 290 290 0 1 1 643.2 274.3 Z" />
+                                <path d="M 603.7 313.8 A 240 240 0 1 0 741.2 451.3 L 705.2 487.3 A 190 190 0 1 1 567.7 349.8 Z" />
+                                <rect x="605" y="355" width="85" height="85" />
+                                <rect x="690" y="270" width="85" height="85" />
+                                <rect x="775" y="185" width="85" height="85" />
+                              </g>
+                            </pattern>
+                          </defs>
+                          <rect width="100%" height="100%" fill="url(#orbit-passport-engraving-back)" />
+                          <circle cx="50%" cy="56%" r="68" fill="none" stroke="rgba(255,255,255,0.09)" strokeWidth="1" />
+                          <circle cx="50%" cy="56%" r="96" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="1" strokeDasharray="4 4" />
+                        </svg>
+                        <div
+                          aria-hidden="true"
+                          style={{
+                            position: 'absolute',
+                            inset: 0,
+                            pointerEvents: 'none',
+                            background: `radial-gradient(circle at ${100 - tilt.gx}% ${tilt.gy}%, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.04) 36%, transparent 64%)`,
+                          }}
+                        />
+                        <div
+                          className="relative"
                           style={{
                             width: '100%',
                             height: '36px',
                             marginTop: '18px',
-                            background: 'linear-gradient(180deg, rgba(0,0,0,0.72) 0%, rgba(18,16,28,0.85) 100%)',
+                            background: 'linear-gradient(180deg, rgba(0,0,0,0.78) 0%, rgba(18,16,28,0.88) 100%)',
                           }}
                         />
 

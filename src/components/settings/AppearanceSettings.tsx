@@ -784,6 +784,8 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = memo(({
 }) => {
   const { t, i18n } = useTranslation();
   const [isFontModalOpen, setIsFontModalOpen] = useState(false);
+  const fontRowRef = useRef<HTMLDivElement>(null);
+  const settingsPortalContainer = fontRowRef.current?.closest('[data-settings-root="true"]') as HTMLElement | null;
   const {
     currentTheme,
     setTheme,
@@ -1574,7 +1576,7 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = memo(({
         </Block>
       </div>
 
-      <div>
+      <div ref={fontRowRef}>
         <SectionHeader title={t('settings.fonts_title', 'Шрифт сообщений')} />
         <Block style={{ padding: '4px 0' }}>
           <TgOptionRow
@@ -1598,6 +1600,7 @@ export const ChatSettingsTab: React.FC<ChatSettingsTabProps> = memo(({
       <FontFamilyModal
         isOpen={isFontModalOpen}
         currentFont={fontFamily}
+        portalContainer={settingsPortalContainer}
         onClose={() => setIsFontModalOpen(false)}
         onSave={(nextFont) => setFontFamily(nextFont)}
       />

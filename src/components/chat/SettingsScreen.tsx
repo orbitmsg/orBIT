@@ -1044,6 +1044,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     return (
       <>
         <div
+          data-settings-root="true"
           className="flex flex-col w-full h-full select-none relative overflow-hidden"
           style={{
             backgroundColor: 'var(--settings-bg, #181818)',

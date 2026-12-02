@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Search, X } from 'lucide-react';
-import { FONT_MAP, resolveFontFamilyCss } from '../../store/useChatStore';
+import { FONT_MAP, resolveFontFamilyCss, useChatStore } from '../../store/useChatStore';
 import { sqliteStorage } from '../../services/sqliteStorage';
 
 interface FontFamilyModalProps {
   isOpen: boolean;
   currentFont: string;
+  portalContainer?: HTMLElement | null;
   onClose: () => void;
   onSave: (fontName: string) => void;
 }
@@ -17,10 +18,12 @@ let cachedModalFonts: string[] | null = null;
 export const FontFamilyModal: React.FC<FontFamilyModalProps> = ({
   isOpen,
   currentFont,
+  portalContainer,
   onClose,
   onSave,
 }) => {
   const { t } = useTranslation();
+  const bubbleRadius = useChatStore((s) => s.bubbleRadius);
   const [draftFont, setDraftFont] = useState<string>(currentFont || 'default');
   const [searchQuery, setSearchQuery] = useState('');
   const [systemFonts, setSystemFonts] = useState<string[]>(() => cachedModalFonts || []);
@@ -30,6 +33,14 @@ export const FontFamilyModal: React.FC<FontFamilyModalProps> = ({
     setDraftFont(currentFont || 'default');
     setSearchQuery('');
   }, [isOpen, currentFont]);
+
+  useEffect(() => {
+    if (!isOpen || !draftFont || draftFont === 'default' || draftFont === 'system') return;
+    if (typeof document !== 'undefined' && document.fonts) {
+      document.fonts.load(`14px "${draftFont}"`, 'Orbita 123 abc абв ABC АБВ').catch(() => {});
+      document.fonts.load(`600 14px "${draftFont}"`, 'Orbita 123 abc абв ABC АБВ').catch(() => {});
+    }
+  }, [isOpen, draftFont]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -127,44 +138,45 @@ export const FontFamilyModal: React.FC<FontFamilyModalProps> = ({
 
   const previewFontCss = resolveFontFamilyCss(draftFont);
   const modalTitle = t('settings.choose_font_family', 'Выберите семейство шрифтов');
+  const resolvedPortal = portalContainer || (typeof document !== 'undefined' ? document.body : null);
+  const isScopedToSettings = Boolean(portalContainer);
 
-  return createPortal(
+  const modalNode = (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={modalTitle}
       onClick={onClose}
       style={{
-        position: 'fixed',
+        position: isScopedToSettings ? 'absolute' : 'fixed',
         inset: 0,
-        zIndex: 9999,
+        zIndex: isScopedToSettings ? 60 : 9999,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: 'rgba(0, 0, 0, 0.56)',
         backdropFilter: 'blur(2px)',
-        padding: 16,
+        padding: 12,
       }}
     >
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: 'min(348px, 92vw)',
-          maxHeight: 'min(620px, 86vh)',
+          width: isScopedToSettings ? 'min(340px, 100%)' : 'min(348px, 92vw)',
+          maxHeight: isScopedToSettings ? 'calc(100% - 16px)' : 'min(620px, 86vh)',
           backgroundColor: 'var(--bg-secondary, #1b1726)',
           color: 'var(--text-primary, #ffffff)',
-          borderRadius: 12,
-          border: '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
+          borderRadius: 14,
           boxShadow: '0 20px 52px rgba(0, 0, 0, 0.6)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
         }}
       >
-        <div style={{ padding: '18px 22px 12px' }}>
+        <div style={{ padding: '16px 20px 10px' }}>
           <div
             style={{
-              fontSize: 17,
+              fontSize: 16.5,
               fontWeight: 600,
               color: 'var(--text-primary, #ffffff)',
               whiteSpace: 'nowrap',
@@ -176,71 +188,74 @@ export const FontFamilyModal: React.FC<FontFamilyModalProps> = ({
           </div>
         </div>
 
-        <div style={{ padding: '4px 22px 16px' }}>
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-end' }}>
-            <svg
-              width="10"
-              height="16"
-              viewBox="0 0 10 16"
-              style={{
-                position: 'absolute',
-                left: -7,
-                bottom: 0,
-                color: 'var(--bubble-in-bg, rgba(255, 255, 255, 0.08))',
-                pointerEvents: 'none',
-              }}
-            >
-              <path d="M10 0v16H0c5-1 8.5-5.5 10-16z" fill="currentColor" />
-            </svg>
+        <div style={{ padding: '2px 18px 12px' }}>
+          <div
+            data-bubble="true"
+            className="w-full relative flex flex-col font-picker-item"
+            style={{
+              ['--item-font' as any]: previewFontCss,
+              fontFamily: previewFontCss,
+              padding: '6.5px 12px 6.5px 11px',
+              borderRadius: `${bubbleRadius ?? 16}px`,
+              boxSizing: 'border-box',
+              background: 'var(--chat-bubble-incoming-bg, var(--surface-container))',
+              color: 'var(--chat-bubble-incoming-text, var(--text-main))',
+              fontSize: '14px',
+            }}
+          >
+            <div className="flex flex-col min-w-0 mb-1" style={{ gap: '4px' }}>
+              <div
+                className="flex w-full items-start gap-2"
+                style={{
+                  padding: '5px 10px',
+                  backgroundColor: 'color-mix(in srgb, var(--accent-color) 12%, transparent)',
+                  borderRadius: '0 6px 6px 0',
+                  borderLeft: '3px solid var(--accent-text, var(--accent-color))',
+                }}
+              >
+                <div className="flex-1 min-w-0">
+                  <p
+                    className="truncate font-semibold font-picker-item"
+                    style={{
+                      ['--item-font' as any]: previewFontCss,
+                      fontFamily: previewFontCss,
+                      color: 'var(--accent-text, var(--accent-color))',
+                      fontSize: '12.5px',
+                      lineHeight: '1.2',
+                      margin: 0,
+                    }}
+                  >
+                    {t('settings.font_preview_author', 'Боб Харрис')}
+                  </p>
+                  <p
+                    className="truncate font-picker-item"
+                    style={{
+                      ['--item-font' as any]: previewFontCss,
+                      fontFamily: previewFontCss,
+                      color: 'var(--chat-bubble-incoming-text, var(--text-main))',
+                      fontSize: '13px',
+                      lineHeight: '1.35',
+                      marginTop: '2px',
+                      marginBottom: 0,
+                    }}
+                  >
+                    {t('settings.font_preview_quote', 'Это же очевидно!')}
+                  </p>
+                </div>
+              </div>
+            </div>
+
             <div
+              className="font-picker-item"
               style={{
-                width: '100%',
-                backgroundColor: 'var(--bubble-in-bg, rgba(255, 255, 255, 0.08))',
-                borderRadius: '12px 12px 12px 2px',
-                padding: '9px 12px 10px',
+                ['--item-font' as any]: previewFontCss,
                 fontFamily: previewFontCss,
+                fontSize: '14px',
+                lineHeight: '1.38',
+                color: 'var(--chat-bubble-incoming-text, var(--text-main))',
               }}
             >
-              <div
-                style={{
-                  backgroundColor: 'color-mix(in srgb, var(--accent-color, #8774E1) 18%, transparent)',
-                  borderLeft: '3px solid var(--accent-color, #8774E1)',
-                  borderRadius: 6,
-                  padding: '5px 9px',
-                  marginBottom: 7,
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: 13,
-                    fontWeight: 600,
-                    color: 'var(--accent-text, var(--accent-color, #a799f0))',
-                    lineHeight: 1.3,
-                  }}
-                >
-                  {t('settings.font_preview_author', 'Боб Харрис')}
-                </div>
-                <div
-                  style={{
-                    fontSize: 13,
-                    fontWeight: 400,
-                    color: 'var(--text-primary, #ffffff)',
-                    lineHeight: 1.35,
-                  }}
-                >
-                  {t('settings.font_preview_quote', 'Это же очевидно!')}
-                </div>
-              </div>
-              <div
-                style={{
-                  fontSize: 14,
-                  fontWeight: 400,
-                  color: 'var(--text-primary, #ffffff)',
-                  lineHeight: 1.35,
-                }}
-              >
-                {t('settings.font_preview_text', 'Чем ворон похож на письменный стол?')}
-              </div>
+              {t('settings.font_preview_text', 'Чем ворон похож на письменный стол?')}
             </div>
           </div>
         </div>
@@ -249,14 +264,12 @@ export const FontFamilyModal: React.FC<FontFamilyModalProps> = ({
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 12,
-            padding: '10px 22px',
-            borderTop: '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
-            borderBottom: '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
+            gap: 10,
+            padding: '8px 20px',
           }}
         >
           <Search
-            size={17}
+            size={16}
             style={{ color: 'var(--text-secondary, rgba(255, 255, 255, 0.5))', flexShrink: 0 }}
           />
           <input
@@ -303,15 +316,15 @@ export const FontFamilyModal: React.FC<FontFamilyModalProps> = ({
           style={{
             flex: 1,
             overflowY: 'auto',
-            padding: '6px 0',
-            minHeight: 180,
-            maxHeight: 310,
+            padding: '4px 0',
+            minHeight: 160,
+            maxHeight: 300,
           }}
         >
           {items.length === 0 ? (
             <div
               style={{
-                padding: '28px 22px',
+                padding: '28px 20px',
                 textAlign: 'center',
                 fontSize: 13.5,
                 color: 'var(--text-secondary, rgba(255, 255, 255, 0.5))',
@@ -335,8 +348,8 @@ export const FontFamilyModal: React.FC<FontFamilyModalProps> = ({
                     width: '100%',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 16,
-                    padding: '9px 22px',
+                    gap: 14,
+                    padding: '8.5px 20px',
                     background: 'transparent',
                     border: 'none',
                     cursor: 'pointer',
@@ -346,8 +359,8 @@ export const FontFamilyModal: React.FC<FontFamilyModalProps> = ({
                 >
                   <span
                     style={{
-                      width: 20,
-                      height: 20,
+                      width: 19,
+                      height: 19,
                       borderRadius: '50%',
                       border: `2px solid ${
                         isSelected
@@ -364,8 +377,8 @@ export const FontFamilyModal: React.FC<FontFamilyModalProps> = ({
                     {isSelected && (
                       <span
                         style={{
-                          width: 10,
-                          height: 10,
+                          width: 9.5,
+                          height: 9.5,
                           borderRadius: '50%',
                           backgroundColor: 'var(--accent-color, #8774E1)',
                         }}
@@ -373,7 +386,9 @@ export const FontFamilyModal: React.FC<FontFamilyModalProps> = ({
                     )}
                   </span>
                   <span
+                    className="font-picker-item"
                     style={{
+                      ['--item-font' as any]: itemFontCss,
                       fontFamily: itemFontCss,
                       fontSize: 14.5,
                       fontWeight: isSelected ? 700 : 400,
@@ -398,8 +413,7 @@ export const FontFamilyModal: React.FC<FontFamilyModalProps> = ({
             alignItems: 'center',
             justifyContent: 'flex-end',
             gap: 6,
-            padding: '10px 16px 14px',
-            borderTop: '1px solid var(--border-color, rgba(255, 255, 255, 0.06))',
+            padding: '10px 14px 12px',
           }}
         >
           <button
@@ -438,7 +452,8 @@ export const FontFamilyModal: React.FC<FontFamilyModalProps> = ({
           </button>
         </div>
       </div>
-    </div>,
-    document.body
+    </div>
   );
+
+  return resolvedPortal ? createPortal(modalNode, resolvedPortal) : modalNode;
 };

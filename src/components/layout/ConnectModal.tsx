@@ -36,16 +36,6 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
   const [liveResults, setLiveResults] = useState<UserDirectoryRecord[]>([]);
   const [copiedContactField, setCopiedContactField] = useState<'username' | 'id' | null>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0, gx: 50, gy: 50, active: false });
-  const [dragRotation, setDragRotation] = useState({ x: 0, y: 0 });
-  const [isDraggingCard, setIsDraggingCard] = useState(false);
-  const dragStateRef = useRef<{
-    dragging: boolean;
-    moved: boolean;
-    startX: number;
-    startY: number;
-    baseRotX: number;
-    baseRotY: number;
-  }>({ dragging: false, moved: false, startX: 0, startY: 0, baseRotX: 0, baseRotY: 0 });
   const tempWarningTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copyContactTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -87,41 +77,12 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
   const cleanMyUsername = myUsername.replace(/^@+/, '').trim();
   const displayPassportName = myNickname.trim() || cleanMyUsername || myCode || 'User';
 
-  const handleCardPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    dragStateRef.current = {
-      dragging: true,
-      moved: false,
-      startX: e.clientX,
-      startY: e.clientY,
-      baseRotX: dragRotation.x,
-      baseRotY: dragRotation.y,
-    };
-    setIsDraggingCard(true);
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {}
-  }, [dragRotation.x, dragRotation.y]);
-
-  const handleCardPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+  const handleCardMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-    if (dragStateRef.current.dragging) {
-      const dx = e.clientX - dragStateRef.current.startX;
-      const dy = e.clientY - dragStateRef.current.startY;
-      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
-        dragStateRef.current.moved = true;
-      }
-      setDragRotation({
-        x: dragStateRef.current.baseRotX - dy * 0.45,
-        y: dragStateRef.current.baseRotY + dx * 0.55,
-      });
-      setTilt((prev) => ({ ...prev, gx: Math.round(px * 100), gy: Math.round(py * 100), active: true }));
-      return;
-    }
-    const rotateY = (px - 0.5) * 16;
-    const rotateX = (0.5 - py) * 12;
+    const rotateY = (px - 0.5) * 20;
+    const rotateX = (0.5 - py) * 16;
     setTilt({
       x: rotateX,
       y: rotateY,
@@ -131,17 +92,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
     });
   }, []);
 
-  const handleCardPointerUp = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragStateRef.current.dragging) return;
-    dragStateRef.current.dragging = false;
-    setIsDraggingCard(false);
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {}
-  }, []);
-
   const handleCardMouseLeave = useCallback(() => {
-    if (dragStateRef.current.dragging) return;
     setTilt({ x: 0, y: 0, gx: 50, gy: 50, active: false });
   }, []);
 
@@ -514,50 +465,33 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                   </div>
 
                   <div
-                    onPointerDown={handleCardPointerDown}
-                    onPointerMove={handleCardPointerMove}
-                    onPointerUp={handleCardPointerUp}
-                    onPointerCancel={handleCardPointerUp}
+                    onMouseMove={handleCardMouseMove}
                     onMouseLeave={handleCardMouseLeave}
-                    onDoubleClick={() => setDragRotation({ x: 0, y: 0 })}
                     style={{
-                      perspective: '1100px',
+                      perspective: '1000px',
                       width: '100%',
-                      cursor: isDraggingCard ? 'grabbing' : 'grab',
-                      touchAction: 'none',
                     }}
                   >
                     <div
                       style={{
                         position: 'relative',
-                        minHeight: '214px',
-                        transform: `rotateX(${dragRotation.x + (isDraggingCard ? 0 : tilt.x)}deg) rotateY(${dragRotation.y + (isDraggingCard ? 0 : tilt.y)}deg) scale(${tilt.active ? 1.015 : 1})`,
-                        transition: isDraggingCard
-                          ? 'none'
-                          : tilt.active
-                            ? 'transform 0.08s ease-out'
-                            : 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
+                        borderRadius: '20px',
+                        padding: '18px 20px 16px',
+                        background:
+                          'linear-gradient(135deg, color-mix(in srgb, var(--accent-color, #7C3AED) 82%, #191628) 0%, color-mix(in srgb, var(--accent-color, #7C3AED) 42%, #131020) 52%, #0e0c18 100%)',
+                        color: '#ffffff',
+                        boxShadow: tilt.active
+                          ? '0 24px 48px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.34)'
+                          : '0 14px 32px rgba(0, 0, 0, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.26)',
+                        transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) scale(${tilt.active ? 1.015 : 1})`,
+                        transition: tilt.active
+                          ? 'transform 0.08s ease-out, box-shadow 0.2s ease'
+                          : 'transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease',
                         transformStyle: 'preserve-3d',
+                        overflow: 'hidden',
                         boxSizing: 'border-box',
                       }}
                     >
-                      <div
-                        style={{
-                          position: 'relative',
-                          borderRadius: '20px',
-                          padding: '18px 20px 16px',
-                          background:
-                            'linear-gradient(135deg, color-mix(in srgb, var(--accent-color, #7C3AED) 82%, #191628) 0%, color-mix(in srgb, var(--accent-color, #7C3AED) 42%, #131020) 52%, #0e0c18 100%)',
-                          color: '#ffffff',
-                          boxShadow: tilt.active
-                            ? '0 24px 48px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.34)'
-                            : '0 14px 32px rgba(0, 0, 0, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.26)',
-                          backfaceVisibility: 'hidden',
-                          WebkitBackfaceVisibility: 'hidden',
-                          overflow: 'hidden',
-                          boxSizing: 'border-box',
-                        }}
-                      >
                         <div
                           aria-hidden="true"
                           style={{
@@ -713,10 +647,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                             {myCode && (
                               <button
                                 type="button"
-                                onClick={() => {
-                                  if (dragStateRef.current.moved) return;
-                                  handleCopyContact(myCode, 'id');
-                                }}
+                                onClick={() => handleCopyContact(myCode, 'id')}
                                 aria-label={t('createModal.passport_mailbox', 'Почтовый ящик')}
                                 className="text-left bg-transparent border-none outline-none p-0 cursor-pointer group flex items-center gap-2"
                               >
@@ -776,7 +707,6 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                             type="button"
                             disabled={!cleanMyUsername}
                             onClick={() => {
-                              if (dragStateRef.current.moved) return;
                               if (cleanMyUsername) handleCopyContact(`@${cleanMyUsername}`, 'username');
                             }}
                             aria-label={t('createModal.passport_signature', 'Подпись')}
@@ -811,136 +741,6 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                             </div>
                           </button>
                         </div>
-                      </div>
-
-                      <div
-                        style={{
-                          position: 'absolute',
-                          inset: 0,
-                          borderRadius: '20px',
-                          background:
-                            'linear-gradient(135deg, #161325 0%, color-mix(in srgb, var(--accent-color, #7C3AED) 38%, #141122) 52%, #0e0c18 100%)',
-                          color: '#ffffff',
-                          boxShadow: '0 18px 40px rgba(0, 0, 0, 0.38), inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.24)',
-                          backfaceVisibility: 'hidden',
-                          WebkitBackfaceVisibility: 'hidden',
-                          transform: 'rotateY(180deg)',
-                          overflow: 'hidden',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          justifyContent: 'space-between',
-                          boxSizing: 'border-box',
-                        }}
-                      >
-                        <div
-                          aria-hidden="true"
-                          style={{
-                            position: 'absolute',
-                            inset: 0,
-                            pointerEvents: 'none',
-                            backgroundImage:
-                              'repeating-linear-gradient(115deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 3px)',
-                          }}
-                        />
-                        <svg
-                          aria-hidden="true"
-                          width="100%"
-                          height="100%"
-                          style={{
-                            position: 'absolute',
-                            inset: 0,
-                            pointerEvents: 'none',
-                          }}
-                        >
-                          <defs>
-                            <pattern
-                              id="orbit-passport-engraving-back"
-                              width="52"
-                              height="52"
-                              patternUnits="userSpaceOnUse"
-                              patternTransform="rotate(-18)"
-                            >
-                              <g transform="translate(8, 8) scale(0.034)" fill="rgba(255, 255, 255, 0.09)">
-                                <path d="M 678.5 239.0 A 340 340 0 1 0 816.0 376.5 L 780.7 411.8 A 290 290 0 1 1 643.2 274.3 Z" />
-                                <path d="M 603.7 313.8 A 240 240 0 1 0 741.2 451.3 L 705.2 487.3 A 190 190 0 1 1 567.7 349.8 Z" />
-                                <rect x="605" y="355" width="85" height="85" />
-                                <rect x="690" y="270" width="85" height="85" />
-                                <rect x="775" y="185" width="85" height="85" />
-                              </g>
-                            </pattern>
-                          </defs>
-                          <rect width="100%" height="100%" fill="url(#orbit-passport-engraving-back)" />
-                          <circle cx="50%" cy="56%" r="68" fill="none" stroke="rgba(255,255,255,0.09)" strokeWidth="1" />
-                          <circle cx="50%" cy="56%" r="96" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="1" strokeDasharray="4 4" />
-                        </svg>
-                        <div
-                          aria-hidden="true"
-                          style={{
-                            position: 'absolute',
-                            inset: 0,
-                            pointerEvents: 'none',
-                            background: `radial-gradient(circle at ${100 - tilt.gx}% ${tilt.gy}%, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.04) 36%, transparent 64%)`,
-                          }}
-                        />
-                        <div
-                          className="relative"
-                          style={{
-                            width: '100%',
-                            height: '36px',
-                            marginTop: '18px',
-                            background: 'linear-gradient(180deg, rgba(0,0,0,0.78) 0%, rgba(18,16,28,0.88) 100%)',
-                          }}
-                        />
-
-                        <div
-                          className="flex flex-col items-center justify-center gap-1.5"
-                          style={{
-                            transform: 'translateZ(12px)',
-                          }}
-                        >
-                          <svg
-                            aria-hidden="true"
-                            viewBox="140 140 720 720"
-                            style={{
-                              width: '74px',
-                              height: '74px',
-                              color: 'rgba(255, 255, 255, 0.24)',
-                              filter: 'drop-shadow(0 1px 0 rgba(255,255,255,0.22)) drop-shadow(0 -1px 1px rgba(0,0,0,0.55))',
-                            }}
-                            fill="currentColor"
-                          >
-                            <path d="M 678.5 239.0 A 340 340 0 1 0 816.0 376.5 L 780.7 411.8 A 290 290 0 1 1 643.2 274.3 Z" />
-                            <path d="M 603.7 313.8 A 240 240 0 1 0 741.2 451.3 L 705.2 487.3 A 190 190 0 1 1 567.7 349.8 Z" />
-                            <rect x="605" y="355" width="85" height="85" />
-                            <rect x="690" y="270" width="85" height="85" />
-                            <rect x="775" y="185" width="85" height="85" />
-                          </svg>
-                          <span
-                            style={{
-                              fontSize: '12px',
-                              fontWeight: 700,
-                              letterSpacing: '0.24em',
-                              color: 'rgba(255, 255, 255, 0.32)',
-                              textShadow: '0 1px 0 rgba(255,255,255,0.16), 0 -1px 1px rgba(0,0,0,0.6)',
-                            }}
-                          >
-                            orBIT
-                          </span>
-                        </div>
-
-                        <div
-                          className="flex items-center justify-between px-5 pb-3.5"
-                          style={{
-                            fontSize: '10px',
-                            letterSpacing: '0.14em',
-                            color: 'rgba(255, 255, 255, 0.4)',
-                            fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
-                          }}
-                        >
-                          <span>{`orBIT<<${myCode || '00000000'}`}</span>
-                          <span>{cleanMyUsername ? `@${cleanMyUsername}` : 'PASSPORT'}</span>
-                        </div>
-                      </div>
                     </div>
                   </div>
                 </div>

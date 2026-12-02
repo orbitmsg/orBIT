@@ -521,7 +521,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                             patternUnits="userSpaceOnUse"
                             patternTransform="rotate(-18)"
                           >
-                            <g transform="translate(7, 7) scale(0.031)" fill="rgba(255, 255, 255, 0.095)">
+                            <g transform="translate(7, 7) scale(0.031)" fill="rgba(255, 255, 255, 0.08)">
                               <path d="M 678.5 239.0 A 340 340 0 1 0 816.0 376.5 L 780.7 411.8 A 290 290 0 1 1 643.2 274.3 Z" />
                               <path d="M 603.7 313.8 A 240 240 0 1 0 741.2 451.3 L 705.2 487.3 A 190 190 0 1 1 567.7 349.8 Z" />
                               <rect x="605" y="355" width="85" height="85" />
@@ -529,13 +529,50 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                               <rect x="775" y="185" width="85" height="85" />
                             </g>
                           </pattern>
+                          <pattern
+                            id="orbit-guilloche-mesh"
+                            width="24"
+                            height="24"
+                            patternUnits="userSpaceOnUse"
+                          >
+                            <path
+                              d="M 0 12 Q 6 4 12 12 T 24 12"
+                              fill="none"
+                              stroke="rgba(248, 227, 161, 0.055)"
+                              strokeWidth="0.7"
+                            />
+                            <path
+                              d="M 0 24 Q 6 16 12 24 T 24 24"
+                              fill="none"
+                              stroke="rgba(255, 255, 255, 0.04)"
+                              strokeWidth="0.7"
+                            />
+                          </pattern>
+                          <linearGradient id="orbit-gold-engraving" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stopColor="rgba(248, 227, 161, 0.36)" />
+                            <stop offset="50%" stopColor="rgba(255, 255, 255, 0.14)" />
+                            <stop offset="100%" stopColor="rgba(212, 163, 66, 0.32)" />
+                          </linearGradient>
                         </defs>
+                        <rect width="100%" height="100%" fill="url(#orbit-guilloche-mesh)" />
                         <rect width="100%" height="100%" fill="url(#orbit-passport-engraving-front)" />
-                        <circle cx="84%" cy="54%" r="86" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
-                        <circle cx="84%" cy="54%" r="114" fill="none" stroke="rgba(255,255,255,0.055)" strokeWidth="1" strokeDasharray="3 4" />
-                        <circle cx="84%" cy="54%" r="144" fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth="1" />
-                        <circle cx="14%" cy="22%" r="72" fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth="1" />
+                        <circle cx="84%" cy="54%" r="82" fill="none" stroke="url(#orbit-gold-engraving)" strokeWidth="0.9" />
+                        <circle cx="84%" cy="54%" r="108" fill="none" stroke="rgba(248, 227, 161, 0.12)" strokeWidth="0.9" strokeDasharray="2 4" />
+                        <circle cx="84%" cy="54%" r="136" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="0.8" />
+                        <circle cx="84%" cy="54%" r="164" fill="none" stroke="rgba(248, 227, 161, 0.06)" strokeWidth="0.8" strokeDasharray="6 4" />
+                        <path d="M 14 28 L 14 14 L 28 14" fill="none" stroke="url(#orbit-gold-engraving)" strokeWidth="1.2" strokeLinecap="round" />
+                        <path d="M calc(100% - 28px) 14 L calc(100% - 14px) 14 L calc(100% - 14px) 28" fill="none" stroke="url(#orbit-gold-engraving)" strokeWidth="1.2" strokeLinecap="round" />
                       </svg>
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          inset: '9px',
+                          borderRadius: '13px',
+                          border: '1px solid rgba(248, 227, 161, 0.14)',
+                          pointerEvents: 'none',
+                        }}
+                      />
                       <div
                         aria-hidden="true"
                         style={{
@@ -543,8 +580,8 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                           inset: 0,
                           pointerEvents: 'none',
                           mixBlendMode: 'screen',
-                          opacity: tilt.active ? 0.55 : 0.25,
-                          background: `linear-gradient(${105 + (tilt.gx - 50) * 0.6}deg, transparent 15%, rgba(167, 139, 250, 0.22) 34%, rgba(56, 189, 248, 0.18) 48%, rgba(244, 114, 182, 0.16) 62%, transparent 82%)`,
+                          opacity: tilt.active ? 0.62 : 0.3,
+                          background: `linear-gradient(${105 + (tilt.gx - 50) * 0.6}deg, transparent 14%, rgba(248, 227, 161, 0.2) 32%, rgba(167, 139, 250, 0.2) 48%, rgba(56, 189, 248, 0.16) 62%, transparent 82%)`,
                           transition: tilt.active ? 'opacity 0.15s ease' : 'opacity 0.4s ease',
                         }}
                       />
@@ -554,7 +591,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                           position: 'absolute',
                           inset: 0,
                           pointerEvents: 'none',
-                          background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.06) 32%, transparent 62%)`,
+                          background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255, 255, 255, 0.28) 0%, rgba(248, 227, 161, 0.09) 30%, transparent 62%)`,
                         }}
                       />
                       <svg
@@ -566,9 +603,9 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                           bottom: '-26px',
                           width: '180px',
                           height: '180px',
-                          opacity: 0.14,
-                          color: '#ffffff',
-                          filter: 'drop-shadow(0 1px 0 rgba(255,255,255,0.24)) drop-shadow(0 -1px 1px rgba(0,0,0,0.5))',
+                          opacity: 0.18,
+                          color: '#f8e3a1',
+                          filter: 'drop-shadow(0 1px 0 rgba(255,255,255,0.28)) drop-shadow(0 -1px 1px rgba(0,0,0,0.65))',
                           pointerEvents: 'none',
                         }}
                         fill="currentColor"
@@ -590,11 +627,26 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                               fontSize: '11.5px',
                               fontWeight: 700,
                               letterSpacing: '0.16em',
-                              color: 'rgba(255, 255, 255, 0.92)',
-                              textShadow: '0 1px 2px rgba(0,0,0,0.55), 0 -0.5px 0 rgba(255,255,255,0.25)',
+                              color: 'rgba(255, 255, 255, 0.94)',
+                              textShadow: '0 1px 2px rgba(0,0,0,0.6), 0 -0.5px 0 rgba(255,255,255,0.28)',
                             }}
                           >
                             orBIT PASSPORT
+                          </span>
+                          <span
+                            style={{
+                              fontSize: '8.5px',
+                              fontWeight: 700,
+                              letterSpacing: '0.14em',
+                              padding: '2px 6px',
+                              borderRadius: '4px',
+                              background: 'linear-gradient(135deg, rgba(248, 227, 161, 0.2), rgba(212, 163, 66, 0.1))',
+                              color: '#f5d87d',
+                              border: '1px solid rgba(248, 227, 161, 0.3)',
+                              textShadow: '0 1px 1px rgba(0,0,0,0.5)',
+                            }}
+                          >
+                            LIMITED EDITION
                           </span>
                         </div>
                         <div className="flex items-center gap-2.5">

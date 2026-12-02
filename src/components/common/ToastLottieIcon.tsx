@@ -110,6 +110,7 @@ export const ToastLottieIcon: React.FC<ToastLottieIconProps> = ({
           width: size,
           height: size,
           opacity: loaded ? 1 : 0,
+          filter: 'brightness(0) invert(1)',
         }}
       />
     </div>

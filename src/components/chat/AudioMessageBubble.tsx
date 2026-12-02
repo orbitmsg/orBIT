@@ -55,6 +55,7 @@ export const AudioMessageBubble = memo(({
 
   const autoLoad = useChatStore((state) => state.shouldAutoLoadMedia('audio', msg.fileSize || (msg as any).size, isOwn));
   const timeFormat = useChatStore((state) => state.timeFormat);
+  const showSeconds = useChatStore((state) => state.showSeconds);
 
   useEffect(() => {
     if (msg.audioMetadata?.title) {
@@ -350,7 +351,7 @@ export const AudioMessageBubble = memo(({
               color: isOwn ? 'color-mix(in srgb, var(--bubble-own-text, #ffffff) 90%, transparent)' : 'var(--text-dim)',
             }}
           >
-            {formatTimeOfDay(msg.time, timeFormat)}
+            {formatTimeOfDay(msg.time, timeFormat, showSeconds)}
           </span>
         )}
       </div>

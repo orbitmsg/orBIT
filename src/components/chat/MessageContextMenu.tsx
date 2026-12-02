@@ -492,7 +492,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   canManageMessages,
   onRetry,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const menuRef = useRef<HTMLDivElement>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [menuView, setMenuView] = useState<'main' | 'seenBy'>('main');
@@ -532,18 +532,20 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
 
   const close = () => setMenu((prev) => ({ ...prev, visible: false }));
   const timeFormat = useChatStore.getState().timeFormat;
+  const showSeconds = useChatStore.getState().showSeconds;
+  const activeLang = i18n.language || 'en';
 
   const formatReadTimeLabel = (): string | null => {
     if (!menu.isOwn || (!menu.readAt && !menu.isRead)) return null;
     if (!menu.readAt) return t('message.read_status', 'Прочитано');
     const readDate = new Date(menu.readAt);
     const nowDate = new Date();
-    const timePart = formatTimeOfDay(menu.readAt, timeFormat);
+    const timePart = formatTimeOfDay(menu.readAt, timeFormat, showSeconds);
     const sameDay = readDate.toDateString() === nowDate.toDateString();
     if (sameDay) {
       return t('message.read_at', { time: timePart, defaultValue: `Прочитано в ${timePart}` });
     }
-    const dayStr = readDate.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    const dayStr = readDate.toLocaleDateString(activeLang, { day: 'numeric', month: 'short' });
     return t('message.read_at_date', { date: dayStr, time: timePart, defaultValue: `Прочитано ${dayStr} в ${timePart}` });
   };
 
@@ -723,10 +725,10 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
                 liveReaders.map((r) => {
                   const rDate = new Date(r.readAt);
                   const nowDate = new Date();
-                  const timePart = formatTimeOfDay(r.readAt, timeFormat);
+                  const timePart = formatTimeOfDay(r.readAt, timeFormat, showSeconds);
                   const readTimeText = rDate.toDateString() === nowDate.toDateString()
                     ? timePart
-                    : `${rDate.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${timePart}`;
+                    : `${rDate.toLocaleDateString(activeLang, { day: 'numeric', month: 'short' })} ${timePart}`;
                   return (
                     <div
                       key={`${r.userId}_${r.readAt}`}

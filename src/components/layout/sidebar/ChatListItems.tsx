@@ -70,7 +70,8 @@ export const ChatListItem = React.memo(({
     }, [chat.id])
   );
   const timeFormat = useChatStore((s) => s.timeFormat);
-  const timeStr = lastMsg ? formatTimeOfDay(lastMsg.time, timeFormat) : '';
+  const showSeconds = useChatStore((s) => s.showSeconds);
+  const timeStr = lastMsg ? formatTimeOfDay(lastMsg.time, timeFormat, showSeconds) : '';
   const myUserId = useAuthStore((s) => s.userId);
   const isOwn = isMessageOutgoing(lastMsg, myCode, nickname, chat, myUserId);
   const status = isOwn && (lastMsg?.status || lastMsg?.read) ? ((lastMsg?.status === 'read' || lastMsg?.read) ? 'read' : lastMsg?.status) : undefined;

@@ -448,6 +448,7 @@ export interface ChatState {
   md3Switches: boolean;
   distanceUnit: DistanceUnit;
   timeFormat: TimeFormatOption;
+  showSeconds: boolean;
   chatBackground: ChatBackgroundConfig | null;
   currentView: 'chats' | 'settings';
   dotOverlay: boolean;
@@ -670,6 +671,7 @@ export interface ChatState {
   setMd3Switches: (enabled: boolean) => void;
   setDistanceUnit: (unit: DistanceUnit) => void;
   setTimeFormat: (format: TimeFormatOption) => void;
+  setShowSeconds: (show: boolean) => void;
   setChatBackground: (bg: ChatBackgroundConfig | null) => void;
   toggleDots: () => void;
   setCurrentView: (view: 'chats' | 'settings') => void;

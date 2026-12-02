@@ -175,23 +175,33 @@ export function countEmojis(text: string): number {
   return count;
 }
 
-export function formatTimeOfDay(timestamp: number, timeFormat?: 'h12' | 'h23'): string {
+export function formatTimeOfDay(
+  timestamp: number,
+  timeFormat?: 'h12' | 'h23',
+  showSeconds?: boolean
+): string {
   const date = new Date(timestamp);
   const resolvedFormat =
     timeFormat ||
     (typeof document !== 'undefined' && document.documentElement.dataset.timeFormat === 'h12'
       ? 'h12'
       : 'h23');
+  const includeSeconds =
+    showSeconds !== undefined
+      ? showSeconds
+      : (typeof document !== 'undefined' && document.documentElement.dataset.showSeconds === '1');
+  const secStr = includeSeconds ? `:${date.getSeconds().toString().padStart(2, '0')}` : '';
+
   if (resolvedFormat === 'h12') {
     const rawHours = date.getHours();
     const period = rawHours >= 12 ? 'PM' : 'AM';
     const hours12 = rawHours % 12 || 12;
     const minutes = date.getMinutes().toString().padStart(2, '0');
-    return `${hours12}:${minutes} ${period}`;
+    return `${hours12}:${minutes}${secStr} ${period}`;
   }
   const hours = date.getHours().toString().padStart(2, '0');
   const minutes = date.getMinutes().toString().padStart(2, '0');
-  return `${hours}:${minutes}`;
+  return `${hours}:${minutes}${secStr}`;
 }
 
 export function formatTelegramFileDate(dateInput?: number | string | Date): string {
@@ -224,9 +234,7 @@ export function formatLastSeen(
   const isToday = date.toDateString() === today.toDateString();
   const isYesterday = date.toDateString() === yesterday.toDateString();
 
-  const hours = date.getHours().toString().padStart(2, '0');
-  const minutes = date.getMinutes().toString().padStart(2, '0');
-  const timeStr = `${hours}:${minutes}`;
+  const timeStr = formatTimeOfDay(timestamp);
 
   if (isToday) {
     return t('userStatus.today_at', { time: timeStr });

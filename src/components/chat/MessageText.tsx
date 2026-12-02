@@ -234,7 +234,7 @@ interface MessageTextProps {
   onLinkClick?: (url: string) => void;
 }
 
-export const MessageText: React.FC<MessageTextProps> = ({
+export const MessageText: React.FC<MessageTextProps> = React.memo(({
   text,
   timeNode,
   themeColor,
@@ -417,4 +417,4 @@ export const MessageText: React.FC<MessageTextProps> = ({
       <div style={{ clear: 'both' }} />
     </div>
   );
-};
+});

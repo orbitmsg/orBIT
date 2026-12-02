@@ -417,6 +417,25 @@ export const PreferencesTab = React.memo(({
               })()}
             </PreferencesGroup>
 
+            <PreferencesGroup title={t('settings.preferences_time_group', 'Время и отображение')}>
+              <PreferenceSwitch
+                label={t('settings.show_seconds', 'Отображать секунды')}
+                checked={useChatStore((s) => s.showSeconds)}
+                onChange={() => {
+                  const s = useChatStore.getState();
+                  s.setShowSeconds(!s.showSeconds);
+                }}
+              />
+              <PreferenceSwitch
+                label={t('settings.time_format_12h', 'Отображать время в 12-часовом формате')}
+                checked={useChatStore((s) => s.timeFormat === 'h12')}
+                onChange={() => {
+                  const s = useChatStore.getState();
+                  s.setTimeFormat(s.timeFormat === 'h12' ? 'h23' : 'h12');
+                }}
+              />
+            </PreferencesGroup>
+
             <PreferencesGroup title={t('settings.preferences_hotkeys')}>
               <HotkeySwitch
                 enterLabel={t('settings.preferences_send_enter')}

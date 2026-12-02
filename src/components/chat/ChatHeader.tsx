@@ -64,6 +64,8 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   isSelectionMode = false,
 }) => {
   const { t } = useTranslation();
+  useChatStore((s) => s.timeFormat);
+  useChatStore((s) => s.showSeconds);
   const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
   const networkStatus = useConnectionStore((s) => s.networkStatus);
 

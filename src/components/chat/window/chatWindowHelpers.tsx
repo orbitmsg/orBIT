@@ -3,6 +3,7 @@ import { useChatStore, type Message, type ChatTypingUser } from '../../../store/
 import { useAuthStore } from '../../../store/useAuthStore';
 import { resolveStickerUrl } from '../../../lib/stickers-and-gifs';
 import { getOrbitaMediaUrl } from '../../../lib/media-utils';
+import { formatTimeOfDay } from '../../../utils/messageUtils';
 import type { MediaViewerItem } from '../TelegramMediaViewer';
 
 export const MAX_FILE_MB = 15;
@@ -100,7 +101,7 @@ export const MessageList = memo(
         const dayKey = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
         const isDayStart = !prevMsg || !isSameDay(prevMsg.time, msg.time);
         dayGroups.push({
-          key: `day_${dayKey}_${globalIdx}`,
+          key: `day_${dayKey}`,
           label: getChatDateLabel(msg.time, dateLanguage),
           isDayStart,
           items: [{ globalIdx, msg, prevMsgId, nextMsgId, isSelected }],
@@ -350,10 +351,7 @@ export const restoreChatScroll = (chatId: string, el: HTMLElement): boolean => {
   return true;
 };
 
-export const formatTime = (timestamp: number): string => {
-  const date = new Date(timestamp);
-  return `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
-};
+export const formatTime = (timestamp: number): string => formatTimeOfDay(timestamp);
 
 export const truncateText = (text: string, maxLen: number): string => text.length <= maxLen ? text : text.substring(0, maxLen) + '...';
 

@@ -24,7 +24,7 @@ import { CustomPinIcon } from '../ChatIcons';
 import { AudioMessageBubble } from '../AudioMessageBubble';
 import { orbitFs } from '../chatUtils';
 import { parseReplyChain, formatTimeOfDay, formatPreviewText, arrayBufferToBase64 } from '../../../utils/messageUtils';
-import { parseMedia, formatTime, isSameDay } from './chatWindowHelpers';
+import { parseMedia, isSameDay } from './chatWindowHelpers';
 import { type MediaViewerItem } from '../TelegramMediaViewer';
 import { cancelActiveMediaUpload } from './useChatAudioAndFiles';
 import { VideoNoteQuoteThumb } from '../VideoNoteQuoteThumb';
@@ -107,6 +107,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
   const stickersAutoplayChat = useChatStore((s) => s.stickersAutoplayChat);
   const chatElementAnimations = useChatStore((s) => s.chatElementAnimations);
   const timeFormat = useChatStore((s) => s.timeFormat);
+  const showSeconds = useChatStore((s) => s.showSeconds);
 
   const isOwn = isMessageOutgoing(msg, myCode, myNickname, activeChat, myUserId);
   const media = parseMedia(msg);
@@ -245,7 +246,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
             {t('chatWindow.edited')}
           </span>
         )}
-        <span style={{ userSelect: 'none', WebkitUserSelect: 'none' }}>{formatTime(m.time)}</span>
+        <span style={{ userSelect: 'none', WebkitUserSelect: 'none' }}>{formatTimeOfDay(m.time, timeFormat, showSeconds)}</span>
         {mIsOwn && (
           <span style={{ display: 'inline-flex', width: isFailed ? '20px' : '26px', minWidth: isFailed ? '20px' : '26px', flexShrink: 0, justifyContent: 'flex-end', userSelect: 'none', WebkitUserSelect: 'none' }}>
             <MessageStatus
@@ -270,7 +271,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
         )}
       </span>
     );
-  }, [myCode, myNickname, activeChat, myUserId, handleRetryMessage, index]);
+  }, [myCode, myNickname, activeChat, myUserId, handleRetryMessage, index, timeFormat, showSeconds]);
 
   const bubbleStyle = useCallback((bIsOwn: boolean, extra?: React.CSSProperties): React.CSSProperties => {
     const baseBg = bIsOwn ? 'var(--chat-bubble-own-bg, var(--accent-color, #7C3AED))' : 'var(--chat-bubble-incoming-bg, var(--surface-container))';
@@ -901,7 +902,7 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({
                         {t('chatWindow.edited')}
                       </span>
                     )}
-                    <span style={{ userSelect: 'none', WebkitUserSelect: 'none' }}>{formatTimeOfDay(msg.time, timeFormat)}</span>
+                    <span style={{ userSelect: 'none', WebkitUserSelect: 'none' }}>{formatTimeOfDay(msg.time, timeFormat, showSeconds)}</span>
                     {isOwn && (msg.status || msg.read) && (
                       <span style={{ display: 'inline-flex', alignItems: 'center', marginLeft: '5px', flexShrink: 0, userSelect: 'none', WebkitUserSelect: 'none' }}>
                         <MessageStatus

@@ -603,6 +603,7 @@ function App() {
     };
   }, [isHydrated]);
   const timeFormat = useChatStore((state) => state.timeFormat);
+  const showSeconds = useChatStore((state) => state.showSeconds);
   const f11FullscreenEnabled = useChatStore((state) => state.f11FullscreenEnabled);
   const maskDataOnScreenshot = useChatStore((state) => state.maskDataOnScreenshot);
 
@@ -645,7 +646,8 @@ function App() {
 
   useEffect(() => {
     document.documentElement.dataset.timeFormat = timeFormat;
-  }, [timeFormat]);
+    document.documentElement.dataset.showSeconds = showSeconds ? '1' : '0';
+  }, [timeFormat, showSeconds]);
 
   useEffect(() => {
     if (!isHydrated) return;

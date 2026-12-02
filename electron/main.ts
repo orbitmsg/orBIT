@@ -6146,7 +6146,7 @@ const queryWindowsInstalledFonts = (): Promise<string[]> =>
         '-NoProfile',
         '-NonInteractive',
         '-Command',
-        '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Add-Type -AssemblyName System.Drawing; (New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object { $_.Name }',
+        '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Add-Type -AssemblyName PresentationCore; [System.Windows.Media.Fonts]::SystemFontFamilies | ForEach-Object { $name = $_.Source; $tf = $_.GetTypefaces() | Select-Object -First 1; $gt = $null; if ($tf -and $tf.TryGetGlyphTypeface([ref]$gt)) { if (-not $gt.Symbol -and $gt.CharacterToGlyphMap.ContainsKey(0x0041) -and $gt.CharacterToGlyphMap.ContainsKey(0x0061)) { $name } } }',
       ],
       { windowsHide: true, maxBuffer: 4 * 1024 * 1024 },
       (err, stdout) => {

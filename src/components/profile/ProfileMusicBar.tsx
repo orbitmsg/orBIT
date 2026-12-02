@@ -2,6 +2,8 @@ import React, { useEffect, useId, useMemo, useState } from 'react';
 import { ChevronRight, ListMusic, Music, Pause, Play, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAudioStore, type Track } from '../../store/useAudioStore';
+import { useChatStore } from '../../store/useChatStore';
+import { resolveThemeMode } from '../../theme';
 import type { ProfileMusic, ProfileMusicTrack } from '../../store/chat/types';
 import { hasActiveSelection } from '../../utils/clipboardToast';
 import {
@@ -120,6 +122,8 @@ export const ProfileMusicBar: React.FC<ProfileMusicBarProps> = ({
     return playingIdx >= 0 ? playingIdx : Math.min(selectedIndex, tracks.length - 1);
   }, [tracks, currentTrack?.id, currentTrack?.url, chatId, selectedIndex]);
 
+  const currentTheme = useChatStore((s) => s.currentTheme);
+  const isLightTheme = resolveThemeMode(currentTheme) === 'light';
   const activeTrack = activeTrackIdx >= 0 ? tracks[activeTrackIdx] : null;
   const [coverTheme, setCoverTheme] = useState<CoverThemePalette | null>(null);
 
@@ -129,13 +133,13 @@ export const ProfileMusicBar: React.FC<ProfileMusicBarProps> = ({
       setCoverTheme(null);
       return;
     }
-    extractCoverThemeColor(activeTrack.cover).then((res) => {
+    extractCoverThemeColor(activeTrack.cover, isLightTheme).then((res) => {
       if (!cancelled) setCoverTheme(res);
     });
     return () => {
       cancelled = true;
     };
-  }, [activeTrack?.cover]);
+  }, [activeTrack?.cover, isLightTheme]);
 
   if (tracks.length === 0 && !canEdit) return null;
 
@@ -222,18 +226,24 @@ export const ProfileMusicBar: React.FC<ProfileMusicBarProps> = ({
   const isCurrentPlaying = Boolean(activeStoreTrack && currentTrack?.id === activeStoreTrack.id && isPlaying);
   const hasCover = Boolean(activeTrack.cover);
   const cardBg = hasCover
-    ? (coverTheme?.bg || 'rgb(58, 48, 56)')
+    ? (coverTheme?.bg || (isLightTheme ? 'rgb(236, 238, 242)' : 'rgb(58, 48, 56)'))
     : 'var(--md-surface, var(--surface-container-soft, rgba(128, 128, 128, 0.14)))';
   const patternColor = hasCover
-    ? (coverTheme?.patternColor || 'rgba(255, 255, 255, 0.16)')
+    ? (coverTheme?.patternColor || (isLightTheme ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.16)'))
     : 'var(--accent-color, #8774E1)';
   const patternOpacity = hasCover ? 0.95 : 0.22;
-  const titleColor = hasCover ? '#ffffff' : 'var(--text-main, #ffffff)';
-  const artistColor = hasCover ? 'rgba(255, 255, 255, 0.72)' : 'var(--text-dim, #9e9ea6)';
+  const titleColor = hasCover
+    ? (coverTheme?.titleColor || (isLightTheme ? '#111827' : '#ffffff'))
+    : 'var(--text-main, #ffffff)';
+  const artistColor = hasCover
+    ? (coverTheme?.subColor || (isLightTheme ? 'rgba(17, 24, 39, 0.65)' : 'rgba(255, 255, 255, 0.72)'))
+    : 'var(--text-dim, #9e9ea6)';
   const pillBg = hasCover
-    ? (coverTheme?.pillBg || 'rgba(255, 255, 255, 0.16)')
+    ? (coverTheme?.pillBg || (isLightTheme ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.16)'))
     : 'color-mix(in srgb, var(--text-main, #ffffff) 9%, transparent)';
-  const controlColor = hasCover ? '#ffffff' : 'var(--accent-text, var(--accent-color, #8774E1))';
+  const controlColor = hasCover
+    ? (coverTheme?.titleColor || (isLightTheme ? '#111827' : '#ffffff'))
+    : 'var(--accent-text, var(--accent-color, #8774E1))';
   const artistText = activeTrack.artist?.trim() || t('profile.unknown_artist', 'Неизвестен');
 
   const modalTitle = canEdit

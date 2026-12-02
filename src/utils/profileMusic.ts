@@ -105,10 +105,14 @@ export async function shrinkCoverDataUrl(dataUrl?: string | null): Promise<strin
   }
 }
 
-export async function extractCoverThemeColor(coverUrl?: string | null): Promise<CoverThemePalette | null> {
+export async function extractCoverThemeColor(
+  coverUrl?: string | null,
+  isLightTheme = false
+): Promise<CoverThemePalette | null> {
   if (!coverUrl || typeof coverUrl !== 'string') return null;
-  if (coverThemeCache.has(coverUrl)) {
-    return coverThemeCache.get(coverUrl) ?? null;
+  const cacheKey = `${isLightTheme ? 'light' : 'dark'}::${coverUrl}`;
+  if (coverThemeCache.has(cacheKey)) {
+    return coverThemeCache.get(cacheKey) ?? null;
   }
 
   try {
@@ -123,7 +127,7 @@ export async function extractCoverThemeColor(coverUrl?: string | null): Promise<
       if (img.complete && img.naturalWidth > 0) resolve(true);
     });
     if (!loaded || !img.naturalWidth || !img.naturalHeight) {
-      coverThemeCache.set(coverUrl, null);
+      coverThemeCache.set(cacheKey, null);
       return null;
     }
 
@@ -132,7 +136,7 @@ export async function extractCoverThemeColor(coverUrl?: string | null): Promise<
     canvas.height = 16;
     const ctx = canvas.getContext('2d');
     if (!ctx) {
-      coverThemeCache.set(coverUrl, null);
+      coverThemeCache.set(cacheKey, null);
       return null;
     }
     ctx.drawImage(img, 0, 0, 16, 16);
@@ -159,7 +163,7 @@ export async function extractCoverThemeColor(coverUrl?: string | null): Promise<
     }
 
     if (wSum <= 0) {
-      coverThemeCache.set(coverUrl, null);
+      coverThemeCache.set(cacheKey, null);
       return null;
     }
 
@@ -168,6 +172,44 @@ export async function extractCoverThemeColor(coverUrl?: string | null): Promise<
     let bAvg = bSum / wSum;
 
     const luma = 0.2126 * rAvg + 0.7152 * gAvg + 0.0722 * bAvg;
+
+    if (isLightTheme) {
+      if (luma > 0 && luma < 90) {
+        const boost = 110 / luma;
+        rAvg = Math.min(255, rAvg * boost);
+        gAvg = Math.min(255, gAvg * boost);
+        bAvg = Math.min(255, bAvg * boost);
+      } else if (luma > 205) {
+        const factor = 175 / luma;
+        rAvg *= factor;
+        gAvg *= factor;
+        bAvg *= factor;
+      }
+
+      const r = Math.max(216, Math.min(248, Math.round(rAvg * 0.24 + 255 * 0.76)));
+      const g = Math.max(216, Math.min(248, Math.round(gAvg * 0.24 + 255 * 0.76)));
+      const b = Math.max(216, Math.min(248, Math.round(bAvg * 0.24 + 255 * 0.76)));
+
+      const pr = Math.max(0, Math.round(rAvg * 0.65));
+      const pg = Math.max(0, Math.round(gAvg * 0.65));
+      const pb = Math.max(0, Math.round(bAvg * 0.65));
+
+      const tr = Math.max(12, Math.min(48, Math.round(rAvg * 0.16 + 14)));
+      const tg = Math.max(12, Math.min(48, Math.round(gAvg * 0.16 + 14)));
+      const tb = Math.max(12, Math.min(48, Math.round(bAvg * 0.16 + 18)));
+
+      const palette: CoverThemePalette = {
+        bg: `rgb(${r}, ${g}, ${b})`,
+        patternColor: `rgba(${pr}, ${pg}, ${pb}, 0.14)`,
+        badgeBg: `rgba(${tr}, ${tg}, ${tb}, 0.12)`,
+        titleColor: `rgb(${tr}, ${tg}, ${tb})`,
+        subColor: `rgba(${tr}, ${tg}, ${tb}, 0.68)`,
+        pillBg: `rgba(${tr}, ${tg}, ${tb}, 0.09)`,
+      };
+      coverThemeCache.set(cacheKey, palette);
+      return palette;
+    }
+
     if (luma > 135) {
       const factor = 105 / luma;
       rAvg *= factor;
@@ -196,10 +238,10 @@ export async function extractCoverThemeColor(coverUrl?: string | null): Promise<
       subColor: 'rgba(255, 255, 255, 0.72)',
       pillBg: 'rgba(255, 255, 255, 0.14)',
     };
-    coverThemeCache.set(coverUrl, palette);
+    coverThemeCache.set(cacheKey, palette);
     return palette;
   } catch {
-    coverThemeCache.set(coverUrl, null);
+    coverThemeCache.set(cacheKey, null);
     return null;
   }
 }

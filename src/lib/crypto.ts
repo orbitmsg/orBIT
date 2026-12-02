@@ -127,7 +127,7 @@ export const aesGcmEncrypt = async (
   nonce?: Uint8Array,
   associatedData?: Uint8Array
 ): Promise<{ ciphertext: Uint8Array; nonce: Uint8Array; tag: Uint8Array }> => {
-  if (window.orbita?.rustEncryptMessage) {
+  if (typeof window !== 'undefined' && window.orbita?.rustEncryptMessage) {
     try {
       const res = await window.orbita.rustEncryptMessage(key, plaintext, nonce, associatedData);
       if (res && res.ciphertext && res.nonce && res.tag) {
@@ -171,7 +171,7 @@ export const aesGcmDecrypt = async (
   tag: Uint8Array,
   associatedData?: Uint8Array
 ): Promise<Uint8Array | null> => {
-  if (window.orbita?.rustDecryptMessage) {
+  if (typeof window !== 'undefined' && window.orbita?.rustDecryptMessage) {
     try {
       const decrypted = await window.orbita.rustDecryptMessage(key, ciphertext, nonce, tag, associatedData);
       if (decrypted) return new Uint8Array(decrypted);

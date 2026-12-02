@@ -1670,6 +1670,51 @@ export const MessageInput = memo<MessageInputProps>(({
   const showActionBanner = editingIndex !== null || replyingTo !== null || Boolean(pendingForwardMessages && pendingForwardMessages.length > 0);
   const isRecordingActive = isRecording || isRecordingPaused || isLockedRecording || (isHoldingVoice && recordingTime > 0);
 
+  const isGroupSendRestricted = (() => {
+    if (activeChatObj?.type !== 'group') return false;
+    const myMember = (activeChatObj.members || []).find((m) => m.userCode === myCodeForMention);
+    const myRole = myMember?.role || (activeChatObj.creatorCode === myCodeForMention ? 'owner' : 'member');
+    if (myRole === 'owner' || myRole === 'admin') return false;
+    return activeChatObj.permissions?.canSendMessages === false;
+  })();
+
+  if (isGroupSendRestricted) {
+    return (
+      <div
+        ref={inputContainerRef}
+        style={{
+          position: 'relative',
+          flexShrink: 0,
+          zIndex: 10,
+          padding: isMobileView ? '0 10px 10px 10px' : '0 16px 12px 16px',
+          display: 'flex',
+          justifyContent: 'center',
+          width: '100%',
+          boxSizing: 'border-box',
+        }}
+      >
+        <div
+          style={{
+            width: '100%',
+            maxWidth: isMobileView ? '100%' : '720px',
+            minHeight: '46px',
+            borderRadius: '24px',
+            backgroundColor: 'var(--surface-container-soft, rgba(255,255,255,0.06))',
+            color: 'var(--text-dim)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: '13.5px',
+            fontWeight: 500,
+            padding: '0 16px',
+          }}
+        >
+          {t('group.sendRestricted', 'Администраторы запретили отправку сообщений')}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       ref={inputContainerRef}

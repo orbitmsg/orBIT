@@ -6,6 +6,7 @@ import {
   useChatStore,
   type Message,
   type GroupMember,
+  type GroupPermissions,
   type GroupActiveCallInfo,
   type MessageReadReceipt,
 } from '../store/useChatStore';
@@ -27,6 +28,7 @@ export interface GroupDto {
   updatedAt: number;
   memberCount: number;
   members: GroupMember[];
+  permissions?: GroupPermissions;
   activeCall?: GroupActiveCallInfo | null;
 }
 
@@ -208,6 +210,7 @@ class GroupService {
         keyEpoch: group.keyEpoch,
         members: group.members,
         memberCount: group.memberCount,
+        permissions: group.permissions,
         activeCall: group.activeCall ?? null,
         updatedAt: group.updatedAt,
       });
@@ -224,6 +227,7 @@ class GroupService {
         keyEpoch: group.keyEpoch,
         members: group.members,
         memberCount: group.memberCount,
+        permissions: group.permissions,
         activeCall: group.activeCall ?? null,
         lastMsg: i18n.t('group.createdLastMsg', 'Group created'),
         online: false,
@@ -392,7 +396,7 @@ class GroupService {
 
   async updateGroupInfo(
     groupId: string,
-    updates: { title?: string; description?: string; avatarUrl?: string | null }
+    updates: { title?: string; description?: string; avatarUrl?: string | null; permissions?: GroupPermissions }
   ): Promise<GroupDto | null> {
     const myCode = this.getMyCode();
     const store = useChatStore.getState();
@@ -401,6 +405,7 @@ class GroupService {
       ...(updates.title !== undefined ? { name: updates.title } : {}),
       ...(updates.description !== undefined ? { description: updates.description || undefined } : {}),
       ...(updates.avatarUrl !== undefined ? { avatarUrl: updates.avatarUrl || undefined } : {}),
+      ...(updates.permissions !== undefined ? { permissions: updates.permissions } : {}),
     });
     const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/update`, {
       method: 'POST',
@@ -884,6 +889,18 @@ class GroupService {
   async deleteGroupMessages(groupId: string, messageIds: string[]): Promise<boolean> {
     const myCode = this.getMyCode();
     if (!myCode || !messageIds.length) return false;
+    const msgs = useChatStore.getState().messagesByChatId[groupId] || [];
+    const targetSet = new Set(messageIds);
+    const mediaUrls = new Set<string>();
+    for (const m of msgs) {
+      if (!m.id || !targetSet.has(m.id)) continue;
+      if (m.mediaUrl && m.mediaUrl.startsWith('http')) mediaUrls.add(m.mediaUrl);
+      if (Array.isArray(m.mediaItems)) {
+        for (const it of m.mediaItems) {
+          if (it?.url && it.url.startsWith('http')) mediaUrls.add(it.url);
+        }
+      }
+    }
     this.emitGroupRealtime(groupId, {
       type: 'group-message-deleted',
       groupId,
@@ -893,7 +910,7 @@ class GroupService {
     const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/messages/delete`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userCode: myCode, messageIds }),
+      body: JSON.stringify({ userCode: myCode, messageIds, mediaUrls: Array.from(mediaUrls) }),
     });
     return res.ok;
   }

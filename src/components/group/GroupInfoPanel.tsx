@@ -50,6 +50,21 @@ export const GroupInfoPanel: React.FC<GroupInfoPanelProps> = ({ chat, onStartCal
   const myRole = myMember?.role || (chat.creatorCode === myCode ? 'owner' : 'member');
   const canManage = myRole === 'owner' || myRole === 'admin';
   const isOwner = myRole === 'owner';
+  const permissions = chat.permissions || {
+    canSendMessages: true,
+    canSendMedia: true,
+    canPinMessages: false,
+    canInviteUsers: true,
+  };
+  const canInvite = canManage || permissions.canInviteUsers;
+
+  const togglePermission = (key: keyof typeof permissions) => {
+    if (!canManage) return;
+    const next = { ...permissions, [key]: !permissions[key] };
+    void groupService.updateGroupInfo(chat.id, { permissions: next }).catch((err: any) => {
+      useToastStore.getState().showToast(err?.message || t('common.error', 'Ошибка'), 'text');
+    });
+  };
 
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(chat.name);
@@ -257,19 +272,21 @@ export const GroupInfoPanel: React.FC<GroupInfoPanelProps> = ({ chat, onStartCal
           <span className="text-[11.5px] font-medium">{t('call.call', 'Звонок')}</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => setShowAddPicker((v) => !v)}
-          aria-label={t('group.addMembers', 'Добавить')}
-          className="flex flex-col items-center justify-center gap-1 px-4 py-2.5 rounded-[14px] border-none cursor-pointer transition-opacity hover:opacity-90 min-w-[74px]"
-          style={{
-            backgroundColor: 'var(--surface-container-soft, rgba(255,255,255,0.07))',
-            color: 'var(--text-main)',
-          }}
-        >
-          <UserPlus size={18} style={{ color: 'var(--accent-text, var(--accent-color))' }} />
-          <span className="text-[11.5px] font-medium">{t('group.addShort', 'Добавить')}</span>
-        </button>
+        {canInvite && (
+          <button
+            type="button"
+            onClick={() => setShowAddPicker((v) => !v)}
+            aria-label={t('group.addMembers', 'Добавить')}
+            className="flex flex-col items-center justify-center gap-1 px-4 py-2.5 rounded-[14px] border-none cursor-pointer transition-opacity hover:opacity-90 min-w-[74px]"
+            style={{
+              backgroundColor: 'var(--surface-container-soft, rgba(255,255,255,0.07))',
+              color: 'var(--text-main)',
+            }}
+          >
+            <UserPlus size={18} style={{ color: 'var(--accent-text, var(--accent-color))' }} />
+            <span className="text-[11.5px] font-medium">{t('group.addShort', 'Добавить')}</span>
+          </button>
+        )}
 
         {canManage && (
           <button
@@ -452,6 +469,33 @@ export const GroupInfoPanel: React.FC<GroupInfoPanelProps> = ({ chat, onStartCal
           />
         </div>
       </div>
+
+      {canManage && (
+        <div
+          className="rounded-[18px] overflow-hidden flex flex-col"
+          style={{ backgroundColor: 'var(--surface-container-soft, rgba(0, 0, 0, 0.22))' }}
+        >
+          <div className="px-4 py-2.5 text-[12.5px] font-semibold uppercase tracking-wide text-[var(--text-dim)]">
+            {t('group.permissionsHeader', 'Разрешения участников')}
+          </div>
+          <div className="px-4 py-2.5 flex items-center justify-between border-t" style={{ borderColor: 'var(--surface-border, rgba(255,255,255,0.06))' }}>
+            <span className="text-[13.5px] text-[var(--text-main)]">{t('group.permSendMessages', 'Отправка сообщений')}</span>
+            <PillToggle checked={permissions.canSendMessages} onChange={() => togglePermission('canSendMessages')} />
+          </div>
+          <div className="px-4 py-2.5 flex items-center justify-between border-t" style={{ borderColor: 'var(--surface-border, rgba(255,255,255,0.06))' }}>
+            <span className="text-[13.5px] text-[var(--text-main)]">{t('group.permSendMedia', 'Отправка медиафайлов')}</span>
+            <PillToggle checked={permissions.canSendMedia} onChange={() => togglePermission('canSendMedia')} />
+          </div>
+          <div className="px-4 py-2.5 flex items-center justify-between border-t" style={{ borderColor: 'var(--surface-border, rgba(255,255,255,0.06))' }}>
+            <span className="text-[13.5px] text-[var(--text-main)]">{t('group.permPinMessages', 'Закрепление сообщений')}</span>
+            <PillToggle checked={permissions.canPinMessages} onChange={() => togglePermission('canPinMessages')} />
+          </div>
+          <div className="px-4 py-2.5 flex items-center justify-between border-t" style={{ borderColor: 'var(--surface-border, rgba(255,255,255,0.06))' }}>
+            <span className="text-[13.5px] text-[var(--text-main)]">{t('group.permInviteUsers', 'Добавление участников')}</span>
+            <PillToggle checked={permissions.canInviteUsers} onChange={() => togglePermission('canInviteUsers')} />
+          </div>
+        </div>
+      )}
 
       <div
         className="rounded-[18px] overflow-hidden flex flex-col"

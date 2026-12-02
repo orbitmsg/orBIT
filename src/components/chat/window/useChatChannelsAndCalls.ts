@@ -176,6 +176,30 @@ export const useChatChannelsAndCalls = ({
     }
 
     if (cleanUrl.startsWith('@')) {
+      const handle = cleanUrl.slice(1).toLowerCase();
+      const store = useChatStore.getState();
+      const curChat = store.chats.find((c) => c.id === store.activeChatId);
+      if (curChat?.type === 'group' && Array.isArray(curChat.members)) {
+        const matchedMember = curChat.members.find((m) => {
+          const uname = (m.username || '').replace(/^@+/, '').toLowerCase();
+          const nname = (m.nickname || '').replace(/\s+/g, '_').toLowerCase();
+          const code = (m.userCode || '').toLowerCase();
+          return (uname && uname === handle) || (nname && nname === handle) || (code && code === handle);
+        });
+        if (matchedMember && matchedMember.userCode) {
+          const existingDirect = store.chats.find(
+            (c) => c.type === 'private' && (c.peerCode === matchedMember.userCode || c.originalPeerCode === matchedMember.userCode || c.id === matchedMember.userCode)
+          );
+          if (existingDirect) {
+            store.setActiveProfileChatId(existingDirect.id);
+            return;
+          }
+          if (matchedMember.username) {
+            openUserByUsername(matchedMember.username);
+            return;
+          }
+        }
+      }
       openUserByUsername(cleanUrl);
       return;
     }

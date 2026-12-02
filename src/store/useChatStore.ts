@@ -37,6 +37,7 @@ export type {
   ChatTypingUser,
   MessageReadReceipt,
   GroupMember,
+  GroupPermissions,
   GroupActiveCallInfo,
   MediaItem,
   AudioMetadata,

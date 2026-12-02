@@ -12,7 +12,8 @@
     "electron:build": "npm run build && npm run build:native && npx electron-builder --win",
     "backup": "backup.bat",
     "save": "backup.bat",
-    "icons": "node scripts/generate_icons.cjs"
+    "icons": "node scripts/generate_icons.cjs",
+    "test:crypto": "node -e \"require('esbuild').buildSync({entryPoints:['tests/crypto.test.ts'],bundle:true,platform:'node',format:'cjs',outfile:'.tmp-crypto-test.cjs'})\" && node --test .tmp-crypto-test.cjs"
   },
   "build": {
     "appId": "com.saizzi.orbit",

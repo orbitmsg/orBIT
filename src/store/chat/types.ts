@@ -108,6 +108,13 @@ export interface GroupMember {
   lastSeen?: number;
 }
 
+export interface GroupPermissions {
+  canSendMessages: boolean;
+  canSendMedia: boolean;
+  canPinMessages: boolean;
+  canInviteUsers: boolean;
+}
+
 export interface GroupActiveCallInfo {
   id: string;
   groupId: string;
@@ -360,6 +367,7 @@ export interface Chat {
   inviteCode?: string | null;
   creatorCode?: string;
   keyEpoch?: number;
+  permissions?: GroupPermissions;
   activeCall?: GroupActiveCallInfo | null;
 }
 

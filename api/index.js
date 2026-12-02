@@ -1667,6 +1667,21 @@ module.exports = async function handler(req, res) {
             await db.query('DELETE FROM public.non_messages WHERE chat_id = $1 AND ciphertext ILIKE $2', [chatId, `%${messageId}%`]);
             await db.query('DELETE FROM public.messages WHERE chat_id = $1 AND ciphertext ILIKE $2', [chatId, `%${messageId}%`]);
           }
+          const mediaUrls = new Set(Array.isArray(body.mediaUrls) ? body.mediaUrls.filter((u) => typeof u === 'string' && u.includes('ik.imagekit.io')) : []);
+          if (mediaUrls.size > 0) {
+            try {
+              const refRes = await db.query(
+                'SELECT media_url FROM public.forwarded_message_refs WHERE media_url = ANY($1)',
+                [Array.from(mediaUrls)]
+              );
+              for (const r of refRes.rows) {
+                if (r.media_url) mediaUrls.delete(r.media_url);
+              }
+            } catch {}
+            if (mediaUrls.size > 0) {
+              await Promise.allSettled(Array.from(mediaUrls).map((u) => destroyImageKitAsset({ url: u })));
+            }
+          }
           if (recipientId && chatId) {
             const targets = Array.isArray(recipientId) ? recipientId : [recipientId];
             for (const rId of targets) {

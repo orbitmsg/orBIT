@@ -23,6 +23,7 @@ async function ensureGroupSchema(db) {
           invite_code TEXT UNIQUE,
           invite_revoked_at TIMESTAMPTZ,
           key_epoch INTEGER NOT NULL DEFAULT 1,
+          permissions JSONB NOT NULL DEFAULT '{"canSendMessages":true,"canSendMedia":true,"canPinMessages":false,"canInviteUsers":true}'::jsonb,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
@@ -241,6 +242,19 @@ async function buildGroupDto(db, groupRow, includeMembers = true) {
     memberCount,
     members,
     activeCall,
+    permissions: groupRow.permissions && typeof groupRow.permissions === 'object'
+      ? {
+          canSendMessages: groupRow.permissions.canSendMessages !== false,
+          canSendMedia: groupRow.permissions.canSendMedia !== false,
+          canPinMessages: Boolean(groupRow.permissions.canPinMessages),
+          canInviteUsers: groupRow.permissions.canInviteUsers !== false,
+        }
+      : {
+          canSendMessages: true,
+          canSendMedia: true,
+          canPinMessages: false,
+          canInviteUsers: true,
+        },
   };
 }
 
@@ -443,11 +457,25 @@ async function handleGroupsRoute({ req, res, pathname, query, body, db, triggerP
       }
     }
 
+    const nextPermissions = body.permissions && typeof body.permissions === 'object'
+      ? {
+          canSendMessages: body.permissions.canSendMessages !== false,
+          canSendMedia: body.permissions.canSendMedia !== false,
+          canPinMessages: Boolean(body.permissions.canPinMessages),
+          canInviteUsers: body.permissions.canInviteUsers !== false,
+        }
+      : (existing.permissions || {
+          canSendMessages: true,
+          canSendMedia: true,
+          canPinMessages: false,
+          canInviteUsers: true,
+        });
+
     await db.query(
       `UPDATE public.groups
-       SET title = $2, description = $3, avatar_url = $4, avatars = $5::jsonb, updated_at = NOW()
+       SET title = $2, description = $3, avatar_url = $4, avatars = $5::jsonb, permissions = $6::jsonb, updated_at = NOW()
        WHERE id = $1`,
-      [groupId, nextTitle || existing.title, nextDesc || null, nextAvatar, JSON.stringify(nextAvatars)]
+      [groupId, nextTitle || existing.title, nextDesc || null, nextAvatar, JSON.stringify(nextAvatars), JSON.stringify(nextPermissions)]
     );
 
     const updated = await db.queryOne('SELECT * FROM public.groups WHERE id = $1', [groupId]);
@@ -482,6 +510,12 @@ async function handleGroupsRoute({ req, res, pathname, query, body, db, triggerP
     const rawTargets = Array.isArray(body.memberCodes) ? body.memberCodes : (body.targetCode ? [body.targetCode] : []);
     const { member, canonical } = await getMembership(db, groupId, rawUser);
     if (!member) return sendError(res, 'Forbidden', 403);
+    if (member.role === 'member') {
+      const grpRow = await db.queryOne('SELECT permissions FROM public.groups WHERE id = $1', [groupId]);
+      if (grpRow?.permissions?.canInviteUsers === false) {
+        return sendError(res, 'Only admins can invite members', 403);
+      }
+    }
 
     const added = [];
     for (const t of rawTargets) {
@@ -665,7 +699,7 @@ async function handleGroupsRoute({ req, res, pathname, query, body, db, triggerP
   if (subPath === '/delete' && req.method === 'POST') {
     const rawUser = String(body.userCode || '').trim();
     const { member, canonical, aliases } = await getMembership(db, groupId, rawUser);
-    const existing = await db.queryOne('SELECT creator_code, avatar_url FROM public.groups WHERE id = $1', [groupId]);
+    const existing = await db.queryOne('SELECT creator_code, avatar_url, avatars FROM public.groups WHERE id = $1', [groupId]);
     if (!existing) {
       return sendJson(res, { status: 'ok', deleted: true });
     }
@@ -680,10 +714,26 @@ async function handleGroupsRoute({ req, res, pathname, query, body, db, triggerP
     const memberCodes = await getGroupMemberCodes(groupId);
     const mediaUrls = new Set(Array.isArray(body.mediaUrls) ? body.mediaUrls.filter(Boolean) : []);
     if (existing?.avatar_url) mediaUrls.add(existing.avatar_url);
+    if (Array.isArray(existing?.avatars)) {
+      for (const av of existing.avatars) {
+        if (av) mediaUrls.add(av);
+      }
+    }
 
     await db.query('DELETE FROM public.groups WHERE id = $1', [groupId]);
     if (mediaUrls.size > 0) {
-      await Promise.allSettled(Array.from(mediaUrls).map((u) => destroyImageKitAsset({ url: u })));
+      try {
+        const refRes = await db.query(
+          'SELECT media_url FROM public.forwarded_message_refs WHERE media_url = ANY($1)',
+          [Array.from(mediaUrls)]
+        );
+        for (const r of refRes.rows) {
+          if (r.media_url) mediaUrls.delete(r.media_url);
+        }
+      } catch {}
+      if (mediaUrls.size > 0) {
+        await Promise.allSettled(Array.from(mediaUrls).map((u) => destroyImageKitAsset({ url: u })));
+      }
     }
 
     const delPayload = { type: 'group-deleted', groupId, actorCode: canonical };
@@ -1034,6 +1084,23 @@ async function handleGroupsRoute({ req, res, pathname, query, body, db, triggerP
       messageIds,
       actorCode: canonical,
     });
+
+    const mediaUrls = new Set(Array.isArray(body.mediaUrls) ? body.mediaUrls.filter((u) => typeof u === 'string' && u.includes('ik.imagekit.io')) : []);
+    if (mediaUrls.size > 0) {
+      try {
+        const refRes = await db.query(
+          'SELECT media_url FROM public.forwarded_message_refs WHERE media_url = ANY($1)',
+          [Array.from(mediaUrls)]
+        );
+        for (const r of refRes.rows) {
+          if (r.media_url) mediaUrls.delete(r.media_url);
+        }
+      } catch {}
+      if (mediaUrls.size > 0) {
+        await Promise.allSettled(Array.from(mediaUrls).map((u) => destroyImageKitAsset({ url: u })));
+      }
+    }
+
     return sendJson(res, { status: 'ok', messageIds });
   }
 
@@ -1043,6 +1110,12 @@ async function handleGroupsRoute({ req, res, pathname, query, body, db, triggerP
     const pinned = Boolean(body.pinned);
     const { member, canonical } = await getMembership(db, groupId, rawUser);
     if (!member) return sendError(res, 'Forbidden', 403);
+    if (member.role === 'member') {
+      const grpRow = await db.queryOne('SELECT permissions FROM public.groups WHERE id = $1', [groupId]);
+      if (!grpRow?.permissions?.canPinMessages) {
+        return sendError(res, 'Only admins can pin messages', 403);
+      }
+    }
 
     await db.query('UPDATE public.group_messages SET pinned = false WHERE group_id = $1', [groupId]);
     if (pinned && messageId) {

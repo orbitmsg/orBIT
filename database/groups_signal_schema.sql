@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS public.groups (
   invite_code TEXT UNIQUE,
   invite_revoked_at TIMESTAMPTZ,
   key_epoch INTEGER NOT NULL DEFAULT 1,
+  permissions JSONB NOT NULL DEFAULT '{"canSendMessages":true,"canSendMedia":true,"canPinMessages":false,"canInviteUsers":true}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

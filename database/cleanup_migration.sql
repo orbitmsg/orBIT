@@ -5,6 +5,14 @@ ALTER TABLE public.user_public_keys
 
 DO $$
 BEGIN
+  IF to_regclass('public.groups') IS NOT NULL THEN
+    ALTER TABLE public.groups
+      ADD COLUMN IF NOT EXISTS permissions JSONB NOT NULL DEFAULT '{"canSendMessages":true,"canSendMedia":true,"canPinMessages":false,"canInviteUsers":true}'::jsonb;
+  END IF;
+END $$;
+
+DO $$
+BEGIN
   IF to_regclass('public.one_time_pre_keys') IS NOT NULL THEN
     WITH agg AS (
       SELECT

@@ -481,6 +481,41 @@ function getOrCreateOverlayRoot(): HTMLElement {
   return root;
 }
 
+function mountBurstHost(
+  host: HTMLElement,
+  cx: number,
+  cy: number,
+  effectSize: number,
+  targetEl?: HTMLElement | null
+): void {
+  const scrollContainer = targetEl?.closest?.('.chat-list-scrollbar') as HTMLElement | null;
+  if (scrollContainer) {
+    if (getComputedStyle(scrollContainer).position === 'static') {
+      scrollContainer.style.position = 'relative';
+    }
+    const containerRect = scrollContainer.getBoundingClientRect();
+    const relLeft = cx - containerRect.left + scrollContainer.scrollLeft - effectSize / 2;
+    const relTop = cy - containerRect.top + scrollContainer.scrollTop - effectSize / 2;
+    host.style.position = 'absolute';
+    host.style.left = `${Math.round(relLeft)}px`;
+    host.style.top = `${Math.round(relTop)}px`;
+    host.style.width = `${effectSize}px`;
+    host.style.height = `${effectSize}px`;
+    host.style.pointerEvents = 'none';
+    host.style.zIndex = '9999';
+    scrollContainer.appendChild(host);
+    return;
+  }
+
+  host.style.position = 'fixed';
+  host.style.left = `${Math.round(cx - effectSize / 2)}px`;
+  host.style.top = `${Math.round(cy - effectSize / 2)}px`;
+  host.style.width = `${effectSize}px`;
+  host.style.height = `${effectSize}px`;
+  host.style.pointerEvents = 'none';
+  getOrCreateOverlayRoot().appendChild(host);
+}
+
 export function playReactionBurst(
   emoji: string,
   targetEl?: HTMLElement | null,
@@ -507,13 +542,7 @@ export function playReactionBurst(
   const officialUrl = getOfficialEffectTgsUrl(emoji);
   const effectSize = officialUrl ? 84 : 100;
   const host = document.createElement('div');
-  host.style.position = 'fixed';
-  host.style.left = `${Math.round(cx - effectSize / 2)}px`;
-  host.style.top = `${Math.round(cy - effectSize / 2)}px`;
-  host.style.width = `${effectSize}px`;
-  host.style.height = `${effectSize}px`;
-  host.style.pointerEvents = 'none';
-  getOrCreateOverlayRoot().appendChild(host);
+  mountBurstHost(host, cx, cy, effectSize, targetEl);
 
   const removeHost = () => host.remove();
 
@@ -561,13 +590,7 @@ export function playSingleEmojiEffect(
   const cy = rect.top + rect.height / 2;
 
   const host = document.createElement('div');
-  host.style.position = 'fixed';
-  host.style.left = `${Math.round(cx - effectSize / 2)}px`;
-  host.style.top = `${Math.round(cy - effectSize / 2)}px`;
-  host.style.width = `${effectSize}px`;
-  host.style.height = `${effectSize}px`;
-  host.style.pointerEvents = 'none';
-  getOrCreateOverlayRoot().appendChild(host);
+  mountBurstHost(host, cx, cy, effectSize, targetEl);
 
   const cleanup = () => {
     host.remove();

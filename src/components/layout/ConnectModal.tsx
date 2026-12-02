@@ -7,7 +7,6 @@ import {
   Copy,
   Check,
 } from 'lucide-react';
-import QRCode from 'qrcode';
 import { useTranslation } from 'react-i18next';
 import { useChatStore } from '../../store/useChatStore';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -36,7 +35,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
   const [tempWarning, setTempWarning] = useState<string | null>(null);
   const [liveResults, setLiveResults] = useState<UserDirectoryRecord[]>([]);
   const [copiedContactField, setCopiedContactField] = useState<'username' | 'id' | null>(null);
-  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [tilt, setTilt] = useState({ x: 0, y: 0, gx: 50, gy: 50, active: false });
   const tempWarningTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copyContactTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -68,33 +67,32 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const myUsername = useAuthStore((s) => s.username) || '';
+  const myNickname = useAuthStore((s) => s.nickname) || '';
+  const myAvatar = useAuthStore((s) => s.avatarUrl) || null;
   const myUserId = useAuthStore((s) => s.userId);
   const myCode = useChatStore((s) => s.myCode);
 
-  useEffect(() => {
-    if (!myCode) {
-      setQrDataUrl('');
-      return;
-    }
-    let cancelled = false;
-    QRCode.toDataURL(myCode, {
-      width: 192,
-      margin: 0,
-      errorCorrectionLevel: 'M',
-      color: { dark: '#111318', light: '#ffffff' },
-    })
-      .then((url) => {
-        if (!cancelled) setQrDataUrl(url);
-      })
-      .catch(() => {
-        if (!cancelled) setQrDataUrl('');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [myCode]);
-
   const cleanMyUsername = myUsername.replace(/^@+/, '').trim();
+  const displayPassportName = myNickname.trim() || cleanMyUsername || myCode || 'User';
+
+  const handleCardMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    const rotateY = (px - 0.5) * 20;
+    const rotateX = (0.5 - py) * 16;
+    setTilt({
+      x: rotateX,
+      y: rotateY,
+      gx: Math.round(px * 100),
+      gy: Math.round(py * 100),
+      active: true,
+    });
+  }, []);
+
+  const handleCardMouseLeave = useCallback(() => {
+    setTilt({ x: 0, y: 0, gx: 50, gy: 50, active: false });
+  }, []);
 
   const handleCopyContact = useCallback(
     async (value: string, field: 'username' | 'id') => {
@@ -448,148 +446,256 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
               )}
 
               {(myCode || cleanMyUsername) && (
-                <div
-                  className="mt-4"
-                  style={{
-                    backgroundColor: 'var(--surface-container-soft)',
-                    borderRadius: '20px',
-                    padding: '16px',
-                    border: 'none',
-                    boxSizing: 'border-box',
-                  }}
-                >
-                  <div
-                    className="text-[13.5px] font-bold leading-snug"
-                    style={{ color: 'var(--text-heading, var(--text-main))' }}
-                  >
-                    {t('createModal.share_contacts_title', 'Поделиться своими контактами')}
-                  </div>
-                  <div
-                    className="mt-0.5 text-[12px] leading-[1.4]"
-                    style={{ color: 'var(--text-dim)' }}
-                  >
-                    {t('createModal.share_contacts_desc', 'Отправьте свой код или покажите QR-код другу, чтобы он сразу нашёл вас')}
+                <div className="mt-4">
+                  <div className="mb-2.5">
+                    <div
+                      className="text-[13.5px] font-bold leading-snug"
+                      style={{ color: 'var(--text-heading, var(--text-main))' }}
+                    >
+                      {t('createModal.share_contacts_title', 'Поделиться своими контактами')}
+                    </div>
+                    <div
+                      className="mt-0.5 text-[12px] leading-[1.4]"
+                      style={{ color: 'var(--text-dim)' }}
+                    >
+                      {t('createModal.share_contacts_desc', 'Нажмите на ID или @username на карточке, чтобы скопировать и отправить другу')}
+                    </div>
                   </div>
 
-                  <div className="mt-3.5 flex flex-col sm:flex-row items-center sm:items-stretch gap-3.5">
-                    {myCode && qrDataUrl && (
-                      <button
-                        type="button"
-                        onClick={() => handleCopyContact(myCode, 'id')}
-                        aria-label={t('profile.copy_id', 'Скопировать ID')}
-                        className="shrink-0 flex items-center justify-center p-2.5 cursor-pointer transition-transform hover:scale-[1.03] active:scale-[0.98] border-none outline-none"
+                  <div
+                    onMouseMove={handleCardMouseMove}
+                    onMouseLeave={handleCardMouseLeave}
+                    style={{
+                      perspective: '1000px',
+                      width: '100%',
+                    }}
+                  >
+                    <div
+                      style={{
+                        position: 'relative',
+                        borderRadius: '20px',
+                        padding: '18px 20px 16px',
+                        background:
+                          'linear-gradient(135deg, color-mix(in srgb, var(--accent-color, #7C3AED) 90%, #1c1830) 0%, color-mix(in srgb, var(--accent-color, #7C3AED) 48%, #151224) 55%, #12101d 100%)',
+                        color: '#ffffff',
+                        boxShadow: tilt.active
+                          ? '0 24px 48px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28)'
+                          : '0 14px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.22)',
+                        transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) scale(${tilt.active ? 1.015 : 1})`,
+                        transition: tilt.active
+                          ? 'transform 0.08s ease-out, box-shadow 0.2s ease'
+                          : 'transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease',
+                        transformStyle: 'preserve-3d',
+                        overflow: 'hidden',
+                        boxSizing: 'border-box',
+                      }}
+                    >
+                      <div
+                        aria-hidden="true"
                         style={{
-                          backgroundColor: '#ffffff',
-                          borderRadius: '16px',
-                          border: 'none',
-                          outline: 'none',
+                          position: 'absolute',
+                          inset: 0,
+                          pointerEvents: 'none',
+                          background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.06) 34%, transparent 62%)`,
+                          transition: tilt.active ? 'none' : 'background 0.4s ease',
                         }}
-                      >
-                        <img
-                          src={qrDataUrl}
-                          alt={myCode}
-                          style={{ width: '96px', height: '96px', display: 'block', borderRadius: '6px' }}
-                        />
-                      </button>
-                    )}
+                      />
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          right: '-30px',
+                          top: '-40px',
+                          width: '180px',
+                          height: '180px',
+                          borderRadius: '50%',
+                          background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)',
+                          pointerEvents: 'none',
+                        }}
+                      />
 
-                    <div className="flex-1 w-full min-w-0 flex flex-col justify-center gap-2">
-                      <button
-                        type="button"
-                        disabled={!cleanMyUsername}
-                        onClick={() => cleanMyUsername && handleCopyContact(`@${cleanMyUsername}`, 'username')}
-                        aria-label={t('createModal.your_username', 'Ваш @username')}
-                        className="w-full text-left flex items-center justify-between gap-2.5 px-3 py-2.5 transition-colors border-none outline-none disabled:opacity-60 disabled:cursor-default cursor-pointer"
-                        style={{
-                          backgroundColor: 'var(--surface-container)',
-                          borderRadius: '10px',
-                          border: 'none',
-                          outline: 'none',
-                        }}
-                        onMouseEnter={(e) => {
-                          if (cleanMyUsername) e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.backgroundColor = 'var(--surface-container)';
-                        }}
+                      <div
+                        className="relative flex items-center justify-between mb-3.5"
+                        style={{ transform: 'translateZ(14px)' }}
                       >
-                        <div className="min-w-0 flex-1 flex flex-col gap-0.5">
-                          <span className="text-[11px] font-medium" style={{ color: 'var(--text-dim)' }}>
-                            {t('createModal.your_username', 'Ваш @username')}
-                          </span>
+                        <div className="flex items-center gap-2">
                           <span
-                            className="text-[13px] font-semibold truncate"
                             style={{
-                              color: cleanMyUsername
-                                ? 'var(--accent-text, var(--accent-color, #5865F2))'
-                                : 'var(--text-dim)',
-                              fontFamily: cleanMyUsername ? '"JetBrains Mono", Consolas, Menlo, monospace' : 'inherit',
+                              fontSize: '10.5px',
+                              fontWeight: 700,
+                              letterSpacing: '0.16em',
+                              textTransform: 'uppercase',
+                              color: 'rgba(255, 255, 255, 0.84)',
                             }}
                           >
-                            {cleanMyUsername ? `@${cleanMyUsername}` : t('createModal.not_set', 'Не указан')}
+                            ORBITA PASSPORT
                           </span>
                         </div>
-                        {cleanMyUsername && (
-                          <span
-                            className="shrink-0 flex items-center"
-                            style={{
-                              color:
-                                copiedContactField === 'username'
-                                  ? 'var(--accent-text, var(--accent-color))'
-                                  : 'var(--text-dim)',
-                            }}
-                          >
-                            {copiedContactField === 'username' ? <Check size={15} /> : <Copy size={15} />}
-                          </span>
-                        )}
-                      </button>
-
-                      {myCode && (
-                        <button
-                          type="button"
-                          onClick={() => handleCopyContact(myCode, 'id')}
-                          aria-label={t('createModal.your_id', 'Ваш ID')}
-                          className="w-full text-left flex items-center justify-between gap-2.5 px-3 py-2.5 transition-colors border-none outline-none cursor-pointer"
+                        <div
+                          aria-hidden="true"
                           style={{
-                            backgroundColor: 'var(--surface-container)',
-                            borderRadius: '10px',
-                            border: 'none',
-                            outline: 'none',
-                          }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.backgroundColor = 'var(--surface-hover)';
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.backgroundColor = 'var(--surface-container)';
+                            width: '34px',
+                            height: '24px',
+                            borderRadius: '6px',
+                            background: 'linear-gradient(135deg, #f3d78a 0%, #d4a64a 55%, #f7e3a8 100%)',
+                            boxShadow: 'inset 0 0 0 1px rgba(0, 0, 0, 0.22)',
+                            position: 'relative',
+                            overflow: 'hidden',
                           }}
                         >
-                          <div className="min-w-0 flex-1 flex flex-col gap-0.5">
-                            <span className="text-[11px] font-medium" style={{ color: 'var(--text-dim)' }}>
-                              {t('createModal.your_id', 'Ваш ID')}
-                            </span>
-                            <span
-                              className="text-[12.5px] font-medium truncate"
+                          <div
+                            style={{
+                              position: 'absolute',
+                              inset: '5px 7px',
+                              border: '1px solid rgba(90, 62, 14, 0.45)',
+                              borderRadius: '3px',
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      <div
+                        className="relative flex items-center gap-4"
+                        style={{ transform: 'translateZ(20px)' }}
+                      >
+                        <div
+                          className="shrink-0 flex items-center justify-center"
+                          style={{
+                            padding: '2px',
+                            borderRadius: '18px',
+                            background: 'linear-gradient(135deg, rgba(255,255,255,0.55), rgba(255,255,255,0.15))',
+                            boxShadow: '0 8px 20px rgba(0, 0, 0, 0.28)',
+                          }}
+                        >
+                          <Avatar
+                            alt={displayPassportName}
+                            src={myAvatar}
+                            size={64}
+                            className="w-16 h-16 rounded-[16px]"
+                          />
+                        </div>
+
+                        <div className="min-w-0 flex-1 flex flex-col gap-2">
+                          <div>
+                            <div
                               style={{
-                                color: 'var(--text-main)',
-                                fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
+                                fontSize: '10px',
+                                fontWeight: 600,
+                                letterSpacing: '0.08em',
+                                textTransform: 'uppercase',
+                                color: 'rgba(255, 255, 255, 0.64)',
                               }}
                             >
-                              {myCode}
-                            </span>
+                              {t('createModal.passport_name', 'Имя')}
+                            </div>
+                            <div
+                              className="truncate"
+                              style={{
+                                fontSize: '16px',
+                                fontWeight: 700,
+                                color: '#ffffff',
+                                lineHeight: 1.2,
+                              }}
+                            >
+                              {displayPassportName}
+                            </div>
                           </div>
-                          <span
-                            className="shrink-0 flex items-center"
+
+                          {myCode && (
+                            <button
+                              type="button"
+                              onClick={() => handleCopyContact(myCode, 'id')}
+                              aria-label={t('createModal.passport_mailbox', 'Почтовый ящик')}
+                              className="text-left bg-transparent border-none outline-none p-0 cursor-pointer group flex items-center gap-2"
+                            >
+                              <div className="min-w-0">
+                                <div
+                                  style={{
+                                    fontSize: '10px',
+                                    fontWeight: 600,
+                                    letterSpacing: '0.08em',
+                                    textTransform: 'uppercase',
+                                    color: 'rgba(255, 255, 255, 0.64)',
+                                  }}
+                                >
+                                  {t('createModal.passport_mailbox', 'Почтовый ящик')}
+                                </div>
+                                <div
+                                  className="flex items-center gap-1.5"
+                                  style={{
+                                    fontSize: '14px',
+                                    fontWeight: 600,
+                                    letterSpacing: '0.06em',
+                                    color: '#ffffff',
+                                    fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
+                                  }}
+                                >
+                                  <span>{myCode}</span>
+                                  <span style={{ opacity: 0.78, display: 'inline-flex' }}>
+                                    {copiedContactField === 'id' ? <Check size={13} /> : <Copy size={13} />}
+                                  </span>
+                                </div>
+                              </div>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div
+                        className="relative flex items-end justify-between gap-3 mt-4 pt-2.5"
+                        style={{
+                          transform: 'translateZ(16px)',
+                          borderTop: '1px solid rgba(255, 255, 255, 0.14)',
+                        }}
+                      >
+                        <div
+                          className="truncate"
+                          style={{
+                            fontSize: '10px',
+                            letterSpacing: '0.14em',
+                            color: 'rgba(255, 255, 255, 0.45)',
+                            fontFamily: '"JetBrains Mono", Consolas, Menlo, monospace',
+                          }}
+                        >
+                          {`ID<<${(cleanMyUsername || myCode || 'ORBITA').toUpperCase()}<<`}
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={!cleanMyUsername}
+                          onClick={() => cleanMyUsername && handleCopyContact(`@${cleanMyUsername}`, 'username')}
+                          aria-label={t('createModal.passport_signature', 'Подпись')}
+                          className="text-right bg-transparent border-none outline-none p-0 shrink-0 disabled:opacity-60 disabled:cursor-default cursor-pointer"
+                        >
+                          <div
                             style={{
-                              color:
-                                copiedContactField === 'id'
-                                  ? 'var(--accent-text, var(--accent-color))'
-                                  : 'var(--text-dim)',
+                              fontSize: '9.5px',
+                              fontWeight: 600,
+                              letterSpacing: '0.08em',
+                              textTransform: 'uppercase',
+                              color: 'rgba(255, 255, 255, 0.62)',
                             }}
                           >
-                            {copiedContactField === 'id' ? <Check size={15} /> : <Copy size={15} />}
-                          </span>
+                            {t('createModal.passport_signature', 'Подпись')}
+                          </div>
+                          <div
+                            className="flex items-center justify-end gap-1.5"
+                            style={{
+                              fontSize: '14px',
+                              fontWeight: 600,
+                              fontStyle: cleanMyUsername ? 'italic' : 'normal',
+                              color: '#ffffff',
+                            }}
+                          >
+                            <span>{cleanMyUsername ? `@${cleanMyUsername}` : t('createModal.not_set', 'Не указан')}</span>
+                            {cleanMyUsername && (
+                              <span style={{ opacity: 0.78, display: 'inline-flex' }}>
+                                {copiedContactField === 'username' ? <Check size={12} /> : <Copy size={12} />}
+                              </span>
+                            )}
+                          </div>
                         </button>
-                      )}
+                      </div>
                     </div>
                   </div>
                 </div>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Volume2, Bell } from 'lucide-react';
+import { Volume2, Bell, MessageSquare, Users, Heart, AtSign, Pin } from 'lucide-react';
 import { NotificationMonitor, NotificationCountSelector } from '../NotificationPreview';
 import {
   Block,
@@ -66,6 +66,20 @@ export const NotificationsTab = React.memo(({
   const { t } = useTranslation();
   const userNickname = useAuthStore((s) => s.nickname);
   const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
+  const notificationPrivateEnabled = useChatStore((s) => s.notificationPrivateEnabled);
+  const setNotificationPrivateEnabled = useChatStore((s) => s.setNotificationPrivateEnabled);
+  const notificationPrivatePreview = useChatStore((s) => s.notificationPrivatePreview);
+  const setNotificationPrivatePreview = useChatStore((s) => s.setNotificationPrivatePreview);
+  const notificationGroupsEnabled = useChatStore((s) => s.notificationGroupsEnabled);
+  const setNotificationGroupsEnabled = useChatStore((s) => s.setNotificationGroupsEnabled);
+  const notificationGroupsPreview = useChatStore((s) => s.notificationGroupsPreview);
+  const setNotificationGroupsPreview = useChatStore((s) => s.setNotificationGroupsPreview);
+  const notificationMentionsEnabled = useChatStore((s) => s.notificationMentionsEnabled);
+  const setNotificationMentionsEnabled = useChatStore((s) => s.setNotificationMentionsEnabled);
+  const notificationReactionsEnabled = useChatStore((s) => s.notificationReactionsEnabled);
+  const setNotificationReactionsEnabled = useChatStore((s) => s.setNotificationReactionsEnabled);
+  const notificationPinnedEnabled = useChatStore((s) => s.notificationPinnedEnabled);
+  const setNotificationPinnedEnabled = useChatStore((s) => s.setNotificationPinnedEnabled);
   return (
           <div>
             <SectionHeader title={t('settings.general_settings') || 'Общие настройки'} />
@@ -160,7 +174,87 @@ export const NotificationsTab = React.memo(({
               />
             </div>
 
-            <SectionHeader title={t('settings.system_integration') || 'Взаимодействие с системой'} style={{ marginTop: 8 }} />
+            <SectionHeader title={t('settings.private_chats', 'Личные чаты')} style={{ marginTop: 8 }} />
+            <Block style={{ marginBottom: 8 }}>
+              <SettingsRow
+                label={t('settings.notify_private_chats', 'Уведомления для личных чатов')}
+                icon={<MessageSquare size={18} />}
+                right={
+                  <M3Switch
+                    checked={notificationPrivateEnabled}
+                    onChange={() => setNotificationPrivateEnabled(!notificationPrivateEnabled)}
+                  />
+                }
+              />
+              <SettingsRow
+                label={t('settings.message_preview', 'Предпросмотр сообщений')}
+                right={
+                  <M3Switch
+                    checked={notificationPrivatePreview}
+                    onChange={() => setNotificationPrivatePreview(!notificationPrivatePreview)}
+                  />
+                }
+              />
+            </Block>
+
+            <SectionHeader title={t('settings.groups_section', 'Группы')} style={{ marginTop: 12 }} />
+            <Block style={{ marginBottom: 8 }}>
+              <SettingsRow
+                label={t('settings.notify_groups', 'Уведомления для групп')}
+                icon={<Users size={18} />}
+                right={
+                  <M3Switch
+                    checked={notificationGroupsEnabled}
+                    onChange={() => setNotificationGroupsEnabled(!notificationGroupsEnabled)}
+                  />
+                }
+              />
+              <SettingsRow
+                label={t('settings.message_preview', 'Предпросмотр сообщений')}
+                right={
+                  <M3Switch
+                    checked={notificationGroupsPreview}
+                    onChange={() => setNotificationGroupsPreview(!notificationGroupsPreview)}
+                  />
+                }
+              />
+            </Block>
+
+            <SectionHeader title={t('settings.notify_events', 'Что присылать в уведомлениях')} style={{ marginTop: 12 }} />
+            <Block style={{ marginBottom: 8 }}>
+              <SettingsRow
+                label={t('settings.notify_reactions', 'Реакции')}
+                icon={<Heart size={18} />}
+                right={
+                  <M3Switch
+                    checked={notificationReactionsEnabled}
+                    onChange={() => setNotificationReactionsEnabled(!notificationReactionsEnabled)}
+                  />
+                }
+              />
+              <SettingsRow
+                label={t('settings.notify_mentions', 'Упоминания (@) и ответы')}
+                icon={<AtSign size={18} />}
+                right={
+                  <M3Switch
+                    checked={notificationMentionsEnabled}
+                    onChange={() => setNotificationMentionsEnabled(!notificationMentionsEnabled)}
+                  />
+                }
+              />
+              <SettingsRow
+                label={t('settings.notify_pinned', 'Закреплённые сообщения')}
+                icon={<Pin size={18} />}
+                right={
+                  <M3Switch
+                    checked={notificationPinnedEnabled}
+                    onChange={() => setNotificationPinnedEnabled(!notificationPinnedEnabled)}
+                  />
+                }
+              />
+            </Block>
+
+            <SectionHeader title={t('settings.system_integration') || 'Взаимодействие с системой'} style={{ marginTop: 12 }} />
             <Block style={{ marginBottom: 8 }}>
               <SettingsRow
                 label={t('settings.use_windows_notifications') || 'Использовать уведомления Windows'}

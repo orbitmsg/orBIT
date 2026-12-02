@@ -235,6 +235,13 @@ export const useChatStore = create<ChatState>()(
       notificationShowText: true,
       notificationNativeWindows: false,
       notificationRespectFocus: false,
+      notificationPrivateEnabled: true,
+      notificationPrivatePreview: true,
+      notificationGroupsEnabled: true,
+      notificationGroupsPreview: true,
+      notificationMentionsEnabled: true,
+      notificationReactionsEnabled: true,
+      notificationPinnedEnabled: true,
       appIcon: 'orbita1',
       notificationIcon: 'orbita1',
 
@@ -377,6 +384,8 @@ export const useChatStore = create<ChatState>()(
               c.id === id ? {
                 ...c,
                 unreadCount: 0,
+                unreadMentionsCount: 0,
+                unreadReactionsCount: 0,
                 lastReadTimestamp: Date.now(),
                 lastReadMessageId: lastMsg?.id || c.lastReadMessageId,
               } : c
@@ -1825,7 +1834,7 @@ export const useChatStore = create<ChatState>()(
       markChatAsRead: (chatId) =>
         set((state) => ({
           chats: state.chats.map(c =>
-            c.id === chatId ? { ...c, unreadCount: 0, lastReadTimestamp: Date.now() } : c
+            c.id === chatId ? { ...c, unreadCount: 0, unreadMentionsCount: 0, unreadReactionsCount: 0, lastReadTimestamp: Date.now() } : c
           ),
         })),
       getUnreadChatsCount: () => {
@@ -1853,6 +1862,25 @@ export const useChatStore = create<ChatState>()(
       setNotificationShowText: (show) => set({ notificationShowText: show }),
       setNotificationNativeWindows: (enabled) => set({ notificationNativeWindows: enabled }),
       setNotificationRespectFocus: (enabled) => set({ notificationRespectFocus: enabled }),
+      setNotificationPrivateEnabled: (enabled) => set({ notificationPrivateEnabled: enabled }),
+      setNotificationPrivatePreview: (enabled) => set({ notificationPrivatePreview: enabled }),
+      setNotificationGroupsEnabled: (enabled) => set({ notificationGroupsEnabled: enabled }),
+      setNotificationGroupsPreview: (enabled) => set({ notificationGroupsPreview: enabled }),
+      setNotificationMentionsEnabled: (enabled) => set({ notificationMentionsEnabled: enabled }),
+      setNotificationReactionsEnabled: (enabled) => set({ notificationReactionsEnabled: enabled }),
+      setNotificationPinnedEnabled: (enabled) => set({ notificationPinnedEnabled: enabled }),
+      incrementChatMention: (chatId) =>
+        set((state) => ({
+          chats: state.chats.map((c) =>
+            c.id === chatId ? { ...c, unreadMentionsCount: (c.unreadMentionsCount ?? 0) + 1 } : c
+          ),
+        })),
+      incrementChatReaction: (chatId) =>
+        set((state) => ({
+          chats: state.chats.map((c) =>
+            c.id === chatId ? { ...c, unreadReactionsCount: (c.unreadReactionsCount ?? 0) + 1 } : c
+          ),
+        })),
       setAppIcon: (icon) => {
         set({ appIcon: icon, notificationIcon: icon });
         if (typeof window !== 'undefined') {

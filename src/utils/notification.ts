@@ -39,20 +39,46 @@ function getFontFamilyCSS(fontName: string): string {
  * @param chatId    — ID чата (для перехода при клике)
  * @param avatarUrl — Аватарка отправителя / чата
  */
+export interface ShowNotificationOptions {
+  isMention?: boolean;
+  isReaction?: boolean;
+  isPinned?: boolean;
+}
+
 export function showNotification(
   title: string,
   body: string,
   chatId?: string,
   avatarUrl?: string | null,
+  options?: ShowNotificationOptions,
 ): void {
   const state = useChatStore.getState();
 
-  if (chatId) {
-    const targetChat = state.chats.find(c => c.id === chatId);
-    if (targetChat && targetChat.muted) {
+  const targetChat = chatId ? state.chats.find(c => c.id === chatId) : undefined;
+  const isGroup = targetChat?.type === 'group';
+
+  if (options?.isReaction && state.notificationReactionsEnabled === false) {
+    return;
+  }
+  if (options?.isMention && state.notificationMentionsEnabled === false) {
+    return;
+  }
+  if (options?.isPinned && state.notificationPinnedEnabled === false) {
+    return;
+  }
+
+  if (targetChat) {
+    const canBypassMuteForMention = Boolean(options?.isMention && state.notificationMentionsEnabled !== false);
+    if (targetChat.muted && !canBypassMuteForMention) {
       return;
     }
-    if (targetChat && targetChat.notificationsEnabled === false) {
+    if (!isGroup && state.notificationPrivateEnabled === false && !options?.isMention && !options?.isReaction) {
+      return;
+    }
+    if (isGroup && state.notificationGroupsEnabled === false && !options?.isMention && !options?.isReaction) {
+      return;
+    }
+    if (targetChat.notificationsEnabled === false && !canBypassMuteForMention) {
       if (state.notificationSoundEnabled) {
         playNotificationSound();
       }
@@ -113,7 +139,10 @@ export function showNotification(
   let finalAvatarUrl: string | undefined = avatarUrl || undefined;
 
   const isNameHidden = Boolean(notificationHideContent || !notificationShowName);
-  const isTextHidden = Boolean(notificationHideContent || !notificationShowText);
+  const typePreviewHidden = isGroup
+    ? state.notificationGroupsPreview === false
+    : Boolean(targetChat && state.notificationPrivatePreview === false);
+  const isTextHidden = Boolean(notificationHideContent || !notificationShowText || typePreviewHidden);
 
   if (isNameHidden) {
     finalTitle = i18n.t('settings.hidden_name') || 'orBIT';

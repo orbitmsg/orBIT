@@ -98,6 +98,32 @@ class GroupService {
     );
   }
 
+  private isMentionedInMessage(groupId: string, msg: Message): boolean {
+    const auth = useAuthStore.getState();
+    const myCode = this.getMyCode();
+    const text = (msg.text || '').toLowerCase();
+    const candidates = [
+      auth.username ? `@${auth.username.replace(/^@+/, '').toLowerCase()}` : '',
+      auth.nickname ? `@${auth.nickname.replace(/\s+/g, '_').toLowerCase()}` : '',
+      auth.nickname ? `@${auth.nickname.toLowerCase()}` : '',
+      myCode ? `@${myCode.toLowerCase()}` : '',
+    ].filter(Boolean);
+
+    if (candidates.some((tag) => text.includes(tag))) {
+      return true;
+    }
+
+    if (msg.replyToId) {
+      const list = useChatStore.getState().messagesByChatId[groupId] || [];
+      const repliedMsg = list.find((m) => m.id === msg.replyToId);
+      if (repliedMsg?.isOutgoing) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   private scheduleKeyRetrySync(groupId: string): void {
     if (!groupId || this.keyRetryTimers.has(groupId)) return;
     const timer = setTimeout(() => {
@@ -1414,10 +1440,21 @@ class GroupService {
           }
         }
 
-        if (!decrypted.isWaitingForKey && !isViewingGroup && targetGroup && !targetGroup.muted) {
+        if (!decrypted.isWaitingForKey && !isViewingGroup && targetGroup) {
+          const isMention = this.isMentionedInMessage(data.groupId, decrypted);
+          if (isMention) {
+            useChatStore.getState().incrementChatMention(data.groupId);
+          }
+          const isPinned = decrypted.systemType === 'pin';
           const senderTitle = decrypted.sender || targetGroup.name;
           const previewBody = decrypted.text || (decrypted.mediaType ? `[${decrypted.mediaType}]` : i18n.t('chat.newMessage', 'New message'));
-          showNotification(`${targetGroup.name} · ${senderTitle}`, previewBody, data.groupId, targetGroup.avatarUrl || decrypted.senderAvatarUrl || null);
+          showNotification(
+            `${targetGroup.name} · ${senderTitle}`,
+            previewBody,
+            data.groupId,
+            targetGroup.avatarUrl || decrypted.senderAvatarUrl || null,
+            { isMention, isPinned }
+          );
         }
       })();
 

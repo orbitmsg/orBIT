@@ -17,6 +17,7 @@ import {
 } from './input/MessageInputIcons';
 import { MessageInputCommandsMenu } from './input/MessageInputCommandsMenu';
 import { MessageInputEmojiAutocomplete, EmojiAutocompleteItem } from './input/MessageInputEmojiAutocomplete';
+import { MessageInputMentionMenu } from './input/MessageInputMentionMenu';
 import { MessageInputLinkPreview } from './input/MessageInputLinkPreview';
 import { MessageInputActionBanner } from './input/MessageInputActionBanner';
 import { MessageInputVoiceRecorder } from './input/MessageInputVoiceRecorder';
@@ -355,6 +356,27 @@ export const MessageInput = memo<MessageInputProps>(({
   const [emojiQuery, setEmojiQuery] = useState('');
   const [showEmojiAutocomplete, setShowEmojiAutocomplete] = useState(false);
   const [selectedEmojiIndex, setSelectedEmojiIndex] = useState(0);
+  const [showMentionMenu, setShowMentionMenu] = useState(false);
+  const [mentionQuery, setMentionQuery] = useState('');
+  const [selectedMentionIndex, setSelectedMentionIndex] = useState(0);
+  const activeChatObj = useChatStore((state) => state.chats.find((c) => c.id === state.activeChatId));
+  const myCodeForMention = useChatStore((state) => state.myCode) || '';
+  const filteredMentionMembers = useMemo(() => {
+    if (!showMentionMenu || activeChatObj?.type !== 'group') return [];
+    const members = activeChatObj.members || [];
+    const q = mentionQuery.trim().toLowerCase();
+    return members
+      .filter((m) => m.userCode && m.userCode !== myCodeForMention)
+      .filter((m) => {
+        if (!q) return true;
+        return (
+          (m.nickname || '').toLowerCase().includes(q) ||
+          (m.username || '').toLowerCase().includes(q) ||
+          m.userCode.toLowerCase().includes(q)
+        );
+      })
+      .slice(0, 8);
+  }, [showMentionMenu, activeChatObj, mentionQuery, myCodeForMention]);
 
   const filteredEmojis = useMemo<EmojiAutocompleteItem[]>(() => {
     if (!emojiQuery || emojiQuery.trim().length === 0) return [];
@@ -431,6 +453,54 @@ export const MessageInput = memo<MessageInputProps>(({
     if (!inserted) {
       range.deleteContents();
       const textNode = document.createTextNode(emojiText);
+      range.insertNode(textNode);
+      range.setStartAfter(textNode);
+      range.setEndAfter(textNode);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+
+    handleEditorInput();
+  }, []);
+
+  const executeMentionAutocomplete = useCallback((member: { nickname?: string; username?: string | null; userCode: string }) => {
+    setShowMentionMenu(false);
+    setMentionQuery('');
+    const el = editorRef.current;
+    if (!el) return;
+
+    el.focus();
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+
+    const range = sel.getRangeAt(0);
+    const node = range.startContainer;
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.textContent || '';
+      const textBefore = text.slice(0, range.startOffset);
+      const match = textBefore.match(/(?:^|\s)@([a-zA-Zа-яА-Я0-9_.-]{0,32})$/);
+      if (match) {
+        const queryLen = match[1].length + 1;
+        const matchStart = Math.max(0, range.startOffset - queryLen);
+        range.setStart(node, matchStart);
+        range.setEnd(node, range.startOffset);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    }
+
+    const tagName = (member.username || member.nickname || member.userCode).replace(/\s+/g, '_');
+    const mentionText = `@${tagName} `;
+    let inserted = false;
+    try {
+      inserted = document.execCommand('insertText', false, mentionText);
+    } catch {
+      inserted = false;
+    }
+
+    if (!inserted) {
+      range.deleteContents();
+      const textNode = document.createTextNode(mentionText);
       range.insertNode(textNode);
       range.setStartAfter(textNode);
       range.setEndAfter(textNode);
@@ -759,6 +829,26 @@ export const MessageInput = memo<MessageInputProps>(({
       if (!foundColon) {
         setShowEmojiAutocomplete(false);
         setEmojiQuery('');
+      }
+
+      let foundMention = false;
+      if (activeChatObj?.type === 'group' && sel && sel.rangeCount > 0 && el.contains(sel.anchorNode)) {
+        const range = sel.getRangeAt(0);
+        const node = range.startContainer;
+        if (node.nodeType === Node.TEXT_NODE) {
+          const textBefore = (node.textContent || '').slice(0, range.startOffset);
+          const match = textBefore.match(/(?:^|\s)@([a-zA-Zа-яА-Я0-9_.-]{0,32})$/);
+          if (match) {
+            setMentionQuery(match[1]);
+            setShowMentionMenu(true);
+            setSelectedMentionIndex(0);
+            foundMention = true;
+          }
+        }
+      }
+      if (!foundMention) {
+        setShowMentionMenu(false);
+        setMentionQuery('');
       }
     }
 
@@ -1471,6 +1561,33 @@ export const MessageInput = memo<MessageInputProps>(({
       }
     }
 
+    if (showMentionMenu && filteredMentionMembers.length > 0) {
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedMentionIndex((prev) => (prev > 0 ? prev - 1 : filteredMentionMembers.length - 1));
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedMentionIndex((prev) => (prev < filteredMentionMembers.length - 1 ? prev + 1 : 0));
+        return;
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        const targetMember = filteredMentionMembers[selectedMentionIndex] || filteredMentionMembers[0];
+        if (targetMember) {
+          executeMentionAutocomplete(targetMember);
+          return;
+        }
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setShowMentionMenu(false);
+        setMentionQuery('');
+        return;
+      }
+    }
+
     if (e.key === 'Enter') {
       if (sendOnEnter) {
         if (!e.shiftKey && !isCmdOrCtrl) {
@@ -1591,6 +1708,17 @@ export const MessageInput = memo<MessageInputProps>(({
             selectedIndex={selectedEmojiIndex}
             onSelectIndex={setSelectedEmojiIndex}
             onExecute={executeEmojiAutocomplete}
+          />
+        </div>
+      )}
+
+      {showMentionMenu && filteredMentionMembers.length > 0 && !isRecordingActive && (
+        <div style={{ width: '100%', maxWidth: isMobileView ? '100%' : '720px', margin: '0 auto', position: 'relative' }}>
+          <MessageInputMentionMenu
+            members={filteredMentionMembers}
+            selectedIndex={selectedMentionIndex}
+            onSelectIndex={setSelectedMentionIndex}
+            onSelectMember={executeMentionAutocomplete}
           />
         </div>
       )}

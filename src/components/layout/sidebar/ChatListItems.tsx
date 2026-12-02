@@ -186,6 +186,22 @@ export const ChatListItem = React.memo(({
                   style={{ pointerEvents: 'none' }}
                 />
               )}
+              {chat.muted && chat.id !== 'notes' && (
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 32 32"
+                  width="14"
+                  height="14"
+                  aria-label={t('profile.notifications_off', 'Уведомления выключены')}
+                  className="flex-shrink-0"
+                  style={{ color: 'var(--text-dim, #8e8e93)', opacity: 0.72, marginLeft: '1px' }}
+                >
+                  <path
+                    fill="currentColor"
+                    d="M17.47 7.077c.175.292.268.626.268.967v15.913a1.879 1.879 0 0 1-2.846 1.611L9.863 22.55a3.134 3.134 0 0 1-1.521-2.686v-7.729c0-1.1.577-2.12 1.521-2.686l5.029-3.018a1.879 1.879 0 0 1 2.578.645zM4.583 10.363c1.038 0 1.879.841 1.879 1.879v7.517a1.879 1.879 0 1 1-3.758 0v-7.517c0-1.038.841-1.879 1.879-1.879zm23.233 1.736a.94.94 0 0 1 1.317 1.297l-.108.131-2.47 2.507 2.47 2.507a.94.94 0 0 1-1.209 1.428l-.129-.11-2.448-2.488-2.447 2.488-.129.11a.94.94 0 0 1-1.317-1.297l.108-.131 2.467-2.507-2.467-2.507a.94.94 0 0 1 1.209-1.428l.129.11 2.448 2.485 2.448-2.485.129-.11z"
+                  />
+                </svg>
+              )}
             </div>
             <div className="ml-auto flex items-center flex-shrink-0" style={{ marginRight: '0px' }}>
               {chat.type === 'group' && chat.activeCall && (
@@ -262,17 +278,60 @@ export const ChatListItem = React.memo(({
               )}
             </div>
 
-            {(isPinned || (chat.unreadCount ?? 0) > 0) && (
-              <div className="ml-1.5 flex items-center gap-1.5 flex-shrink-0">
-                {isPinned && (
-                  <CustomPinIcon size={13} style={{ color: 'var(--accent-text, var(--accent-color, #7C3AED))' }} className="flex-shrink-0" />
+            {(isPinned || (chat.unreadCount ?? 0) > 0 || (chat.unreadMentionsCount ?? 0) > 0 || (chat.unreadReactionsCount ?? 0) > 0) && (
+              <div className="ml-1.5 flex items-center gap-1 flex-shrink-0">
+                {(chat.unreadReactionsCount ?? 0) > 0 && (
+                  <span
+                    className="grid place-content-center rounded-full flex-shrink-0"
+                    style={{
+                      width: '22px',
+                      height: '22px',
+                      backgroundColor: isActive ? '#ffffff' : '#ed504f',
+                      color: isActive ? '#ed504f' : '#ffffff',
+                    }}
+                    aria-label={t('settings.notify_reactions', 'Реакции')}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="13" height="13">
+                      <path
+                        fill="currentColor"
+                        d="M16 27.115c.309 0 .749-.226 1.105-.452C23.747 22.386 28 17.373 28 12.287c0-4.36-3.006-7.402-6.796-7.402-2.364 0-4.135 1.307-5.204 3.267-1.046-1.948-2.828-3.267-5.192-3.267C7.018 4.885 4 7.927 4 12.287c0 5.085 4.253 10.1 10.895 14.376.368.226.808.452 1.105.452"
+                      />
+                    </svg>
+                  </span>
+                )}
+                {(chat.unreadMentionsCount ?? 0) > 0 && (
+                  <span
+                    className="grid place-content-center rounded-full flex-shrink-0"
+                    style={{
+                      width: '22px',
+                      height: '22px',
+                      backgroundColor: isActive ? '#ffffff' : 'var(--accent-color, #3390ec)',
+                      color: isActive ? 'var(--accent-color, #3390ec)' : 'var(--accent-on-color, #ffffff)',
+                    }}
+                    aria-label={t('settings.notify_mentions', 'Упоминания')}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="13" height="13">
+                      <path
+                        fill="currentColor"
+                        d="M16 1.56c7.975 0 14.44 6.465 14.44 14.44v3.333c0 2.452-1.988 4.44-4.44 4.44-1.843 0-3.424-1.122-4.095-2.722-1.426 1.665-3.541 2.722-5.905 2.722-4.293 0-7.773-3.48-7.773-7.773S11.707 8.227 16 8.227c2.181 0 4.152.9 5.564 2.348.047-.568.523-1.015 1.103-1.015.61 0 1.106.496 1.106 1.107v8.666c0 1.23.998 2.227 2.227 2.227 1.23 0 2.227-.997 2.227-2.227V16c0-6.752-5.475-12.227-12.227-12.227S3.773 9.248 3.773 16c0 .717.066 1.419.184 2.101C4.953 23.852 9.964 28.227 16 28.227c1.92 0 3.733-.442 5.347-1.227.549-.268 1.21-.04 1.478.51.268.549.039 1.211-.51 1.48-1.908.929-4.052 1.45-6.315 1.45-7.24 0-13.235-5.328-14.279-12.276q-.084-.566-.122-1.144c-.023-.337-.039-.677-.039-1.02C1.56 8.025 8.025 1.56 16 1.56m0 8.88c-3.07 0-5.56 2.49-5.56 5.56s2.49 5.56 5.56 5.56 5.56-2.49 5.56-5.56-2.49-5.56-5.56-5.56"
+                      />
+                    </svg>
+                  </span>
                 )}
                 {(chat.unreadCount ?? 0) > 0 && (
                   <span
                     className="text-[12px] font-bold rounded-full flex-shrink-0"
                     style={{
-                      backgroundColor: 'var(--accent-color, #7C3AED)',
-                      color: 'var(--accent-on-color, #ffffff)',
+                      backgroundColor: isActive
+                        ? '#ffffff'
+                        : chat.muted
+                        ? 'var(--surface-container-strong, rgba(142, 142, 147, 0.35))'
+                        : 'var(--accent-color, #7C3AED)',
+                      color: isActive
+                        ? 'var(--accent-color, #7C3AED)'
+                        : chat.muted
+                        ? 'var(--text-main, #ffffff)'
+                        : 'var(--accent-on-color, #ffffff)',
                       padding: '1px 7px',
                       minWidth: '22px',
                       lineHeight: '1.3',
@@ -282,6 +341,9 @@ export const ChatListItem = React.memo(({
                   >
                     {formatUnreadCount(chat.unreadCount!)}
                   </span>
+                )}
+                {isPinned && !(chat.unreadCount ?? 0) && !(chat.unreadMentionsCount ?? 0) && !(chat.unreadReactionsCount ?? 0) && (
+                  <CustomPinIcon size={13} style={{ color: 'var(--accent-text, var(--accent-color, #7C3AED))' }} className="flex-shrink-0" />
                 )}
               </div>
             )}
@@ -296,6 +358,8 @@ export const ChatListItem = React.memo(({
     prev.chat.name === next.chat.name &&
     prev.chat.avatarUrl === next.chat.avatarUrl &&
     prev.chat.unreadCount === next.chat.unreadCount &&
+    prev.chat.unreadMentionsCount === next.chat.unreadMentionsCount &&
+    prev.chat.unreadReactionsCount === next.chat.unreadReactionsCount &&
     prev.chat.updatedAt === next.chat.updatedAt &&
     prev.chat.lastMsg === next.chat.lastMsg &&
     prev.chat.online === next.chat.online &&

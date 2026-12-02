@@ -331,6 +331,8 @@ export interface Chat {
   lastSeen?: number;
   createdAt?: number;
   unreadCount?: number;
+  unreadMentionsCount?: number;
+  unreadReactionsCount?: number;
   lastReadTimestamp?: number;
   lastReadMessageId?: string;
   isChatInitiator?: boolean;
@@ -477,6 +479,13 @@ export interface ChatState {
   notificationShowText: boolean;
   notificationNativeWindows: boolean;
   notificationRespectFocus: boolean;
+  notificationPrivateEnabled: boolean;
+  notificationPrivatePreview: boolean;
+  notificationGroupsEnabled: boolean;
+  notificationGroupsPreview: boolean;
+  notificationMentionsEnabled: boolean;
+  notificationReactionsEnabled: boolean;
+  notificationPinnedEnabled: boolean;
   appIcon: IconOption;
   notificationIcon: IconOption;
 
@@ -693,6 +702,15 @@ export interface ChatState {
   setNotificationShowText: (show: boolean) => void;
   setNotificationNativeWindows: (enabled: boolean) => void;
   setNotificationRespectFocus: (enabled: boolean) => void;
+  setNotificationPrivateEnabled: (enabled: boolean) => void;
+  setNotificationPrivatePreview: (enabled: boolean) => void;
+  setNotificationGroupsEnabled: (enabled: boolean) => void;
+  setNotificationGroupsPreview: (enabled: boolean) => void;
+  setNotificationMentionsEnabled: (enabled: boolean) => void;
+  setNotificationReactionsEnabled: (enabled: boolean) => void;
+  setNotificationPinnedEnabled: (enabled: boolean) => void;
+  incrementChatMention: (chatId: string) => void;
+  incrementChatReaction: (chatId: string) => void;
   setAppIcon: (icon: IconOption) => void;
   setNotificationIcon: (icon: IconOption) => void;
   toggleChatMuted: (chatId: string) => void;

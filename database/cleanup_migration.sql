@@ -115,7 +115,32 @@ BEGIN
   END IF;
 END $$;
 
-DELETE FROM public.messages WHERE delivered = TRUE;
+DELETE FROM public.messages WHERE delivered = TRUE OR (expires_at IS NOT NULL AND expires_at < NOW());
 DELETE FROM public.handshakes WHERE consumed = TRUE;
+
+UPDATE public.profile_updates p
+SET is_online = COALESCE(dup.is_online, p.is_online),
+    last_seen_ms = GREATEST(COALESCE(p.last_seen_ms, 0), COALESCE(dup.last_seen_ms, 0))
+FROM public.user_accounts a
+JOIN public.profile_updates dup
+  ON dup.sender_code = a.auth_user_id
+WHERE p.sender_code = a.public_id
+  AND dup.id <> p.id
+  AND dup.nickname IS NULL;
+
+DELETE FROM public.profile_updates dup
+USING public.user_accounts a
+WHERE dup.sender_code = a.auth_user_id
+  AND dup.nickname IS NULL
+  AND EXISTS (
+    SELECT 1 FROM public.profile_updates p WHERE p.sender_code = a.public_id
+  );
+
+DELETE FROM public.profile_updates
+WHERE nickname IS NULL
+  AND username IS NULL
+  AND bio IS NULL
+  AND avatar_url IS NULL
+  AND sender_code ~ '^[0-9a-f]{8}-[0-9a-f]{4}-';
 
 COMMIT;

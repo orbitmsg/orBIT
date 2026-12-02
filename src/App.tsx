@@ -8,7 +8,8 @@ import { sqliteStorage } from './services/sqliteStorage';
 import { MainLayout } from './components/layout/MainLayout';
 import { CenterToast } from './components/common/CenterToast';
 import { TitleBar, isElectronApp } from './components/layout/TitleBar';
-import { AppLockScreen } from './components/auth/AppLockScreen';
+
+const AppLockScreen = lazy(() => import('./components/auth/AppLockScreen').then((m) => ({ default: m.AppLockScreen })));
 
 const WelcomeScreen = lazy(() => import('./components/auth/WelcomeScreen').then((m) => ({ default: m.WelcomeScreen })));
 const NicknameScreen = lazy(() => import('./components/auth/NicknameScreen').then((m) => ({ default: m.NicknameScreen })));
@@ -944,12 +945,14 @@ function App() {
             </div>
           )}
           {isAppLocked && (
-            <AppLockScreen
-              onUnlocked={handleUnlockApp}
-              overrideBackground={resolvedSnapshot?.chatBackground ?? null}
-              overrideThemePresetId={resolvedSnapshot?.tgThemePresetId ?? ''}
-              overrideTheme={resolvedSnapshot?.currentTheme}
-            />
+            <Suspense fallback={null}>
+              <AppLockScreen
+                onUnlocked={handleUnlockApp}
+                overrideBackground={resolvedSnapshot?.chatBackground ?? null}
+                overrideThemePresetId={resolvedSnapshot?.tgThemePresetId ?? ''}
+                overrideTheme={resolvedSnapshot?.currentTheme}
+              />
+            </Suspense>
           )}
         </div>
       </ThemeProvider>
@@ -968,12 +971,14 @@ function App() {
         <CenterToast />
 
         {isAppLocked && (
-          <AppLockScreen
-            onUnlocked={handleUnlockApp}
-            overrideBackground={isHydrated ? chatBackground : (resolvedSnapshot?.chatBackground ?? null)}
-            overrideThemePresetId={isHydrated ? tgThemePresetId : (resolvedSnapshot?.tgThemePresetId ?? '')}
-            overrideTheme={isHydrated ? currentTheme : resolvedSnapshot?.currentTheme}
-          />
+          <Suspense fallback={null}>
+            <AppLockScreen
+              onUnlocked={handleUnlockApp}
+              overrideBackground={isHydrated ? chatBackground : (resolvedSnapshot?.chatBackground ?? null)}
+              overrideThemePresetId={isHydrated ? tgThemePresetId : (resolvedSnapshot?.tgThemePresetId ?? '')}
+              overrideTheme={isHydrated ? currentTheme : resolvedSnapshot?.currentTheme}
+            />
+          </Suspense>
         )}
 
         <ErrorBoundary fallback={

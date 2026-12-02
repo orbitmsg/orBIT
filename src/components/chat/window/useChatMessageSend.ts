@@ -453,6 +453,10 @@ export const useChatMessageSend = ({
 
         let freshChat = useChatStore.getState().chats.find(c => c.id === targetChatId);
         if (freshChat?.type === 'group') {
+          const replyMatch = typeof messageData.text === 'string'
+            ? messageData.text.match(/^↩\s*\[id:([^:\]]+)/)
+            : null;
+          const resolvedReplyToId = replyMatch?.[1]?.trim() || undefined;
           await groupService.sendEncryptedMessage(
             targetChatId,
             {
@@ -481,7 +485,7 @@ export const useChatMessageSend = ({
             },
             messageId,
             'chat',
-            undefined,
+            resolvedReplyToId,
             () => {
               useChatStore.getState().updateMessageStatus(targetChatId, messageId, 'sent');
               networkManager.removeOutboxItem(messageId).catch(() => {});

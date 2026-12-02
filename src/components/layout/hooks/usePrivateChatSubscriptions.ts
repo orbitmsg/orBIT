@@ -112,7 +112,24 @@ export const usePrivateChatSubscriptions = ({
         if (data.sessionId === CLIENT_SESSION_ID) return;
         const targetId = data.messageId || data.id;
         if (targetId) {
-          useChatStore.getState().setReaction(targetChatId, targetId, data.emoji, data.sender, data.action || 'add');
+          const store = useChatStore.getState();
+          store.setReaction(targetChatId, targetId, data.emoji, data.sender, data.action || 'add');
+          if (data.action !== 'remove') {
+            const targetMsg = (store.messagesByChatId[targetChatId] || []).find((m) => m.id === targetId);
+            const isViewing = store.activeChatId === targetChatId && isAppInFocusAndVisible();
+            if (targetMsg?.isOutgoing && !isViewing) {
+              store.incrementChatReaction(targetChatId);
+              const chatObj = store.chats.find((c) => c.id === targetChatId);
+              const senderLabel = data.senderNickname || data.sender || chatObj?.name || 'User';
+              showNotification(
+                chatObj?.name || senderLabel,
+                `${senderLabel}: ${data.emoji}`,
+                targetChatId,
+                chatObj?.avatarUrl || null,
+                { isReaction: true }
+              );
+            }
+          }
         }
         return;
       }
@@ -847,7 +864,24 @@ export const usePrivateChatSubscriptions = ({
       if (isSelf) return;
       const targetId = data.messageId || data.id;
       if (targetId && data.emoji && data.sender) {
-        useChatStore.getState().setReaction(chatId, targetId, data.emoji, data.sender, data.action || 'add');
+        const store = useChatStore.getState();
+        store.setReaction(chatId, targetId, data.emoji, data.sender, data.action || 'add');
+        if (data.action !== 'remove') {
+          const targetMsg = (store.messagesByChatId[chatId] || []).find((m) => m.id === targetId);
+          const isViewing = store.activeChatId === chatId && isAppInFocusAndVisible();
+          if (targetMsg?.isOutgoing && !isViewing) {
+            store.incrementChatReaction(chatId);
+            const chatObj = store.chats.find((c) => c.id === chatId);
+            const senderLabel = data.senderNickname || data.sender || chatObj?.name || 'User';
+            showNotification(
+              chatObj?.name || senderLabel,
+              `${senderLabel}: ${data.emoji}`,
+              chatId,
+              chatObj?.avatarUrl || null,
+              { isReaction: true }
+            );
+          }
+        }
       }
     };
 

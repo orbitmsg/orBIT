@@ -1367,21 +1367,32 @@ module.exports = async function handler(req, res) {
     }
 
     if (pathname === '/relay/presence' && req.method === 'POST') {
-      const userCode = String(body.userCode || '').trim();
+      const rawCode = String(body.userCode || '').trim();
       const isOnline = Boolean(body.isOnline);
-      if (!userCode) return sendError(res, 'Missing userCode', 400);
+      if (!rawCode) return sendError(res, 'Missing userCode', 400);
+
+      let canonicalCode = rawCode;
+      try {
+        const acc = await db.queryOne(
+          'SELECT public_id FROM public.user_accounts WHERE public_id = $1 OR auth_user_id = $1 LIMIT 1',
+          [rawCode]
+        );
+        if (acc?.public_id) {
+          canonicalCode = String(acc.public_id);
+        }
+      } catch {}
 
       const now = Date.now();
       const nowIso = new Date(now).toISOString();
 
       let row = await db.queryOne(
-        'SELECT id, bio, nickname FROM public.profile_updates WHERE sender_code = $1 LIMIT 1',
-        [userCode]
+        'SELECT id, bio, nickname FROM public.profile_updates WHERE sender_code = $1 OR chat_id = $1 ORDER BY (nickname IS NOT NULL) DESC, updated_at DESC LIMIT 1',
+        [canonicalCode]
       );
-      if (!row) {
+      if (!row && canonicalCode !== rawCode) {
         row = await db.queryOne(
-          'SELECT id, bio, nickname FROM public.profile_updates WHERE chat_id = $1 LIMIT 1',
-          [userCode]
+          'SELECT id, bio, nickname FROM public.profile_updates WHERE sender_code = $1 OR chat_id = $1 LIMIT 1',
+          [rawCode]
         );
       }
 
@@ -1407,8 +1418,17 @@ module.exports = async function handler(req, res) {
       } else {
         await db.query(
           'INSERT INTO public.profile_updates (chat_id, sender_code, is_online, last_seen_ms, updated_at) VALUES ($1, $1, $2, $3, $4)',
-          [userCode, isOnline, now, nowIso]
+          [canonicalCode, isOnline, now, nowIso]
         );
+      }
+
+      if (!global.__orbitaLastTtlSweep || now - global.__orbitaLastTtlSweep > 600000) {
+        global.__orbitaLastTtlSweep = now;
+        void Promise.allSettled([
+          db.query('DELETE FROM public.messages WHERE expires_at IS NOT NULL AND expires_at < NOW()'),
+          db.query("DELETE FROM public.non_messages WHERE created_at < NOW() - INTERVAL '30 days'"),
+          db.query("UPDATE public.group_calls SET is_active = FALSE WHERE is_active = TRUE AND updated_at < NOW() - INTERVAL '12 hours'"),
+        ]);
       }
 
       return sendJson(res, { status: 'ok' });

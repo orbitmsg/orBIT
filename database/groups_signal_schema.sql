@@ -12,9 +12,6 @@ CREATE TABLE IF NOT EXISTS public.groups (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_groups_invite_code
-  ON public.groups (invite_code);
-
 CREATE TABLE IF NOT EXISTS public.group_members (
   id TEXT PRIMARY KEY,
   group_id TEXT NOT NULL REFERENCES public.groups(id) ON DELETE CASCADE,
@@ -39,7 +36,6 @@ CREATE TABLE IF NOT EXISTS public.group_sender_key_envelopes (
   key_id BIGINT NOT NULL,
   epoch INTEGER NOT NULL DEFAULT 1,
   envelope TEXT NOT NULL,
-  sender_ephemeral_key TEXT,
   delivered BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT unique_group_sender_envelope UNIQUE (group_id, sender_code, recipient_code, key_id)

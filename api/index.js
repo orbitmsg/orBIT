@@ -1432,38 +1432,57 @@ module.exports = async function handler(req, res) {
       return sendJson(res, { records });
     }
 
+    const packOneTimePreKeys = (list, limit = 50) => {
+      if (!Array.isArray(list)) return '';
+      const seen = new Set();
+      const parts = [];
+      for (const k of list) {
+        if (!k || k.keyId === undefined || !k.publicKey) continue;
+        const idNum = Number(k.keyId);
+        const pub = String(k.publicKey).trim();
+        if (!Number.isFinite(idNum) || !pub || seen.has(idNum)) continue;
+        seen.add(idNum);
+        parts.push(`${idNum}:${pub}`);
+        if (parts.length >= limit) break;
+      }
+      return parts.join('/');
+    };
+
+    const unpackOneTimePreKeys = (raw) => {
+      if (!raw || typeof raw !== 'string') return [];
+      return raw
+        .split('/')
+        .map((seg) => seg.trim())
+        .filter(Boolean)
+        .map((seg) => {
+          const idx = seg.indexOf(':');
+          if (idx <= 0) return null;
+          const keyId = Number(seg.slice(0, idx));
+          const publicKey = seg.slice(idx + 1);
+          return Number.isFinite(keyId) && publicKey ? { keyId, publicKey } : null;
+        })
+        .filter(Boolean);
+    };
+
     if (pathname === '/relay/keys/upload' && req.method === 'POST') {
       const { userCode, identityKey, signedPreKey, preKeySignature, identitySigningKey, oneTimePreKeys } = body;
       if (!userCode || !identityKey || !signedPreKey || !preKeySignature) {
         return sendError(res, 'Missing key parameters', 400);
       }
-      await db.withTx(async (client) => {
-        await client.query(
-          `INSERT INTO public.user_public_keys (user_code, identity_key, signed_pre_key, pre_key_signature, identity_signing_key, updated_at)
-           VALUES ($1, $2, $3, $4, $5, NOW())
-           ON CONFLICT (user_code) DO UPDATE
-           SET identity_key = EXCLUDED.identity_key,
-               signed_pre_key = EXCLUDED.signed_pre_key,
-               pre_key_signature = EXCLUDED.pre_key_signature,
-               identity_signing_key = EXCLUDED.identity_signing_key,
-               updated_at = NOW()`,
-          [userCode, identityKey, signedPreKey, preKeySignature, identitySigningKey || null]
-        );
-        await client.query('DELETE FROM public.one_time_pre_keys WHERE user_code = $1', [userCode]);
-        if (Array.isArray(oneTimePreKeys) && oneTimePreKeys.length > 0) {
-          const validKeys = oneTimePreKeys.filter((k) => k && k.keyId !== undefined && k.publicKey).slice(0, 50);
-          if (validKeys.length > 0) {
-            const keyIds = validKeys.map((k) => Number(k.keyId));
-            const pubKeys = validKeys.map((k) => String(k.publicKey));
-            await client.query(
-              `INSERT INTO public.one_time_pre_keys (user_code, key_id, public_key)
-               SELECT $1, x.key_id, x.public_key
-               FROM UNNEST($2::int[], $3::text[]) AS x(key_id, public_key)`,
-              [userCode, keyIds, pubKeys]
-            );
-          }
-        }
-      });
+      const packedOtpk = packOneTimePreKeys(oneTimePreKeys, 50);
+      await db.query(
+        `INSERT INTO public.user_public_keys
+           (user_code, identity_key, signed_pre_key, pre_key_signature, identity_signing_key, one_time_pre_keys, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, NOW())
+         ON CONFLICT (user_code) DO UPDATE
+         SET identity_key = EXCLUDED.identity_key,
+             signed_pre_key = EXCLUDED.signed_pre_key,
+             pre_key_signature = EXCLUDED.pre_key_signature,
+             identity_signing_key = EXCLUDED.identity_signing_key,
+             one_time_pre_keys = EXCLUDED.one_time_pre_keys,
+             updated_at = NOW()`,
+        [userCode, identityKey, signedPreKey, preKeySignature, identitySigningKey || null, packedOtpk]
+      );
       return sendJson(res, { status: 'ok' });
     }
 
@@ -1471,11 +1490,11 @@ module.exports = async function handler(req, res) {
       const userCode = String(query.userCode || '').trim();
       if (!userCode) return sendError(res, 'Missing userCode', 400);
       const ownerCodes = await resolveKeyOwnerCodes(userCode);
-      const countRow = await db.queryOne(
-        'SELECT COUNT(*)::INT AS cnt FROM public.one_time_pre_keys WHERE user_code = ANY($1)',
+      const row = await db.queryOne(
+        'SELECT one_time_pre_keys FROM public.user_public_keys WHERE user_code = ANY($1) ORDER BY updated_at DESC LIMIT 1',
         [ownerCodes]
       );
-      return sendJson(res, { count: countRow?.cnt ?? 0 });
+      return sendJson(res, { count: unpackOneTimePreKeys(row?.one_time_pre_keys).length });
     }
 
     if (pathname === '/relay/keys/replenish' && req.method === 'POST') {
@@ -1483,23 +1502,21 @@ module.exports = async function handler(req, res) {
       if (!userCode || !Array.isArray(oneTimePreKeys) || oneTimePreKeys.length === 0) {
         return sendError(res, 'Missing key parameters', 400);
       }
-      const validKeys = oneTimePreKeys.filter((k) => k && k.keyId !== undefined && k.publicKey).slice(0, 10);
-      if (validKeys.length > 0) {
-        const keyIds = validKeys.map((k) => Number(k.keyId));
-        const pubKeys = validKeys.map((k) => String(k.publicKey));
-        await db.query(
-          `INSERT INTO public.one_time_pre_keys (user_code, key_id, public_key)
-           SELECT $1, x.key_id, x.public_key
-           FROM UNNEST($2::int[], $3::text[]) AS x(key_id, public_key)`,
-          [userCode, keyIds, pubKeys]
+      const count = await db.withTx(async (client) => {
+        const resRow = await client.query(
+          'SELECT one_time_pre_keys FROM public.user_public_keys WHERE user_code = $1 FOR UPDATE',
+          [userCode]
         );
-      }
-      const ownerCodes = await resolveKeyOwnerCodes(userCode);
-      const countRow = await db.queryOne(
-        'SELECT COUNT(*)::INT AS cnt FROM public.one_time_pre_keys WHERE user_code = ANY($1)',
-        [ownerCodes]
-      );
-      return sendJson(res, { status: 'ok', count: countRow?.cnt ?? 0 });
+        if (resRow.rows.length === 0) return 0;
+        const existing = unpackOneTimePreKeys(resRow.rows[0].one_time_pre_keys);
+        const merged = packOneTimePreKeys([...existing, ...oneTimePreKeys.slice(0, 10)], 50);
+        await client.query(
+          'UPDATE public.user_public_keys SET one_time_pre_keys = $1, updated_at = NOW() WHERE user_code = $2',
+          [merged, userCode]
+        );
+        return unpackOneTimePreKeys(merged).length;
+      });
+      return sendJson(res, { status: 'ok', count });
     }
 
     if (pathname === '/relay/keys/bundle' && req.method === 'GET') {
@@ -1593,7 +1610,6 @@ module.exports = async function handler(req, res) {
 
       const canonicalCode = myCode || numericId || userId;
       await db.withTx(async (client) => {
-        await client.query('DELETE FROM public.one_time_pre_keys WHERE user_code = ANY($1)', [allCodes]);
         await client.query('DELETE FROM public.user_public_keys WHERE user_code = ANY($1)', [allCodes]);
         await client.query('DELETE FROM public.user_configs WHERE user_id = ANY($1)', [allCodes]);
         await client.query('DELETE FROM public.handshakes WHERE recipient_code = ANY($1) OR sender_code = ANY($1)', [allCodes]);

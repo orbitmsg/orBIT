@@ -39,18 +39,12 @@ CREATE TABLE IF NOT EXISTS public.profile_updates (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_profile_updates_chat_id
-  ON public.profile_updates (chat_id);
 CREATE INDEX IF NOT EXISTS idx_profile_updates_chat_updated
   ON public.profile_updates (chat_id, updated_at DESC);
-CREATE INDEX IF NOT EXISTS idx_profile_updates_sender_code_updated
-  ON public.profile_updates (sender_code, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_profile_updates_sender_code_lower_updated
   ON public.profile_updates (LOWER(sender_code), updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_profile_updates_numeric_id
   ON public.profile_updates (numeric_id);
-CREATE INDEX IF NOT EXISTS idx_profile_updates_username
-  ON public.profile_updates (username);
 CREATE INDEX IF NOT EXISTS idx_profile_updates_username_lower_updated
   ON public.profile_updates (LOWER(username), updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_profile_updates_username_trgm
@@ -67,41 +61,56 @@ CREATE TABLE IF NOT EXISTS public.user_public_keys (
   identity_signing_key TEXT,
   signed_pre_key TEXT NOT NULL,
   pre_key_signature TEXT NOT NULL,
+  one_time_pre_keys TEXT NOT NULL DEFAULT '',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
-CREATE TABLE IF NOT EXISTS public.one_time_pre_keys (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_code TEXT NOT NULL,
-  key_id INTEGER NOT NULL,
-  public_key TEXT NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_one_time_pre_keys_user_created
-  ON public.one_time_pre_keys (user_code, created_at ASC);
 
 CREATE OR REPLACE FUNCTION public.consume_one_time_pre_key(p_user_code TEXT)
 RETURNS JSON AS $$
 DECLARE
-  v_key RECORD;
+  v_raw TEXT;
+  v_first TEXT;
+  v_rest TEXT;
+  v_sep INTEGER;
+  v_key_id INTEGER;
+  v_pub TEXT;
 BEGIN
-  SELECT id, key_id, public_key INTO v_key
-  FROM public.one_time_pre_keys
+  SELECT one_time_pre_keys INTO v_raw
+  FROM public.user_public_keys
   WHERE user_code = p_user_code
-  ORDER BY created_at ASC
-  LIMIT 1
-  FOR UPDATE SKIP LOCKED;
+  FOR UPDATE;
 
-  IF FOUND THEN
-    DELETE FROM public.one_time_pre_keys WHERE id = v_key.id;
-    RETURN json_build_object(
-      'id', v_key.id,
-      'keyId', v_key.key_id,
-      'publicKey', v_key.public_key
-    );
+  IF NOT FOUND OR v_raw IS NULL OR length(trim(v_raw)) = 0 THEN
+    RETURN NULL;
   END IF;
-  RETURN NULL;
+
+  v_raw := trim(both '/' from trim(v_raw));
+  v_sep := position('/' in v_raw);
+  IF v_sep > 0 THEN
+    v_first := substr(v_raw, 1, v_sep - 1);
+    v_rest := substr(v_raw, v_sep + 1);
+  ELSE
+    v_first := v_raw;
+    v_rest := '';
+  END IF;
+
+  v_sep := position(':' in v_first);
+  IF v_sep <= 1 THEN
+    RETURN NULL;
+  END IF;
+
+  v_key_id := substr(v_first, 1, v_sep - 1)::INTEGER;
+  v_pub := substr(v_first, v_sep + 1);
+
+  UPDATE public.user_public_keys
+  SET one_time_pre_keys = v_rest,
+      updated_at = NOW()
+  WHERE user_code = p_user_code;
+
+  RETURN json_build_object(
+    'keyId', v_key_id,
+    'publicKey', v_pub
+  );
 END;
 $$ LANGUAGE plpgsql;
 
@@ -124,8 +133,6 @@ CREATE INDEX IF NOT EXISTS idx_messages_recipient_undelivered_fast
   WHERE delivered = false;
 CREATE INDEX IF NOT EXISTS idx_messages_chat_created
   ON public.messages (chat_id, created_at ASC);
-CREATE INDEX IF NOT EXISTS idx_messages_chat_id_pk
-  ON public.messages (chat_id, id);
 
 CREATE TABLE IF NOT EXISTS public.handshakes (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,

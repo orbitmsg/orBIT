@@ -26,7 +26,6 @@ async function ensureGroupSchema(db) {
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
-        CREATE INDEX IF NOT EXISTS idx_groups_invite_code ON public.groups (invite_code);
 
         CREATE TABLE IF NOT EXISTS public.group_members (
           id TEXT PRIMARY KEY,
@@ -48,7 +47,6 @@ async function ensureGroupSchema(db) {
           key_id BIGINT NOT NULL,
           epoch INTEGER NOT NULL DEFAULT 1,
           envelope TEXT NOT NULL,
-          sender_ephemeral_key TEXT,
           delivered BOOLEAN NOT NULL DEFAULT FALSE,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           CONSTRAINT unique_group_sender_envelope UNIQUE (group_id, sender_code, recipient_code, key_id)
@@ -747,13 +745,16 @@ async function handleGroupsRoute({ req, res, pathname, query, body, db, triggerP
         if (!Number.isFinite(keyIdNum)) continue;
 
         await client.query(
+          'DELETE FROM public.group_sender_key_envelopes WHERE group_id = $1 AND sender_code = $2 AND recipient_code = $3 AND key_id <> $4',
+          [groupId, senderCode, recipientCode, keyIdNum]
+        );
+        await client.query(
           `INSERT INTO public.group_sender_key_envelopes
-             (id, group_id, sender_code, recipient_code, key_id, epoch, envelope, sender_ephemeral_key, delivered)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false)
+             (id, group_id, sender_code, recipient_code, key_id, epoch, envelope, delivered)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, false)
            ON CONFLICT (group_id, sender_code, recipient_code, key_id) DO UPDATE
            SET envelope = EXCLUDED.envelope,
                epoch = EXCLUDED.epoch,
-               sender_ephemeral_key = EXCLUDED.sender_ephemeral_key,
                created_at = NOW()`,
           [
             `${groupId}_${senderCode}_${recipientCode}_${keyIdNum}`,
@@ -763,7 +764,6 @@ async function handleGroupsRoute({ req, res, pathname, query, body, db, triggerP
             keyIdNum,
             Number(item.epoch || 1),
             String(item.envelope),
-            item.senderEphemeralKey ? String(item.senderEphemeralKey) : null,
           ]
         );
         recipientSet.add(recipientCode);
@@ -785,7 +785,7 @@ async function handleGroupsRoute({ req, res, pathname, query, body, db, triggerP
     if (!member) return sendError(res, 'Forbidden', 403);
 
     const rows = await db.query(
-      `SELECT id, group_id, sender_code, recipient_code, key_id, epoch, envelope, sender_ephemeral_key, created_at
+      `SELECT id, group_id, sender_code, recipient_code, key_id, epoch, envelope, created_at
        FROM public.group_sender_key_envelopes
        WHERE group_id = $1 AND recipient_code = ANY($2)
        ORDER BY created_at DESC`,
@@ -801,7 +801,6 @@ async function handleGroupsRoute({ req, res, pathname, query, body, db, triggerP
         keyId: Number(r.key_id),
         epoch: Number(r.epoch),
         envelope: r.envelope,
-        senderEphemeralKey: r.sender_ephemeral_key || null,
         createdAt: r.created_at ? new Date(r.created_at).getTime() : Date.now(),
       })),
     });

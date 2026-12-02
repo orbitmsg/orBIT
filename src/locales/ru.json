@@ -435,6 +435,7 @@
       "passport_name": "Имя",
       "passport_mailbox": "Почтовый ящик",
       "passport_signature": "Подпись",
+      "card_copied": "Карточка скопирована в буфер обмена!",
       "your_username": "Ваш @username",
       "your_id": "Ваш ID",
       "not_set": "Не указан",

@@ -14,6 +14,7 @@ import { extractCodeFromInput, parseOrbitaLink } from '../../utils/inviteLink';
 import { useToastStore } from '../../store/useToastStore';
 import { aivenRelayService, type UserDirectoryRecord } from '../../services/aivenRelayService';
 import { Avatar } from '../common/Avatar';
+import { renderPassportCardToPngBlob } from '../../utils/passportCardCanvas';
 
 export type CreateModalType = 'friend';
 
@@ -96,6 +97,27 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
     setTilt({ x: 0, y: 0, gx: 50, gy: 50, active: false });
   }, []);
 
+  const handleCopyCardImage = useCallback(async () => {
+    const accentColor =
+      typeof window !== 'undefined'
+        ? getComputedStyle(document.documentElement).getPropertyValue('--accent-color').trim()
+        : '';
+    const blob = await renderPassportCardToPngBlob({
+      name: displayPassportName,
+      id: myCode || '',
+      username: cleanMyUsername,
+      avatarUrl: myAvatar,
+      accentColor,
+    });
+    if (!blob) return;
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      useToastStore
+        .getState()
+        .showToast(t('createModal.card_copied', 'Карточка скопирована в буфер обмена!'), 'copy');
+    } catch {}
+  }, [displayPassportName, myCode, cleanMyUsername, myAvatar, t]);
+
   const handleCopyContact = useCallback(
     async (value: string, field: 'username' | 'id') => {
       if (!value) return;
@@ -110,7 +132,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
               username: value,
               defaultValue: `${value} скопирован в буфер обмена. Поделитесь им!`,
             });
-      useToastStore.getState().showToast(toastText, 'image');
+      useToastStore.getState().showToast(toastText, 'copy');
       if (copyContactTimerRef.current) {
         clearTimeout(copyContactTimerRef.current);
       }
@@ -467,6 +489,7 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
                   <div
                     onMouseMove={handleCardMouseMove}
                     onMouseLeave={handleCardMouseLeave}
+                    onDoubleClick={handleCopyCardImage}
                     style={{
                       perspective: '1100px',
                       width: '100%',

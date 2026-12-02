@@ -435,6 +435,7 @@
       "passport_name": "Name",
       "passport_mailbox": "Mailbox",
       "passport_signature": "Signature",
+      "card_copied": "Card copied to clipboard!",
       "your_username": "Your @username",
       "your_id": "Your ID",
       "not_set": "Not set",

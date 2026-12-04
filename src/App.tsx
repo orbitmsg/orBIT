@@ -37,6 +37,8 @@ import { initTgRippleDelegate } from './utils/tgRipple';
 import { DEFAULT_QUICK_REACTIONS } from './services/reactionHistory';
 import { getAnimatedEmojis, getAnimatedEmojiByChar } from './lib/animated-emojis';
 import { useToastStore } from './store/useToastStore';
+import { startBackgroundPreload } from './utils/preloadChunks';
+import { prewarmEmojiPickerData } from './components/chat/EmojiPicker';
 
 appVisibility.init();
 initTgRippleDelegate();
@@ -255,10 +257,13 @@ function App() {
         orbita.notifyAppReady();
       }
 
+      startBackgroundPreload();
+
       try {
         initSpriteEngine();
         const scheduleWarmup = () => {
           prewarmReactionEffects();
+          prewarmEmojiPickerData();
           const quickTgs: string[] = [];
           const quickWebp: string[] = [];
           const spriteWarmup: Array<{ tgsUrl?: string; webpUrl?: string }> = [];

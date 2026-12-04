@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useRef, useEffect, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -15,7 +15,13 @@ import {
 } from 'lucide-react';
 import { Avatar } from '../../common/Avatar';
 import { ArchiveListItem } from './ChatListItems';
-const InChatSidebarSearch = lazy(() => import('../InChatSidebarSearch').then((m) => ({ default: m.InChatSidebarSearch })));
+import {
+  LazyInChatSidebarSearch as InChatSidebarSearch,
+  LazyCreateGroupModal,
+  LazyMyProfileModal,
+  LazySettingsScreen,
+  LazyConnectModal,
+} from '../../../utils/preloadChunks';
 import { CallMiniPlayer } from '../../call/CallMiniPlayer';
 import { GlobalAudioPlayer } from '../../audio/GlobalAudioPlayer';
 import { ActiveCallBar } from '../../call/ActiveCallBar';
@@ -424,6 +430,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = React.memo(({
                 >
                   <button
                     type="button"
+                    onMouseEnter={() => { void LazyCreateGroupModal.preload(); }}
                     onClick={() => {
                       setIsBurgerMenuOpen(false);
                       onOpenCreateGroup?.();
@@ -438,6 +445,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = React.memo(({
 
                   <button
                     type="button"
+                    onMouseEnter={() => { void LazyMyProfileModal.preload(); }}
                     onClick={() => {
                       setIsBurgerMenuOpen(false);
                       onOpenProfile?.();
@@ -466,6 +474,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = React.memo(({
 
                   <button
                     type="button"
+                    onMouseEnter={() => { void LazySettingsScreen.preload(); }}
                     onClick={() => {
                       setIsBurgerMenuOpen(false);
                       onOpenSettings?.();
@@ -754,6 +763,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = React.memo(({
         {!isViewingArchive && !searchQuery.trim() && (
           <button
             type="button"
+            onMouseEnter={() => { void LazyConnectModal.preload(); }}
             onClick={() => onOpenAddFriend?.()}
             aria-label={t('mainMenu.add_friend', 'Добавить друга')}
             className={`tg-sidebar-corner-btn${isChatListHovered || isMobileView ? ' is-visible' : ''}`}

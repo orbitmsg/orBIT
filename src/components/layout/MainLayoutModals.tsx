@@ -1,25 +1,18 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { ActionConfirmModal, type ConfirmActionType } from '../common/ActionConfirmModal';
 import { useChatStore, type IncomingFriendRequest } from '../../store/useChatStore';
 
-const lazyRetry = <T,>(fn: () => Promise<T>, retries = 2, interval = 500): Promise<T> => {
-  return fn().catch((err) => {
-    if (retries <= 0) throw err;
-    return new Promise((resolve) => setTimeout(resolve, interval)).then(() =>
-      lazyRetry(fn, retries - 1, interval)
-    );
-  });
-};
-
-const ConnectModal = lazy(() => lazyRetry(() => import('./ConnectModal')).then(m => ({ default: m.ConnectModal })));
-const MyProfileModal = lazy(() => lazyRetry(() => import('../chat/MyProfileModal')).then(m => ({ default: m.MyProfileModal })));
-const CallsModal = lazy(() => lazyRetry(() => import('../call/CallsModal')).then(m => ({ default: m.CallsModal })));
-const FriendRequestsModal = lazy(() => lazyRetry(() => import('./FriendRequestsModal')).then(m => ({ default: m.FriendRequestsModal })));
-const DeleteAccountModal = lazy(() => lazyRetry(() => import('../common/DeleteAccountModal')).then(m => ({ default: m.DeleteAccountModal })));
-const IncomingCallModal = lazy(() => lazyRetry(() => import('../call/IncomingCallModal')).then(m => ({ default: m.IncomingCallModal })));
-const CallWindow = lazy(() => lazyRetry(() => import('../call/CallWindow')).then(m => ({ default: m.CallWindow })));
-const DevicePermissionModal = lazy(() => lazyRetry(() => import('../common/DevicePermissionModal')).then(m => ({ default: m.DevicePermissionModal })));
+import {
+  LazyConnectModal as ConnectModal,
+  LazyMyProfileModal as MyProfileModal,
+  LazyCallsModal as CallsModal,
+  LazyFriendRequestsModal as FriendRequestsModal,
+  LazyDeleteAccountModal as DeleteAccountModal,
+  LazyIncomingCallModal as IncomingCallModal,
+  LazyCallWindow as CallWindow,
+  LazyDevicePermissionModal as DevicePermissionModal,
+} from '../../utils/preloadChunks';
 
 export interface MainLayoutModalsProps {
   connectModalConfig: { isOpen: boolean; type: 'friend' };

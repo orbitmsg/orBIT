@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import { useChatStore } from '../../store/useChatStore';
-import { M3Switch } from './SettingsScreen';
+import { M3Switch } from '../settings/SettingsShared';
 
 interface SoundSettingsModalProps {
   chatId: string;

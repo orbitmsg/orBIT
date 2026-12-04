@@ -14,12 +14,14 @@ import { type AttachedFile } from '../FileAttachmentModal';
 import { MessageContextMenu, type ContextMenuState } from '../MessageContextMenu';
 import { parseMedia, decryptedUrlCache } from './chatWindowHelpers';
 import { EmojiPicker } from '../EmojiPicker';
-const DiscordFileLimitModal = React.lazy(() => import('../DiscordFileLimitModal').then((m) => ({ default: m.DiscordFileLimitModal })));
-const SendAsTxtModal = React.lazy(() => import('../SendAsTxtModal').then((m) => ({ default: m.SendAsTxtModal })));
-const FileAttachmentModal = React.lazy(() => import('../FileAttachmentModal').then((m) => ({ default: m.FileAttachmentModal })));
-const TelegramMediaViewer = React.lazy(() => import('../TelegramMediaViewer').then((m) => ({ default: m.TelegramMediaViewer })));
-const UnsafeLinkModal = React.lazy(() => import('../UnsafeLinkModal').then((m) => ({ default: m.UnsafeLinkModal })));
-const ForwardModal = React.lazy(() => import('../ForwardModal').then((m) => ({ default: m.ForwardModal })));
+import {
+  LazyDiscordFileLimitModal as DiscordFileLimitModal,
+  LazySendAsTxtModal as SendAsTxtModal,
+  LazyFileAttachmentModal as FileAttachmentModal,
+  LazyTelegramMediaViewer as TelegramMediaViewer,
+  LazyUnsafeLinkModal as UnsafeLinkModal,
+  LazyForwardModal as ForwardModal,
+} from '../../../utils/preloadChunks';
 
 export interface ChatWindowModalsProps {
   isDiscordFileLimitModalOpen: boolean;

@@ -9,7 +9,7 @@ import { Avatar, optimizeAvatarUrl } from '../common/Avatar';
 import { DeveloperBadge, DeveloperToast } from '../ui/DeveloperBadge';
 import { useToastStore } from '../../store/useToastStore';
 import { hasActiveSelection, triggerCopyMarkerFlash, writeClipboardTextSafe } from '../../utils/clipboardToast';
-import { NicknameEditModal } from './SettingsScreen';
+import { NicknameEditModal } from '../settings/ProfileEditModals';
 import { EmojiAvatarModal } from '../settings/EmojiAvatarModal';
 import { AvatarCropperModal } from '../settings/AvatarCropperModal';
 import { TelegramMediaViewer } from './TelegramMediaViewer';

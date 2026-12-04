@@ -82,6 +82,10 @@ function getAllSpriteEmojis(): SpriteEmojiItem[] {
   return list;
 }
 
+export function prewarmEmojiPickerData(): void {
+  getAllSpriteEmojis();
+}
+
 function stickerToSpriteItem(s: StickerItem): SpriteEmojiItem {
   const isTgs = s.url.toLowerCase().endsWith('.tgs');
   return {

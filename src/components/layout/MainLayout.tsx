@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo, Suspense, lazy } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo, Suspense } from 'react';
 import { useChatStore, type Chat } from '../../store/useChatStore';
 import { flushStorageSet, notifyAccountChatChanged } from '../../store/chat/storage';
 import { useAuthStore, getInitialNumericId } from '../../store/useAuthStore';
@@ -29,20 +29,13 @@ import { ActiveCallBar } from '../call/ActiveCallBar';
 import { useShallow } from 'zustand/react/shallow';
 import { type ConfirmActionType } from '../common/ActionConfirmModal';
 import { useConnectionStore } from '../../store/useConnectionStore';
-const GlobalUnsafeLinkModal = lazy(() => import('../chat/UnsafeLinkModal').then((m) => ({ default: m.UnsafeLinkModal })));
-const lazyRetry = <T,>(fn: () => Promise<T>, retries = 2, interval = 500): Promise<T> => {
-  return fn().catch((err) => {
-    if (retries <= 0) throw err;
-    return new Promise((resolve) => setTimeout(resolve, interval)).then(() =>
-      lazyRetry(fn, retries - 1, interval)
-    );
-  });
-};
-
-const SettingsScreen = lazy(() => lazyRetry(() => import('../chat/SettingsScreen')).then(m => ({ default: m.SettingsScreen })));
-const ProfileScreen = lazy(() => lazyRetry(() => import('../chat/ProfileScreen')).then(m => ({ default: m.ProfileScreen })));
-const InChatSidebarSearch = lazy(() => lazyRetry(() => import('./InChatSidebarSearch')).then(m => ({ default: m.InChatSidebarSearch })));
-const CreateGroupPanel = lazy(() => lazyRetry(() => import('../group/CreateGroupModal')).then(m => ({ default: m.CreateGroupModal })));
+import {
+  LazyUnsafeLinkModal as GlobalUnsafeLinkModal,
+  LazySettingsScreen as SettingsScreen,
+  LazyProfileScreen as ProfileScreen,
+  LazyInChatSidebarSearch as InChatSidebarSearch,
+  LazyCreateGroupModal as CreateGroupPanel,
+} from '../../utils/preloadChunks';
 import { MainLayoutModals } from './MainLayoutModals';
 import { useAccountStore } from '../../services/accountManager';
 import { ChatListItem } from './sidebar/ChatListItems';
@@ -1217,39 +1210,41 @@ export const MainLayout = () => {
                   onOpenProfile={() => setIsMyProfileOpen(true)}
                 />
 
-                <Suspense fallback={null}>
-                  <AnimatePresence>
-                    {currentView === 'settings' && (
-                      <motion.div
-                        key="sidebar-settings-panel"
-                        initial={{ x: '100%' }}
-                        animate={{ x: 0 }}
-                        exit={{ x: '100%' }}
-                        transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                        className="absolute inset-0 z-30 flex flex-col overflow-hidden"
-                        style={{ willChange: 'transform', backgroundColor: 'var(--settings-bg, #181818)' }}
-                      >
+                <AnimatePresence>
+                  {currentView === 'settings' && (
+                    <motion.div
+                      key="sidebar-settings-panel"
+                      initial={{ x: '100%' }}
+                      animate={{ x: 0 }}
+                      exit={{ x: '100%' }}
+                      transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                      className="absolute inset-0 z-30 flex flex-col overflow-hidden"
+                      style={{ willChange: 'transform', backgroundColor: 'var(--settings-bg, #181818)' }}
+                    >
+                      <Suspense fallback={null}>
                         <SettingsScreen isInsideSidebar={true} />
-                      </motion.div>
-                    )}
-                    {showCreateGroupModal && (
-                      <motion.div
-                        key="sidebar-new-group-panel"
-                        initial={{ x: '100%' }}
-                        animate={{ x: 0 }}
-                        exit={{ x: '100%' }}
-                        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                        className="absolute inset-0 z-30 flex flex-col overflow-hidden"
-                        style={{ willChange: 'transform', backgroundColor: 'var(--bg-secondary, #212121)' }}
-                      >
+                      </Suspense>
+                    </motion.div>
+                  )}
+                  {showCreateGroupModal && (
+                    <motion.div
+                      key="sidebar-new-group-panel"
+                      initial={{ x: '100%' }}
+                      animate={{ x: 0 }}
+                      exit={{ x: '100%' }}
+                      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                      className="absolute inset-0 z-30 flex flex-col overflow-hidden"
+                      style={{ willChange: 'transform', backgroundColor: 'var(--bg-secondary, #212121)' }}
+                    >
+                      <Suspense fallback={null}>
                         <CreateGroupPanel
                           isOpen={showCreateGroupModal}
                           onClose={() => setShowCreateGroupModal(false)}
                         />
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </Suspense>
+                      </Suspense>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             </div>
           </div>

@@ -287,15 +287,6 @@ export const useConnectRequestHandler = ({
           const nextBirthday = pickNonEmptyProfileValue(friendProfile.birthday, currentChat?.birthday);
           if (nextBirthday) profileUpdates.birthday = nextBirthday;
 
-          if (!settled && friendProfile.public_key && !currentChat?.ratchetState) {
-            const sharedSecret = deriveSharedSecret(myKeys.privateKey, friendProfile.public_key);
-            const rootKey = deriveRootKey(sharedSecret);
-            const ratchet = DoubleRatchet.initSymmetric(rootKey, myKeys.privateKey, myKeys.publicKey, friendProfile.public_key);
-            profileUpdates.sharedSecret = sharedSecret;
-            profileUpdates.ratchetState = ratchet.getState();
-            profileUpdates.lastMsg = 'E2EE_SECURE_CHANNEL_READY';
-          }
-
           updateChat(chatId, profileUpdates);
 
           if (!settled) {

@@ -38,9 +38,7 @@ export const useChatRealtime = ({
       }, 600);
     }
     if (activeChat?.type === 'private') {
-      p2pTimer = setTimeout(() => {
-        p2pDataService.initiate(activeChatId);
-      }, 1200);
+      p2pDataService.initiate(activeChatId);
     } else if (activeChat?.type === 'group') {
       groupService.refreshGroup(activeChatId).catch(() => {});
       groupService.syncGroupMessagesAndKeys(activeChatId).catch(() => {});
@@ -398,9 +396,6 @@ export const useChatRealtime = ({
     return () => {
       if (reactionsTimer) clearTimeout(reactionsTimer);
       if (p2pTimer) clearTimeout(p2pTimer);
-      if (activeChat?.type === 'private') {
-        p2pDataService.close(activeChatId);
-      }
       unsubAbly();
       channel.unbind('reaction', handleReaction);
       channel.unbind('client-message', handleClientMessage);

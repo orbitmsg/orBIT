@@ -374,11 +374,52 @@ export const usePrivateChatSubscriptions = ({
               return;
             }
           } else {
-            if (!currentChat || !currentChat.ratchetState) {
+            let activeRatchetState = currentChat?.ratchetState;
+            if (!activeRatchetState && data.x3dhInit?.isX3DH && data.x3dhInit?.k && data.x3dhInit?.identityKey) {
+              const myAuth = useAuthStore.getState();
+              const signedMatches = Boolean(
+                myAuth.signedPreKeyPair &&
+                (!data.x3dhInit.usedPreKey || myAuth.signedPreKeyPair.publicKey === data.x3dhInit.usedPreKey)
+              );
+              const usedOtpk = data.x3dhInit.usedOneTimePreKey
+                ? myAuth.oneTimePreKeys?.find((k) => k.publicKey === data.x3dhInit.usedOneTimePreKey)
+                : undefined;
+              const otpkMatches = !data.x3dhInit.usedOneTimePreKey || Boolean(usedOtpk);
+              if (myAuth.identityKeyPair && myAuth.signedPreKeyPair && signedMatches && otpkMatches) {
+                try {
+                  const { x3dhResponder } = await import('../../../lib/x3dh');
+                  const { deriveRootKey } = await import('../../../lib/crypto');
+                  const sharedSecret = await x3dhResponder(
+                    myAuth.identityKeyPair,
+                    myAuth.signedPreKeyPair,
+                    data.x3dhInit.identityKey,
+                    data.x3dhInit.k,
+                    usedOtpk
+                  );
+                  const rootKey = deriveRootKey(sharedSecret);
+                  const initRatchet = DoubleRatchet.initSymmetric(
+                    rootKey,
+                    myAuth.signedPreKeyPair.privateKey,
+                    myAuth.signedPreKeyPair.publicKey,
+                    data.x3dhInit.k
+                  );
+                  activeRatchetState = initRatchet.getState();
+                  updateChat(actualChatId, {
+                    sharedSecret,
+                    ratchetState: activeRatchetState,
+                    isChatInitiator: false,
+                    peerCode: data.x3dhInit.senderCode || currentChat?.peerCode,
+                  });
+                } catch {}
+              }
+            }
+
+            if (!currentChat || !activeRatchetState) {
               processedMessageIds.current.delete(messageKey);
+              window.dispatchEvent(new CustomEvent('orbita:sync-handshakes'));
               return;
             }
-            const ratchet = DoubleRatchet.fromState(currentChat.ratchetState);
+            const ratchet = DoubleRatchet.fromState(activeRatchetState);
             const decrypted = await ratchet.decryptAsync(
               data.ciphertext,
               data.index,
@@ -386,6 +427,8 @@ export const usePrivateChatSubscriptions = ({
               data.prevChainCount,
             );
             if (decrypted === null) {
+              processedMessageIds.current.delete(messageKey);
+              window.dispatchEvent(new CustomEvent('orbita:sync-handshakes'));
               return;
             }
             updateChat(actualChatId, { ratchetState: ratchet.getState() });

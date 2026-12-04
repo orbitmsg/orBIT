@@ -148,10 +148,18 @@ export const useHandshakeListeners = ({
       let myKeys: { publicKey: string; privateKey: string } | undefined;
 
       if (data.isX3DH) {
-        
         const myAuth = useAuthStore.getState();
-        if (!myAuth.identityKeyPair || !myAuth.signedPreKeyPair) {
-          console.warn('[X3DH] Cannot respond to X3DH: missing local identity keys. Falling back to legacy.');
+        const signedMatches = Boolean(
+          myAuth.signedPreKeyPair &&
+          (!data.usedPreKey || myAuth.signedPreKeyPair.publicKey === data.usedPreKey)
+        );
+        const usedOneTimePreKey = data.usedOneTimePreKey
+          ? myAuth.oneTimePreKeys?.find(k => k.publicKey === data.usedOneTimePreKey)
+          : undefined;
+        const otpkMatches = !data.usedOneTimePreKey || Boolean(usedOneTimePreKey);
+
+        if (!myAuth.identityKeyPair || !myAuth.signedPreKeyPair || !signedMatches || !otpkMatches) {
+          console.warn('[X3DH] Cannot respond to X3DH: missing or mismatched local keys. Falling back to legacy.');
           myKeys = generateKeyPair();
           sharedSecret = deriveSharedSecret(myKeys.privateKey, data.publicKey);
           const rootKey = deriveRootKey(sharedSecret);
@@ -159,10 +167,6 @@ export const useHandshakeListeners = ({
         } else {
           const { x3dhResponder } = await import('../../../lib/x3dh');
           try {
-            const usedOneTimePreKey = data.usedOneTimePreKey
-              ? myAuth.oneTimePreKeys?.find(k => k.publicKey === data.usedOneTimePreKey)
-              : undefined;
-
             sharedSecret = await x3dhResponder(
               myAuth.identityKeyPair,
               myAuth.signedPreKeyPair,

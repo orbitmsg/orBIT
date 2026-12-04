@@ -313,30 +313,32 @@ class AivenRelayService {
 
   async getPendingMessagesBatch(recipientIds: string[]): Promise<OfflineMessageRecord[]> {
     if (!recipientIds || recipientIds.length === 0) return [];
-    const cleanIds = Array.from(new Set(recipientIds.map((id) => (id || '').trim()).filter(Boolean)));
+    const cleanIds = Array.from(new Set(recipientIds.map((id) => (id || '').trim()).filter(Boolean))).sort();
     if (cleanIds.length === 0) return [];
 
-    for (const relay of this.getOrderedRelays(cleanIds[0])) {
-      const lastFail = this.failedRelays.get(relay.url) || 0;
-      if (Date.now() - lastFail < 5000) continue;
+    return networkManager.deduplicateRequest(`pending_msgs:${cleanIds.join(',')}`, async () => {
+      for (const relay of this.getOrderedRelays(cleanIds[0])) {
+        const lastFail = this.failedRelays.get(relay.url) || 0;
+        if (Date.now() - lastFail < 5000) continue;
 
-      try {
-        const url = `${relay.url}/relay/messages?recipientIds=${encodeURIComponent(cleanIds.join(','))}`;
-        const res = await networkManager.safeFetch(url, undefined, 7000, 1);
-        if (res.ok) {
-          const data = (await res.json()) as { messages: OfflineMessageRecord[] };
-          if (Array.isArray(data.messages)) {
-            return data.messages;
+        try {
+          const url = `${relay.url}/relay/messages?recipientIds=${encodeURIComponent(cleanIds.join(','))}`;
+          const res = await networkManager.safeFetch(url, undefined, 6000, 1);
+          if (res.ok) {
+            const data = (await res.json()) as { messages: OfflineMessageRecord[] };
+            if (Array.isArray(data.messages)) {
+              return data.messages;
+            }
+          } else {
+            this.failedRelays.set(relay.url, Date.now());
           }
-        } else {
+        } catch {
           this.failedRelays.set(relay.url, Date.now());
         }
-      } catch {
-        this.failedRelays.set(relay.url, Date.now());
       }
-    }
 
-    return [];
+      return [];
+    });
   }
 
   async getPendingMessages(recipientId: string): Promise<OfflineMessageRecord[]> {
@@ -348,11 +350,16 @@ class AivenRelayService {
     const relays = recipientId ? relayRouter.getActiveRelaysForMe(recipientId) : relayRouter.getNodes();
     await Promise.all(
       relays.map((relay) =>
-        fetch(`${relay.url}/relay/message/delivered`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messageId }),
-        }).catch(() => {})
+        networkManager.safeFetch(
+          `${relay.url}/relay/message/delivered`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ messageId }),
+          },
+          5000,
+          0
+        ).catch(() => {})
       )
     );
   }
@@ -383,11 +390,16 @@ class AivenRelayService {
 
     for (const relay of allRelays) {
       try {
-        const res = await fetch(`${relay.url}/relay/handshake`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(relayPayload),
-        });
+        const res = await networkManager.safeFetch(
+          `${relay.url}/relay/handshake`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(relayPayload),
+          },
+          6000,
+          0
+        );
         if (!res.ok) {
           const errorData = await res.json().catch(() => ({ error: res.statusText }));
           throw new Error(errorData.error || `HTTP ${res.status}`);
@@ -403,40 +415,44 @@ class AivenRelayService {
 
   async getPendingHandshakesBatch(recipientCodes: string[]): Promise<OfflineHandshakeRecord[]> {
     if (!recipientCodes || recipientCodes.length === 0) return [];
-    const allHandshakes: OfflineHandshakeRecord[] = [];
-    const seenIds = new Set<string>();
-    const codesParam = Array.from(new Set(recipientCodes.map((c) => c.trim()).filter(Boolean))).join(',');
-    if (!codesParam) return [];
+    const cleanCodes = Array.from(new Set(recipientCodes.map((c) => c.trim()).filter(Boolean))).sort();
+    if (cleanCodes.length === 0) return [];
+    const codesParam = cleanCodes.join(',');
 
-    for (const relay of relayRouter.getNodes()) {
-      const lastFail = this.failedRelays.get(relay.url) || 0;
-      if (Date.now() - lastFail < 5000) continue;
+    return networkManager.deduplicateRequest(`pending_hs:${codesParam}`, async () => {
+      const allHandshakes: OfflineHandshakeRecord[] = [];
+      const seenIds = new Set<string>();
 
-      try {
-        const res = await networkManager.safeFetch(
-          `${relay.url}/relay/handshakes?recipientCodes=${encodeURIComponent(codesParam)}`,
-          undefined,
-          7000,
-          1
-        );
-        if (res.ok) {
-          const data = (await res.json()) as { handshakes: OfflineHandshakeRecord[] };
-          for (const hs of data.handshakes || []) {
-            if (!seenIds.has(hs.id)) {
-              seenIds.add(hs.id);
-              allHandshakes.push(hs);
+      for (const relay of relayRouter.getNodes()) {
+        const lastFail = this.failedRelays.get(relay.url) || 0;
+        if (Date.now() - lastFail < 5000) continue;
+
+        try {
+          const res = await networkManager.safeFetch(
+            `${relay.url}/relay/handshakes?recipientCodes=${encodeURIComponent(codesParam)}`,
+            undefined,
+            6000,
+            1
+          );
+          if (res.ok) {
+            const data = (await res.json()) as { handshakes: OfflineHandshakeRecord[] };
+            for (const hs of data.handshakes || []) {
+              if (!seenIds.has(hs.id)) {
+                seenIds.add(hs.id);
+                allHandshakes.push(hs);
+              }
             }
+            break;
+          } else {
+            this.failedRelays.set(relay.url, Date.now());
           }
-          break;
-        } else {
+        } catch {
           this.failedRelays.set(relay.url, Date.now());
         }
-      } catch {
-        this.failedRelays.set(relay.url, Date.now());
       }
-    }
 
-    return allHandshakes.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+      return allHandshakes.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+    });
   }
 
   async getPendingHandshakes(recipientCode: string): Promise<OfflineHandshakeRecord[]> {
@@ -745,11 +761,16 @@ class AivenRelayService {
     return networkManager.deduplicateRequest(batchKey, async () => {
       for (const relay of relayRouter.getNodes()) {
         try {
-          const res = await fetch(`${relay.url}/relay/profiles-batch`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ codes: cleanCodes }),
-          });
+          const res = await networkManager.safeFetch(
+            `${relay.url}/relay/profiles-batch`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ codes: cleanCodes }),
+            },
+            6000,
+            0
+          );
           if (!res.ok) continue;
           const data = (await res.json()) as { profiles?: Record<string, any> };
           const mapObj = data?.profiles;
@@ -1110,30 +1131,44 @@ class AivenRelayService {
 
   async fetchPreKeyBundle(userCode: string): Promise<PreKeyBundle | null> {
     if (!userCode) return null;
-    for (const relay of this.getOrderedRelays(userCode)) {
-      try {
-        const res = await fetch(`${relay.url}/relay/keys/bundle?userCode=${encodeURIComponent(userCode)}`);
-        if (res.ok) {
-          const data = (await res.json()) as { bundle?: PreKeyBundle | null };
-          return data?.bundle || null;
-        }
-      } catch {}
-    }
-    return null;
+    return networkManager.deduplicateRequest(`prekey_bundle:${userCode}`, async () => {
+      for (const relay of this.getOrderedRelays(userCode)) {
+        try {
+          const res = await networkManager.safeFetch(
+            `${relay.url}/relay/keys/bundle?userCode=${encodeURIComponent(userCode)}`,
+            undefined,
+            6000,
+            1
+          );
+          if (res.ok) {
+            const data = (await res.json()) as { bundle?: PreKeyBundle | null };
+            return data?.bundle || null;
+          }
+        } catch {}
+      }
+      return null;
+    });
   }
 
   async getOneTimePreKeyCount(userCode: string): Promise<number | null> {
     if (!userCode) return null;
-    for (const relay of this.getOrderedRelays(userCode)) {
-      try {
-        const res = await fetch(`${relay.url}/relay/keys/count?userCode=${encodeURIComponent(userCode)}`);
-        if (res.ok) {
-          const data = (await res.json()) as { count?: number };
-          if (typeof data.count === 'number') return data.count;
-        }
-      } catch {}
-    }
-    return null;
+    return networkManager.deduplicateRequest(`otpk_count:${userCode}`, async () => {
+      for (const relay of this.getOrderedRelays(userCode)) {
+        try {
+          const res = await networkManager.safeFetch(
+            `${relay.url}/relay/keys/count?userCode=${encodeURIComponent(userCode)}`,
+            undefined,
+            5000,
+            1
+          );
+          if (res.ok) {
+            const data = (await res.json()) as { count?: number };
+            if (typeof data.count === 'number') return data.count;
+          }
+        } catch {}
+      }
+      return null;
+    });
   }
 
   async replenishOneTimePreKeys(
@@ -1280,11 +1315,16 @@ class AivenRelayService {
     return networkManager.deduplicateRequest(dedupeKey, async () => {
       for (const relay of relayRouter.getNodes()) {
         try {
-          const res = await fetch(`${relay.url}/relay/peers-presence`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ peerCodes: cleanCodes }),
-          });
+          const res = await networkManager.safeFetch(
+            `${relay.url}/relay/peers-presence`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ peerCodes: cleanCodes }),
+            },
+            5000,
+            0
+          );
           if (!res.ok) continue;
           const payload = (await res.json()) as {
             records?: Array<{

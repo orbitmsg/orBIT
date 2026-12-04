@@ -162,8 +162,9 @@ class GatewayManager {
   }
 
   public async selectFastestGateway(force = false): Promise<GatewayEndpoint> {
-    if (force) {
-      await this.checkHealth(2500);
+    const neverChecked = this.gateways.every((g) => g.lastChecked === null);
+    if (force || neverChecked) {
+      await this.checkHealth(2000);
     }
     return this.getActiveGateway();
   }

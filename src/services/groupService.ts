@@ -1071,6 +1071,7 @@ class GroupService {
     const task = (async () => {
       const myCode = this.getMyCode();
       if (!myCode) return;
+      void this.distributeOwnSenderKey(groupId, { forceRotate: false }).catch(() => {});
       await this.pullAndProcessSenderKeys(groupId).catch(() => {});
       const res = await gatewayManager.fetch(`/groups/${encodeURIComponent(groupId)}/messages?userCode=${encodeURIComponent(myCode)}&limit=80`);
       if (!res.ok) return;

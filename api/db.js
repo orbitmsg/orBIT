@@ -1,7 +1,9 @@
-const { Client } = require('pg');
+const { Pool } = require('pg');
 const { AsyncLocalStorage } = require('node:async_hooks');
 
 const requestDbStorage = new AsyncLocalStorage();
+let sharedPool = null;
+let sharedPoolDsn = '';
 
 function getConnectionString() {
   return String(
@@ -27,7 +29,7 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function createConnectedClient() {
+function getPool() {
   const dsn = getConnectionString();
   if (!dsn) {
     const err = new Error('Database not configured');
@@ -37,46 +39,60 @@ async function createConnectedClient() {
   const isLocal = dsn.includes('localhost') || dsn.includes('127.0.0.1');
   const connStr = normalizeConnectionString(dsn, isLocal);
 
-  let lastErr = null;
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const client = new Client({
+  if (!sharedPool || sharedPoolDsn !== connStr) {
+    if (sharedPool) {
+      sharedPool.end().catch(() => {});
+    }
+    sharedPoolDsn = connStr;
+    sharedPool = new Pool({
       connectionString: connStr,
-      connectionTimeoutMillis: 8000,
+      max: 5,
+      idleTimeoutMillis: 20000,
+      connectionTimeoutMillis: 6000,
       statement_timeout: 12000,
       idle_in_transaction_session_timeout: 5000,
+      allowExitOnIdle: true,
       ssl: isLocal ? false : { rejectUnauthorized: false },
     });
-    client.on('error', () => {});
+    sharedPool.on('error', () => {});
+  }
+  return sharedPool;
+}
+
+async function acquirePooledClient() {
+  const pool = getPool();
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      await client.connect();
+      const client = await pool.connect();
       return client;
     } catch (err) {
       lastErr = err;
-      try { await client.end(); } catch {}
       const code = String(err?.code || '');
       const msg = String(err?.message || '');
       const isTransient =
         code === '53300' ||
         code === 'ECONNRESET' ||
         code === 'ETIMEDOUT' ||
-        msg.includes('remaining connection slots');
-      if (!isTransient || attempt === 3) {
+        msg.includes('remaining connection slots') ||
+        msg.includes('Connection terminated');
+      if (!isTransient || attempt === 2) {
         throw err;
       }
-      await sleep(70 * (attempt + 1) + Math.floor(Math.random() * 60));
+      await sleep(50 * (attempt + 1) + Math.floor(Math.random() * 40));
     }
   }
   throw lastErr;
 }
 
 async function runWithRequestDb(fn) {
-  const ctx = { client: null, connecting: null };
+  const ctx = { client: null, connecting: null, broken: false };
   try {
     return await requestDbStorage.run(ctx, fn);
   } finally {
     if (ctx.client) {
       try {
-        await ctx.client.end();
+        ctx.client.release(ctx.broken);
       } catch {}
       ctx.client = null;
     }
@@ -85,10 +101,10 @@ async function runWithRequestDb(fn) {
 
 async function getScopedClient() {
   const ctx = requestDbStorage.getStore();
-  if (!ctx) return { client: await createConnectedClient(), ephemeral: true };
-  if (ctx.client) return { client: ctx.client, ephemeral: false };
+  if (!ctx) return { client: await acquirePooledClient(), ephemeral: true, ctx: null };
+  if (ctx.client) return { client: ctx.client, ephemeral: false, ctx };
   if (!ctx.connecting) {
-    ctx.connecting = createConnectedClient().then((c) => {
+    ctx.connecting = acquirePooledClient().then((c) => {
       ctx.client = c;
       ctx.connecting = null;
       return c;
@@ -98,16 +114,32 @@ async function getScopedClient() {
     });
   }
   const client = await ctx.connecting;
-  return { client, ephemeral: false };
+  return { client, ephemeral: false, ctx };
 }
 
 async function query(sql, params = []) {
-  const { client, ephemeral } = await getScopedClient();
+  const { client, ephemeral, ctx } = await getScopedClient();
   try {
     return await client.query(sql, params);
+  } catch (err) {
+    const msg = String(err?.message || '');
+    const code = String(err?.code || '');
+    if (code === 'ECONNRESET' || code === '57P01' || msg.includes('Connection terminated')) {
+      if (ctx) ctx.broken = true;
+      if (ephemeral) {
+        try { client.release(true); } catch {}
+        const fresh = await acquirePooledClient();
+        try {
+          return await fresh.query(sql, params);
+        } finally {
+          try { fresh.release(); } catch {}
+        }
+      }
+    }
+    throw err;
   } finally {
     if (ephemeral) {
-      await client.end().catch(() => {});
+      try { client.release(false); } catch {}
     }
   }
 }
@@ -118,20 +150,21 @@ async function queryOne(sql, params = []) {
 }
 
 async function withTx(fn) {
-  const { client, ephemeral } = await getScopedClient();
+  const { client, ephemeral, ctx } = await getScopedClient();
   try {
     await client.query('BEGIN');
     const result = await fn(client);
     await client.query('COMMIT');
     return result;
   } catch (err) {
+    if (ctx) ctx.broken = true;
     try {
       await client.query('ROLLBACK');
     } catch {}
     throw err;
   } finally {
     if (ephemeral) {
-      await client.end().catch(() => {});
+      try { client.release(false); } catch {}
     }
   }
 }

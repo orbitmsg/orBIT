@@ -31,6 +31,9 @@ class P2PDataService {
   private messageListeners = new Map<string, Set<(data: any) => void>>();
   private pendingCandidates = new Map<string, RTCIceCandidateInit[]>();
   private connectingChats = new Set<string>();
+  private pendingAcks = new Map<string, () => void>();
+  private lastUsedAt = new Map<string, number>();
+  private readonly MAX_OPEN_PEERS = 15;
 
   public onMessage(chatId: string, callback: (data: any) => void): () => void {
     if (!this.messageListeners.has(chatId)) {
@@ -51,10 +54,49 @@ class P2PDataService {
     const dc = this.dataChannels.get(chatId);
     if (!dc || dc.readyState !== 'open') return false;
     try {
+      this.lastUsedAt.set(chatId, Date.now());
       dc.send(JSON.stringify(payload));
       return true;
     } catch {
       return false;
+    }
+  }
+
+  public sendWithAck(chatId: string, payload: any, timeoutMs = 850): Promise<boolean> {
+    const msgId = payload?.messageId;
+    if (!msgId) return Promise.resolve(this.send(chatId, payload));
+    if (!this.send(chatId, payload)) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      let done = false;
+      const timer = setTimeout(() => {
+        if (done) return;
+        done = true;
+        this.pendingAcks.delete(msgId);
+        resolve(false);
+      }, timeoutMs);
+      this.pendingAcks.set(msgId, () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        this.pendingAcks.delete(msgId);
+        resolve(true);
+      });
+    });
+  }
+
+  private evictOldestIfNeeded(): void {
+    if (this.peerConnections.size < this.MAX_OPEN_PEERS) return;
+    let oldestId: string | null = null;
+    let oldestTime = Infinity;
+    for (const id of this.peerConnections.keys()) {
+      const t = this.lastUsedAt.get(id) || 0;
+      if (t < oldestTime) {
+        oldestTime = t;
+        oldestId = id;
+      }
+    }
+    if (oldestId) {
+      this.close(oldestId);
     }
   }
 
@@ -82,6 +124,8 @@ class P2PDataService {
 
     try {
       this.close(chatId);
+      this.evictOldestIfNeeded();
+      this.lastUsedAt.set(chatId, Date.now());
       const myId = useAuthStore.getState().userId || useChatStore.getState().myCode || CLIENT_SESSION_ID;
       const pc = new RTCPeerConnection(ICE_SERVERS);
       this.peerConnections.set(chatId, pc);
@@ -143,6 +187,8 @@ class P2PDataService {
     if (signal.subType === 'offer') {
       try {
         this.close(chatId);
+        this.evictOldestIfNeeded();
+        this.lastUsedAt.set(chatId, Date.now());
         const myIdentifier = myId || myCode || CLIENT_SESSION_ID;
         const pc = new RTCPeerConnection(ICE_SERVERS);
         this.peerConnections.set(chatId, pc);
@@ -253,7 +299,18 @@ class P2PDataService {
 
     dc.onmessage = (event) => {
       try {
+        this.lastUsedAt.set(chatId, Date.now());
         const parsed = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+        if (parsed && parsed.type === 'p2p-ack' && parsed.messageId) {
+          const resolveAck = this.pendingAcks.get(parsed.messageId);
+          if (resolveAck) {
+            resolveAck();
+          }
+          return;
+        }
+        if (parsed && parsed.messageId && parsed.type !== 'presence') {
+          this.send(chatId, { type: 'p2p-ack', messageId: parsed.messageId });
+        }
         if (parsed && parsed.type === 'presence') {
           if (typeof parsed.isOnline === 'boolean') {
             const validTimestamp = (typeof parsed.timestamp === 'number' && Number.isFinite(parsed.timestamp) && parsed.timestamp > 0)
@@ -331,6 +388,7 @@ class P2PDataService {
     }
     this.pendingCandidates.delete(chatId);
     this.connectingChats.delete(chatId);
+    this.lastUsedAt.delete(chatId);
   }
 }
 

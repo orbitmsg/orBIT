@@ -106,12 +106,18 @@ export const useMainLayoutSync = ({
         const deriveOfflineRatchet = async () => {
           if (x3dhData?.isX3DH) {
             const myAuth = useAuthStore.getState();
-            if (myAuth.identityKeyPair && myAuth.signedPreKeyPair) {
+            const signedMatches = Boolean(
+              myAuth.signedPreKeyPair &&
+              (!x3dhData.usedPreKey || myAuth.signedPreKeyPair.publicKey === x3dhData.usedPreKey)
+            );
+            const usedOneTimePreKey = x3dhData.usedOneTimePreKey
+              ? myAuth.oneTimePreKeys?.find((k) => k.publicKey === x3dhData.usedOneTimePreKey)
+              : undefined;
+            const otpkMatches = !x3dhData.usedOneTimePreKey || Boolean(usedOneTimePreKey);
+
+            if (myAuth.identityKeyPair && myAuth.signedPreKeyPair && signedMatches && otpkMatches) {
               try {
                 const { x3dhResponder } = await import('../../../lib/x3dh');
-                const usedOneTimePreKey = x3dhData.usedOneTimePreKey
-                  ? myAuth.oneTimePreKeys?.find((k) => k.publicKey === x3dhData.usedOneTimePreKey)
-                  : undefined;
                 const sharedSecret = await x3dhResponder(
                   myAuth.identityKeyPair,
                   myAuth.signedPreKeyPair,
@@ -130,6 +136,8 @@ export const useMainLayoutSync = ({
               } catch (err) {
                 console.error('[X3DH] Offline responder failed, falling back to legacy:', err);
               }
+            } else {
+              console.warn('[X3DH] Offline responder key mismatch, falling back to legacy CONFIRM');
             }
           }
           const myKeys = generateKeyPair();
@@ -1283,10 +1291,12 @@ export const useMainLayoutSync = ({
           return healthy;
         });
 
-        await loadPendingHandshakesRef.current().catch(() => {});
+        const handshakeAndMsgsPromise = loadPendingHandshakesRef.current()
+          .catch(() => {})
+          .then(() => loadPendingMessagesRef.current());
 
         await Promise.allSettled([
-          loadPendingMessagesRef.current(),
+          handshakeAndMsgsPromise,
           groupService.fetchMyGroups().then(async (groups) => {
             await Promise.allSettled(
               groups.slice(0, 12).map((g) => groupService.syncGroupMessagesAndKeys(g.id))
@@ -1347,6 +1357,17 @@ export const useMainLayoutSync = ({
       syncAll(true);
     };
 
+    let lastHandshakePullAt = 0;
+    const handleSyncHandshakes = () => {
+      const now = Date.now();
+      if (now - lastHandshakePullAt < 2000) return;
+      lastHandshakePullAt = now;
+      loadPendingHandshakesRef.current()
+        .catch(() => {})
+        .then(() => loadPendingMessagesRef.current())
+        .catch(() => {});
+    };
+
     const unsubResume = window.orbita?.onSystemResume?.(() => {
       setIsNetworkOnline(true);
       useConnectionStore.getState().reconnectCriticalServices();
@@ -1367,6 +1388,7 @@ export const useMainLayoutSync = ({
     window.addEventListener('focus', handleFocus);
     window.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('orbita:sync-now', handleSyncNow);
+    window.addEventListener('orbita:sync-handshakes', handleSyncHandshakes);
 
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
@@ -1402,6 +1424,7 @@ export const useMainLayoutSync = ({
       window.removeEventListener('focus', handleFocus);
       window.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('orbita:sync-now', handleSyncNow);
+      window.removeEventListener('orbita:sync-handshakes', handleSyncHandshakes);
       clearInterval(interval);
       clearInterval(checkTimer);
     };

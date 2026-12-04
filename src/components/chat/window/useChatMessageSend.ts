@@ -495,7 +495,7 @@ export const useChatMessageSend = ({
           networkManager.removeOutboxItem(messageId).catch(() => {});
           return;
         }
-        const wasDraft = Boolean(freshChat?.isDraft || targetChat?.isDraft);
+        let x3dhInitPayload: any = undefined;
 
         if (freshChat?.isDraft) {
           const friendCode = freshChat.peerCode || targetChat?.peerCode;
@@ -530,6 +530,13 @@ export const useChatMessageSend = ({
                   identityKey: myAuth.identityKeyPair.publicKey,
                   usedPreKey: bundle.signedPreKey,
                   usedOneTimePreKey: bundle.oneTimePreKey?.publicKey,
+                };
+                x3dhInitPayload = {
+                  k: myKeys.publicKey,
+                  senderCode: myCode,
+                  senderNickname: myNickname,
+                  avatarUrl: myAvatarUrl || null,
+                  ...x3dhData,
                 };
               } catch (err) {
                 console.error('[X3DH] Fallback to legacy handshake:', err);
@@ -608,7 +615,7 @@ export const useChatMessageSend = ({
           }
         }
 
-        if (!freshChat?.ratchetState || wasDraft) {
+        if (!freshChat?.ratchetState) {
           const recipientTargets = Array.from(new Set([
             targetChat?.peerCode,
             freshChat?.peerCode,
@@ -729,7 +736,7 @@ export const useChatMessageSend = ({
         updateChat(targetChatId, { ratchetState: ratchet.getState() });
 
         const firstRatchetItem = sanitizedMediaItems?.[0];
-        const payload = {
+        const payload: any = {
           mediaType: mediaPayload?.type || firstRatchetItem?.type || null,
           mediaUrl: mediaPayload?.url || firstRatchetItem?.url || null,
           mediaName: mediaPayload?.name || firstRatchetItem?.name || null,
@@ -740,6 +747,7 @@ export const useChatMessageSend = ({
           duration: mediaPayload?.duration || firstRatchetItem?.duration || null,
           waveform: mediaPayload?.waveform || null,
           ...(sanitizedMediaItems && sanitizedMediaItems.length > 0 ? { mediaItems: sanitizedMediaItems } : {}),
+          ...(x3dhInitPayload ? { x3dhInit: x3dhInitPayload } : {}),
           sender: myNickname,
           avatarUrl: myAvatarUrl || null,
           senderCode: myCode,
@@ -770,7 +778,17 @@ export const useChatMessageSend = ({
         const primaryTarget = freshChat?.peerCode || targetChat?.peerCode || freshChat?.originalPeerCode || targetChat?.originalPeerCode;
         const targetsForOffline = primaryTarget ? [primaryTarget] : recipientTargets.slice(0, 1);
 
-        p2pDataService.send(targetChatId, payload);
+        if (p2pDataService.isP2pReady(targetChatId)) {
+          const p2pAcked = await p2pDataService.sendWithAck(targetChatId, payload, 850);
+          if (p2pAcked) {
+            useChatStore.getState().updateMessageStatus(targetChatId, messageId, 'sent');
+            networkManager.removeOutboxItem(messageId).catch(() => {});
+            return;
+          }
+        } else if (freshChat?.type === 'private' || targetChat?.type === 'private') {
+          p2pDataService.initiate(targetChatId).catch(() => {});
+        }
+
         ablyService.sendMessage(targetChatId, payload).catch(() => {});
 
         try {
@@ -789,7 +807,8 @@ export const useChatMessageSend = ({
           if (channel.subscribed) doSendPusher(); else channel.bind('pusher:subscription_succeeded', doSendPusher);
         } catch {}
 
-        for (const recipientId of recipientTargets) {
+        const directTargets = primaryTarget ? [primaryTarget] : recipientTargets.slice(0, 2);
+        for (const recipientId of directTargets) {
           try {
             const chanName = `private-handshake-${recipientId}`;
             const hsChannel = pusher.channel(chanName) || pusher.subscribe(chanName);

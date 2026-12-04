@@ -36,13 +36,31 @@ export async function replenishOneTimePreKeysIfNeeded(userCode: string, force = 
 
   try {
     const count = await aivenRelayService.getOneTimePreKeyCount(userCode);
-    if (count === null || count > 1) return;
+    if (count !== null && count > 1) return;
 
     const existing = Array.isArray(store.oneTimePreKeys) ? store.oneTimePreKeys : [];
     const maxKeyId = existing.reduce((max, k) => Math.max(max, Number(k.keyId) || 0), 0);
     const { fullKeys, publicKeys } = createOneTimePreKeyBatch(5, maxKeyId + 1);
 
-    const ok = await aivenRelayService.replenishOneTimePreKeys(userCode, publicKeys);
+    let ok = false;
+    if (count === null || count === 0) {
+      const preKeySignature = await signData(
+        store.identitySigningKeyPair.privateKey,
+        store.identityKeyPair.publicKey + store.signedPreKeyPair.publicKey
+      );
+      await aivenRelayService.uploadPublicKeys(
+        userCode,
+        store.identityKeyPair.publicKey,
+        store.signedPreKeyPair.publicKey,
+        preKeySignature,
+        publicKeys,
+        store.identitySigningKeyPair.publicKey
+      );
+      ok = true;
+    } else {
+      ok = await aivenRelayService.replenishOneTimePreKeys(userCode, publicKeys);
+    }
+
     if (ok) {
       useAuthStore.getState().setIdentityKeys({
         identityKeyPair: store.identityKeyPair,

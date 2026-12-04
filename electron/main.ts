@@ -62,7 +62,6 @@ import {
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('js-flags', '--expose-gc --max-old-space-size=2048');
 app.commandLine.appendSwitch('disable-breakpad');
-app.commandLine.appendSwitch('disable-features', 'MediaRouter');
 app.commandLine.appendSwitch('wm-window-animations-disabled');
 
 protocol.registerSchemesAsPrivileged([
@@ -109,15 +108,14 @@ app.commandLine.appendSwitch('disk-cache-size', '33554432');
 app.commandLine.appendSwitch('media-cache-size', '16777216');
 app.commandLine.appendSwitch('disable-gpu-process-crash-limit');
 app.commandLine.appendSwitch('enable-gpu-rasterization');
-app.commandLine.appendSwitch('enable-zero-copy');
-app.commandLine.appendSwitch('enable-native-gpu-memory-buffers');
 app.commandLine.appendSwitch('enable-smooth-scrolling');
-app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('enable-accelerated-video-decode');
 app.commandLine.appendSwitch('enable-accelerated-video-encode');
 app.commandLine.appendSwitch('enable-features', 'PurgeAndSuspend,CanvasOopRasterization,WebRtcHardwareVideoEncoding,WebRtcD3d11DesktopCapturer,PlatformHEVCDecoderSupport');
 if (process.platform === 'win32') {
-  app.commandLine.appendSwitch('disable-features', 'D3D11VideoDecoder,WebRtcD3D11VideoDecoder');
+  app.commandLine.appendSwitch('disable-features', 'MediaRouter,D3D11VideoDecoder,WebRtcD3D11VideoDecoder');
+} else {
+  app.commandLine.appendSwitch('disable-features', 'MediaRouter');
 }
 
 // Load optional native module

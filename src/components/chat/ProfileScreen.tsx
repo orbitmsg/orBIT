@@ -324,6 +324,7 @@ export const ProfileScreen = memo(({ chatId, onClose, isMobileView = false, isDo
           if (validUpdate.username) updateUsername = validUpdate.username;
           if (validUpdate.birthday) updateBirthday = validUpdate.birthday;
           if (validUpdate.bio) updateBio = validUpdate.bio;
+          if (validUpdate.created_at) pubCreatedAt = validUpdate.created_at;
           considerMusic(validUpdate.profile_music, validUpdate.updated_at);
         }
 

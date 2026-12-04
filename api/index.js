@@ -587,28 +587,55 @@ module.exports = async function handler(req, res) {
         return sendError(res, 'Missing or invalid authUserId', 400);
       }
 
-      const existing = await db.queryOne(
-        'SELECT id::TEXT AS public_id FROM public.user_accounts WHERE auth_user_id = $1 LIMIT 1',
-        [authUserId]
-      );
-      if (existing?.public_id) {
-        return sendJson(res, { status: 'ok', publicId: existing.public_id, existing: true });
-      }
+      const result = await db.withTx(async (client) => {
+        await client.query('SELECT pg_advisory_xact_lock(982451653)');
 
-      const created = await db.queryOne(
-        `INSERT INTO public.user_accounts (auth_user_id, signing_public_key, nickname)
-         VALUES ($1, $2, $3)
-         ON CONFLICT (auth_user_id) DO UPDATE SET updated_at = NOW()
-         RETURNING id::TEXT AS public_id`,
-        [authUserId, signingPublicKey, nickname]
-      );
+        const existingRes = await client.query(
+          'SELECT id::TEXT AS public_id FROM public.user_accounts WHERE auth_user_id = $1 LIMIT 1',
+          [authUserId]
+        );
+        if (existingRes.rows[0]?.public_id) {
+          return { publicId: existingRes.rows[0].public_id, existing: true };
+        }
 
-      const publicId = created?.public_id;
+        const nextIdRes = await client.query(
+          `SELECT CASE
+             WHEN NOT EXISTS (SELECT 1 FROM public.user_accounts WHERE id = 10000000) THEN 10000000
+             ELSE (
+               SELECT MIN(a.id) + 1
+               FROM public.user_accounts a
+               WHERE a.id >= 10000000
+                 AND a.id < 99999999
+                 AND NOT EXISTS (SELECT 1 FROM public.user_accounts b WHERE b.id = a.id + 1)
+             )
+           END AS next_id`
+        );
+        const nextId = nextIdRes.rows[0]?.next_id;
+        if (!nextId) {
+          return { publicId: null, existing: false };
+        }
+
+        const createdRes = await client.query(
+          `INSERT INTO public.user_accounts (id, auth_user_id, signing_public_key, nickname)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (auth_user_id) DO UPDATE SET updated_at = NOW()
+           RETURNING id::TEXT AS public_id`,
+          [nextId, authUserId, signingPublicKey, nickname]
+        );
+
+        await client.query(
+          `SELECT setval('public.user_public_id_seq', GREATEST(10000000, COALESCE((SELECT MAX(id) FROM public.user_accounts), 10000000)))`
+        ).catch(() => {});
+
+        return { publicId: createdRes.rows[0]?.public_id || null, existing: false };
+      });
+
+      const publicId = result?.publicId;
       if (!publicId) {
         return sendError(res, 'Failed to allocate user ID', 500);
       }
 
-      if (nickname) {
+      if (!result.existing && nickname) {
         await db.query(
           `INSERT INTO public.profile_updates (chat_id, sender_code, numeric_id, nickname, updated_at)
            VALUES ($1, $1, $1, $2, NOW())`,
@@ -616,7 +643,7 @@ module.exports = async function handler(req, res) {
         ).catch(() => {});
       }
 
-      return sendJson(res, { status: 'ok', publicId, existing: false });
+      return sendJson(res, { status: 'ok', publicId, existing: result.existing });
     }
 
     if (pathname === '/user/config') {
@@ -1181,6 +1208,20 @@ module.exports = async function handler(req, res) {
       );
 
       const profiles = {};
+      const accCreatedMap = new Map();
+      try {
+        const accRes = await db.query(
+          'SELECT public_id, auth_user_id, created_at FROM public.user_accounts WHERE public_id = ANY($1) OR auth_user_id = ANY($1)',
+          [cleanCodes]
+        );
+        for (const a of accRes.rows) {
+          if (a.created_at) {
+            if (a.public_id) accCreatedMap.set(String(a.public_id).toLowerCase(), a.created_at);
+            if (a.auth_user_id) accCreatedMap.set(String(a.auth_user_id).toLowerCase(), a.created_at);
+          }
+        }
+      } catch {}
+
       for (const code of cleanCodes) {
         const lc = code.toLowerCase();
         const matching = rows.filter(
@@ -1190,7 +1231,18 @@ module.exports = async function handler(req, res) {
             (r.numeric_id && String(r.numeric_id).toLowerCase() === lc)
         );
         if (matching.length > 0) {
-          profiles[code] = coalesceProfileRows(matching);
+          const coalesced = coalesceProfileRows(matching);
+          if (coalesced) {
+            const accCreated =
+              accCreatedMap.get(lc) ||
+              (coalesced.sender_code && accCreatedMap.get(String(coalesced.sender_code).toLowerCase())) ||
+              (coalesced.numeric_id && accCreatedMap.get(String(coalesced.numeric_id).toLowerCase())) ||
+              null;
+            if (accCreated) {
+              coalesced.created_at = accCreated;
+            }
+          }
+          profiles[code] = coalesced;
         }
       }
       return sendJson(res, { profiles });
@@ -1247,6 +1299,18 @@ module.exports = async function handler(req, res) {
       const merged = coalesceProfileRows(ownerRows);
       if (!merged) return sendJson(res, { user: null });
 
+      let createdAt = null;
+      try {
+        const ownerKeys = Array.from(new Set([merged.sender_code, merged.numeric_id, merged.chat_id].filter(Boolean)));
+        if (ownerKeys.length > 0) {
+          const accRow = await db.queryOne(
+            'SELECT created_at FROM public.user_accounts WHERE public_id = ANY($1) OR auth_user_id = ANY($1) LIMIT 1',
+            [ownerKeys]
+          );
+          if (accRow?.created_at) createdAt = accRow.created_at;
+        }
+      } catch {}
+
       return sendJson(res, {
         user: {
           user_code: merged.sender_code || merged.chat_id,
@@ -1259,6 +1323,7 @@ module.exports = async function handler(req, res) {
           bio: merged.bio || null,
           birthday: merged.birthday || null,
           profile_music: merged.profile_music || null,
+          created_at: createdAt,
           updated_at: merged.updated_at,
         },
       });
@@ -1363,7 +1428,23 @@ module.exports = async function handler(req, res) {
         return !r.sender_code || String(r.sender_code).toLowerCase() === newestSender;
       });
 
-      return sendJson(res, { profile: coalesceProfileRows(ownerRows) });
+      const coalesced = coalesceProfileRows(ownerRows);
+      if (coalesced) {
+        try {
+          const ownerKeys = Array.from(new Set([coalesced.sender_code, coalesced.numeric_id, coalesced.chat_id, chatId].filter(Boolean)));
+          if (ownerKeys.length > 0) {
+            const accRow = await db.queryOne(
+              'SELECT created_at FROM public.user_accounts WHERE public_id = ANY($1) OR auth_user_id = ANY($1) LIMIT 1',
+              [ownerKeys]
+            );
+            if (accRow?.created_at) {
+              coalesced.created_at = accRow.created_at;
+            }
+          }
+        } catch {}
+      }
+
+      return sendJson(res, { profile: coalesced });
     }
 
     if (pathname === '/relay/presence' && req.method === 'POST') {

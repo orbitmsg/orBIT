@@ -827,6 +827,7 @@ class AivenRelayService {
             bio: update.bio,
             birthday: update.birthday,
             profile_music: update.profile_music || null,
+            created_at: update.created_at || undefined,
             updated_at: update.updated_at,
           };
           networkManager.setCache(cacheKey, profile, 60000);
@@ -890,6 +891,7 @@ class AivenRelayService {
                 bio: parsed?.bio || data.user.bio,
                 birthday: data.user.birthday,
                 profile_music: parsed?.profile_music || data.user.profile_music || null,
+                created_at: parsed?.created_at || data.user.created_at || undefined,
                 updated_at: data.user.updated_at,
               };
               networkManager.setCache(cacheKey, profile, 60000);

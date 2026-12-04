@@ -44,6 +44,7 @@ export interface ProfileUpdateRecord {
   username?: string | null;
   birthday?: string | null;
   profile_music?: ProfileMusic | null;
+  created_at?: string | null;
   updated_at: string;
 }
 

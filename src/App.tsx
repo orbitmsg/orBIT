@@ -26,7 +26,6 @@ import { initAutoBackupListener } from './services/accountBackupService';
 import { accountSyncService } from './services/accountSyncService';
 import { useAccountStore } from './services/accountManager';
 import { appVisibility } from './utils/appVisibility';
-import { initAdaptiveGpuPerformance } from './utils/gpuPerf';
 import { initializeIdentityKeys, replenishOneTimePreKeysIfNeeded } from './lib/identityKeys';
 import { optimizeAvatarUrl } from './components/common/Avatar';
 import { aivenRelayService } from './services/aivenRelayService';
@@ -180,7 +179,6 @@ function App() {
 
   useEffect(() => {
     document.body.classList.remove('low-perf');
-    return initAdaptiveGpuPerformance();
   }, []);
 
   const appReadyNotifiedRef = useRef(false);

@@ -305,18 +305,207 @@ export const Block = ({ children, style }: { children: ReactNode; style?: React.
       backgroundColor: MD3.surface,
       width: 'calc(100% - 16px)',
       margin: '0 8px',
-      borderRadius: '14px',
+      borderRadius: '16px',
       overflow: 'hidden',
       display: 'flex',
       flexDirection: 'column',
-      padding: '6px',
+      padding: '8px',
       gap: '2px',
       boxSizing: 'border-box',
-      boxShadow: '0 1px 4px rgba(0, 0, 0, 0.08)',
+      boxShadow: '0 1px 2px rgba(0, 0, 0, 0.12)',
       ...style,
     }}
   >
     {children}
+  </div>
+);
+
+export type TgBackdropColor = 'blue' | 'gray' | 'green' | 'orange' | 'pink' | 'purple' | 'red';
+
+const TG_BACKDROP_COLORS: Record<TgBackdropColor, string> = {
+  blue: '#2196f3',
+  gray: '#78909c',
+  green: '#4caf50',
+  orange: '#fb8c00',
+  pink: '#e91e63',
+  purple: '#7e57c2',
+  red: '#f44336',
+};
+
+export const TgIconBackdrop = ({
+  color,
+  children,
+  size = 30,
+  borderRadius = 10,
+}: {
+  color: TgBackdropColor;
+  children: ReactNode;
+  size?: number;
+  borderRadius?: number;
+}) => (
+  <div
+    style={{
+      position: 'relative',
+      isolation: 'isolate',
+      display: 'flex',
+      flexShrink: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+      width: size,
+      height: size,
+      borderRadius,
+      backgroundColor: TG_BACKDROP_COLORS[color],
+      color: '#ffffff',
+      overflow: 'hidden',
+    }}
+  >
+    <div
+      style={{
+        pointerEvents: 'none',
+        position: 'absolute',
+        inset: 0,
+        borderRadius: 'inherit',
+        backgroundImage: 'linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 100%)',
+      }}
+    />
+    <span style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      {children}
+    </span>
+  </div>
+);
+
+export const TgIslandTitle = ({ children, right }: { children: ReactNode; right?: ReactNode }) => (
+  <div
+    style={{
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      padding: '0 24px',
+      marginBottom: 8,
+      fontSize: 14,
+      fontWeight: 500,
+      lineHeight: '20px',
+      color: MD3.onSurfaceVar,
+    }}
+  >
+    <span>{children}</span>
+    {right}
+  </div>
+);
+
+export const TgIslandDescription = ({ children }: { children: ReactNode }) => (
+  <div
+    style={{
+      padding: '8px 24px 0',
+      fontSize: 13.5,
+      lineHeight: '18px',
+      color: MD3.onSurfaceVar,
+    }}
+  >
+    {children}
+  </div>
+);
+
+export const TgRow = ({
+  before,
+  title,
+  subtitle,
+  after,
+  onClick,
+  isDestructive = false,
+  isStatic = false,
+  ariaLabel,
+}: {
+  before?: ReactNode;
+  title: ReactNode;
+  subtitle?: ReactNode;
+  after?: ReactNode;
+  onClick?: () => void;
+  isDestructive?: boolean;
+  isStatic?: boolean;
+  ariaLabel?: string;
+}) => (
+  <div
+    role={onClick && !isStatic ? 'button' : undefined}
+    tabIndex={onClick && !isStatic ? 0 : undefined}
+    aria-label={ariaLabel}
+    onClick={isStatic ? undefined : onClick}
+    onKeyDown={
+      onClick && !isStatic
+        ? (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onClick();
+            }
+          }
+        : undefined
+    }
+    style={{
+      display: 'grid',
+      gridTemplateColumns: before ? 'auto 1fr auto' : '1fr auto',
+      alignItems: 'center',
+      columnGap: 16,
+      minHeight: 52,
+      padding: before ? '8px 16px 8px 12px' : '8px 16px',
+      borderRadius: 12,
+      backgroundColor: 'transparent',
+      cursor: onClick && !isStatic ? 'pointer' : 'default',
+      transition: 'background-color 140ms ease',
+      userSelect: 'none',
+      boxSizing: 'border-box',
+    }}
+    onMouseEnter={(e) => {
+      if (onClick && !isStatic) {
+        e.currentTarget.style.backgroundColor = isDestructive
+          ? 'rgba(255, 89, 90, 0.08)'
+          : 'rgba(255, 255, 255, 0.05)';
+      }
+    }}
+    onMouseLeave={(e) => {
+      e.currentTarget.style.backgroundColor = 'transparent';
+    }}
+  >
+    {before && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{before}</div>}
+    <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <div
+        style={{
+          fontSize: 15,
+          fontWeight: 500,
+          lineHeight: '20px',
+          color: isDestructive ? '#ff595a' : MD3.onSurface,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {title}
+      </div>
+      {subtitle && (
+        <div
+          style={{
+            fontSize: 13.5,
+            lineHeight: '18px',
+            color: MD3.onSurfaceVar,
+          }}
+        >
+          {subtitle}
+        </div>
+      )}
+    </div>
+    {after && (
+      <div
+        style={{
+          fontSize: 14,
+          color: MD3.onSurfaceVar,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          flexShrink: 0,
+        }}
+      >
+        {after}
+      </div>
+    )}
   </div>
 );
 

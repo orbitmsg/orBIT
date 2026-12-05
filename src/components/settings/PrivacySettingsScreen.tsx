@@ -1,12 +1,23 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
-import { ChevronRight } from 'lucide-react';
+import {
+  ChevronRight,
+  Laptop,
+  Lock,
+  Mail,
+  KeyRound,
+  ShieldCheck,
+  Usb,
+  EyeOff,
+  HardDrive,
+} from 'lucide-react';
 import { useChatStore } from '../../store/useChatStore';
 import { securityService } from '../../services/securityService';
 import { orbitaKeyService } from '../../services/orbitaKeyService';
 import { cloudSecurityService } from '../../services/cloudSecurityService';
-import { MD3, Block, M3Switch } from './SettingsShared';
+import { MD3, Block, M3Switch, TgIconBackdrop, TgIslandTitle, TgRow } from './SettingsShared';
+
 export const PrivacySettingsScreen = React.memo(({
   onOpenPassword,
   onOpenBackup,
@@ -84,366 +95,197 @@ export const PrivacySettingsScreen = React.memo(({
   };
 
   return (
-    <div style={{ padding: '0 0 32px' }}>
-      <div style={{ marginBottom: 24 }}>
-        <div style={{
-          fontSize: 12,
-          fontWeight: 600,
-          color: MD3.onSurfaceVar,
-          padding: '0 20px',
-          marginBottom: 8,
-        }}>
-          {t('settings.voice_calls_group', 'Звонки')}
-        </div>
-        <Block>
-          <div style={{
-            padding: '16px 20px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 600, color: MD3.onSurface }}>{t('settings.voice_calls')}</div>
-              <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>{t('settings.voice_calls_desc')}</div>
-            </div>
-            <M3Switch checked={voiceCallsEnabled} onChange={() => setVoiceCallsEnabled(!voiceCallsEnabled)} />
-          </div>
-        </Block>
-      </div>
-
-      <div style={{ marginBottom: 24 }}>
-        <div style={{
-          fontSize: 12,
-          fontWeight: 600,
-          color: MD3.onSurfaceVar,
-          padding: '0 20px',
-          marginBottom: 8,
-        }}>
-          {t('settings.communication_group', 'Общение')}
-        </div>
-        <Block>
-          <div style={{
-            padding: '16px 20px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 600, color: MD3.onSurface }}>{t('settings.read_receipts_title')}</div>
-              <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>{t('settings.read_receipts_desc')}</div>
-            </div>
-            <M3Switch checked={readReceiptsEnabled} onChange={() => setReadReceiptsEnabled(!readReceiptsEnabled)} />
-          </div>
-
-          <div style={{
-            padding: '16px 20px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 600, color: MD3.onSurface }}>{t('settings.typing_indicators_title')}</div>
-              <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>{t('settings.typing_indicators_desc')}</div>
-            </div>
-            <M3Switch checked={typingIndicatorsEnabled} onChange={() => setTypingIndicatorsEnabled(!typingIndicatorsEnabled)} />
-          </div>
-
-          <div style={{
-            padding: '16px 20px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 600, color: MD3.onSurface }}>{t('settings.link_previews_title', 'Предпросмотр ссылок')}</div>
-              <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>{t('settings.link_previews_desc', 'Генерировать предпросмотр для отправляемых ссылок (анонимно на стороне отправителя)')}</div>
-            </div>
-            <M3Switch checked={linkPreviewsEnabled} onChange={() => setLinkPreviewsEnabled(!linkPreviewsEnabled)} />
-          </div>
-
-          <div style={{
-            padding: '16px 20px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 600, color: MD3.onSurface }}>{t('settings.anonymous_forwarding_title', 'Анонимная пересылка')}</div>
-              <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>{t('settings.anonymous_forwarding_desc', 'Скрывать имя и ссылку на профиль автора при пересылке сообщений')}</div>
-            </div>
-            <M3Switch checked={anonymousForwardingEnabled} onChange={() => setAnonymousForwardingEnabled(!anonymousForwardingEnabled)} />
-          </div>
-        </Block>
-      </div>
-
-      <div style={{ marginBottom: 24 }}>
-        <div style={{
-          fontSize: 12,
-          fontWeight: 600,
-          color: MD3.onSurfaceVar,
-          padding: '0 20px',
-          marginBottom: 8,
-        }}>
-          {t('security.group_title', 'Безопасность')}
-        </div>
+    <div style={{ padding: '4px 0 32px' }}>
+      <div style={{ marginBottom: 20 }}>
+        <TgIslandTitle>{t('security.group_title', 'Безопасность')}</TgIslandTitle>
         <Block>
           {onOpenDevices && (
-            <div
+            <TgRow
               onClick={onOpenDevices}
-              style={{
-                padding: '14px 14px',
-                borderRadius: '10px',
-                margin: '2px 6px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                cursor: 'pointer',
-                transition: 'background 150ms',
-                backgroundColor: 'transparent',
-                boxSizing: 'border-box',
-              }}
-              onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'rgba(202,196,208,0.08)')}
-              onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
-            >
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, color: MD3.onSurface, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span>{t('devices.menu_title', 'Устройства')}</span>
-                  {devicesCount !== null && (
-                    <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, backgroundColor: 'rgba(124, 58, 237, 0.14)', color: 'var(--accent-color, #9b7dd4)', fontWeight: 600 }}>
-                      {devicesCount} / 3
-                    </span>
-                  )}
-                </div>
-                <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>
-                  {t('devices.menu_subtitle', 'Активные сеансы (до 3 устройств, главное через 96 ч.)')}
-                </div>
-              </div>
-              <ChevronRight size={20} style={{ color: MD3.onSurfaceVar }} />
-            </div>
+              ariaLabel={t('devices.menu_title', 'Устройства')}
+              before={
+                <TgIconBackdrop color="blue">
+                  <Laptop size={17} />
+                </TgIconBackdrop>
+              }
+              title={t('devices.menu_title', 'Устройства')}
+              after={
+                <>
+                  <span>{devicesCount !== null ? `${devicesCount} / 3` : '3'}</span>
+                  <ChevronRight size={18} style={{ opacity: 0.6 }} />
+                </>
+              }
+            />
           )}
 
           {onOpenCloudPassword && (
-            <div
+            <TgRow
               onClick={onOpenCloudPassword}
-              style={{
-                padding: '14px 14px',
-                borderRadius: '10px',
-                margin: '2px 6px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                cursor: 'pointer',
-                transition: 'background 150ms',
-                backgroundColor: 'transparent',
-                boxSizing: 'border-box',
-              }}
-              onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'rgba(202,196,208,0.08)')}
-              onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
-            >
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, color: MD3.onSurface, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span>{t('cloudSecurity.cloud_password_title', 'Облачный пароль')}</span>
-                  {hasCloudPassword && (
-                    <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, backgroundColor: 'rgba(16, 185, 129, 0.15)', color: '#10b981', fontWeight: 600 }}>
-                      {t('cloudSecurity.status_set', 'Установлен')}
-                    </span>
-                  )}
-                </div>
-                <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>
-                  {hasCloudPassword
-                    ? t('cloudSecurity.cloud_password_set_desc', 'Можно изменить или удалить облачный пароль.')
-                    : t('cloudSecurity.cloud_password_not_set_desc', 'Поставьте пароль для входа с другого устройства.')}
-                </div>
-              </div>
-              <ChevronRight size={20} style={{ color: MD3.onSurfaceVar }} />
-            </div>
+              ariaLabel={t('cloudSecurity.cloud_password_title', 'Облачный пароль')}
+              before={
+                <TgIconBackdrop color="orange">
+                  <Lock size={17} />
+                </TgIconBackdrop>
+              }
+              title={t('cloudSecurity.cloud_password_title', 'Облачный пароль')}
+              after={
+                <>
+                  <span style={hasCloudPassword ? { color: '#10b981' } : undefined}>
+                    {hasCloudPassword ? t('cloudSecurity.status_set', 'Установлен') : t('common.off', 'Выкл')}
+                  </span>
+                  <ChevronRight size={18} style={{ opacity: 0.6 }} />
+                </>
+              }
+            />
           )}
 
           {onOpenRecoveryEmail && (
-            <div
+            <TgRow
               onClick={onOpenRecoveryEmail}
-              style={{
-                padding: '14px 14px',
-                borderRadius: '10px',
-                margin: '2px 6px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                cursor: 'pointer',
-                transition: 'background 150ms',
-                backgroundColor: 'transparent',
-                boxSizing: 'border-box',
-              }}
-              onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'rgba(202,196,208,0.08)')}
-              onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
-            >
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, color: MD3.onSurface }}>
-                  {t('cloudSecurity.recovery_email_title', 'Почта для восстановления')}
-                </div>
-                <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>
-                  {recoveryEmail || t('cloudSecurity.recovery_email_not_set', 'Не привязана. Можно привязать в любое время.')}
-                </div>
-              </div>
-              <ChevronRight size={20} style={{ color: MD3.onSurfaceVar }} />
-            </div>
+              ariaLabel={t('cloudSecurity.recovery_email_title', 'Почта для восстановления')}
+              before={
+                <TgIconBackdrop color="green">
+                  <Mail size={17} />
+                </TgIconBackdrop>
+              }
+              title={t('cloudSecurity.recovery_email_title', 'Почта для восстановления')}
+              after={
+                <>
+                  <span style={{ maxWidth: 130, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {recoveryEmail || t('common.off', 'Выкл')}
+                  </span>
+                  <ChevronRight size={18} style={{ opacity: 0.6 }} />
+                </>
+              }
+            />
           )}
 
           {onOpenSeedPhrase && (
-            <div
+            <TgRow
               onClick={onOpenSeedPhrase}
-              style={{
-                padding: '14px 14px',
-                borderRadius: '10px',
-                margin: '2px 6px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                cursor: 'pointer',
-                transition: 'background 150ms',
-                backgroundColor: 'transparent',
-                boxSizing: 'border-box',
-              }}
-              onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'rgba(202,196,208,0.08)')}
-              onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
-            >
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, color: MD3.onSurface }}>
-                  {t('cloudSecurity.seed_phrases_title', 'Сид-фразы восстановления')}
-                </div>
-                <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>
-                  {t('cloudSecurity.seed_phrases_short', 'Просмотр 12 слов и сохранение в PDF')}
-                </div>
-              </div>
-              <ChevronRight size={20} style={{ color: MD3.onSurfaceVar }} />
-            </div>
+              ariaLabel={t('cloudSecurity.seed_phrases_title', 'Сид-фразы восстановления')}
+              before={
+                <TgIconBackdrop color="purple">
+                  <KeyRound size={17} />
+                </TgIconBackdrop>
+              }
+              title={t('cloudSecurity.seed_phrases_title', 'Сид-фразы восстановления')}
+              after={
+                <>
+                  <span>PDF</span>
+                  <ChevronRight size={18} style={{ opacity: 0.6 }} />
+                </>
+              }
+            />
           )}
 
-          <div
+          <TgRow
             onClick={onOpenPassword}
-            style={{
-              padding: '14px 14px',
-              borderRadius: '10px',
-              margin: '2px 6px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              cursor: 'pointer',
-              transition: 'background 150ms',
-              backgroundColor: 'transparent',
-              boxSizing: 'border-box',
-            }}
-            onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'rgba(202,196,208,0.08)')}
-            onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
-          >
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 600, color: MD3.onSurface }}>
-                {t('security.passcode_title', 'Код-пароль')}
-              </div>
-              <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>
-                {isPasswordSet
-                  ? t('security.passcode_set_desc', 'Установлен. Можно изменить или удалить.')
-                  : t('security.passcode_not_set_desc', 'Можно поставить от 1 символа и более.')}
-              </div>
-            </div>
-            <ChevronRight size={20} style={{ color: MD3.onSurfaceVar }} />
-          </div>
-          <div
-            onClick={onOpenOrbitaKey}
-            style={{
-              padding: '14px 14px',
-              borderRadius: '10px',
-              margin: '2px 6px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              cursor: 'pointer',
-              transition: 'background 150ms',
-              backgroundColor: 'transparent',
-              boxSizing: 'border-box',
-            }}
-            onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'rgba(202,196,208,0.08)')}
-            onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
-          >
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 600, color: MD3.onSurface, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span>{t('security.orbita_key_title', 'Orbita Key (USB-флешка)')}</span>
-                {isKeyConfigured && (
-                  <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, backgroundColor: 'rgba(16, 185, 129, 0.15)', color: '#10b981', fontWeight: 600 }}>
-                    {t('security.orbita_key_active', 'Активен')}
-                  </span>
-                )}
-              </div>
-              <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>
-                {isKeyConfigured
-                  ? t('security.orbita_key_subtitle_configured', 'Ключ привязан. Разблокировка по флешке настроена.')
-                  : t('security.orbita_key_subtitle_not_configured', 'Настроить разблокировку с помощью USB-накопителя.')}
-              </div>
-            </div>
-            <ChevronRight size={20} style={{ color: MD3.onSurfaceVar }} />
-          </div>
-          <div style={{
-            padding: '14px 14px',
-            margin: '2px 6px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            boxSizing: 'border-box',
-          }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 600, color: MD3.onSurface }}>
-                {t('settings.screen_protection')}
-              </div>
-              <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>
-                {t('settings.screen_protection_desc')}
-              </div>
-            </div>
-            <M3Switch checked={screenProtectionEnabled} onChange={handleToggleScreenProtection} />
-          </div>
+            ariaLabel={t('security.passcode_title', 'Код-пароль')}
+            before={
+              <TgIconBackdrop color="red">
+                <ShieldCheck size={17} />
+              </TgIconBackdrop>
+            }
+            title={t('security.passcode_title', 'Код-пароль')}
+            after={
+              <>
+                <span style={isPasswordSet ? { color: '#10b981' } : undefined}>
+                  {isPasswordSet ? t('common.on', 'Вкл') : t('common.off', 'Выкл')}
+                </span>
+                <ChevronRight size={18} style={{ opacity: 0.6 }} />
+              </>
+            }
+          />
+
+          {onOpenOrbitaKey && (
+            <TgRow
+              onClick={onOpenOrbitaKey}
+              ariaLabel={t('security.orbita_key_title', 'Orbita Key (USB-флешка)')}
+              before={
+                <TgIconBackdrop color="gray">
+                  <Usb size={17} />
+                </TgIconBackdrop>
+              }
+              title={t('security.orbita_key_title', 'Orbita Key (USB-флешка)')}
+              after={
+                <>
+                  {isKeyConfigured && <span style={{ color: '#10b981' }}>{t('security.orbita_key_active', 'Активен')}</span>}
+                  <ChevronRight size={18} style={{ opacity: 0.6 }} />
+                </>
+              }
+            />
+          )}
+
+          <TgRow
+            isStatic
+            before={
+              <TgIconBackdrop color="blue">
+                <EyeOff size={17} />
+              </TgIconBackdrop>
+            }
+            title={t('settings.screen_protection')}
+            subtitle={t('settings.screen_protection_desc')}
+            after={<M3Switch checked={screenProtectionEnabled} onChange={handleToggleScreenProtection} />}
+          />
         </Block>
       </div>
 
-      <div style={{ marginBottom: 24 }}>
-        <div style={{
-          fontSize: 12,
-          fontWeight: 600,
-          color: MD3.onSurfaceVar,
-          padding: '0 20px',
-          marginBottom: 8,
-        }}>
-          {t('backup.main_group_title', 'Резервное копирование')}
-        </div>
+      <div style={{ marginBottom: 20 }}>
+        <TgIslandTitle>{t('settings.communication_group', 'Общение')}</TgIslandTitle>
         <Block>
-          <div
-            onClick={onOpenBackup}
-            style={{
-              padding: '14px 14px',
-              borderRadius: '10px',
-              margin: '2px 6px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              cursor: 'pointer',
-              transition: 'background 150ms',
-              backgroundColor: 'transparent',
-              boxSizing: 'border-box',
-            }}
-            onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'rgba(202,196,208,0.08)')}
-            onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
-          >
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 600, color: MD3.onSurface }}>
-                {t('backup.create_title', 'Создать резервную копию')}
-              </div>
-              <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>
-                {t('backup.create_desc', 'Зашифровать аккаунт, настройки и список чатов секретной фразой из 12 слов.')}
-              </div>
-            </div>
-            <ChevronRight size={20} style={{ color: MD3.onSurfaceVar }} />
-          </div>
+          <TgRow
+            isStatic
+            title={t('settings.voice_calls')}
+            subtitle={t('settings.voice_calls_desc')}
+            after={<M3Switch checked={voiceCallsEnabled} onChange={() => setVoiceCallsEnabled(!voiceCallsEnabled)} />}
+          />
+          <TgRow
+            isStatic
+            title={t('settings.read_receipts_title')}
+            subtitle={t('settings.read_receipts_desc')}
+            after={<M3Switch checked={readReceiptsEnabled} onChange={() => setReadReceiptsEnabled(!readReceiptsEnabled)} />}
+          />
+          <TgRow
+            isStatic
+            title={t('settings.typing_indicators_title')}
+            subtitle={t('settings.typing_indicators_desc')}
+            after={<M3Switch checked={typingIndicatorsEnabled} onChange={() => setTypingIndicatorsEnabled(!typingIndicatorsEnabled)} />}
+          />
+          <TgRow
+            isStatic
+            title={t('settings.link_previews_title', 'Предпросмотр ссылок')}
+            subtitle={t('settings.link_previews_desc', 'Генерировать предпросмотр для отправляемых ссылок (анонимно на стороне отправителя)')}
+            after={<M3Switch checked={linkPreviewsEnabled} onChange={() => setLinkPreviewsEnabled(!linkPreviewsEnabled)} />}
+          />
+          <TgRow
+            isStatic
+            title={t('settings.anonymous_forwarding_title', 'Анонимная пересылка')}
+            subtitle={t('settings.anonymous_forwarding_desc', 'Скрывать имя и ссылку на профиль автора при пересылке сообщений')}
+            after={<M3Switch checked={anonymousForwardingEnabled} onChange={() => setAnonymousForwardingEnabled(!anonymousForwardingEnabled)} />}
+          />
         </Block>
       </div>
+
+      {onOpenBackup && (
+        <div style={{ marginBottom: 20 }}>
+          <TgIslandTitle>{t('backup.main_group_title', 'Резервное копирование')}</TgIslandTitle>
+          <Block>
+            <TgRow
+              onClick={onOpenBackup}
+              ariaLabel={t('backup.create_title', 'Создать резервную копию')}
+              before={
+                <TgIconBackdrop color="purple">
+                  <HardDrive size={17} />
+                </TgIconBackdrop>
+              }
+              title={t('backup.create_title', 'Создать резервную копию')}
+              subtitle={t('backup.create_desc', 'Зашифровать аккаунт, настройки и список чатов секретной фразой из 12 слов.')}
+              after={<ChevronRight size={18} style={{ color: MD3.onSurfaceVar }} />}
+            />
+          </Block>
+        </div>
+      )}
     </div>
   );
 });
-

@@ -847,4 +847,4 @@ export const HotkeySwitch = ({
   );
 };
 
-export type TabId = 'main' | 'myAccount' | 'security' | 'connection' | 'chats' | 'chatBackground' | 'calls' | 'font' | 'dataMemory' | 'energy' | 'notifications' | 'language' | 'preferences' | 'password' | 'qrCode' | 'backup' | 'cloudBackup' | 'pcBackup' | 'orbitaKey' | 'folders';
+export type TabId = 'main' | 'myAccount' | 'security' | 'connection' | 'chats' | 'chatBackground' | 'calls' | 'font' | 'dataMemory' | 'energy' | 'notifications' | 'language' | 'preferences' | 'password' | 'qrCode' | 'backup' | 'cloudBackup' | 'pcBackup' | 'orbitaKey' | 'folders' | 'devices' | 'cloudPassword' | 'recoveryEmail' | 'seedPhrase';

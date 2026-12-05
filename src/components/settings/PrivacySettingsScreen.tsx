@@ -5,8 +5,25 @@ import { ChevronRight } from 'lucide-react';
 import { useChatStore } from '../../store/useChatStore';
 import { securityService } from '../../services/securityService';
 import { orbitaKeyService } from '../../services/orbitaKeyService';
+import { cloudSecurityService } from '../../services/cloudSecurityService';
 import { MD3, Block, M3Switch } from './SettingsShared';
-export const PrivacySettingsScreen = React.memo(({ onOpenPassword, onOpenBackup, onOpenOrbitaKey }: { onOpenPassword: () => void; onOpenBackup?: () => void; onOpenOrbitaKey?: () => void }) => {
+export const PrivacySettingsScreen = React.memo(({
+  onOpenPassword,
+  onOpenBackup,
+  onOpenOrbitaKey,
+  onOpenDevices,
+  onOpenCloudPassword,
+  onOpenRecoveryEmail,
+  onOpenSeedPhrase,
+}: {
+  onOpenPassword: () => void;
+  onOpenBackup?: () => void;
+  onOpenOrbitaKey?: () => void;
+  onOpenDevices?: () => void;
+  onOpenCloudPassword?: () => void;
+  onOpenRecoveryEmail?: () => void;
+  onOpenSeedPhrase?: () => void;
+}) => {
   const { t } = useTranslation();
   const {
     voiceCallsEnabled,
@@ -38,10 +55,24 @@ export const PrivacySettingsScreen = React.memo(({ onOpenPassword, onOpenBackup,
 
   const [isPasswordSet, setIsPasswordSet] = useState(() => securityService.isPasswordSet());
   const [isKeyConfigured, setIsKeyConfigured] = useState(() => orbitaKeyService.isKeyConfigured());
+  const [hasCloudPassword, setHasCloudPassword] = useState(() => cloudSecurityService.getCachedStatus().hasCloudPassword);
+  const [recoveryEmail, setRecoveryEmail] = useState<string | null>(() => cloudSecurityService.getCachedStatus().recoveryEmail);
+  const [devicesCount, setDevicesCount] = useState<number | null>(null);
 
   useEffect(() => {
     setIsPasswordSet(securityService.isPasswordSet());
     setIsKeyConfigured(orbitaKeyService.isKeyConfigured());
+    cloudSecurityService
+      .fetchStatus()
+      .then((s) => {
+        setHasCloudPassword(s.hasCloudPassword);
+        setRecoveryEmail(s.recoveryEmail);
+      })
+      .catch(() => {});
+    cloudSecurityService
+      .fetchDevices()
+      .then((d) => setDevicesCount(d.devices.length))
+      .catch(() => {});
   }, []);
 
   const handleToggleScreenProtection = async () => {
@@ -156,6 +187,138 @@ export const PrivacySettingsScreen = React.memo(({ onOpenPassword, onOpenBackup,
           {t('security.group_title', 'Безопасность')}
         </div>
         <Block>
+          {onOpenDevices && (
+            <div
+              onClick={onOpenDevices}
+              style={{
+                padding: '14px 14px',
+                borderRadius: '10px',
+                margin: '2px 6px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                cursor: 'pointer',
+                transition: 'background 150ms',
+                backgroundColor: 'transparent',
+                boxSizing: 'border-box',
+              }}
+              onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'rgba(202,196,208,0.08)')}
+              onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
+            >
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: MD3.onSurface, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span>{t('devices.menu_title', 'Устройства')}</span>
+                  {devicesCount !== null && (
+                    <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, backgroundColor: 'rgba(124, 58, 237, 0.14)', color: 'var(--accent-color, #9b7dd4)', fontWeight: 600 }}>
+                      {devicesCount} / 3
+                    </span>
+                  )}
+                </div>
+                <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>
+                  {t('devices.menu_subtitle', 'Активные сеансы (до 3 устройств, главное через 96 ч.)')}
+                </div>
+              </div>
+              <ChevronRight size={20} style={{ color: MD3.onSurfaceVar }} />
+            </div>
+          )}
+
+          {onOpenCloudPassword && (
+            <div
+              onClick={onOpenCloudPassword}
+              style={{
+                padding: '14px 14px',
+                borderRadius: '10px',
+                margin: '2px 6px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                cursor: 'pointer',
+                transition: 'background 150ms',
+                backgroundColor: 'transparent',
+                boxSizing: 'border-box',
+              }}
+              onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'rgba(202,196,208,0.08)')}
+              onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
+            >
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: MD3.onSurface, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span>{t('cloudSecurity.cloud_password_title', 'Облачный пароль')}</span>
+                  {hasCloudPassword && (
+                    <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, backgroundColor: 'rgba(16, 185, 129, 0.15)', color: '#10b981', fontWeight: 600 }}>
+                      {t('cloudSecurity.status_set', 'Установлен')}
+                    </span>
+                  )}
+                </div>
+                <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>
+                  {hasCloudPassword
+                    ? t('cloudSecurity.cloud_password_set_desc', 'Можно изменить или удалить облачный пароль.')
+                    : t('cloudSecurity.cloud_password_not_set_desc', 'Поставьте пароль для входа с другого устройства.')}
+                </div>
+              </div>
+              <ChevronRight size={20} style={{ color: MD3.onSurfaceVar }} />
+            </div>
+          )}
+
+          {onOpenRecoveryEmail && (
+            <div
+              onClick={onOpenRecoveryEmail}
+              style={{
+                padding: '14px 14px',
+                borderRadius: '10px',
+                margin: '2px 6px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                cursor: 'pointer',
+                transition: 'background 150ms',
+                backgroundColor: 'transparent',
+                boxSizing: 'border-box',
+              }}
+              onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'rgba(202,196,208,0.08)')}
+              onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
+            >
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: MD3.onSurface }}>
+                  {t('cloudSecurity.recovery_email_title', 'Почта для восстановления')}
+                </div>
+                <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>
+                  {recoveryEmail || t('cloudSecurity.recovery_email_not_set', 'Не привязана. Можно привязать в любое время.')}
+                </div>
+              </div>
+              <ChevronRight size={20} style={{ color: MD3.onSurfaceVar }} />
+            </div>
+          )}
+
+          {onOpenSeedPhrase && (
+            <div
+              onClick={onOpenSeedPhrase}
+              style={{
+                padding: '14px 14px',
+                borderRadius: '10px',
+                margin: '2px 6px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                cursor: 'pointer',
+                transition: 'background 150ms',
+                backgroundColor: 'transparent',
+                boxSizing: 'border-box',
+              }}
+              onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'rgba(202,196,208,0.08)')}
+              onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
+            >
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: MD3.onSurface }}>
+                  {t('cloudSecurity.seed_phrases_title', 'Сид-фразы восстановления')}
+                </div>
+                <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>
+                  {t('cloudSecurity.seed_phrases_short', 'Просмотр 12 слов и сохранение в PDF')}
+                </div>
+              </div>
+              <ChevronRight size={20} style={{ color: MD3.onSurfaceVar }} />
+            </div>
+          )}
+
           <div
             onClick={onOpenPassword}
             style={{
@@ -175,10 +338,12 @@ export const PrivacySettingsScreen = React.memo(({ onOpenPassword, onOpenBackup,
           >
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 600, color: MD3.onSurface }}>
-                {isPasswordSet ? t('security.change_password', 'Изменить пароль') : t('security.set_password', 'Поставить пароль')}
+                {t('security.passcode_title', 'Код-пароль')}
               </div>
               <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>
-                {t('security.password_subtitle', 'Поставить пароль для разблокировки Orbita.')}
+                {isPasswordSet
+                  ? t('security.passcode_set_desc', 'Установлен. Можно изменить или удалить.')
+                  : t('security.passcode_not_set_desc', 'Можно поставить от 1 символа и более.')}
               </div>
             </div>
             <ChevronRight size={20} style={{ color: MD3.onSurfaceVar }} />

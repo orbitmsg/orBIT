@@ -1348,6 +1348,99 @@ function registerDownloadsIpcHandlers() {
     }
   });
 
+  ipcMain.handle('orbita:export-seed-pdf', async (_event, payload: { words: string[]; masterSeed?: string; nickname?: string; publicId?: string; title?: string; subtitle?: string; warning?: string }) => {
+    let pdfWindow: BrowserWindow | null = null;
+    try {
+      const words = Array.isArray(payload?.words) ? payload.words : [];
+      const esc = (s: string) =>
+        String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+
+      const defaultPath = path.join(app.getPath('downloads'), `orBIT-seed-${payload?.publicId || 'recovery'}.pdf`);
+      const targetWindow = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+      const saveRes = targetWindow
+        ? await dialog.showSaveDialog(targetWindow, {
+            defaultPath,
+            filters: [{ name: 'PDF', extensions: ['pdf'] }],
+          })
+        : await dialog.showSaveDialog({
+            defaultPath,
+            filters: [{ name: 'PDF', extensions: ['pdf'] }],
+          });
+
+      if (saveRes.canceled || !saveRes.filePath) {
+        return { canceled: true };
+      }
+
+      const wordsHtml = words
+        .map(
+          (w, idx) =>
+            `<div class="word"><span class="idx">${idx + 1}.</span><span class="val">${esc(w)}</span></div>`
+        )
+        .join('');
+
+      const html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #18181b; padding: 48px; margin: 0; }
+  .header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #e4e4e7; padding-bottom: 16px; margin-bottom: 24px; }
+  .brand { font-size: 24px; font-weight: 800; color: #5c54e5; letter-spacing: -0.02em; }
+  .date { font-size: 12px; color: #71717a; }
+  h1 { font-size: 20px; margin: 0 0 8px 0; }
+  .meta { font-size: 13px; color: #52525b; margin-bottom: 24px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 24px; }
+  .word { border: 1px solid #d4d4d8; border-radius: 10px; padding: 12px 14px; font-size: 14px; background: #fafafa; }
+  .idx { color: #71717a; margin-right: 8px; font-weight: 600; }
+  .val { font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .seed-box { border: 1px solid #e4e4e7; border-radius: 10px; padding: 14px; background: #f4f4f5; font-family: ui-monospace, monospace; font-size: 11px; word-break: break-all; margin-bottom: 24px; }
+  .warn { padding: 14px 16px; border-radius: 10px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: 13px; line-height: 1.5; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">orBIT Messenger</div>
+    <div class="date">${esc(new Date().toLocaleDateString())}</div>
+  </div>
+  <h1>${esc(payload?.title || 'Сид-фраза восстановления')}</h1>
+  <div class="meta">${esc(payload?.nickname || '')}${payload?.publicId ? ` · ID: ${esc(payload.publicId)}` : ''}</div>
+  <div class="grid">${wordsHtml}</div>
+  ${payload?.masterSeed ? `<div class="seed-box"><strong>Master ID:</strong> ${esc(payload.masterSeed)}</div>` : ''}
+  <div class="warn">${esc(payload?.warning || 'Храните этот документ в надёжном месте. Любой, у кого есть эти слова, сможет получить доступ к вашему аккаунту.')}</div>
+</body>
+</html>`;
+
+      pdfWindow = new BrowserWindow({
+        show: false,
+        width: 794,
+        height: 1123,
+        webPreferences: {
+          sandbox: true,
+          nodeIntegration: false,
+          contextIsolation: true,
+        },
+      });
+
+      await pdfWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+      const pdfBuf = await pdfWindow.webContents.printToPDF({
+        printBackground: true,
+        pageSize: 'A4',
+      });
+      await fs.promises.writeFile(saveRes.filePath, pdfBuf);
+      return { success: true, path: saveRes.filePath };
+    } catch (err) {
+      return { success: false, error: String(err) };
+    } finally {
+      if (pdfWindow && !pdfWindow.isDestroyed()) {
+        pdfWindow.close();
+      }
+    }
+  });
+
   ipcMain.handle('app:trim-memory', async () => {
     trimAppMemory(true);
     return true;

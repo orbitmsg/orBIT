@@ -63,6 +63,12 @@ import { broadcastProfileUpdate } from '../settings/broadcastProfileUpdate';
 import { addMyProfileAvatar, removeMyProfileAvatar } from '../../utils/profileAvatars';
 import { PrivacySettingsScreen } from '../settings/PrivacySettingsScreen';
 import { PasswordSettingsScreen } from '../settings/PasswordSettingsScreen';
+import { DevicesSettingsScreen } from '../settings/DevicesSettingsScreen';
+import {
+  CloudPasswordSettingsScreen,
+  RecoveryEmailSettingsScreen,
+  SeedPhraseSettingsScreen,
+} from '../settings/CloudSecuritySettingsScreens';
 import { Search, MoreVertical, Pencil, QrCode, Trash2, X } from 'lucide-react';
 import { ChatBackgroundSettings } from '../settings/ChatBackgroundSettings';
 import {  BubbleSlider, ChatSettingsTab,
@@ -662,6 +668,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     cloudBackup:    t('backup.title', 'Резервные копии'),
     pcBackup:       t('backup.title', 'Резервные копии'),
     orbitaKey:      t('security.orbita_key_screen_title', 'Настройка Orbita Key'),
+    devices:        t('devices.menu_title', 'Устройства'),
+    cloudPassword:  t('cloudSecurity.cloud_password_title', 'Облачный пароль'),
+    recoveryEmail:  t('cloudSecurity.recovery_email_title', 'Почта для восстановления'),
+    seedPhrase:     t('cloudSecurity.seed_phrases_title', 'Сид-фразы восстановления'),
     folders:        t('settings.chat_folders', 'Папки с чатами'),
   };
 
@@ -871,8 +881,20 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             onOpenPassword={() => pushTab('password')}
             onOpenBackup={() => pushTab('backup')}
             onOpenOrbitaKey={() => pushTab('orbitaKey')}
+            onOpenDevices={() => pushTab('devices')}
+            onOpenCloudPassword={() => pushTab('cloudPassword')}
+            onOpenRecoveryEmail={() => pushTab('recoveryEmail')}
+            onOpenSeedPhrase={() => pushTab('seedPhrase')}
           />
         );
+      case 'devices':
+        return <DevicesSettingsScreen />;
+      case 'cloudPassword':
+        return <CloudPasswordSettingsScreen onSaved={() => pushTab('security')} />;
+      case 'recoveryEmail':
+        return <RecoveryEmailSettingsScreen />;
+      case 'seedPhrase':
+        return <SeedPhraseSettingsScreen />;
       case 'orbitaKey':
         return <OrbitaKeySettings onBack={isMobileWidth || tabStack.length > 1 ? handleBack : undefined} />;
       case 'backup':

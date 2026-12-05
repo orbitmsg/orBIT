@@ -38,6 +38,7 @@ import {
 } from '../../utils/preloadChunks';
 import { MainLayoutModals } from './MainLayoutModals';
 import { useAccountStore } from '../../services/accountManager';
+import { cloudSecurityService } from '../../services/cloudSecurityService';
 import { ChatListItem } from './sidebar/ChatListItems';
 import { ChatContextMenuOverlay } from './sidebar/ChatContextMenuOverlay';
 import { SidebarContent } from './sidebar/SidebarContent';
@@ -482,6 +483,26 @@ export const MainLayout = () => {
       };
     }
   }, [chatContextMenu.visible]);
+
+  useEffect(() => {
+    if (step !== 'main') return;
+    let cancelled = false;
+    const runHeartbeat = async () => {
+      try {
+        const res = await cloudSecurityService.heartbeatDevice();
+        if (!cancelled && res.revoked) {
+          useToastStore.getState().showToast(t('security.session_terminated', 'Сеанс был завершён с главного устройства'));
+          await useAccountStore.getState().deleteCurrentAccount();
+        }
+      } catch {}
+    };
+    runHeartbeat();
+    const timer = setInterval(runHeartbeat, 120000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [step, t]);
 
   const handleDeleteAccount = async () => {
     setShowDeleteModal(false);

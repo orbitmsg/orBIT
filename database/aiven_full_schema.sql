@@ -296,3 +296,31 @@ EXCEPTION
   WHEN OTHERS THEN
     NULL;
 END $$;
+
+CREATE TABLE IF NOT EXISTS public.user_cloud_security (
+  auth_user_id TEXT PRIMARY KEY,
+  public_id TEXT,
+  password_salt TEXT,
+  password_hash TEXT,
+  encrypted_seed_bundle TEXT,
+  recovery_email TEXT,
+  recovery_email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.user_devices (
+  id BIGSERIAL PRIMARY KEY,
+  auth_user_id TEXT NOT NULL,
+  device_id TEXT NOT NULL,
+  device_name TEXT NOT NULL,
+  app_name TEXT NOT NULL DEFAULT 'orBIT Desktop',
+  app_version TEXT NOT NULL DEFAULT '2.3.2',
+  platform TEXT NOT NULL DEFAULT 'desktop',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  revoked_at TIMESTAMPTZ,
+  UNIQUE (auth_user_id, device_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_devices_auth_active
+  ON public.user_devices (auth_user_id, revoked_at, last_seen_at DESC);

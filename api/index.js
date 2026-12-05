@@ -2,6 +2,7 @@ const { AccessToken, RoomServiceClient } = require('livekit-server-sdk');
 const crypto = require('crypto');
 const db = require('./db');
 const { handleGroupsRoute } = require('./groupsHandler');
+const { handleSecurityRoute } = require('./securityHandler');
 
 const ENV = {
   LIVEKIT_API_KEY: process.env.LIVEKIT_API_KEY || '',
@@ -576,6 +577,10 @@ module.exports = async function handler(req, res) {
         destroyImageKitAsset,
         ENV,
       });
+    }
+
+    if (await handleSecurityRoute({ pathname, req, res, body, query, db, sendJson, sendError })) {
+      return;
     }
 
     if (pathname === '/relay/register-id' && req.method === 'POST') {

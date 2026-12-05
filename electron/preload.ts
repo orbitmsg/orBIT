@@ -418,6 +418,9 @@ contextBridge.exposeInMainWorld('orbita', {
   saveFileAs: (data: string | Uint8Array | ArrayBuffer, fileName: string, filters?: Array<{ name: string; extensions: string[] }>) =>
     ipcRenderer.invoke('downloads:save-as', data, fileName, filters),
 
+  exportSeedPdf: (payload: { words: string[]; masterSeed?: string; nickname?: string; publicId?: string; title?: string; subtitle?: string; warning?: string }) =>
+    ipcRenderer.invoke('orbita:export-seed-pdf', payload),
+
   selectDirectory: () => ipcRenderer.invoke('orbita:selectDirectory'),
   openFolder: (folderPath: string) => ipcRenderer.invoke('orbita:openFolder', folderPath),
   saveBackupFile: (folderPath: string, fileName: string, data: Uint8Array | ArrayBuffer) =>

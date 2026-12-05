@@ -66,6 +66,8 @@ interface AccountStoreState {
   finalizeSecondAccountRestore: () => Promise<void>;
   completeSecondAccountRegistration: (data?: { nickname: string; avatarUrl?: string | null; myCode?: string | null }) => Promise<void>;
   deleteCurrentAccount: () => Promise<void>;
+  deleteCurrentAccountInternal: (skipServerDelete: boolean) => Promise<void>;
+  logoutCurrentAccount: () => Promise<void>;
   syncCurrentAccountMeta: () => Promise<void>;
 }
 
@@ -701,12 +703,25 @@ export const useAccountStore = create<AccountStoreState>((set, get) => ({
     ablyService.connect(newCode).catch(() => {});
   },
 
+  logoutCurrentAccount: async () => {
+    try {
+      const { cloudSecurityService } = await import('./cloudSecurityService');
+      await cloudSecurityService.logoutCurrentDevice();
+    } catch {}
+    await get().deleteCurrentAccountInternal(true);
+  },
+
   deleteCurrentAccount: async () => {
+    await get().deleteCurrentAccountInternal(false);
+  },
+
+  deleteCurrentAccountInternal: async (skipServerDelete: boolean) => {
     const { activeAccountId, accounts } = get();
     const auth = useAuthStore.getState();
     const chat = useChatStore.getState();
 
-    try {
+    if (!skipServerDelete) {
+      try {
       const uid = auth.userId || '';
       const myCode = chat.myCode || '';
       const numericId = auth.numericId || '';
@@ -750,7 +765,8 @@ export const useAccountStore = create<AccountStoreState>((set, get) => ({
           avatars: Array.isArray(auth.avatars) ? auth.avatars : [],
         }).catch(() => {});
       }
-    } catch {}
+      } catch {}
+    }
 
     const account1 = accounts.find((a) => a.id === 'account_1');
     const account2 = accounts.find((a) => a.id === 'account_2');

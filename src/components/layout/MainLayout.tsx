@@ -492,7 +492,7 @@ export const MainLayout = () => {
         const res = await cloudSecurityService.heartbeatDevice();
         if (!cancelled && res.revoked) {
           useToastStore.getState().showToast(t('security.session_terminated', 'Сеанс был завершён с главного устройства'));
-          await useAccountStore.getState().deleteCurrentAccount();
+          await useAccountStore.getState().logoutCurrentAccount();
         }
       } catch {}
     };

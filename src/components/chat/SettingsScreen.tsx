@@ -69,7 +69,8 @@ import {
   RecoveryEmailSettingsScreen,
   SeedPhraseSettingsScreen,
 } from '../settings/CloudSecuritySettingsScreens';
-import { Search, MoreVertical, Pencil, QrCode, Trash2, X } from 'lucide-react';
+import { Search, MoreVertical, Pencil, QrCode, Trash2, X, LogOut } from 'lucide-react';
+import { cloudSecurityService } from '../../services/cloudSecurityService';
 import { ChatBackgroundSettings } from '../settings/ChatBackgroundSettings';
 import {  BubbleSlider, ChatSettingsTab,
 } from '../settings/AppearanceSettings';
@@ -609,6 +610,22 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   }, []);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
+  const handleRequestDeleteAccount = useCallback(async () => {
+    try {
+      const info = await cloudSecurityService.fetchDevices();
+      if (!info.currentIsPrimary) {
+        useToastStore.getState().showToast(
+          t('security.delete_only_primary', {
+            hours: info.currentHoursUntilPrimary || 96,
+            defaultValue: `Удалить аккаунт можно только с главного устройства (через ${info.currentHoursUntilPrimary || 96} ч.)`,
+          })
+        );
+        return;
+      }
+    } catch {}
+    setDeleteModalOpen(true);
+  }, [t]);
+
   const handleCopyCode = async () => {
     const textToCopy = myCode || userId;
     if (!textToCopy) return;
@@ -866,7 +883,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       triggerDevToast={triggerDevToast}
       handleCopyCode={handleCopyCode}
       handleCopyUsername={handleCopyUsername}
-      setDeleteModalOpen={setDeleteModalOpen}
+      setDeleteModalOpen={handleRequestDeleteAccount}
     />
   );
   const renderContent = () => {
@@ -1286,7 +1303,20 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                               type="button"
                               onClick={() => {
                                 setMoreMenuOpen(false);
-                                setDeleteModalOpen(true);
+                                useAccountStore.getState().logoutCurrentAccount();
+                              }}
+                              aria-label={t('settings.logout', 'Выйти из аккаунта')}
+                              className="tg-btn-menu-item flex items-center gap-3 px-3 h-[38px] text-[13.5px] font-medium rounded-[12px] text-left"
+                              style={{ background: 'transparent', color: MD3.onSurface }}
+                            >
+                              <LogOut size={16} style={{ color: MD3.onSurfaceVar }} />
+                              <span>{t('settings.logout', 'Выйти из аккаунта')}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMoreMenuOpen(false);
+                                handleRequestDeleteAccount();
                               }}
                               aria-label={t('common.clear_identity', 'Удалить аккаунт')}
                               className="tg-btn-menu-item flex items-center gap-3 px-3 h-[38px] text-[13.5px] font-medium rounded-[12px] text-left hover:bg-[rgba(255,89,90,0.12)]"
@@ -1474,7 +1504,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               foldersCount={folders.length}
               language={language}
               onSelectTab={handleSelectSidebarTab}
-              onDeleteAccount={() => setDeleteModalOpen(true)}
+              onDeleteAccount={handleRequestDeleteAccount}
               onTriggerDevToast={triggerDevToast}
             />
           )}

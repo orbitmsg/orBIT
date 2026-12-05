@@ -29,11 +29,15 @@ async function ensureSecuritySchema(db) {
           app_name TEXT NOT NULL DEFAULT 'orBIT Desktop',
           app_version TEXT NOT NULL DEFAULT '2.3.2',
           platform TEXT NOT NULL DEFAULT 'desktop',
+          location TEXT,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           revoked_at TIMESTAMPTZ,
           UNIQUE (auth_user_id, device_id)
         );
+      `);
+      await db.query(`
+        ALTER TABLE public.user_devices ADD COLUMN IF NOT EXISTS location TEXT;
       `);
       await db.query(`
         CREATE INDEX IF NOT EXISTS idx_user_devices_auth_active
@@ -60,13 +64,35 @@ function verifySecret(verifier, saltHex, storedHashHex) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-function sanitizeDeviceMeta(body) {
+function extractVercelLocation(req, bodyLocation) {
+  try {
+    const headers = req?.headers || {};
+    const rawCity = headers['x-vercel-ip-city'];
+    const rawCountry = headers['x-vercel-ip-country'];
+    const city = rawCity ? decodeURIComponent(String(rawCity)).trim() : '';
+    const country = rawCountry ? decodeURIComponent(String(rawCountry)).trim() : '';
+    let countryName = country;
+    if (country && typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function') {
+      try {
+        const dn = new Intl.DisplayNames(['ru'], { type: 'region' });
+        countryName = dn.of(country) || country;
+      } catch {}
+    }
+    if (city && countryName) return `${city}, ${countryName}`;
+    if (city) return city;
+    if (countryName) return countryName;
+  } catch {}
+  return String(bodyLocation || '').trim().slice(0, 120);
+}
+
+function sanitizeDeviceMeta(body, req) {
   const deviceId = String(body.deviceId || '').trim().slice(0, 128);
   const deviceName = String(body.deviceName || 'Desktop').trim().slice(0, 120) || 'Desktop';
   const appName = String(body.appName || 'orBIT Desktop').trim().slice(0, 64) || 'orBIT Desktop';
   const appVersion = String(body.appVersion || '2.3.2').trim().slice(0, 32) || '2.3.2';
   const platform = String(body.platform || 'desktop').trim().slice(0, 32) || 'desktop';
-  return { deviceId, deviceName, appName, appVersion, platform };
+  const location = extractVercelLocation(req, body.location);
+  return { deviceId, deviceName, appName, appVersion, platform, location };
 }
 
 function formatDeviceRow(row, currentDeviceId) {
@@ -83,6 +109,7 @@ function formatDeviceRow(row, currentDeviceId) {
     appName: row.app_name,
     appVersion: row.app_version,
     platform: row.platform,
+    location: row.location || '',
     createdAt: createdMs,
     lastSeenAt: lastSeenMs,
     isCurrent: Boolean(currentDeviceId && row.device_id === currentDeviceId),
@@ -107,10 +134,15 @@ async function upsertDeviceSession(db, authUserId, meta) {
   if (existing && !existing.revoked_at) {
     const updated = await db.queryOne(
       `UPDATE public.user_devices
-       SET device_name = $3, app_name = $4, app_version = $5, platform = $6, last_seen_at = NOW()
+       SET device_name = $3,
+           app_name = $4,
+           app_version = $5,
+           platform = $6,
+           location = CASE WHEN $7 <> '' THEN $7 ELSE public.user_devices.location END,
+           last_seen_at = NOW()
        WHERE auth_user_id = $1 AND device_id = $2
        RETURNING *`,
-      [authUserId, meta.deviceId, meta.deviceName, meta.appName, meta.appVersion, meta.platform]
+      [authUserId, meta.deviceId, meta.deviceName, meta.appName, meta.appVersion, meta.platform, meta.location || '']
     );
     return updated;
   }
@@ -128,18 +160,19 @@ async function upsertDeviceSession(db, authUserId, meta) {
   }
 
   const inserted = await db.queryOne(
-    `INSERT INTO public.user_devices (auth_user_id, device_id, device_name, app_name, app_version, platform, created_at, last_seen_at, revoked_at)
-     VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW(), NULL)
+    `INSERT INTO public.user_devices (auth_user_id, device_id, device_name, app_name, app_version, platform, location, created_at, last_seen_at, revoked_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW(), NULL)
      ON CONFLICT (auth_user_id, device_id) DO UPDATE
      SET device_name = EXCLUDED.device_name,
          app_name = EXCLUDED.app_name,
          app_version = EXCLUDED.app_version,
          platform = EXCLUDED.platform,
+         location = CASE WHEN EXCLUDED.location <> '' THEN EXCLUDED.location ELSE public.user_devices.location END,
          created_at = NOW(),
          last_seen_at = NOW(),
          revoked_at = NULL
      RETURNING *`,
-    [authUserId, meta.deviceId, meta.deviceName, meta.appName, meta.appVersion, meta.platform]
+    [authUserId, meta.deviceId, meta.deviceName, meta.appName, meta.appVersion, meta.platform, meta.location || '']
   );
   return inserted;
 }
@@ -304,7 +337,7 @@ async function handleSecurityRoute({ pathname, req, res, body, query, db, sendJs
   if (pathname === '/security/login' && req.method === 'POST') {
     const identifier = String(body.identifier || '').trim();
     const verifier = String(body.verifier || '');
-    const meta = sanitizeDeviceMeta(body);
+    const meta = sanitizeDeviceMeta(body, req);
 
     if (!identifier || !verifier || !meta.deviceId) {
       sendError(res, 'Missing credentials or deviceId', 400);
@@ -356,7 +389,7 @@ async function handleSecurityRoute({ pathname, req, res, body, query, db, sendJs
     }
 
     const { rows } = await db.query(
-      `SELECT id, auth_user_id, device_id, device_name, app_name, app_version, platform, created_at, last_seen_at, revoked_at
+      `SELECT id, auth_user_id, device_id, device_name, app_name, app_version, platform, location, created_at, last_seen_at, revoked_at
        FROM public.user_devices
        WHERE auth_user_id = $1 AND revoked_at IS NULL
        ORDER BY created_at ASC`,
@@ -380,7 +413,7 @@ async function handleSecurityRoute({ pathname, req, res, body, query, db, sendJs
       sendError(res, 'Missing authUserId', 400);
       return true;
     }
-    const meta = sanitizeDeviceMeta(body);
+    const meta = sanitizeDeviceMeta(body, req);
     if (!meta.deviceId) {
       sendError(res, 'Missing deviceId', 400);
       return true;
@@ -459,6 +492,23 @@ async function handleSecurityRoute({ pathname, req, res, body, query, db, sendJs
       [authUserId, targetDeviceId, currentDeviceId]
     );
 
+    sendJson(res, { status: 'ok' });
+    return true;
+  }
+
+  if (pathname === '/devices/logout' && req.method === 'POST') {
+    const authUserId = String(body.authUserId || '').trim();
+    const deviceId = String(body.deviceId || '').trim();
+    if (!authUserId || !deviceId) {
+      sendError(res, 'Missing authUserId or deviceId', 400);
+      return true;
+    }
+    await db.query(
+      `UPDATE public.user_devices
+       SET revoked_at = NOW()
+       WHERE auth_user_id = $1 AND device_id = $2 AND revoked_at IS NULL`,
+      [authUserId, deviceId]
+    );
     sendJson(res, { status: 'ok' });
     return true;
   }

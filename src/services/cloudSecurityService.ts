@@ -19,6 +19,7 @@ export interface AccountDeviceSession {
   appName: string;
   appVersion: string;
   platform: string;
+  location: string;
   createdAt: number;
   lastSeenAt: number;
   isCurrent: boolean;
@@ -157,18 +158,62 @@ export function getOrCreateDeviceId(): string {
   }
 }
 
-export function getCurrentDeviceMeta() {
-  const dev = useDeviceStore.getState();
-  const fallbackOs = typeof navigator !== 'undefined' ? navigator.platform || 'Desktop' : 'Desktop';
-  const deviceName = (dev.osPrettyName || '').trim() || fallbackOs;
+function detectPrettyOsFallback(): string {
+  if (typeof navigator === 'undefined') return 'Desktop';
+  const ua = navigator.userAgent || '';
+  if (/Windows NT 10\.0/i.test(ua)) return 'Windows 10';
+  if (/Windows/i.test(ua)) return 'Windows';
+  if (/Macintosh|Mac OS X/i.test(ua)) return 'macOS';
+  if (/Android/i.test(ua)) return 'Android';
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'iOS';
+  if (/Linux/i.test(ua)) return 'Linux';
+  const plat = (navigator.platform || '').trim();
+  if (plat === 'Win32' || plat === 'Win64') return 'Windows';
+  return plat || 'Desktop';
+}
+
+export async function resolveCurrentDeviceMeta() {
+  let dev = useDeviceStore.getState();
+  if (!dev.osPrettyName && typeof window !== 'undefined' && (window as any).orbita?.getOsInfo) {
+    try {
+      const osInfo = await (window as any).orbita.getOsInfo();
+      if (osInfo?.prettyName) {
+        useDeviceStore.getState().setDeviceInfo({
+          platform: osInfo.platform || 'desktop',
+          osPrettyName: osInfo.prettyName,
+          loading: false,
+        });
+        dev = useDeviceStore.getState();
+      }
+    } catch {}
+  }
+  const deviceName = (dev.osPrettyName || '').trim() || detectPrettyOsFallback();
   const appVersion = dev.appVersion || packageJson.version || '2.3.2';
-  const platform = dev.platform || 'desktop';
+  const platform = dev.platform || (typeof navigator !== 'undefined' && /Win/i.test(navigator.userAgent) ? 'win32' : 'desktop');
+  const location = dev.geo ? [dev.geo.city, dev.geo.country].filter(Boolean).join(', ') : '';
   return {
     deviceId: getOrCreateDeviceId(),
     deviceName,
     appName: 'orBIT Desktop',
     appVersion,
     platform,
+    location,
+  };
+}
+
+export function getCurrentDeviceMeta() {
+  const dev = useDeviceStore.getState();
+  const deviceName = (dev.osPrettyName || '').trim() || detectPrettyOsFallback();
+  const appVersion = dev.appVersion || packageJson.version || '2.3.2';
+  const platform = dev.platform || 'desktop';
+  const location = dev.geo ? [dev.geo.city, dev.geo.country].filter(Boolean).join(', ') : '';
+  return {
+    deviceId: getOrCreateDeviceId(),
+    deviceName,
+    appName: 'orBIT Desktop',
+    appVersion,
+    platform,
+    location,
   };
 }
 
@@ -349,7 +394,7 @@ class CloudSecurityService {
     recoveryEmail: string | null;
   }> {
     const verifier = await computeCloudAuthVerifier(password);
-    const meta = getCurrentDeviceMeta();
+    const meta = await resolveCurrentDeviceMeta();
     const base = getVercelBaseUrl();
     const res = await networkManager.safeFetch(
       `${base}/security/login`,
@@ -414,7 +459,7 @@ class CloudSecurityService {
     if (!authState.userId || authState.step !== 'main') {
       return { revoked: false };
     }
-    const meta = getCurrentDeviceMeta();
+    const meta = await resolveCurrentDeviceMeta();
     const base = getVercelBaseUrl();
     const res = await networkManager.safeFetch(
       `${base}/devices/heartbeat`,
@@ -492,6 +537,23 @@ class CloudSecurityService {
       const errData = await res.json().catch(() => ({}));
       throw new Error(errData?.error || `HTTP_${res.status}`);
     }
+  }
+
+  async logoutCurrentDevice(): Promise<void> {
+    const authUserId = useAuthStore.getState().userId;
+    if (!authUserId) return;
+    const deviceId = getOrCreateDeviceId();
+    const base = getVercelBaseUrl();
+    await networkManager.safeFetch(
+      `${base}/devices/logout`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ authUserId, deviceId }),
+      },
+      5000,
+      0
+    ).catch(() => {});
   }
 }
 

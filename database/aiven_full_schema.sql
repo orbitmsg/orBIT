@@ -316,6 +316,7 @@ CREATE TABLE IF NOT EXISTS public.user_devices (
   app_name TEXT NOT NULL DEFAULT 'orBIT Desktop',
   app_version TEXT NOT NULL DEFAULT '2.3.2',
   platform TEXT NOT NULL DEFAULT 'desktop',
+  location TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   revoked_at TIMESTAMPTZ,

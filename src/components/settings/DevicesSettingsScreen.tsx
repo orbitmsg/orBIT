@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { Laptop, Smartphone, ShieldCheck, LogOut, Loader2, RefreshCw } from 'lucide-react';
+import { Loader2, LogOut, Ban } from 'lucide-react';
 import { cloudSecurityService, type AccountDeviceSession } from '../../services/cloudSecurityService';
+import { useAccountStore } from '../../services/accountManager';
 import { useToastStore } from '../../store/useToastStore';
 import { MD3, Block } from './SettingsShared';
 
@@ -26,6 +27,93 @@ function formatDeviceLastSeen(lastSeenAt: number, isCurrent: boolean, t: (k: str
   }
   return t('devices.last_seen_days', { count: days, defaultValue: `в сети ${days} дн. назад` });
 }
+
+const TelegramOsIcon: React.FC<{ deviceName: string; platform: string }> = ({ deviceName, platform }) => {
+  const hint = `${deviceName} ${platform}`.toLowerCase();
+
+  if (hint.includes('win')) {
+    return (
+      <div
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 10,
+          backgroundColor: '#00a2ed',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0,
+        }}
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true">
+          <path d="M3 5.5L10.5 4.4V11.4H3V5.5ZM11.5 4.25L21 2.9V11.4H11.5V4.25ZM3 12.6H10.5V19.6L3 18.5V12.6ZM11.5 12.6H21V21.1L11.5 19.75V12.6Z" />
+        </svg>
+      </div>
+    );
+  }
+
+  if (hint.includes('android') || hint.includes('pixel') || hint.includes('samsung') || hint.includes('xiaomi')) {
+    return (
+      <div
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 10,
+          backgroundColor: '#3ddc84',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0,
+        }}
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true">
+          <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24a11.46 11.46 0 0 0-8.94 0L5.65 5.67c-.19-.28-.54-.37-.83-.22-.3.16-.42.54-.26.85l1.84 3.18C3.28 11.17 1.24 14.37 1 18h22c-.24-3.63-2.28-6.83-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z" />
+        </svg>
+      </div>
+    );
+  }
+
+  if (hint.includes('mac') || hint.includes('darwin') || hint.includes('iphone') || hint.includes('ipad') || hint.includes('ios')) {
+    return (
+      <div
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 10,
+          backgroundColor: '#3a3a3c',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0,
+        }}
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true">
+          <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.33c.68-.83 1.14-1.98 1.01-3.13-.98.04-2.17.65-2.87 1.47-.62.72-1.17 1.89-1.02 3.01 1.1.09 2.21-.53 2.88-1.35z" />
+        </svg>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      style={{
+        width: 40,
+        height: 40,
+        borderRadius: 10,
+        backgroundColor: '#e95420',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+      }}
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <polyline points="4 17 10 11 4 5" />
+        <line x1="12" y1="19" x2="20" y2="19" />
+      </svg>
+    </div>
+  );
+};
 
 export const DevicesSettingsScreen: React.FC = () => {
   const { t } = useTranslation();
@@ -96,231 +184,182 @@ export const DevicesSettingsScreen: React.FC = () => {
   const currentDevice = devices.find((d) => d.isCurrent);
   const otherDevices = devices.filter((d) => !d.isCurrent);
 
-  const renderDeviceIcon = (platform: string) => {
-    const p = (platform || '').toLowerCase();
-    if (p.includes('android') || p.includes('ios') || p.includes('iphone')) {
-      return <Smartphone size={20} style={{ color: 'var(--accent-color, #9b7dd4)' }} />;
-    }
-    return <Laptop size={20} style={{ color: 'var(--accent-color, #9b7dd4)' }} />;
+  const renderDeviceRow = (device: AccountDeviceSession, showTerminate: boolean) => {
+    const statusText = formatDeviceLastSeen(device.lastSeenAt, device.isCurrent, t);
+    const locationPart = (device.location || '').trim();
+    return (
+      <div
+        key={device.deviceId}
+        style={{
+          padding: '12px 18px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 14,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 1, minWidth: 0 }}>
+          <TelegramOsIcon deviceName={device.deviceName} platform={device.platform} />
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+              <span style={{ fontSize: 15, fontWeight: 600, color: MD3.onSurface, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {device.deviceName}
+              </span>
+              {device.isPrimary && (
+                <span style={{ fontSize: 11, fontWeight: 600, padding: '1px 7px', borderRadius: 999, backgroundColor: 'rgba(135, 116, 225, 0.16)', color: 'var(--accent-color, #8774E1)', flexShrink: 0 }}>
+                  {t('devices.primary_badge', 'Главное')}
+                </span>
+              )}
+            </div>
+            <div style={{ fontSize: 13.5, color: MD3.onSurface, opacity: 0.9, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {device.appName} {device.appVersion}
+            </div>
+            <div style={{ fontSize: 12.5, color: MD3.onSurfaceVar, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {locationPart ? `${locationPart} · ` : ''}
+              <span style={device.isCurrent ? { color: 'var(--accent-color, #8774E1)' } : undefined}>
+                {statusText}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {showTerminate && (
+          <button
+            type="button"
+            disabled={terminatingId === device.deviceId}
+            onClick={() => handleTerminateOne(device.deviceId)}
+            aria-label={t('devices.terminate', 'Завершить')}
+            style={{
+              border: 'none',
+              borderRadius: 10,
+              padding: '7px 12px',
+              backgroundColor: 'rgba(255, 89, 90, 0.12)',
+              color: '#ff595a',
+              fontSize: 12.5,
+              fontWeight: 600,
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            {terminatingId === device.deviceId ? '...' : t('devices.terminate', 'Завершить')}
+          </button>
+        )}
+      </div>
+    );
   };
 
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.16 }}
+      transition={{ duration: 0.14 }}
       style={{ padding: '0 0 32px' }}
     >
-      <div style={{ marginBottom: 16 }}>
-        <div
-          style={{
-            fontSize: 12,
-            fontWeight: 600,
-            color: MD3.onSurfaceVar,
-            padding: '0 20px',
-            marginBottom: 8,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <span>{t('devices.active_count', { count: devices.length, max: maxDevices, defaultValue: `Устройства (${devices.length} / ${maxDevices})` })}</span>
-          <button
-            type="button"
-            onClick={loadDevices}
-            aria-label={t('common.refresh', 'Обновить')}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: MD3.onSurfaceVar,
-              cursor: 'pointer',
-              padding: 2,
-              display: 'flex',
-              alignItems: 'center',
-            }}
-          >
-            <RefreshCw size={14} />
-          </button>
-        </div>
-
-        <Block style={{ padding: '14px 18px', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-            <ShieldCheck size={18} style={{ color: currentIsPrimary ? '#10b981' : MD3.onSurfaceVar, flexShrink: 0, marginTop: 2 }} />
-            <div style={{ fontSize: 12.5, lineHeight: 1.45, color: MD3.onSurfaceVar }}>
-              {currentIsPrimary
-                ? t('devices.primary_info', 'Это устройство имеет статус главного (более 96 часов в аккаунте) и может завершать другие сеансы.')
-                : t('devices.wait_primary_info', {
-                    hours: currentHoursUntilPrimary,
-                    defaultValue: `Войти можно до ${maxDevices} устройств. Статус главного появится через ${currentHoursUntilPrimary} ч. (всего 96 ч.), после чего можно будет завершать другие сеансы.`,
-                  })}
-            </div>
-          </div>
-        </Block>
-      </div>
-
       {isLoading ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '28px 0', color: MD3.onSurfaceVar }}>
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '32px 0', color: MD3.onSurfaceVar }}>
           <Loader2 size={22} className="animate-spin" />
         </div>
       ) : (
         <>
           {currentDevice && (
             <div style={{ marginBottom: 20 }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: MD3.onSurfaceVar, padding: '0 20px', marginBottom: 8 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent-color, #8774E1)', padding: '0 20px', marginBottom: 6 }}>
                 {t('devices.current_device', 'Это устройство')}
               </div>
               <Block>
-                <div style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
-                  <div
+                {renderDeviceRow(currentDevice, false)}
+                {currentIsPrimary && otherDevices.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={isTerminatingAll}
+                    onClick={handleTerminateAllOthers}
+                    aria-label={t('devices.terminate_all_others', 'Завершить все другие сеансы')}
                     style={{
-                      width: 38,
-                      height: 38,
-                      borderRadius: 12,
-                      backgroundColor: 'rgba(124, 58, 237, 0.14)',
+                      width: '100%',
+                      padding: '13px 18px',
+                      border: 'none',
+                      borderTop: '1px solid var(--border-color, rgba(255, 255, 255, 0.06))',
+                      backgroundColor: 'transparent',
+                      color: '#ff595a',
+                      fontSize: 14.5,
+                      fontWeight: 500,
+                      cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
+                      gap: 14,
+                      textAlign: 'left',
                     }}
+                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(255, 89, 90, 0.08)')}
+                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                   >
-                    {renderDeviceIcon(currentDevice.platform)}
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: 14.5, fontWeight: 650, color: MD3.onSurface }}>{currentDevice.deviceName}</span>
-                      {currentDevice.isPrimary && (
-                        <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, backgroundColor: 'rgba(16, 185, 129, 0.16)', color: '#10b981' }}>
-                          {t('devices.primary_badge', 'Главное')}
-                        </span>
-                      )}
-                    </div>
-                    <div style={{ fontSize: 12.5, color: MD3.onSurfaceVar, marginTop: 2 }}>
-                      {currentDevice.appName} {currentDevice.appVersion}
-                    </div>
-                    <div style={{ fontSize: 12, color: 'var(--accent-color, #9b7dd4)', marginTop: 2, fontWeight: 500 }}>
-                      {formatDeviceLastSeen(currentDevice.lastSeenAt, true, t)}
-                    </div>
-                  </div>
-                </div>
+                    <span style={{ width: 40, display: 'flex', justifyContent: 'center', flexShrink: 0 }}>
+                      <Ban size={20} />
+                    </span>
+                    <span>
+                      {isTerminatingAll
+                        ? t('common.loading', 'Загрузка...')
+                        : t('devices.terminate_all_others', 'Завершить все другие сеансы')}
+                    </span>
+                  </button>
+                )}
               </Block>
             </div>
           )}
 
-          <div style={{ marginBottom: 20 }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: MD3.onSurfaceVar, padding: '0 20px', marginBottom: 8 }}>
-              {t('devices.other_devices', 'Другие сеансы')}
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent-color, #8774E1)', padding: '0 20px', marginBottom: 6 }}>
+              {t('devices.other_devices_tg', { count: otherDevices.length, max: maxDevices, defaultValue: `Активные сеансы (${devices.length} / ${maxDevices})` })}
             </div>
             {otherDevices.length === 0 ? (
-              <Block style={{ padding: '16px 18px' }}>
-                <div style={{ fontSize: 13, color: MD3.onSurfaceVar }}>
+              <Block style={{ padding: '14px 18px' }}>
+                <div style={{ fontSize: 13.5, color: MD3.onSurfaceVar }}>
                   {t('devices.no_other_devices', 'Нет других активных устройств')}
                 </div>
               </Block>
             ) : (
               <Block>
-                {otherDevices.map((device) => (
-                  <div
-                    key={device.deviceId}
-                    style={{
-                      padding: '14px 18px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 12,
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 1, minWidth: 0 }}>
-                      <div
-                        style={{
-                          width: 38,
-                          height: 38,
-                          borderRadius: 12,
-                          backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          flexShrink: 0,
-                        }}
-                      >
-                        {renderDeviceIcon(device.platform)}
-                      </div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 14.5, fontWeight: 650, color: MD3.onSurface }}>{device.deviceName}</span>
-                          {device.isPrimary && (
-                            <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, backgroundColor: 'rgba(16, 185, 129, 0.16)', color: '#10b981' }}>
-                              {t('devices.primary_badge', 'Главное')}
-                            </span>
-                          )}
-                        </div>
-                        <div style={{ fontSize: 12.5, color: MD3.onSurfaceVar, marginTop: 2 }}>
-                          {device.appName} {device.appVersion}
-                        </div>
-                        <div style={{ fontSize: 12, color: MD3.onSurfaceVar, marginTop: 2 }}>
-                          {formatDeviceLastSeen(device.lastSeenAt, false, t)}
-                        </div>
-                      </div>
-                    </div>
-
-                    {currentIsPrimary && (
-                      <button
-                        type="button"
-                        disabled={terminatingId === device.deviceId}
-                        onClick={() => handleTerminateOne(device.deviceId)}
-                        aria-label={t('devices.terminate', 'Завершить')}
-                        style={{
-                          border: 'none',
-                          borderRadius: 10,
-                          padding: '7px 12px',
-                          backgroundColor: 'rgba(239, 68, 68, 0.14)',
-                          color: '#ff595a',
-                          fontSize: 12.5,
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          flexShrink: 0,
-                        }}
-                      >
-                        {terminatingId === device.deviceId ? '...' : t('devices.terminate', 'Завершить')}
-                      </button>
-                    )}
-                  </div>
-                ))}
+                {otherDevices.map((device) => renderDeviceRow(device, currentIsPrimary))}
               </Block>
             )}
           </div>
 
-          {currentIsPrimary && otherDevices.length > 0 && (
-            <div style={{ padding: '0 16px' }}>
-              <button
-                type="button"
-                disabled={isTerminatingAll}
-                onClick={handleTerminateAllOthers}
-                aria-label={t('devices.terminate_all_others', 'Завершить все остальные сеансы')}
-                style={{
-                  width: '100%',
-                  height: 44,
-                  borderRadius: 12,
-                  border: 'none',
-                  backgroundColor: 'rgba(239, 68, 68, 0.14)',
-                  color: '#ff595a',
-                  fontSize: 14,
-                  fontWeight: 650,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 8,
-                }}
-              >
-                <LogOut size={16} />
-                <span>
-                  {isTerminatingAll
-                    ? t('common.loading', 'Загрузка...')
-                    : t('devices.terminate_all_others', 'Завершить все остальные сеансы')}
-                </span>
-              </button>
-            </div>
-          )}
+          <div style={{ padding: '0 20px 20px', fontSize: 12.5, lineHeight: 1.45, color: MD3.onSurfaceVar }}>
+            {currentIsPrimary
+              ? t('devices.primary_info', 'Это устройство имеет статус главного (более 96 часов в аккаунте) и может завершать другие сеансы.')
+              : t('devices.wait_primary_info', {
+                  hours: currentHoursUntilPrimary,
+                  defaultValue: `Войти можно до ${maxDevices} устройств. Статус главного появится через ${currentHoursUntilPrimary} ч. (всего 96 ч.), после чего можно будет завершать другие сеансы.`,
+                })}
+          </div>
+
+          <Block>
+            <button
+              type="button"
+              onClick={() => useAccountStore.getState().logoutCurrentAccount()}
+              aria-label={t('settings.logout', 'Выйти из аккаунта')}
+              style={{
+                width: '100%',
+                padding: '13px 18px',
+                border: 'none',
+                backgroundColor: 'transparent',
+                color: '#ff595a',
+                fontSize: 14.5,
+                fontWeight: 500,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 14,
+                textAlign: 'left',
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(255, 89, 90, 0.08)')}
+              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+            >
+              <span style={{ width: 40, display: 'flex', justifyContent: 'center', flexShrink: 0 }}>
+                <LogOut size={20} />
+              </span>
+              <span>{t('settings.logout', 'Выйти из аккаунта')}</span>
+            </button>
+          </Block>
         </>
       )}
     </motion.div>

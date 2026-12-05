@@ -355,14 +355,14 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           {isMenuOpen && activeChatId && (
             <motion.div
               ref={menuRef}
-              initial={{ opacity: 0, scale: 0.95, y: -4 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: -4 }}
-              transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
               className="absolute right-0 z-50 select-none overflow-hidden"
               style={{
                 top: 'calc(100% + 8px)',
-                transformOrigin: 'top right',
+                willChange: 'transform, opacity',
                 minWidth: '220px',
                 width: 'max-content',
                 backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.84))',
@@ -378,60 +378,51 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
               onClick={(e) => e.stopPropagation()}
             >
               {!isNotes && onMuteChat && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMenuOpen(false);
-                      onMuteChat(activeChatId);
-                    }}
-                    aria-label={isMuted ? t('common.unmute_notifications') : t('common.mute_notifications')}
-                    className="flex items-center text-[14px] leading-[14px] font-[500] normal-case transition-all cursor-pointer select-none active:scale-[0.97]"
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    onMuteChat(activeChatId);
+                  }}
+                  aria-label={isMuted ? t('common.unmute_notifications') : t('common.mute_notifications')}
+                  className="flex items-center text-[14px] leading-[14px] font-[500] normal-case transition-colors duration-150 cursor-pointer select-none active:scale-[0.97]"
+                  style={{
+                    height: '36px',
+                    padding: '4px 12px',
+                    margin: '0 4px',
+                    color: 'var(--text-main, #ffffff)',
+                    borderRadius: '12px',
+                    border: 'none',
+                    backgroundColor: 'transparent',
+                    textAlign: 'start',
+                    width: 'calc(100% - 8px)',
+                    boxSizing: 'border-box',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.backgroundColor = 'var(--tg-menu-item-hover, rgba(255, 255, 255, 0.08))';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.backgroundColor = 'transparent';
+                  }}
+                >
+                  <span
                     style={{
-                      height: '36px',
-                      padding: '4px 12px',
-                      margin: '0 4px',
-                      color: 'var(--text-main, #ffffff)',
-                      borderRadius: '12px',
-                      border: 'none',
-                      backgroundColor: 'transparent',
-                      textAlign: 'start',
-                      width: 'calc(100% - 8px)',
-                      boxSizing: 'border-box',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = 'var(--tg-menu-item-hover, rgba(255, 255, 255, 0.08))';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = 'transparent';
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '20px',
+                      height: '20px',
+                      marginInlineEnd: '16px',
+                      flexShrink: 0,
+                      color: 'currentColor',
                     }}
                   >
-                    <span
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        width: '20px',
-                        height: '20px',
-                        marginInlineEnd: '16px',
-                        flexShrink: 0,
-                        color: 'currentColor',
-                      }}
-                    >
-                      {isMuted ? <WebAUnmuteIcon size={20} /> : <WebAMuteIcon size={20} />}
-                    </span>
-                    <span className="whitespace-nowrap" style={{ paddingRight: '10px' }}>
-                      {isMuted ? t('common.unmute_notifications') : t('common.mute_notifications')}
-                    </span>
-                  </button>
-                  <div
-                    style={{
-                      height: '1px',
-                      backgroundColor: 'var(--border-color, rgba(255, 255, 255, 0.08))',
-                      margin: '4px 0',
-                    }}
-                  />
-                </>
+                    {isMuted ? <WebAUnmuteIcon size={20} /> : <WebAMuteIcon size={20} />}
+                  </span>
+                  <span className="whitespace-nowrap" style={{ paddingRight: '10px' }}>
+                    {isMuted ? t('common.unmute_notifications') : t('common.mute_notifications')}
+                  </span>
+                </button>
               )}
               <button
                 type="button"
@@ -440,7 +431,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                   onProfileClick();
                 }}
                 aria-label={t('chatWindow.show_profile')}
-                className="flex items-center text-[14px] leading-[14px] font-[500] normal-case transition-all cursor-pointer select-none active:scale-[0.97]"
+                className="flex items-center text-[14px] leading-[14px] font-[500] normal-case transition-colors duration-150 cursor-pointer select-none active:scale-[0.97]"
                 style={{
                   height: '36px',
                   padding: '4px 12px',
@@ -486,7 +477,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                     onScrollToTop();
                   }}
                   aria-label={t('chatWindow.scroll_to_top')}
-                  className="flex items-center text-[14px] leading-[14px] font-[500] normal-case transition-all cursor-pointer select-none active:scale-[0.97]"
+                  className="flex items-center text-[14px] leading-[14px] font-[500] normal-case transition-colors duration-150 cursor-pointer select-none active:scale-[0.97]"
                   style={{
                     height: '36px',
                     padding: '4px 12px',
@@ -537,7 +528,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                     onClearHistory(activeChatId);
                   }}
                   aria-label={t('common.clear_history')}
-                  className="flex items-center text-[14px] leading-[14px] font-[500] normal-case transition-all cursor-pointer select-none active:scale-[0.97]"
+                  className="flex items-center text-[14px] leading-[14px] font-[500] normal-case transition-colors duration-150 cursor-pointer select-none active:scale-[0.97]"
                   style={{
                     height: '36px',
                     padding: '4px 12px',
@@ -584,7 +575,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                     onDeleteChat(activeChatId);
                   }}
                   aria-label={t('common.delete_chat')}
-                  className="flex items-center text-[14px] leading-[14px] font-[500] normal-case transition-all cursor-pointer select-none active:scale-[0.97]"
+                  className="flex items-center text-[14px] leading-[14px] font-[500] normal-case transition-colors duration-150 cursor-pointer select-none active:scale-[0.97]"
                   style={{
                     height: '36px',
                     padding: '4px 12px',

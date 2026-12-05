@@ -69,9 +69,12 @@ import {
 interface ChatWindowProps {
   isMobileView?: boolean;
   onBack?: () => void;
+  onMuteChat?: (chatId: string) => void;
+  onClearHistory?: (chatId: string) => void;
+  onDeleteChat?: (chatId: string) => void;
 }
 
-export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProps) => {
+export const ChatWindow = memo(({ isMobileView = false, onBack, onMuteChat, onClearHistory, onDeleteChat }: ChatWindowProps) => {
   const { t, i18n } = useTranslation();
   const activeChatId = useChatStore((s) => s.activeChatId);
   const activeChat = useChatStore(
@@ -1092,7 +1095,16 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
     );
   }, [myCode, myNickname, myUserId, activeChat, activeChatId, sharedSecret, bubbleRadius, themeColor, highlightedIndex, editingIndex, editText, isMessagePinned, getDateLabel, openMediaViewer, triggerReactionMessage, triggerEditMessage, handleMessageClick, handleContextMenu, handleCallPress, handleQuoteClick, handleLinkClick, handleMessageButtonClick, handleRetryMessage, handleOpenSenderProfile]);
 
-
+  const handleScrollToTop = useCallback(() => {
+    if (messages.length > renderedCount) {
+      setRenderedCount(messages.length);
+      setTimeout(() => {
+        messagesContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      }, 40);
+    } else {
+      messagesContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [messages.length, renderedCount]);
 
   return (
     <div
@@ -1120,6 +1132,10 @@ export const ChatWindow = memo(({ isMobileView = false, onBack }: ChatWindowProp
           voiceCallsEnabled={voiceCallsEnabled}
           onAudioCallPress={handleAudioCallPress}
           onProfileClick={() => setActiveProfileChatId(activeChatId)}
+          onScrollToTop={handleScrollToTop}
+          onMuteChat={onMuteChat}
+          onClearHistory={onClearHistory}
+          onDeleteChat={onDeleteChat}
           isSelectionMode={selection.isSelectionMode}
         />
 

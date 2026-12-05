@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, MoreVertical } from 'lucide-react';
+import { ArrowLeft, CircleUserRound, MoreVertical } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { WebAMuteIcon, WebAUnmuteIcon, WebAEraserIcon, WebADeleteIcon } from '../common/WebAIcons';
 import { useChatStore, type Chat, type ChatAction } from '../../store/useChatStore';
 import { useConnectionStore } from '../../store/useConnectionStore';
 import { Avatar } from '../common/Avatar';
@@ -27,6 +29,10 @@ interface ChatHeaderProps {
   voiceCallsEnabled: boolean;
   onAudioCallPress: () => void;
   onProfileClick: () => void;
+  onScrollToTop?: () => void;
+  onMuteChat?: (chatId: string) => void;
+  onClearHistory?: (chatId: string) => void;
+  onDeleteChat?: (chatId: string) => void;
   isSelectionMode?: boolean;
 }
 
@@ -61,6 +67,10 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   voiceCallsEnabled,
   onAudioCallPress,
   onProfileClick,
+  onScrollToTop,
+  onMuteChat,
+  onClearHistory,
+  onDeleteChat,
   isSelectionMode = false,
 }) => {
   const { t } = useTranslation();
@@ -68,6 +78,42 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   useChatStore((s) => s.showSeconds);
   const isScreenshotMaskActive = useChatStore((s) => s.isScreenshotMaskActive);
   const networkStatus = useConnectionStore((s) => s.networkStatus);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    setIsMenuOpen(false);
+  }, [activeChatId]);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(target) &&
+        menuButtonRef.current &&
+        !menuButtonRef.current.contains(target)
+      ) {
+        setIsMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isMenuOpen]);
+
+  const isNotes = activeChatId === 'notes';
+  const isMuted = Boolean(activeChat?.muted);
 
   return (
     <div
@@ -89,9 +135,15 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
         }}
       >
         <div
-          className="flex items-center justify-between w-full"
+          className="relative w-full"
           style={{
             maxWidth: isMobileView ? '100%' : '720px',
+            margin: '0 auto',
+          }}
+        >
+        <div
+          className="flex items-center justify-between w-full"
+          style={{
             backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.72))',
             backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
             WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
@@ -284,17 +336,296 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
               </button>
             )}
             <button
+              ref={menuButtonRef}
               type="button"
               className="tg-btn-icon w-9 h-9"
+              style={isMenuOpen ? { backgroundColor: 'rgba(255, 255, 255, 0.12)' } : undefined}
               onClick={(e) => {
                 e.stopPropagation();
-                if (onProfileClick) onProfileClick();
+                setIsMenuOpen((prev) => !prev);
               }}
               aria-label={t('common.more', 'Ещё')}
+              aria-expanded={isMenuOpen}
             >
               <MoreVertical size={19} />
             </button>
           </div>
+        </div>
+        <AnimatePresence>
+          {isMenuOpen && activeChatId && (
+            <motion.div
+              ref={menuRef}
+              initial={{ opacity: 0, scale: 0.95, y: -4 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: -4 }}
+              transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+              className="absolute right-0 z-50 select-none overflow-hidden"
+              style={{
+                top: 'calc(100% + 8px)',
+                transformOrigin: 'top right',
+                minWidth: '220px',
+                width: 'max-content',
+                backgroundColor: 'var(--tg-menu-bg, rgba(33, 33, 33, 0.84))',
+                backdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+                WebkitBackdropFilter: 'var(--tg-menu-backdrop-filter, blur(50px)) saturate(1.4)',
+                borderRadius: '16px',
+                border: 'none',
+                boxShadow: 'var(--tg-menu-shadow, 0 8px 28px rgba(0, 0, 0, 0.44))',
+                padding: '6px 0',
+                display: 'flex',
+                flexDirection: 'column',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {!isNotes && onMuteChat && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      onMuteChat(activeChatId);
+                    }}
+                    aria-label={isMuted ? t('common.unmute_notifications') : t('common.mute_notifications')}
+                    className="flex items-center text-[14px] leading-[14px] font-[500] normal-case transition-all cursor-pointer select-none active:scale-[0.97]"
+                    style={{
+                      height: '36px',
+                      padding: '4px 12px',
+                      margin: '0 4px',
+                      color: 'var(--text-main, #ffffff)',
+                      borderRadius: '12px',
+                      border: 'none',
+                      backgroundColor: 'transparent',
+                      textAlign: 'start',
+                      width: 'calc(100% - 8px)',
+                      boxSizing: 'border-box',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor = 'var(--tg-menu-item-hover, rgba(255, 255, 255, 0.08))';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = 'transparent';
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: '20px',
+                        height: '20px',
+                        marginInlineEnd: '16px',
+                        flexShrink: 0,
+                        color: 'currentColor',
+                      }}
+                    >
+                      {isMuted ? <WebAUnmuteIcon size={20} /> : <WebAMuteIcon size={20} />}
+                    </span>
+                    <span className="whitespace-nowrap" style={{ paddingRight: '10px' }}>
+                      {isMuted ? t('common.unmute_notifications') : t('common.mute_notifications')}
+                    </span>
+                  </button>
+                  <div
+                    style={{
+                      height: '1px',
+                      backgroundColor: 'var(--border-color, rgba(255, 255, 255, 0.08))',
+                      margin: '4px 0',
+                    }}
+                  />
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  onProfileClick();
+                }}
+                aria-label={t('chatWindow.show_profile')}
+                className="flex items-center text-[14px] leading-[14px] font-[500] normal-case transition-all cursor-pointer select-none active:scale-[0.97]"
+                style={{
+                  height: '36px',
+                  padding: '4px 12px',
+                  margin: '0 4px',
+                  color: 'var(--text-main, #ffffff)',
+                  borderRadius: '12px',
+                  border: 'none',
+                  backgroundColor: 'transparent',
+                  textAlign: 'start',
+                  width: 'calc(100% - 8px)',
+                  boxSizing: 'border-box',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = 'var(--tg-menu-item-hover, rgba(255, 255, 255, 0.08))';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = 'transparent';
+                }}
+              >
+                <span
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: '20px',
+                    height: '20px',
+                    marginInlineEnd: '16px',
+                    flexShrink: 0,
+                    color: 'currentColor',
+                  }}
+                >
+                  <CircleUserRound size={19} strokeWidth={1.8} />
+                </span>
+                <span className="whitespace-nowrap" style={{ paddingRight: '10px' }}>
+                  {t('chatWindow.show_profile')}
+                </span>
+              </button>
+              {onScrollToTop && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    onScrollToTop();
+                  }}
+                  aria-label={t('chatWindow.scroll_to_top')}
+                  className="flex items-center text-[14px] leading-[14px] font-[500] normal-case transition-all cursor-pointer select-none active:scale-[0.97]"
+                  style={{
+                    height: '36px',
+                    padding: '4px 12px',
+                    margin: '0 4px',
+                    color: 'var(--text-main, #ffffff)',
+                    borderRadius: '12px',
+                    border: 'none',
+                    backgroundColor: 'transparent',
+                    textAlign: 'start',
+                    width: 'calc(100% - 8px)',
+                    boxSizing: 'border-box',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.backgroundColor = 'var(--tg-menu-item-hover, rgba(255, 255, 255, 0.08))';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.backgroundColor = 'transparent';
+                  }}
+                >
+                  <span
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '20px',
+                      height: '20px',
+                      marginInlineEnd: '16px',
+                      flexShrink: 0,
+                      color: 'currentColor',
+                    }}
+                  >
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9.5" />
+                      <path d="M8.5 11.5L12 8l3.5 3.5" />
+                      <path d="M8.5 15.5L12 12l3.5 3.5" />
+                    </svg>
+                  </span>
+                  <span className="whitespace-nowrap" style={{ paddingRight: '10px' }}>
+                    {t('chatWindow.scroll_to_top')}
+                  </span>
+                </button>
+              )}
+              {!isNotes && onClearHistory && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    onClearHistory(activeChatId);
+                  }}
+                  aria-label={t('common.clear_history')}
+                  className="flex items-center text-[14px] leading-[14px] font-[500] normal-case transition-all cursor-pointer select-none active:scale-[0.97]"
+                  style={{
+                    height: '36px',
+                    padding: '4px 12px',
+                    margin: '0 4px',
+                    color: 'var(--text-main, #ffffff)',
+                    borderRadius: '12px',
+                    border: 'none',
+                    backgroundColor: 'transparent',
+                    textAlign: 'start',
+                    width: 'calc(100% - 8px)',
+                    boxSizing: 'border-box',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.backgroundColor = 'var(--tg-menu-item-hover, rgba(255, 255, 255, 0.08))';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.backgroundColor = 'transparent';
+                  }}
+                >
+                  <span
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '20px',
+                      height: '20px',
+                      marginInlineEnd: '16px',
+                      flexShrink: 0,
+                      color: 'currentColor',
+                    }}
+                  >
+                    <WebAEraserIcon size={20} />
+                  </span>
+                  <span className="whitespace-nowrap" style={{ paddingRight: '10px' }}>
+                    {t('common.clear_history')}
+                  </span>
+                </button>
+              )}
+              {onDeleteChat && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    onDeleteChat(activeChatId);
+                  }}
+                  aria-label={t('common.delete_chat')}
+                  className="flex items-center text-[14px] leading-[14px] font-[500] normal-case transition-all cursor-pointer select-none active:scale-[0.97]"
+                  style={{
+                    height: '36px',
+                    padding: '4px 12px',
+                    margin: '0 4px',
+                    color: '#ff595a',
+                    borderRadius: '12px',
+                    border: 'none',
+                    backgroundColor: 'transparent',
+                    textAlign: 'start',
+                    width: 'calc(100% - 8px)',
+                    boxSizing: 'border-box',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.backgroundColor = 'rgba(255, 89, 90, 0.12)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.backgroundColor = 'transparent';
+                  }}
+                >
+                  <span
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '20px',
+                      height: '20px',
+                      marginInlineEnd: '16px',
+                      flexShrink: 0,
+                      color: '#ff595a',
+                    }}
+                  >
+                    <WebADeleteIcon size={20} />
+                  </span>
+                  <span className="whitespace-nowrap" style={{ paddingRight: '10px' }}>
+                    {t('common.delete_chat')}
+                  </span>
+                </button>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
         </div>
       </header>
       <ActiveCallBar

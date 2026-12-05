@@ -1282,6 +1282,9 @@ export const MainLayout = () => {
                     <ChatWindow
                       isMobileView={isMobileView}
                       onBack={handleChatWindowBack}
+                      onMuteChat={handleMuteChat}
+                      onClearHistory={requestClearHistory}
+                      onDeleteChat={requestDeleteChat}
                     />
                   ) : (
                     <>

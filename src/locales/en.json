@@ -549,6 +549,8 @@
       "drag_drop_subtitle": "to send them uncompressed",
       "placeholder": "Message",
       "back": "Back",
+      "show_profile": "Show profile",
+      "scroll_to_top": "Go to beginning",
       "online": "Online",
       "offline": "last seen recently",
       "typing": "typing",

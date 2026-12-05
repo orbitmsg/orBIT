@@ -549,6 +549,8 @@
       "drag_drop_subtitle": "для их отправки без сжатия",
       "placeholder": "Сообщение",
       "back": "Назад",
+      "show_profile": "Показать профиль",
+      "scroll_to_top": "В начало",
       "online": "В сети",
       "offline": "был(а) недавно",
       "typing": "печатает",
